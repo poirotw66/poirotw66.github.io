@@ -47,6 +47,65 @@ const browser = await puppeteer.launch({ headless: true, executablePath: chrome,
 const base = `http://127.0.0.1:${server.address().port}`;
 const timings = [];
 
+const setFilter = (page, selector, value, event = 'input') => page.$eval(selector, (control, newValue, eventName) => {
+  control.value = newValue;
+  control.dispatchEvent(new Event(eventName, { bubbles: true }));
+}, value, event);
+
+const archiveLinks = (page, selector) => page.$$eval(selector, (links) => links.map((link) => link.pathname));
+
+async function checkBlogSearch(prefix) {
+  const page = await browser.newPage();
+  const route = `${prefix}/blog/`;
+  const rows = '#blog-list .blog-list-body > a';
+  const query = '#blog-filter-query';
+  const results = () => archiveLinks(page, rows);
+  const settled = () => page.waitForFunction(() => !document.querySelector('#blog-list').hasAttribute('aria-busy'));
+  let pageRequests = 0;
+  await page.setRequestInterception(true);
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith(`${route}data/`)) pageRequests += 1;
+    return url.origin === base ? request.continue() : request.abort();
+  });
+  try {
+    await page.goto(`${base}${route}`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('#blog-list-more:not([hidden])');
+    const initial = await results();
+    assert.equal(pageRequests, 0, `${route} must defer later pages`);
+    await page.click('#blog-list-more');
+    await settled();
+    const next = await results();
+    assert.equal(pageRequests, 1);
+    assert.ok(next.length > initial.length);
+    assert.deepEqual(next.slice(0, initial.length), initial);
+
+    await setFilter(page, query, '評估　檢索增強');
+    await settled();
+    const ranked = await results();
+    const titleMatch = `${route}84-trec-rag-2026-agent-first-evaluation/`;
+    const tagMatch = `${route}101-unified-knowledge-graph-rag/`;
+    assert.ok(ranked.includes(titleMatch) && ranked.includes(tagMatch));
+    assert.ok(ranked.indexOf(titleMatch) < ranked.indexOf(tagMatch), `${route} must rank title matches above tag matches`);
+
+    await setFilter(page, query, 'RAG evaluation');
+    await settled();
+    assert.deepEqual(await results(), ranked, `${route} must accept aliases in either query order`);
+
+    await page.click('#blog-filter-lane [data-lane="starter"]');
+    await setFilter(page, '#blog-filter-category', 'Enterprise AI', 'change');
+    await setFilter(page, '#blog-filter-tag', 'Evaluation', 'change');
+    await settled();
+    const filtered = await results();
+    assert.ok(filtered.includes(`${route}65-enterprise-rag-guide/`));
+    assert.ok(filtered.length < ranked.length && filtered.every((href) => ranked.includes(href)));
+    await page.click('#blog-filter-reset');
+    assert.deepEqual(await results(), initial, `${route} must restore the initial archive order and limit`);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkThemeStorage(prefix) {
   const cases = [
     { name: 'normal storage', stored: 'dark' },
@@ -132,6 +191,7 @@ async function checkThemeStorage(prefix) {
 try {
   for (const prefix of ['', '/en']) {
     await checkThemeStorage(prefix);
+    await checkBlogSearch(prefix);
     const page = await browser.newPage();
     await page.setViewport({ width: 390, height: 844 });
     let failPage = true;
@@ -148,6 +208,10 @@ try {
       return request.continue();
     });
     await page.goto(`${base}${prefix}/paper-reading/`, { waitUntil: 'networkidle0' });
+    const rows = '#paper-reading-list .blog-list-title a';
+    const visibleRows = '#paper-reading-list > li:not([style*="display: none"]) .blog-list-title a';
+    const initial = await archiveLinks(page, rows);
+    assert.equal(calls.size, 0, `${prefix}/paper-reading/ must defer later pages`);
     const total = await page.$eval('#paper-list-more', (el) => Number(el.dataset.totalCount));
     const started = performance.now();
     await page.click('#paper-list-more');
@@ -170,7 +234,25 @@ try {
     const finalText = await page.$eval('#paper-reading-summary', (el) => el.textContent);
     assert.match(finalText, /result\(s\) across|筆結果，已搜尋/);
     timings.push({ route: `${prefix}/paper-reading/`, searchAndFailedRetryMs: Math.round(performance.now() - started) });
+    await setFilter(page, '#filter-query', '評估 檢索增強');
+    const ranked = await archiveLinks(page, visibleRows);
+    const titleMatch = `${prefix}/paper-reading/70-rat-unified-bayesian-rag-evaluation/`;
+    const tagMatch = `${prefix}/paper-reading/78-stale-document-poisoning/`;
+    assert.ok(ranked.includes(titleMatch) && ranked.includes(tagMatch));
+    assert.ok(ranked.indexOf(titleMatch) < ranked.indexOf(tagMatch), 'The original paper title must contribute to title relevance');
+    await setFilter(page, '#filter-query', 'RAG evaluation');
+    assert.deepEqual(await archiveLinks(page, visibleRows), ranked);
+    await setFilter(page, '#filter-field', 'Information Retrieval', 'change');
+    await setFilter(page, '#filter-difficulty', 'advanced', 'change');
+    await setFilter(page, '#filter-year', '2026', 'change');
+    await setFilter(page, '#filter-query', '檢索增強 RAGSieve');
+    assert.ok((await archiveLinks(page, visibleRows)).includes(`${prefix}/paper-reading/55-ragsieve-rag-poison-detection/`));
+    assert.ok(await page.$$eval(visibleRows, (links) => links.every((link) => {
+      const { field, difficulty, year } = link.closest('li').dataset;
+      return field === 'Information Retrieval' && difficulty === 'advanced' && year === '2026';
+    })));
     await page.click('#filter-reset');
+    assert.deepEqual((await archiveLinks(page, rows)).slice(0, initial.length), initial, 'Reset must restore the initial chronological order');
     await page.click('.paper-essence summary');
     await page.waitForSelector('[data-essence-error]');
     failEssence = false;
@@ -219,7 +301,7 @@ try {
     timings.push({ route: `${prefix}/search/`, coldFirstSearchMs: Math.round(performance.now() - coldStarted), localGzipTransfer: transfer });
     await coldContext.close();
   }
-  console.log('Bilingual browser checks passed: partial-page counts, concurrent requests, retry deduplication, complete empty results, summary retry and theme consistency with unavailable storage.');
+  console.log('Bilingual browser checks passed for archive relevance, aliases, filters, lazy loading, retries, paper summaries, and theme consistency when storage is unavailable.');
   console.log(JSON.stringify(timings));
 } finally {
   await browser.close();

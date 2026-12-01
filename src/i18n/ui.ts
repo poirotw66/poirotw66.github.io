@@ -25,6 +25,7 @@ export const ui = {
     'footer.note':
       '除另有標示外，本站文章與專案說明為作者原創；程式碼授權請見各儲存庫。',
     'blog.tocTitle': '本文目錄',
+    'article.resume': '繼續閱讀',
   },
   en: {
     'site.name': 'Bloss0m',
@@ -52,6 +53,7 @@ export const ui = {
     'footer.note':
       'Unless noted otherwise, articles and project write-ups are by the author; see each repository for code licences.',
     'blog.tocTitle': 'On this page',
+    'article.resume': 'Continue reading',
   },
 } as const;
 

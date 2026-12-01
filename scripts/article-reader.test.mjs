@@ -139,3 +139,145 @@ test('copy can succeed when retried after a rejected Clipboard API write', async
   assertFeedback(control, english.copiedLabel, true);
   assert.equal(calls, 2);
 });
+
+const chapterIds = ['intro', '1-方法', '2-evidence'];
+const resumeKey = 'bloss0m:reading-resume:v1:/blog/route';
+
+function resumeReader({
+  saved = null,
+  type = 'navigate',
+  hash = '',
+  pathname = '/blog/route/',
+  storageBlocked = false,
+  writesBlocked = false,
+  viewportHeight = 800,
+} = {}) {
+  const events = new Map();
+  const writes = [];
+  const removals = [];
+  const link = {};
+  const title = {};
+  const prompt = {
+    hidden: true,
+    querySelector: (selector) => selector === '[data-reading-resume-link]' ? link : title,
+  };
+  const window = {
+    location: { pathname, hash },
+    performance: { getEntriesByType: () => [{ type }] },
+    scrollY: 0,
+    innerHeight: viewportHeight,
+    get localStorage() {
+      if (storageBlocked) throw new Error('Storage blocked');
+      return {
+        getItem: () => saved,
+        setItem: (key, value) => {
+          if (writesBlocked) throw new Error('Storage quota exceeded');
+          writes.push({ key, value });
+        },
+        removeItem: (key) => removals.push(key),
+      };
+    },
+    addEventListener: (event, callback) => events.set(event, callback),
+    removeEventListener: (event) => events.delete(event),
+    requestAnimationFrame: (callback) => { events.set('frame', callback); return 1; },
+    cancelAnimationFrame: () => events.delete('frame'),
+  };
+  const headings = chapterIds.map((id, index) => ({
+    id, textContent: ' ' + id + ' ',
+    getBoundingClientRect: () => ({ top: 600 + index * 800 - window.scrollY }),
+  }));
+  const content = {
+    querySelectorAll: () => headings,
+    getBoundingClientRect: () => ({ bottom: 3000 - window.scrollY }),
+  };
+  const root = {
+    dataset: english,
+    querySelectorAll: () => [],
+    querySelector: (selector) => ({
+      '[data-reading-resume]': prompt,
+      '.article-content': content,
+    })[selector],
+  };
+  vm.runInNewContext(source, {
+    document: {
+      readyState: 'complete',
+      querySelectorAll: () => [root],
+      getElementById: (id) => headings.find((heading) => heading.id === id),
+    },
+    window,
+    getComputedStyle: () => ({ scrollPaddingTop: '108px', scrollMarginTop: '108px' }),
+  });
+  return {
+    prompt, link, title, writes, removals,
+    scrollTo(top) {
+      window.scrollY = top;
+      events.get('scroll')?.();
+    },
+    nextFrame() {
+      const callback = events.get('frame');
+      events.delete('frame');
+      callback?.();
+    },
+    leave: () => events.get('pagehide')?.(),
+  };
+}
+
+test('a normal revisit offers the saved chapter as a native link', () => {
+  const reader = resumeReader({ saved: chapterIds[1] });
+  assert.equal(reader.prompt.hidden, false);
+  assert.equal(reader.link.href, '#' + encodeURIComponent(chapterIds[1]));
+  assert.equal(reader.title.textContent, chapterIds[1]);
+  assert.deepEqual(reader.writes, []);
+});
+
+test('resume is hidden for deep links, restored pages and stale anchors', () => {
+  for (const options of [
+    { hash: '#explicit-link' }, { type: 'back_forward' }, { type: 'reload' },
+    { saved: 'old-heading' }, { storageBlocked: true },
+  ]) {
+    const reader = resumeReader({ saved: chapterIds[1], ...options });
+    assert.equal(reader.prompt.hidden, true);
+    assert.equal(reader.link.href, undefined);
+  }
+});
+
+test('scrolling saves changes to the current chapter and flushes the last pending scroll on navigation', () => {
+  const reader = resumeReader({ pathname: '/en/paper-reading/route/' });
+  reader.scrollTo(100);
+  reader.nextFrame();
+  assert.deepEqual(reader.writes, []);
+  reader.scrollTo(1220);
+  reader.nextFrame();
+  reader.scrollTo(1320);
+  reader.nextFrame();
+  reader.scrollTo(600);
+  reader.nextFrame();
+  reader.scrollTo(2090);
+  reader.leave();
+  const key = 'bloss0m:reading-resume:v1:/en/paper-reading/route';
+  assert.deepEqual(reader.writes, [
+    { key, value: chapterIds[1] }, { key, value: chapterIds[0] }, { key, value: chapterIds[2] },
+  ]);
+  assert.equal(reader.prompt.hidden, true);
+});
+
+test('the reader continues to function when storage writes fail', () => {
+  const reader = resumeReader({ writesBlocked: true });
+  reader.scrollTo(1320);
+  reader.nextFrame();
+  reader.leave();
+  assert.deepEqual(reader.writes, []);
+  assert.equal(reader.prompt.hidden, true);
+});
+
+test('seeing the body end clears the bookmark even before the last heading reaches the reading line', () => {
+  const reader = resumeReader({ saved: chapterIds[1], viewportHeight: 1200 });
+  assert.equal(reader.prompt.hidden, false);
+  reader.scrollTo(1800);
+  reader.nextFrame();
+  assert.deepEqual(reader.removals, [resumeKey]);
+  assert.equal(reader.prompt.hidden, true);
+  reader.scrollTo(1500);
+  reader.nextFrame();
+  assert.deepEqual(reader.writes, []);
+});

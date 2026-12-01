@@ -44,6 +44,16 @@ test('tags outrank category and description matches when title relevance ties', 
   ], 'rag'), ['Tags', 'Category', 'Description']);
 });
 
+test('alternate titles contribute title relevance without joining distinct titles', () => {
+  const items = [
+    post('Retrieval augmented', { alternateTitles: ['Generation'] }),
+    post('Summary match', { description: 'Retrieval augmented generation evaluation' }),
+    post('Evaluation note', { alternateTitles: ['Retrieval-Augmented Generation'] }),
+  ];
+  assert.deepEqual(titles(items, '檢索增強'), ['Evaluation note', 'Summary match']);
+  assert.deepEqual(titles(items, '評測 檢索增強'), ['Evaluation note', 'Summary match']);
+});
+
 test('equivalent or repeated keywords do not inflate relevance', () => {
   const items = [post('RAG', { tags: ['Evaluation'] }), post('Evaluation', { description: 'RAG' })];
   assert.deepEqual(titles(items, 'RAG 檢索增強 rag evaluation evaluation'), titles(items, 'RAG evaluation'));

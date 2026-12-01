@@ -37,6 +37,7 @@ const files = [
   'scripts/home-roadmap.test.mjs',
   'scripts/home-brand.test.mjs',
   'scripts/studio-updates.test.mjs',
+  'scripts/rss.test.mjs',
   'scripts/check-performance-assets.test.mjs',
   'scripts/lighthouse-config.test.mjs',
   'scripts/finalize-sitemap.test.mjs',

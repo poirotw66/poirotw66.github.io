@@ -1,6 +1,7 @@
 ---
 import { getAlternatePath, getHtmlLang, toLocalizedPath, useTranslations } from '../i18n/utils';
 import type { Lang } from '../i18n/ui';
+import { PAPER_READING_FEED } from '../utils/rss';
 
 interface Props {
   title: string;
@@ -113,6 +114,9 @@ const footerExploreLinks = [
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={imageAlt ?? (lang === 'en' ? 'Bloss0m: Enterprise AI, Agent & RAG Engineering' : 'Bloss0m：企業 AI、Agent 與 RAG 工程實戰')} />
     <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    {zhPath.startsWith(PAPER_READING_FEED.channelPath) && (
+      <link rel="alternate" type="application/rss+xml" title={PAPER_READING_FEED.title[lang]} href={toLocalizedPath(PAPER_READING_FEED.path, lang)} />
+    )}
     <link rel="alternate" type="application/rss+xml" title={lang === 'en' ? 'Bloss0m updates' : 'Bloss0m 更新'} href={toLocalizedPath('/feed.xml', lang)} />
     <link rel="alternate" hreflang="zh-Hant" href={`${siteUrl}${zhPath}`} />
     <link rel="alternate" hreflang="en" href={`${siteUrl}${enPath}`} />

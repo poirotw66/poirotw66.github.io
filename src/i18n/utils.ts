@@ -1,4 +1,4 @@
-import { ui, type Lang, type UiKey } from './ui';
+import { ui, type Lang, type UiKey } from './ui.ts';
 
 export type { Lang, UiKey } from './ui';
 

@@ -6,6 +6,8 @@ interface Props {
   showToc: boolean;
   tocHeadings: readonly MarkdownHeading[];
   tocLabel: string;
+  readingMinutes?: number;
+  resumeLabel?: string;
   progressLabel: string;
   copyLabel: string;
   copiedLabel: string;
@@ -21,6 +23,8 @@ const {
   showToc,
   tocHeadings,
   tocLabel,
+  readingMinutes = 0,
+  resumeLabel,
   progressLabel,
   copyLabel,
   copiedLabel,
@@ -33,6 +37,8 @@ const {
 } = Astro.props;
 const hasSummary = Astro.slots.has('summary');
 const hasFooter = Astro.slots.has('footer');
+const canResume = Boolean(resumeLabel) && readingMinutes >= 5
+  && tocHeadings.filter((heading) => heading.depth === 2).length >= 2;
 ---
 
 <div
@@ -64,6 +70,13 @@ const hasFooter = Astro.slots.has('footer');
   </div>
   <div class="article-header">
     <slot name="header" />
+    {canResume && (
+      <p class="article-reading-resume" data-reading-resume hidden>
+        <a data-reading-resume-link>
+          <strong>{resumeLabel}</strong>{' '}<span aria-hidden="true">→</span>{' '}<span data-reading-resume-title></span>
+        </a>
+      </p>
+    )}
   </div>
   {hasSummary && (
     <div class="article-summary">

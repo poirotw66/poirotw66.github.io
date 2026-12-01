@@ -1,4 +1,5 @@
 import { createPaperArchiveLoader } from './paper-archive-loader.js';
+import { createSearchIndex, searchItems } from './search-match.js';
 
 const root = document;
 const list = document.getElementById('paper-reading-list');
@@ -14,7 +15,8 @@ if (list) {
   const isEn = document.documentElement.lang === 'en';
 
   const initialItems = [...list.querySelectorAll('[data-paper-reading-item="1"]')];
-  initialItems.forEach((item) => { item.dataset.archivePage = '1'; });
+  const cardsByPage = new Map([[1, initialItems]]);
+  let searchIndex;
   const totalPages = Number(moreBtn?.getAttribute('data-total-pages') ?? '1');
   const totalCount = Number(moreBtn?.getAttribute('data-total-count') ?? initialItems.length);
   const errorEl = document.getElementById('paper-list-error');
@@ -32,6 +34,8 @@ if (list) {
     li.setAttribute('data-field', raw.field);
     li.setAttribute('data-difficulty', raw.difficulty);
     li.setAttribute('data-search-text', raw.searchText);
+    if (raw.paperTitle !== undefined) li.dataset.paperTitle = raw.paperTitle;
+    if (raw.tags !== undefined) li.dataset.paperTags = JSON.stringify(raw.tags);
 
     let thumbHtml = '';
     if (item.image) {
@@ -94,23 +98,39 @@ if (list) {
   };
 
   const apply = () => {
-    const query = (queryEl?.value ?? '').trim().toLowerCase();
+    const query = (queryEl?.value ?? '').trim();
     const field = fieldEl?.value ?? '';
     const difficulty = difficultyEl?.value ?? '';
     const year = yearEl?.value ?? '';
-    let visibleCount = 0;
+    const archiveCards = [...cardsByPage].sort(([a], [b]) => a - b).flatMap(([, cards]) => cards);
+    let candidates = archiveCards;
+    if (query) {
+      searchIndex ??= createSearchIndex(archiveCards.map((card) => ({
+        card,
+        title: card.querySelector('.blog-list-title a')?.textContent,
+        alternateTitles: [card.dataset.paperTitle],
+        tags: JSON.parse(card.dataset.paperTags ?? '[]'),
+        category: card.dataset.field,
+        description: card.dataset.paperTitle === undefined
+          ? card.dataset.searchText
+          : [card.querySelector('.blog-list-desc')?.textContent, card.dataset.difficulty].join(' '),
+      })));
+      candidates = searchItems(searchIndex, query).map(({ card }) => card);
+    }
+    const matches = candidates.filter(({ dataset }) => (!field || dataset.field === field)
+      && (!difficulty || dataset.difficulty === difficulty)
+      && (!year || dataset.year === year));
+    const visibleCount = matches.length;
+    const visibleCards = new Set(matches);
+    for (const card of archiveCards) card.style.display = visibleCards.has(card) ? '' : 'none';
 
-    const items = list.querySelectorAll('[data-paper-reading-item="1"]');
-    items.forEach((el) => {
-      const searchText = (el.getAttribute('data-search-text') ?? '').toLowerCase();
-      const okQuery = !query || searchText.includes(query);
-      const okField = !field || el.getAttribute('data-field') === field;
-      const okDifficulty = !difficulty || el.getAttribute('data-difficulty') === difficulty;
-      const okYear = !year || el.getAttribute('data-year') === year;
-      const visible = okQuery && okField && okDifficulty && okYear;
-      el.style.display = visible ? '' : 'none';
-      if (visible) visibleCount += 1;
-    });
+    const orderedCards = query ? [...matches, ...archiveCards.filter((card) => !visibleCards.has(card))] : archiveCards;
+    let nextCard = list.firstElementChild;
+    for (const card of orderedCards) {
+      if (card === nextCard) nextCard = nextCard.nextElementSibling;
+      else if (list.moveBefore) list.moveBefore(card, nextCard);
+      else list.insertBefore(card, nextCard);
+    }
 
     const state = archive.snapshot();
     const filtering = Boolean(query || field || difficulty || year);
@@ -145,19 +165,21 @@ if (list) {
       const items = await response.json();
       const localUrl = (value) => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !/[\\\x00-\x20]/.test(value);
       if (!Array.isArray(items) || items.some((item) => !item || typeof item.slug !== 'string' || !localUrl(item.href) || (item.image && !localUrl(item.image)) || !['title', 'description', 'searchText', 'formattedDate', 'year', 'field', 'difficulty'].every((key) => typeof item[key] === 'string') || (item.series && (typeof item.series.id !== 'string' || !/^[a-z0-9-]+$/.test(item.series.id))))) throw new Error('Invalid paper page');
+      if (items.some(({ paperTitle, tags }) => (paperTitle !== undefined && typeof paperTitle !== 'string')
+        || (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))))) {
+        throw new Error('Invalid paper search fields');
+      }
       return items;
     },
     onChange: (state) => {
       for (const [page, items] of state.pages) {
-        if (list.querySelector(`[data-archive-page="${page}"]`)) continue;
+        if (cardsByPage.has(page)) continue;
         const fragment = document.createDocumentFragment();
-        for (const item of items) {
-          const card = createPaperCard(item);
-          card.dataset.archivePage = String(page);
-          fragment.appendChild(card);
-        }
-        const next = [...list.children].find((item) => Number(item.dataset.archivePage) > page);
-        list.insertBefore(fragment, next ?? null);
+        const cards = items.map(createPaperCard);
+        cards.forEach((card) => fragment.appendChild(card));
+        cardsByPage.set(page, cards);
+        list.appendChild(fragment);
+        searchIndex = undefined;
       }
       apply();
     },

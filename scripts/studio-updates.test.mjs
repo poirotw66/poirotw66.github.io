@@ -49,13 +49,7 @@ test('zh and en update center routes share NowContent', () => {
   assert.match(readRepo('src', 'pages', 'en', 'now.astro'), /NowContent[\s\S]*lang=["']en["']/);
 });
 
-test('RSS renderer and localized endpoints preserve the RSS contract', () => {
-  const renderer = readRepo('src', 'utils', 'rss.ts');
-  assert.match(renderer, /<\?xml version="1\.0" encoding="UTF-8"\?>/);
-  assert.match(renderer, /<rss version="2\.0"/);
-  assert.match(renderer, /escapeXml\(post\.data\.title\)/);
-  assert.match(renderer, /toLocalizedPath\(`\/blog\/\$\{blogSlug\(post\)\}\/`, lang\)/);
-  assert.match(renderer, /toLocalizedPath\('\/feed\.xml', lang\)/);
+test('localized blog RSS endpoints use the corresponding language', () => {
   assert.equal(exists('src', 'pages', 'feed.xml.ts'), true);
   assert.equal(exists('src', 'pages', 'en', 'feed.xml.ts'), true);
   assert.match(readRepo('src', 'pages', 'feed.xml.ts'), /renderBlogRss\(posts,\s*'zh'/);

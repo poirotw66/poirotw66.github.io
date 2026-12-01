@@ -22,6 +22,8 @@ const blog = defineCollection({
     pubDate: z.coerce.date(),
     /** Optional date when the technical content was last re-verified. */
     updatedDate: z.coerce.date().optional(),
+    /** Describe the change made on updatedDate to feature it in Recently revised. */
+    revisionSummary: z.string().trim().min(1).optional(),
     /** Short takeaways shown before the article body. Falls back to description. */
     tldr: z.array(z.string()).min(1).max(4).optional(),
     /** Intended readers shown beside the TL;DR. */

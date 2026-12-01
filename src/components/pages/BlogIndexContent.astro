@@ -19,6 +19,7 @@ import EditorialCover from '../EditorialCover.astro';
 import { getBlogCoverMeta } from '../../utils/editorialCover';
 import ArchivePagination from '../ArchivePagination.astro';
 import { BLOG_INDEX_PAGE_SIZE } from '../../utils/blogIndexPagination';
+import { formatPublishedDate } from '../../utils/formatPublishedDate';
 
 interface Props {
   lang: Lang;
@@ -34,6 +35,11 @@ const initialPosts = posts.slice(pageStart, pageStart + INITIAL_POST_COUNT);
 const blogDataUrl = toLocalizedPath('/blog/index.json', lang);
 const isEn = lang === 'en';
 const isArchivePage = currentPage > 1;
+const recentRevisions = isArchivePage ? [] : posts.flatMap((post) => {
+  const { updatedDate, pubDate, revisionSummary } = post.data;
+  if (!revisionSummary || !updatedDate || updatedDate <= pubDate) return [];
+  return [{ title: post.data.title, slug: blogSlug(post), date: updatedDate, summary: revisionSummary }];
+}).sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 3);
 const categories = Array.from(new Set(posts.map((p) => p.data.category))).sort((a, b) => a.localeCompare(b));
 const tags = Array.from(new Set(posts.flatMap((p) => p.data.tags ?? []))).sort((a, b) => a.localeCompare(b));
 const categoryLabels: Record<string, { zh: string; en: string }> = {
@@ -84,7 +90,7 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
 >
   <Fragment slot="head">
     <link rel="stylesheet" href="/css/blog-hub.css" />
-    {!isArchivePage && <script is:inline src="/js/blog-index.js" defer></script>}
+    {!isArchivePage && <script is:inline type="module" src="/js/blog-index.js"></script>}
   </Fragment>
   <div class="content-region">
     <header class="page-header blog-hub-header">
@@ -149,6 +155,19 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
       {!isArchivePage && <details class="blog-recommendations">
         <summary>{isEn ? 'Recommended starting points' : '精選入門文章'}</summary>
         <BlogHubLanes posts={posts} lang={lang} />
+      </details>}
+
+      {recentRevisions.length > 0 && <details id="recent-revisions" class="blog-recommendations">
+        <summary>{isEn ? 'Recently revised' : '最近修訂'}</summary>
+        <ul class="blog-revisions">
+          {recentRevisions.map((revision) => (
+            <li>
+              <time datetime={revision.date.toISOString().slice(0, 10)}>{formatPublishedDate(revision.date, lang)}</time>
+              <a href={toLocalizedPath(`/blog/${revision.slug}/`, lang)}>{revision.title}</a>
+              <p>{revision.summary}</p>
+            </li>
+          ))}
+        </ul>
       </details>}
 
       <div class="blog-results-head">

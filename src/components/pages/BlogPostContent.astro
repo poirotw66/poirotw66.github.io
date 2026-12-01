@@ -111,6 +111,8 @@ const useWideHeader = post.data.wideHeader !== false;
         tocLabel={t('blog.tocTitle')}
         tocCompact={tocHeadings.some((heading) => heading.depth === 3)}
         tocLabels={post.data.tocLabels}
+        readingMinutes={readingMinutes}
+        resumeLabel={t('article.resume')}
         progressLabel={readerCopy.progress}
         copyLabel={readerCopy.copy}
         copiedLabel={readerCopy.copied}

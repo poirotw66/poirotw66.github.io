@@ -47,6 +47,8 @@ const searchText = [
   data-year={year}
   data-field={field}
   data-difficulty={difficulty}
+  data-paper-title={entry.data.paper.title}
+  data-paper-tags={JSON.stringify(entry.data.tags ?? [])}
   data-search-text={searchText}
 >
   {image && (

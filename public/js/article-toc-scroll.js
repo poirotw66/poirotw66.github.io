@@ -97,6 +97,8 @@
   function scrollInitialHash() {
     var hash = window.location.hash;
     if (!hash || hash.length < 2) return;
+    var navigation = window.performance.getEntriesByType('navigation')[0];
+    if (navigation && navigation.type !== 'navigate') return;
     var target = targetFromHash(hash);
     if (!target) return;
     requestAnimationFrame(function () {

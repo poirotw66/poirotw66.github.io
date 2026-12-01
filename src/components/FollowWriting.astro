@@ -1,25 +1,53 @@
 ---
 import type { Lang } from '../i18n/ui';
 import { toLocalizedPath } from '../i18n/utils';
+import { PAPER_READING_FEED } from '../utils/rss';
 
-interface Props { lang: Lang; compact?: boolean; }
-const { lang, compact = false } = Astro.props;
+interface Props { lang: Lang; compact?: boolean; publication?: 'blog' | 'paperReading'; }
+const { lang, compact = false, publication = 'blog' } = Astro.props;
 const isEn = lang === 'en';
-const feedPath = toLocalizedPath('/feed.xml', lang);
+const isPaper = publication === 'paperReading';
+const feedPath = toLocalizedPath(isPaper ? PAPER_READING_FEED.path : '/feed.xml', lang);
 const feedUrl = new URL(feedPath, Astro.site ?? 'https://www.bloss0m.com').toString();
+const copy = isPaper
+  ? {
+      en: {
+        title: 'Follow paper readings',
+        intro: 'Get new paper reading notes in your RSS reader.',
+        subscribe: 'Copy this address into your RSS reader to get summaries and links for new paper readings.',
+      },
+      zh: {
+        title: '追蹤論文精讀',
+        intro: '用 RSS 訂閱最新的論文精讀筆記。',
+        subscribe: '把下方網址加入 RSS 閱讀器，即可收到新精讀筆記的摘要與連結。',
+      },
+    }
+  : {
+      en: {
+        title: 'Keep reading with me.',
+        intro: 'I’m Justin. I write about AI research, agent systems, and engineering decisions. Follow new blog posts in your RSS reader.',
+        subscribe: 'Copy this address into your RSS reader. The feed includes summaries and links for new blog posts.',
+      },
+      zh: {
+        title: '下次更新，再來一起讀。',
+        intro: '我是 Justin，持續寫 AI 研究、Agent 系統與工程取捨。用 RSS 追蹤部落格新文章，把下一篇留在你的閱讀清單裡。',
+        subscribe: '把下方網址加入你常用的 RSS 閱讀器，即可收到部落格新文章的摘要與連結。',
+      },
+    };
+const { title, intro, subscribe } = copy[lang];
 ---
 
 <aside id={compact ? undefined : 'cta'} class:list={['follow-writing', { 'follow-writing--compact': compact, 'home-editorial-section home-scroll-anchor': !compact }]} aria-labelledby={compact ? 'follow-article-title' : 'follow-home-title'}>
   <div class="follow-writing-copy">
-    <h2 id={compact ? 'follow-article-title' : 'follow-home-title'}>{isEn ? 'Keep reading with me.' : '下次更新，再來一起讀。'}</h2>
-    <p>{isEn ? 'I’m Justin. I write about AI research, agent systems, and engineering decisions. Follow new blog posts in your RSS reader.' : '我是 Justin，持續寫 AI 研究、Agent 系統與工程取捨。用 RSS 追蹤部落格新文章，把下一篇留在你的閱讀清單裡。'}</p>
-    <a class="follow-author-link" href={toLocalizedPath('/contact/', lang)}>{isEn ? 'About me & contact ↗' : '關於我與聯絡 ↗'}</a>
+    <h2 id={compact ? 'follow-article-title' : 'follow-home-title'}>{title}</h2>
+    <p>{intro}</p>
+    {!isPaper && <a class="follow-author-link" href={toLocalizedPath('/contact/', lang)}>{isEn ? 'About me & contact ↗' : '關於我與聯絡 ↗'}</a>}
   </div>
   <div class="follow-writing-actions">
     <a class="btn btn-primary" href={feedPath} type="application/rss+xml">{isEn ? 'Open the RSS feed' : '開啟 RSS 訂閱來源'}</a>
     <details>
       <summary>{isEn ? 'How do I subscribe?' : '怎麼訂閱？'}</summary>
-      <p>{isEn ? 'Copy this address into your RSS reader. The feed includes summaries and links for new blog posts.' : '把下方網址加入你常用的 RSS 閱讀器，即可收到部落格新文章的摘要與連結。'}</p>
+      <p>{subscribe}</p>
       <code>{feedUrl}</code>
     </details>
   </div>

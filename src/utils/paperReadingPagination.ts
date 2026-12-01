@@ -24,6 +24,8 @@ export interface PaperIndexItem {
     part: number;
   };
   readingPathTitle?: string;
+  paperTitle: string;
+  tags: string[];
   searchText: string;
 }
 
@@ -74,6 +76,8 @@ export function createPaperIndexItem(
     formattedDate,
     series: entry.data.series,
     readingPathTitle: readingPath?.title[lang],
+    paperTitle: entry.data.paper.title,
+    tags: entry.data.tags ?? [],
     searchText,
   };
 }

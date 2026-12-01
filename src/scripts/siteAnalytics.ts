@@ -76,7 +76,7 @@ document.addEventListener('click', (event) => {
         contact_context: link.dataset.analyticsContact ?? (isNewsletter ? 'newsletter_pilot' : 'speaking_invitation'),
       },
     );
-  } else if (/\/(?:en\/)?feed\.xml/.test(href)) {
+  } else if (link.origin === window.location.origin && /^\/(?:en\/)?(?:paper-reading\/)?feed\.xml$/.test(link.pathname)) {
     track('rss_follow', params);
   } else if (
     link.origin === window.location.origin

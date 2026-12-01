@@ -48,6 +48,7 @@ const page = await browser.newPage();
 try {
   await page.setViewport({ width: 390, height: 844 });
   for (const route of [
+    '/blog/',
     '/en/blog/',
     '/paper-reading/',
     '/en/paper-reading/',
@@ -84,7 +85,18 @@ try {
       };
     });
     assert.equal(result.overflow, false, `${route} overflows at 390px`);
-    if (route === '/en/blog/') assert.equal(result.currentNav, '/en/blog/');
+    if (route === '/blog/' || route === '/en/blog/') {
+      assert.equal(result.currentNav, route);
+      await page.click('#recent-revisions > summary');
+      const revisions = await page.$$eval('#recent-revisions li', (rows) => rows.map((row) => ({
+        date: row.querySelector('time').dateTime,
+        href: row.querySelector('a').pathname,
+        summary: row.querySelector('p').innerText.trim(),
+      })));
+      assert.ok(revisions.length > 0 && revisions.length <= 3);
+      assert.deepEqual(revisions.map(({ date }) => date), revisions.map(({ date }) => date).sort().reverse());
+      assert.ok(revisions.every(({ href, summary }) => href.startsWith(route) && summary.length > 0));
+    }
     if (route.includes('/paper-reading/')) {
       assert.deepEqual(result.sections, ['paper-library', 'research-topics', 'reading-paths']);
       assert.ok(result.searchTop < 844, `${route} search falls below the first viewport`);

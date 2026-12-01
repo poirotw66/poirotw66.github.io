@@ -1,4 +1,4 @@
-/** Article reader: progress indicator and code-block copy controls. */
+/** Article reader: reading progress, resume links, and code-block copy controls. */
 (function () {
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
@@ -115,10 +115,101 @@
     update();
   }
 
+  function initResume(root) {
+    var prompt = root.querySelector('[data-reading-resume]');
+    if (!prompt) return;
+    var content = root.querySelector('.article-content');
+    var chapters = Array.from(content.querySelectorAll(':scope > h2[id]')).filter(function (heading) {
+      return heading.id && document.getElementById(heading.id) === heading;
+    });
+    if (chapters.length < 2) return;
+
+    var key = 'bloss0m:reading-resume:v1:' + window.location.pathname.replace(/\/$/, '');
+    var storage;
+    var saved;
+    try {
+      storage = window.localStorage;
+      saved = storage.getItem(key);
+    } catch (_error) {
+      return;
+    }
+
+    var navigation = window.performance.getEntriesByType('navigation')[0];
+    var chapter = chapters.find(function (heading) {
+      return heading.id === saved;
+    });
+    // Restored pages retain their original layout and scroll position.
+    if (chapter && !window.location.hash && (!navigation || navigation.type === 'navigate')) {
+      prompt.querySelector('[data-reading-resume-link]').href = '#' + encodeURIComponent(chapter.id);
+      prompt.querySelector('[data-reading-resume-title]').textContent = chapter.textContent.trim();
+      prompt.hidden = false;
+    }
+
+    var lastScrollY = window.scrollY;
+    var frame = null;
+    var readingInset;
+    var finished = false;
+
+    function measureInset() {
+      var padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      var margin = parseFloat(getComputedStyle(chapters[0]).scrollMarginTop) || 0;
+      readingInset = padding + margin + 8;
+    }
+
+    function savePosition() {
+      if (finished || !storage || window.scrollY === lastScrollY) return;
+      lastScrollY = window.scrollY;
+
+      if (content.getBoundingClientRect().bottom <= window.innerHeight) {
+        finished = true;
+        prompt.hidden = true;
+        try {
+          storage.removeItem(key);
+        } catch (_error) {}
+        return;
+      }
+
+      var readingLine = Math.min(window.innerHeight - 1, Math.max(window.innerHeight / 4, readingInset));
+      var start = 0;
+      var end = chapters.length;
+      while (start < end) {
+        var middle = Math.floor((start + end) / 2);
+        if (chapters[middle].getBoundingClientRect().top <= readingLine) start = middle + 1;
+        else end = middle;
+      }
+      if (!start || chapters[start - 1].id === saved) return;
+
+      try {
+        saved = chapters[start - 1].id;
+        storage.setItem(key, saved);
+      } catch (_error) {
+        storage = null;
+      }
+    }
+
+    function updateOnScroll() {
+      if (finished || !storage || frame !== null) return;
+      frame = window.requestAnimationFrame(function () {
+        frame = null;
+        savePosition();
+      });
+    }
+
+    measureInset();
+    window.addEventListener('resize', measureInset);
+    window.addEventListener('scroll', updateOnScroll, { passive: true });
+    window.addEventListener('pagehide', function () {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
+      savePosition();
+    });
+  }
+
   function init() {
     document.querySelectorAll('[data-article-reader]').forEach(function (root) {
       enhanceCodeBlocks(root);
       initProgress(root);
+      initResume(root);
     });
   }
 

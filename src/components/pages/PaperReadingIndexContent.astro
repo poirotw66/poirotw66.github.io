@@ -11,6 +11,7 @@ import { PAPER_READING_TOPICS } from '../../data/paperReadingTopics.mjs';
 import { toLocalizedPath } from '../../i18n/utils';
 import ArchivePagination from '../ArchivePagination.astro';
 import { estimateReadingMinutes } from '../../utils/readingTime';
+import { PAPER_READING_FEED } from '../../utils/rss';
 
 import { PAPER_INDEX_PAGE_SIZE } from '../../utils/paperReadingPagination';
 
@@ -111,7 +112,11 @@ const difficultyLabel = (value: string): string => {
         </div>
         <p>{isArchivePage
           ? (isEn ? `Showing notes ${pageStart + 1}–${pageStart + initialEntries.length} of ${entries.length}.` : `顯示第 ${pageStart + 1}–${pageStart + initialEntries.length} 篇，共 ${entries.length} 篇。`)
-          : (isEn ? 'Filter by field, reading depth, or the paper’s publication year.' : '可依研究領域、閱讀難度或論文發表年份篩選。')}</p>
+          : (isEn ? 'Filter by field, reading depth, or the paper’s publication year.' : '可依研究領域、閱讀難度或論文發表年份篩選。')}
+          <a class="paper-library-rss" href={toLocalizedPath(PAPER_READING_FEED.path, lang)} type="application/rss+xml">
+            {isEn ? 'Subscribe to paper readings via RSS' : '用 RSS 訂閱論文精讀'}
+          </a>
+        </p>
       </div>
       {!isArchivePage && <div class="filters" id="paper-reading-filters">
         <div class="filter-row">
@@ -318,6 +323,13 @@ const difficultyLabel = (value: string): string => {
   }
   .paper-library {
     scroll-margin-top: 5rem;
+  }
+  .paper-library-rss {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    text-underline-offset: 0.2em;
   }
   .research-topics {
     scroll-margin-top: 5rem;

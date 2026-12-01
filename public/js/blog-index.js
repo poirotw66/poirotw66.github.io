@@ -1,3 +1,5 @@
+import { createSearchIndex, searchItems } from './search-match.js';
+
 (() => {
   const root = document.querySelector('[data-blog-index]');
   const isEn = root?.dataset.lang === 'en';
@@ -36,6 +38,7 @@
     let firstPageItems = [];
     let pageUrls = [];
     let allItems = [];
+    let searchIndex;
     let visibleLimit = initialPostCount;
     let fullArchivePromise;
     const loadedPages = new Map();
@@ -46,6 +49,7 @@
         ...firstPageItems,
         ...pageUrls.flatMap((url) => loadedPages.get(url) ?? []),
       ];
+      searchIndex = undefined;
     };
 
     const loadPage = (url) => {
@@ -233,19 +237,24 @@
     };
 
     const matchingItems = () => {
-      const query = (queryInput?.value ?? '').trim().toLowerCase();
+      const query = (queryInput?.value ?? '').trim();
       const lane = selectedLane;
       const category = categorySelect?.value ?? '';
       const tag = tagSelect?.value ?? '';
-      return allItems.filter((item) => {
-        const searchText = [item.title, item.description, item.category, ...item.tags.map((entry) => entry.label)]
-          .join(' ')
-          .toLowerCase();
-        return (!query || searchText.includes(query))
-          && (!lane || item.lanes.includes(lane))
-          && (!category || item.category === category)
-          && (!tag || item.tags.some((entry) => entry.label === tag));
-      });
+      let candidates = allItems;
+      if (query) {
+        searchIndex ??= createSearchIndex(allItems.map((post) => ({
+          post,
+          title: post.title,
+          description: post.description,
+          category: post.category,
+          tags: post.tags.map(({ label }) => label),
+        })));
+        candidates = searchItems(searchIndex, query).map(({ post }) => post);
+      }
+      return candidates.filter((item) => (!lane || item.lanes.includes(lane))
+        && (!category || item.category === category)
+        && (!tag || item.tags.some(({ label }) => label === tag)));
     };
 
     const setStatus = (message, retry = false) => {

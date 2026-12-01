@@ -3,6 +3,7 @@ title: "Enterprise RAG Guide: Retrieval Architecture, Evaluation, and Production
 description: "A practical framework for enterprise RAG data pipelines, hybrid search, reranking, GraphRAG, agentic RAG, evaluation, access governance, failure diagnosis, and operations."
 pubDate: 2026-07-18
 updatedDate: 2026-10-23
+revisionSummary: "Added Target’s product search case to illustrate how to assess lexical retrieval, vector retrieval, and candidate fusion."
 tldr:
   - "Enterprise RAG is a governed knowledge supply chain, not merely vector search plus an LLM."
   - "Retrieval, evidence, faithfulness, permissions, latency, and cost require separate evaluation."

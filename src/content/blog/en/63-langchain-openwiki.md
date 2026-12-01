@@ -3,6 +3,7 @@ title: "LangChain OpenWiki in Practice: Setup, Claims, Incremental Updates, and 
 description: "A versioned OpenWiki 0.7.3 guide with a real interrupted refresh, agent and CLI setup, Claims, safe resumption, CI review, and troubleshooting."
 pubDate: 2026-07-09
 updatedDate: 2026-11-04
+revisionSummary: "Added setup steps for OpenWiki 0.7.3 and a 17-page refresh showing how to resume an interrupted run and check the results."
 tldr:
   - "OpenWiki turns repository context into searchable, source-linked Markdown that can be incrementally updated."
   - "Choose between a coding-agent integration and the standalone CLI; local credentials and CI secrets are configured separately."

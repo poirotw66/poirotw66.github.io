@@ -376,6 +376,17 @@ html:has(.article-layout--with-toc) {
   margin-bottom: 2rem;
 }
 
+.article-reading-resume {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.article-reading-resume a {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+}
+
 .article-brief {
   position: relative;
   display: grid;

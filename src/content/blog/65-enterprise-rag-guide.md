@@ -3,6 +3,7 @@ title: "Enterprise RAG 完整指南：檢索架構、評估與企業落地"
 description: "系統整理企業 RAG 的資料管線、Hybrid Search、重排、GraphRAG、Agentic RAG、評估、權限治理與失敗診斷，建立從知識來源到正式營運的決策框架。"
 pubDate: 2026-07-18
 updatedDate: 2026-10-23
+revisionSummary: "加入 Target 商品搜尋案例，說明如何用關鍵字檢索、向量檢索與候選合併來評估檢索層。"
 tldr:
   - "Enterprise RAG 是可治理的知識供應鏈，不只是向量搜尋加上 LLM。"
   - "檢索命中、證據品質、答案忠實度、權限、延遲與成本必須分層評估。"

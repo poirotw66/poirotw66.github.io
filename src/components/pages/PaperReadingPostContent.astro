@@ -6,6 +6,7 @@ import PaperInfoCard from '../PaperInfoCard.astro';
 import ArticlePageLayout from '../article/ArticlePageLayout.astro';
 import ArticleBrief from '../article/ArticleBrief.astro';
 import CtaLinkedIn from '../CtaLinkedIn.astro';
+import FollowWriting from '../FollowWriting.astro';
 import { toLocalizedPath, useTranslations } from '../../i18n/utils';
 import { formatPublishedDate, toDate } from '../../utils/formatPublishedDate';
 import { estimateReadingMinutes } from '../../utils/readingTime';
@@ -143,6 +144,8 @@ const topics = entry.data.topics.flatMap((topicId) => {
         tocHeadings={tocHeadings}
         tocLabel={t('blog.tocTitle')}
         tocCompact={tocHeadings.some((heading) => heading.depth === 3)}
+        readingMinutes={readingMinutes}
+        resumeLabel={t('article.resume')}
         progressLabel={readerCopy.progress}
         copyLabel={readerCopy.copy}
         copiedLabel={readerCopy.copied}
@@ -285,6 +288,7 @@ const topics = entry.data.topics.flatMap((topicId) => {
       {hasMermaid && <script type="module" src="/js/mermaid.js"></script>}
     </section>
 
+    <FollowWriting lang={lang} publication="paperReading" compact />
     <CtaLinkedIn lang={lang} />
   </div>
 </Layout>

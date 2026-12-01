@@ -59,7 +59,7 @@ function queryTerms(query) {
 export function createSearchIndex(items) {
   return items.map((item, position) => ({
     item, position,
-    title: normalize(item.title),
+    titles: [item.title, ...(item.alternateTitles ?? [])].map(normalize),
     tags: (item.tags ?? []).map(normalize),
     category: normalize(item.category),
     description: normalize(item.description),
@@ -78,7 +78,7 @@ export function searchItems(index, query = '', selectedType = 'all') {
     let category = 0;
     let description = 0;
     for (const term of terms) {
-      if (term.matches(entry.title)) title += 1;
+      if (entry.titles.some(term.matches)) title += 1;
       else if (entry.tags.some(term.matches)) tags += 1;
       else if (term.matches(entry.category)) category += 1;
       else if (term.matches(entry.description)) description += 1;

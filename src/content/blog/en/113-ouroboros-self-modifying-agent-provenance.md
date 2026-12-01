@@ -1,5 +1,6 @@
 ---
 title: "Self-Modifying Agents Need Inspectable Release Provenance: What Ouroboros v7.4.4 Shows"
+mobileLead: "Ouroboros links each release to its source commit, artifact digests, SBOMs, and smoke-test results so reviewers can trace what they’re about to deploy."
 description: "A focused engineering reading of Ouroboros v7.4.4: how durable identity, memory, self-modification, and managed subagents can be connected to SHA256, SBOMs, GitHub build provenance, and smoke receipts before deployment."
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

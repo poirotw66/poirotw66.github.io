@@ -1,5 +1,6 @@
 ---
 title: "Anthropic's OSS Scanner: Who Triages Unreviewed Vulnerability Reports?"
+mobileLead: "Maintainers who opt in handle the initial triage. The service emails them model-generated reports directly, leaving them to verify and prioritize the findings."
 description: "Anthropic's opt-in OSS Scanner sends model-generated vulnerability reports to maintainers without human review, shifting first-line validation and triage to participating projects."
 pubDate: 2026-10-13
 updatedDate: 2026-10-14

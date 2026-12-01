@@ -1,5 +1,6 @@
 ---
 title: "Jev Beat Pokémon Red: Was It the Model or the Harness?"
+mobileLead: "Both contributed. Jev chose among candidate actions, while the harness read game state, planned routes, supplied goals, and checked progress."
 description: "Using Jev's Pokémon Red run and public code, this article separates the decision model's role from game state, pathfinding, and recovery mechanisms in a long-running agent."
 pubDate: 2026-11-09
 updatedDate: 2026-11-09

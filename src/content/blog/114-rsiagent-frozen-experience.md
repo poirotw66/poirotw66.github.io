@@ -1,5 +1,6 @@
 ---
 title: "RSIAgent：模型權重不變，Agent 真的能自我改進嗎？"
+mobileLead: "可以。RSIAgent 把驗證過的操作經驗存進外部記憶，讓同一個模型在後續任務中重用，模型權重維持不變。"
 description: "拆解 RSIAgent 如何用 Curriculum、Actor、Verifier 與 broad-to-deep exploration 建立可重用的 frozen experience，並檢查其 benchmark 證據與重現限制。"
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

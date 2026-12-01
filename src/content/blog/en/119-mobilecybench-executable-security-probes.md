@@ -1,5 +1,6 @@
 ---
 title: "What Evidence Should an AI Agent's Vulnerability Report Include? MobileCybench Replays Executable Probes"
+mobileLead: "State the affected scope and required access. Include evidence a maintainer can independently verify."
 description: "MobileCybench replays Android agent exploits in an isolated environment, then checks trusted state with executable probes to see which security properties were violated."
 pubDate: 2026-09-24
 updatedDate: 2026-09-24

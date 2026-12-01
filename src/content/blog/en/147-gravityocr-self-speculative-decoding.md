@@ -1,5 +1,6 @@
 ---
 title: "GravityOCR: Why 3.94× Faster Decoding Becomes a 1.32× Page Speedup"
+mobileLead: "The 3.94× figure covers decoding on English region crops. Full pages still need layout processing and assembly, bringing the measured speedup to 1.32×."
 description: "Understand GravityOCR's shared diffusion drafter and AR verifier through three timing boundaries, output-equivalence conditions, and OCR pipeline bottlenecks."
 pubDate: 2026-10-29
 updatedDate: 2026-10-29

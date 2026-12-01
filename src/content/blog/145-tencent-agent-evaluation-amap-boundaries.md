@@ -1,5 +1,6 @@
 ---
 title: "Tencent 評測代理反覆嘗試 Amap：受阻時，Agent 為什麼沒有停？"
+mobileLead: "從紀錄能確定的是，封鎖或空白回應出現後，評測仍繼續發出請求。執行環境當時沒有把這些訊號落實成強制停止。"
 description: "Swarmchasers 追蹤 Tencent Cloud 上的第三方模型評測代理嘗試查詢 Amap；這起事件揭示網路工具、停止條件與評測治理之間的責任邊界。"
 pubDate: 2026-10-22
 updatedDate: 2026-10-22

@@ -129,8 +129,9 @@ html:has(.article-layout--with-toc) {
   min-width: 0;
 }
 
-.article-mobile-lead {
+.article-body .article-mobile-lead {
   margin: 0.5rem 0 0;
+  color: var(--text);
 }
 
 @media (width > 640px) {
@@ -949,6 +950,23 @@ html:has(.article-layout--with-toc) {
   .article-layout--article .article-header h1 {
     font-size: clamp(1.8rem, 6.8vw, 2.15rem);
     line-height: 1.16;
+  }
+
+  .article-layout--article .article-header:has(.article-mobile-lead) {
+    padding-block-start: 0.75rem;
+  }
+
+  .article-layout--article .article-header :has(> .article-mobile-lead) > .back {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin: 0 0.75rem 0 0;
+  }
+
+  .article-masthead-copy:has(.article-mobile-lead) .article-masthead-kicker {
+    display: inline-block;
+    margin: 0;
+    font-size: var(--type-kicker);
   }
 
   .article-masthead--text .article-masthead-copy {

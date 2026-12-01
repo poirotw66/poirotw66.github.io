@@ -1,5 +1,6 @@
 ---
 title: "Terminal-Bench 4.0 排行榜怎麼看？從成功率、Agent 設定到成本與限制"
+mobileLead: "先確認每列的模型、Agent、測試版本與執行條件。條件可比時，再看成功率、信賴區間與成本，縮小值得試用的範圍。"
 description: "以 BenchLM 的 Terminal-Bench 4.0 快照為例，拆解模型與 Agent 組合、成功率、信賴區間、評測成本與跨榜比較限制。"
 pubDate: 2026-10-28
 updatedDate: 2026-10-28

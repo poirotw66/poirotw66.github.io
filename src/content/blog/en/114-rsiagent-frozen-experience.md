@@ -1,5 +1,6 @@
 ---
 title: "RSIAgent: Can an Agent Improve Without Updating Model Weights?"
+mobileLead: "Yes. RSIAgent verifies and stores procedures in external memory, so the same model can reuse them on later tasks with its weights held fixed."
 description: "A focused engineering reading of RSIAgent's curriculum, actor, verifier, and broad-to-deep exploration loop, with a careful audit of frozen experience, benchmark reporting, and reproducibility limits."
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

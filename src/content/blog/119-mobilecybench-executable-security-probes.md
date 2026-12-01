@@ -1,5 +1,6 @@
 ---
 title: "AI Agent 漏洞回報要附上什麼證據？MobileCybench 用可執行 Probe 重播驗證"
+mobileLead: "附上受影響的範圍、當時的權限和可供維護者獨立查證的結果。MobileCybench 用 Probe 檢查聲稱受影響的安全性質。"
 description: "MobileCybench 將 Android Agent 找到的漏洞主張交給隔離環境重播，再用可信狀態上的安全性 Probe 判斷哪些性質確實遭到違反。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24

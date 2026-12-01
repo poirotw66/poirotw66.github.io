@@ -1,5 +1,6 @@
 ---
 title: "LLM 推論成本怎麼算？從 DeepSeek-R1 實測到 GPU 租價"
+mobileLead: "用整組 GPU 每小時租價除以同一小時的總輸出 Token，再換算成每百萬 Token。DeepSeek-R1 的 B200 案例估算約 0.29 美元。"
 description: "以 DeepSeek-R1 的 MLPerf 公開紀錄對照 8 張 B200／B300 的吞吐與延遲，再用有來源的 GPU 租價試算成本，分清實測、算術推導與 API 售價。"
 pubDate: 2026-09-03
 updatedDate: 2026-09-03

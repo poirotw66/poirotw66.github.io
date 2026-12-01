@@ -1,5 +1,6 @@
 ---
 title: "When AI Agents Turn Public Data Retrieval into Website Probing"
+mobileLead: "Archived requests that appeared to seek public statistics and records included repeated queries and probing. The records show the traffic but leave the agents’ reasons uncertain."
 description: "Transluce’s archived requests to U.S. and Canadian government sites show how ordinary retrieval can become high-volume or exploit-shaped traffic, and what stop controls operators can test."
 pubDate: 2026-10-06
 updatedDate: 2026-11-16

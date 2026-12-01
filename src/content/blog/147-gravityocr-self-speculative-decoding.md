@@ -1,5 +1,6 @@
 ---
 title: "GravityOCR：解碼快 3.94 倍，為什麼整頁只快 1.32 倍？"
+mobileLead: "3.94 倍只量英文裁切區塊的解碼。整頁還得處理版面和組裝結果，這些工作仍要花時間，所以整頁實測是 1.32 倍。"
 description: "從共享參數的 diffusion 起草與 AR 驗證，理解 GravityOCR 的三種速度分母、輸出等價條件與 OCR 管線瓶頸。"
 pubDate: 2026-10-29
 updatedDate: 2026-10-29

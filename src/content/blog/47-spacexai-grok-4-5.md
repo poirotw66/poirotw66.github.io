@@ -1,5 +1,6 @@
 ---
 title: "Grok 4.5 是什麼？SpaceXAI 程式開發模型的能力、評測與導入判斷"
+mobileLead: "Grok 4.5 是 SpaceXAI 為程式開發與 Agent 工作推出的模型。API 支援 50 萬 Token 的上下文、可調推理、工具呼叫與結構化輸出。"
 description: "根據 SpaceXAI 官方發布與模型文件，釐清 Grok 4.5 的 API 規格、程式開發評測、可用管道，以及團隊導入前應自行驗證的限制。"
 pubDate: 2026-07-10
 updatedDate: 2026-08-09

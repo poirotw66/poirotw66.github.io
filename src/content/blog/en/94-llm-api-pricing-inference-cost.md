@@ -1,5 +1,6 @@
 ---
 title: "What LLM Inference Costs: DeepSeek-R1 Benchmarks and GPU Rental Prices"
+mobileLead: "Divide the GPU cluster’s hourly rental price by its total output tokens per hour. The DeepSeek-R1 B200 example comes to an estimated $0.29 per million output tokens."
 description: "Read public DeepSeek-R1 MLPerf logs for 8 B200 and B300 GPUs, then apply sourced GPU rental quotes while separating measured latency, arithmetic cost scenarios, and API prices."
 pubDate: 2026-09-03
 updatedDate: 2026-09-03

@@ -1,5 +1,6 @@
 ---
 title: "Tencent’s Evaluation Agents Kept Trying Amap: Why Didn’t They Stop?"
+mobileLead: "The logs show that the evaluation kept sending requests after blocks and empty responses. The runtime did not enforce those signals as stop conditions."
 description: "Swarmchasers tracked third-party model evaluation agents on Tencent Cloud attempting to query Amap; the episode exposes the boundary between network tools, stop conditions, and evaluation governance."
 pubDate: 2026-10-22
 updatedDate: 2026-10-22

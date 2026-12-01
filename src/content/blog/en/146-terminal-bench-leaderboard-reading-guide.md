@@ -1,5 +1,6 @@
 ---
 title: "How to Read the Terminal-Bench 4.0 Leaderboard: Scores, Agents, Cost, and Limits"
+mobileLead: "Check the model, agent, benchmark version, and run settings behind each row. Then compare success rates, uncertainty, and cost across comparable runs."
 description: "Use a BenchLM snapshot to interpret Terminal-Bench configurations, resolution rates, confidence intervals, evaluation costs, and cross-leaderboard comparisons."
 pubDate: 2026-10-28
 updatedDate: 2026-10-28

@@ -2,11 +2,10 @@
 title: "LangChain OpenWiki in Practice: Setup, Claims, Incremental Updates, and Troubleshooting"
 description: "A versioned OpenWiki 0.7.3 guide with a real interrupted refresh, agent and CLI setup, Claims, safe resumption, CI review, and troubleshooting."
 pubDate: 2026-07-09
-updatedDate: 2026-11-04
-revisionSummary: "Added setup steps for OpenWiki 0.7.3 and a 17-page refresh showing how to resume an interrupted run and check the results."
+updatedDate: 2026-12-02
+revisionSummary: "Added a three-step walkthrough for OpenWiki 0.7.3, from installation and the first question to checking the answer against source and tests."
 revisionAnchors:
-  - choose-an-entry-point-an-existing-coding-agent-or-the-standalone-cli
-  - a-real-refresh-17-pages-an-interruption-and-14-remaining-pages
+  - ask-and-verify-your-first-question-in-three-steps
 tldr:
   - "OpenWiki turns repository context into searchable, source-linked Markdown that can be incrementally updated."
   - "Choose between a coding-agent integration and the standalone CLI; local credentials and CI secrets are configured separately."
@@ -31,6 +30,24 @@ During a documentation refresh for a multi-service project, OpenWiki planned 17 
 > **Huahua in one sentence**
 >
 > OpenWiki is a repository guide whose sources you can question. An answer should tell you where to verify it.
+
+## Ask and verify your first question in three steps
+
+Pick a small Git repository that has no wiki yet and trace a familiar call path. If the project has sign-in, trace the login route to its handler. You can also pick an existing API endpoint or CLI subcommand. This example is for you to try. I describe my own experience in the [17-page refresh account](#a-real-refresh-17-pages-an-interruption-and-14-remaining-pages).
+
+1. **Choose a path and install.** Run `node --version` to confirm you have Node.js `22.22.0` or newer, then run `npm install --global openwiki@0.7.3`. If you already work in Codex, the integration uses its authenticated model session. For standalone terminal use, choose the CLI and set your provider, credentials, and model during initialization. [Compare the two paths](#choose-an-entry-point-an-existing-coding-agent-or-the-standalone-cli)
+2. **Initialize the wiki and ask.**
+
+   - For the [Codex integration](#integrate-with-a-coding-agent), run `openwiki integrations install codex`. Restart Codex, open the repository, and ask it to initialize the wiki from current source and tests.
+   - For the [standalone CLI](#configure-the-standalone-cli-and-credentials), run `openwiki --init` from the repository root. If you already have a wiki, skip to the question. Rerunning `--init` replaces existing generated content. [0.7.3 CLI documentation](https://github.com/langchain-ai/openwiki/blob/v0.7.3/README.md#run-openwiki-directly)
+
+   Once the wiki is ready, paste the quoted prompt into Codex or run the whole line with the CLI from the repository root. Replace `login` to trace a different path.
+
+   ```bash
+   openwiki -p "Trace login from route to handler. Cite the wiki page and source files."
+   ```
+
+3. **Check one call path yourself.** Open the cited wiki section, then inspect the source in your current checkout. Confirm which handler the route registers and what it calls next. If the retrieval tools did not load, start from `openwiki/quickstart.md` to find the relevant page. Check whether an existing test covers the same path and mark any step without evidence as unverified. For a first pass, confirm one path and record the file and function names so you can check it again. [Read the Markdown and Claims](#read-the-artifacts-pages-claims-and-run-state)
 
 ## Which tasks benefit from consulting the wiki first?
 

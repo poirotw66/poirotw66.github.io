@@ -170,6 +170,53 @@ try {
         assert.ok(firstArticle.title, `${route} at ${viewport.width}×${viewport.height}: first title must be fully visible before scrolling`);
         assert.ok(firstArticle.summary, `${route} at ${viewport.width}×${viewport.height}: first summary sentence must be fully visible before scrolling`);
       }
+
+      const picksLink = '.blog-picks-link';
+      const picksDestination = '#blog-picks';
+      await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      const entry = await page.$eval(picksLink, (link) => {
+        const { top, bottom, height } = link.getBoundingClientRect();
+        const labelRange = document.createRange();
+        labelRange.selectNodeContents(link);
+        return {
+          visible: top >= 0 && bottom <= innerHeight && height >= 44,
+          label: link.textContent.trim(),
+          clearOfStatus: labelRange.getBoundingClientRect().bottom <= document.getElementById('blog-filter-summary').getBoundingClientRect().top,
+        };
+      });
+      assert.ok(entry.visible, `${route} should show a 44px touch target for starter picks`);
+      assert.equal(entry.label, route.startsWith('/en/') ? 'Starter picks' : '第一次來？看精選');
+      assert.ok(entry.clearOfStatus, `${route} should keep the starter picks label above the article count`);
+      await page.$eval(picksLink, (link) => link.focus({ preventScroll: true }));
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((id) => location.hash === id && document.activeElement.matches(id), {}, picksDestination);
+      const picks = await page.$$eval('.blog-lane-nav-recent a', (links) => links.map((link) => ({
+        href: link.pathname,
+        shown: link.getBoundingClientRect().height > 0,
+      })));
+      assert.ok(picks.length > 0 && picks.every(({ href, shown }) => shown && href.startsWith(route)), `${route} should reveal localized starter articles in each reading path`);
+      assert.ok(await page.$eval(picksDestination, (heading) => {
+        const top = heading.getBoundingClientRect().top;
+        return top >= document.querySelector('.nav').getBoundingClientRect().bottom && top < innerHeight;
+      }), `${route} should scroll to the starter picks heading beneath the sticky navigation`);
+      await page.keyboard.press('Tab');
+      assert.ok(await page.$eval(picksDestination, (heading) => heading.closest('details').contains(document.activeElement)));
+      await page.goBack();
+      await page.waitForFunction((link) => !location.hash && document.activeElement.matches(link) && scrollY === 0, {}, picksLink);
+
+      await page.setJavaScriptEnabled(false);
+      try {
+        await page.reload();
+        await page.tap(picksLink);
+        assert.ok(await page.$eval(picksDestination, (heading) => location.hash === `#${heading.id}` && heading.closest('details').open), `${route} should reveal starter picks with JavaScript disabled`);
+      } finally {
+        await page.setJavaScriptEnabled(true);
+        await page.setViewport({ width: 390, height: 844 });
+        await page.emulateMediaFeatures([]);
+        await page.goto(`${base}${route}`);
+      }
+
       await page.click('#recent-revisions > summary');
       const revisions = await page.$$eval('#recent-revisions li', (rows) => rows.map((row) => ({
         date: row.querySelector('time').dateTime,
@@ -305,6 +352,21 @@ try {
     const archiveLinks = await page.$$eval('.blog-list li > a', (links) => links.map((link) => link.pathname));
     assert.equal(new Set(picks.map((pick) => pick.path)).size, 3, 'the AI Agent tag should offer three distinct starting points');
     assert.ok(picks.every((pick) => pick.visible && pick.minutes && pick.path.startsWith(`${prefix}/blog/`) && archiveLinks.includes(pick.path)));
+
+    await page.goto(`${base}${prefix}/blog/156-antigravity-swarm-codex-parallel-agents/`);
+    await page.evaluate(() => document.fonts.ready);
+    const answer = await page.$eval('.article-mobile-lead', (lead) => {
+      const title = document.querySelector('main h1').getBoundingClientRect();
+      const bounds = lead.getBoundingClientRect();
+      const facts = document.querySelector('.article-facts').getBoundingClientRect();
+      return {
+        text: lead.textContent.trim(),
+        inFirstScreen: bounds.height > 0 && bounds.top >= title.bottom - 1
+          && bounds.bottom <= Math.min(innerHeight, facts.top + 1),
+      };
+    });
+    assert.match(answer.text, /Codex/i);
+    assert.ok(answer.inFirstScreen, `${prefix}/blog/156 should show its whole answer directly below the mobile title`);
 
     await page.goto(`${base}${prefix}/blog/152-pstack-poteto-mode-usage-guide/`);
     const revision = '.article-revision';

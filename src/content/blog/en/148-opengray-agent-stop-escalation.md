@@ -1,5 +1,6 @@
 ---
 title: "OpenGray: Why Decision Accuracy Above 90% Can Hide Failures to Stop"
+mobileLead: "The overall score gives little weight to overlapping constraints. The agent flagged unmet goals but often missed that they were incompatible, escalating only 5 of 20 attempts."
 description: "Use OpenGray's known-answer tasks and planning logs to distinguish aggregate decision scores, escalation, dose-goal attainment, and deliverability."
 pubDate: 2026-10-30
 updatedDate: 2026-10-30

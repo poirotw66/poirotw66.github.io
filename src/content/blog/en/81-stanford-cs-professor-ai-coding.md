@@ -1,5 +1,6 @@
 ---
 title: "Stanford CS Professor Chris Piech: AI Can Code, So Why Should You Still Learn Programming?"
+mobileLead: "Programming teaches you to break down problems and test solutions, so you can judge whether AI-generated code solves the right problem."
 description: "Stanford CS Professor Chris Piech breaks down software engineering education in the AI era: while LLMs handle syntax, problem-solving, architectural thinking, and human empathy remain irreplaceable multipliers."
 pubDate: 2026-08-05
 updatedDate: 2026-08-05

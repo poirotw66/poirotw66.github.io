@@ -1,5 +1,6 @@
 ---
 title: "Jev 打通《Pokémon Red》：通關的是模型，還是 harness？"
+mobileLead: "兩者分工完成。Jev 從候選動作中做選擇，harness 負責讀取遊戲狀態、規劃路徑、提供目標並檢查進度。"
 description: "從 Jev 的一場《Pokémon Red》通關紀錄與公開程式碼，拆解決策模型、遊戲狀態、路徑規劃和失敗恢復如何共同構成長流程 agent。"
 pubDate: 2026-11-09
 updatedDate: 2026-11-09

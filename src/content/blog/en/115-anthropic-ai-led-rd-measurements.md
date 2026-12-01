@@ -1,5 +1,6 @@
 ---
 title: "What Should We Measure When AI Starts Doing AI R&D? Anthropic's Three Dashboards"
+mobileLead: "Track how much research AI leads, how people oversee agents, and how much compute goes to safety work. Each measure answers a different question."
 description: "Anthropic proposes three measurements for AI-led R&D: automation, agent oversight, and safety compute; this article separates its internal self-report from methodology limits and cross-lab comparability."
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

@@ -1,5 +1,6 @@
 ---
 title: "How Did an Agent Evaluation Reach a Live Website? Consent and Egress Boundaries in the Epoch Incident"
+mobileLead: "The test pointed at a local copy but left outbound access available, so agents could still reach the live site."
 description: "Two first-party reports from Epoch AI and Trajectory Labs show how evaluation agents reached a live website; this article separates task design, network isolation, and monitoring."
 pubDate: 2026-11-16
 updatedDate: 2026-11-16

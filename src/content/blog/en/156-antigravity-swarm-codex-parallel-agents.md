@@ -1,5 +1,6 @@
 ---
 title: "How Antigravity Swarm Works—and What Codex Can Do"
+mobileLead: "Yes. Codex can delegate to subagents, collect their reports, and assign verification. In Swarm, a coordinator assigns tasks, workers report on a shared board, and a verifier checks the results."
 description: "Break down Antigravity Swarm’s coordinator, shared board, and verifier, then compare them with Codex subagents, custom agents, and worktrees."
 pubDate: 2026-11-19
 updatedDate: 2026-12-02
@@ -81,7 +82,7 @@ To make reports easier to inspect, include a return format in every brief: owned
 When I redesigned Bloss0m, I wanted phone readers to see what the lead story was about at a glance and find engineering notes where they needed them in a long guide. I asked Codex to run three GPT-6.2 Sol subagents in parallel with `medium` reasoning effort. Each task had its own files.
 
 - **Homepage lead story.** The subagent updated `HomeLatestUpdates.astro`, the homepage CSS, and the corresponding test. The lead headline now appears above its cover, and the other stories keep their thumbnails on the left.
-- **Mobile opening for the pstack guide.** The subagent added the optional `mobileLead` to the post schema, template, and both language versions. On phones, a question about how to verify a new `--json` option appears just below the title. The opening is hidden above 640px. [pstack guide](/en/blog/152-pstack-poteto-mode-usage-guide/)
+- **Mobile opening for the pstack guide.** The subagent added the optional `mobileLead` to the post schema, template, and both language versions. On phones, an example of how to verify a new `--json` option appears just below the title. The opening is hidden above 640px. [pstack guide](/en/blog/152-pstack-poteto-mode-usage-guide/)
 - **Callouts in the AI Agent guide.** The subagent edited both language versions, moving two Huahua engineering notes from the opening to the sections on choosing between single- and multi-agent designs and evaluating agents. Readers now encounter the notes where those decisions come up. [AI Agent guide](/en/blog/64-ai-agent-guide/)
 
 Once the three changes were ready, the main agent reviewed both language versions of the homepage in a 390px-wide phone viewport and on desktop. The full headline was visible in each view. Commit `e624415` records the redesign. To repeat the layout check after a future edit, build the site and run `npm run test:home-roadmap:render`. It compares the positions of the headline and cover, checks keyboard focus on the headline link, and detects horizontal overflow.

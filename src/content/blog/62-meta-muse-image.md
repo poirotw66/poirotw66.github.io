@@ -1,5 +1,6 @@
 ---
 title: "Meta Muse Image 是什麼？Agentic 圖像生成、可用範圍與工程限制"
+mobileLead: "Muse Image 是 Meta 的圖像生成模型。它用 Muse Spark 規劃，再透過搜尋、程式工具與自我修正逐步完成圖像。"
 description: "依 Meta 官方技術資料解析 Muse Image 的搜尋、程式工具、自我修正與 test-time compute，並釐清產品 availability、評測證據與導入限制。"
 pubDate: 2026-07-08
 updatedDate: 2026-08-09

@@ -1,5 +1,6 @@
 ---
 title: "Panoptik：AI 剪片的提案，何時真的要等人接受？"
+mobileLead: "要看工具在哪一步寫入時間軸。本文檢查的版本有差異確認介面，但主要批次工具和幾個預備入口會直接寫入。"
 description: "從 Panoptik 的 WebMCP 編輯介面看結構化修改的價值，並釐清 README 所說的人工接受，與固定版本實際寫入時間軸的差異。"
 pubDate: 2026-10-30
 updatedDate: 2026-10-30

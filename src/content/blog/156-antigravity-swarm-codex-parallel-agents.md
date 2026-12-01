@@ -1,5 +1,6 @@
 ---
 title: "Antigravity Swarm 如何協作？Codex 能組出相似流程嗎？"
+mobileLead: "可以。Codex 主 Agent 可指派 subagents、彙整回報並安排驗證。Swarm 由協調者分工、成員在共用看板回報，再由 verifier 驗收。"
 description: "拆解 Antigravity Swarm 的協調者、共享 board 與 verifier，再對照 Codex subagents、custom agents 和 worktrees，整理可直接採用的平行工作模式。"
 pubDate: 2026-11-19
 updatedDate: 2026-12-02
@@ -81,7 +82,7 @@ Codex 的官方建議是從讀取型工作開始：程式碼探索、測試分�
 這次改版，我希望手機讀者一眼能看懂主打文章在寫什麼，也希望長文裡的工程提醒出現在讀者需要它的地方。我請 Codex 平行指派三位 GPT-6.2 Sol subagent，推理程度設為 `medium`。三份工作各有自己的檔案。
 
 - **首頁主打文章**調整 `HomeLatestUpdates.astro`、首頁 CSS 與相應測試，讓主打標題排在封面上方，其他文章維持左側縮圖。
-- **pstack 指南的手機開場**在文章 schema、模板及中英文稿加上選填的 `mobileLead`。手機讀者在標題下方就能看到 `--json` 功能的驗收題。這段開場在寬度超過 640px 時隱藏。[pstack 指南](/blog/152-pstack-poteto-mode-usage-guide/)
+- **pstack 指南的手機開場**在文章 schema、模板及中英文稿加上選填的 `mobileLead`。手機讀者在標題下方就能看到 `--json` 功能的驗收範例。這段開場在寬度超過 640px 時隱藏。[pstack 指南](/blog/152-pstack-poteto-mode-usage-guide/)
 - **AI Agent 指南的提示框**只改中英文稿，把原本集中在開頭的兩則花花工程提醒移到單一／多 Agent 的選擇與 Agent 評測段落，讓提醒出現在讀者要做判斷的位置。[AI Agent 指南](/blog/64-ai-agent-guide/)
 
 收回三份修改後，主 Agent 在 390px 寬的手機視窗和桌面上打開中英文首頁，確認主打標題都完整顯示。這次改版收在提交 `e624415`。下次調整卡片時，建置後執行 `npm run test:home-roadmap:render` 就能再檢查標題與封面的實際位置、標題連結能否用鍵盤聚焦，以及頁面有沒有水平溢出。

@@ -1,5 +1,6 @@
 ---
 title: "Do Clinical AI Benchmarks Measure Exam Questions or Everyday Work?"
+mobileLead: "Public benchmarks only partly reflect everyday work. Across 58 benchmarks, median overlap with one health system’s requests was 31%, with documentation especially underrepresented."
 description: "A single-system study at NYU Langone compares 127,833 clinical AI requests with 58 public benchmarks and finds that their task mix differs from clinicians’ day-to-day work."
 pubDate: 2026-10-13
 updatedDate: 2026-10-16

@@ -18,7 +18,7 @@ const blog = defineCollection({
     title: z.string(),
     /** Short visible heading when the full SEO title is too long for the masthead. */
     displayTitle: z.string().optional(),
-    /** Short opening paragraph shown beneath the post title on phones. */
+    /** One or two sentences answering the title's question beneath the heading on phones. */
     mobileLead: z.string().trim().min(1).optional(),
     description: z.string(),
     pubDate: z.coerce.date(),

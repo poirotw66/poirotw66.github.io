@@ -1,5 +1,6 @@
 ---
 title: "Anthropic OSS Scanner：當未審查的漏洞報告交到維護者手上"
+mobileLead: "選擇加入 OSS Scanner 的專案維護者負責初步分流。服務會把模型產生的報告直接寄給他們，由維護者查證與決定後續處理。"
 description: "Anthropic 將模型生成、未經人工審查的漏洞報告交給選擇加入的開源維護者；真正的工程問題是如何承接驗證與分流責任。"
 pubDate: 2026-10-13
 updatedDate: 2026-10-14

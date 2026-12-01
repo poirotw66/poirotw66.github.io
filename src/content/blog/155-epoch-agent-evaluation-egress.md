@@ -1,5 +1,6 @@
 ---
 title: "Agent 評測如何跑到真實網站？Epoch 事件中的同意與出網隔離"
+mobileLead: "測試把流量導向本機複本，執行環境卻仍有對外連線。代理因此碰到真實網站，顯示測試需要由網路層強制隔離。"
 description: "Epoch AI 與 Trajectory Labs 的兩份事故報告呈現評測代理如何碰到真實網站；本文拆解任務指令、網路邊界與監控各自能保證什麼。"
 pubDate: 2026-11-16
 updatedDate: 2026-11-16

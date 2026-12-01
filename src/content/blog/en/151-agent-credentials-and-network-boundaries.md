@@ -1,5 +1,6 @@
 ---
 title: "Coding Agents: Why Does Permission to Fix Code Not Authorize Accounts and Network Access?"
+mobileLead: "Approval to fix code sets the task. Credentials, remote accounts, and outbound data each need separate permissions."
 description: "A fictional workflow separates task approval, tool execution, credentials, outbound data, and audit evidence to explain why coding agents need several enforceable boundaries."
 pubDate: 2026-11-02
 updatedDate: 2026-11-02

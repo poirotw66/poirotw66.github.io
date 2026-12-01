@@ -153,6 +153,7 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
 
       <div class="blog-results-head">
         <h2 id="blog-results-heading" tabindex={isArchivePage ? undefined : -1}>{isArchivePage ? (isEn ? `Article archive — page ${currentPage}` : `文章封存｜第 ${currentPage} 頁`) : (isEn ? 'Latest articles' : '最新文章')}</h2>
+        {!isArchivePage && <a class="blog-picks-link" href="#blog-picks">{isEn ? 'Starter picks' : '第一次來？看精選'}</a>}
         <p id="blog-filter-summary" class="article-meta" role="status" aria-live="polite">{isArchivePage ? (isEn ? `Showing articles ${pageStart + 1}–${pageStart + initialPosts.length}` : `顯示第 ${pageStart + 1}–${pageStart + initialPosts.length} 篇文章`) : (isEn ? `Showing ${initialPosts.length} latest articles` : `顯示最新 ${initialPosts.length} 篇文章`)}</p>
         {!isArchivePage && <button type="button" id="blog-filter-retry" class="btn btn-secondary" hidden>{isEn ? 'Retry loading' : '重新載入'}</button>}
       </div>

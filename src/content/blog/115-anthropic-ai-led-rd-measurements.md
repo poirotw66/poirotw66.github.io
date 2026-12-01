@@ -1,5 +1,6 @@
 ---
 title: "AI 開始做 AI 研究後，要量測什麼？Anthropic 的三個研發儀表板"
+mobileLead: "分開量測 AI 主導多少研發、人如何監督 Agent，以及安全工作用了多少算力。三個指標追蹤的是不同的變化。"
 description: "拆解 Anthropic 用來觀察 AI-led R&D 的三組量測：AI 自動化程度、Agent oversight 與 safety compute，並把內部自報、方法邊界與跨實驗室不可比性放回工程決策。"
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

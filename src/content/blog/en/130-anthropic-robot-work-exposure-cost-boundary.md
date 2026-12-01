@@ -1,5 +1,6 @@
 ---
 title: "Robots Can Do the Task. Does Automation Pay? Anthropic’s Exposure–Cost Gap"
+mobileLead: "Anthropic estimates robots can do 74% of US physical tasks in some settings. At current costs, it estimates robots are competitive for just 0.3% of work."
 description: "Anthropic estimates that robots can perform 74% of US physical tasks in some settings, yet are cost-competitive for only 0.3% of work today. This analysis explains the tiers, cost assumptions, and implications for deployment decisions."
 pubDate: 2026-10-02
 updatedDate: 2026-10-02

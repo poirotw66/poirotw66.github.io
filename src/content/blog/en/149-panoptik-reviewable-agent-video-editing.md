@@ -1,5 +1,6 @@
 ---
 title: "Panoptik: When Does an AI Video Edit Actually Wait for Your Approval?"
+mobileLead: "Check where the tool writes to the timeline. The inspected version has a confirmation screen, but its main batch tool and several staging paths write changes directly."
 description: "Panoptik shows why structured video edits are useful to inspect—and why a documented human-approval workflow must be checked against the paths that actually write to the timeline."
 pubDate: 2026-10-30
 updatedDate: 2026-10-30

@@ -1,5 +1,6 @@
 ---
 title: "What Is Grok 4.5? Capabilities, Benchmarks, and Adoption Decisions"
+mobileLead: "Grok 4.5 is SpaceXAI’s model for coding and agent workflows. Its API supports a 500,000-token context, adjustable reasoning, tool calls, and structured output."
 description: "A source-backed review of Grok 4.5's API specifications, coding benchmarks, availability, and the limitations teams should validate before adoption."
 pubDate: 2026-07-10
 updatedDate: 2026-08-09

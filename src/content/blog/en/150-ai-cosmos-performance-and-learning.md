@@ -1,5 +1,6 @@
 ---
 title: "AI Cosmos: Is Getting It Right with AI the Same as Learning It?"
+mobileLead: "A correct answer with AI shows how that attempt went. To measure learning, check whether the learner can apply the target skill independently on a new problem."
 description: "Use AI Cosmos's legal and programming studies to examine situated participation, executable workbenches, and the difference between earning points and mastering a target skill."
 pubDate: 2026-11-02
 updatedDate: 2026-11-02

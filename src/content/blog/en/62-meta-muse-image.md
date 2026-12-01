@@ -1,5 +1,6 @@
 ---
 title: "What Is Meta Muse Image? Agentic Generation, Availability, and Limits"
+mobileLead: "Muse Image is Meta’s image generation model. It uses Muse Spark to plan, then uses search, coding tools, and self-correction to produce images."
 description: "A source-backed analysis of Muse Image's search, coding tools, self-refinement, and test-time compute, with its product availability, evidence, and adoption limits."
 pubDate: 2026-07-08
 updatedDate: 2026-08-09

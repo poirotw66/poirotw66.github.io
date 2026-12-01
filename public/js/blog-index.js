@@ -19,6 +19,24 @@ import { createSearchIndex, searchItems } from './search-match.js';
   const retryButton = document.getElementById('blog-filter-retry');
   const moreButton = document.getElementById('blog-list-more');
   const emptyState = document.getElementById('blog-filter-empty');
+  const picksLink = document.querySelector('.blog-picks-link');
+  const picksHeading = document.getElementById('blog-picks');
+  const picksDetails = picksHeading?.closest('details');
+
+  if (picksLink && picksDetails) {
+    // Older browsers need the disclosure opened before navigating to its heading.
+    picksLink.addEventListener('click', () => { picksDetails.open = true; });
+    if (window.location.hash === picksLink.hash && !picksDetails.open) {
+      picksDetails.open = true;
+      picksHeading.focus({ preventScroll: true });
+      picksHeading.scrollIntoView();
+    }
+    window.addEventListener('hashchange', (event) => {
+      if (new URL(event.oldURL).hash === picksLink.hash && !window.location.hash) {
+        picksLink.focus({ preventScroll: true });
+      }
+    });
+  }
 
   if (root && list) {
     const queryInput = root.querySelector('#blog-filter-query');

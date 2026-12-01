@@ -2,11 +2,10 @@
 title: "LangChain OpenWiki 實作指南：安裝、Claims、增量更新與排錯"
 description: "以 OpenWiki 0.7.3 與一次中斷續跑實例，說明 Coding Agent 整合、CLI 金鑰設定、Claims、增量更新、CI 審查與排錯方法。"
 pubDate: 2026-07-09
-updatedDate: 2026-11-04
-revisionSummary: "補上 OpenWiki 0.7.3 的安裝步驟，並以一次 17 頁更新示範如何中斷續跑與檢查結果。"
+updatedDate: 2026-12-02
+revisionSummary: "新增 OpenWiki 0.7.3 三步入門，從安裝、初始化與提問，到回程式碼和測試核對答案。"
 revisionAnchors:
-  - 先選入口既有-coding-agent還是獨立-cli
-  - 實際更新觀察17-頁暫停以及剩餘-14-頁
+  - 三步完成第一次查詢與驗證
 tldr:
   - "OpenWiki 讓程式庫知識變成可搜尋、可追溯來源、可增量維護的 Markdown Wiki。"
   - "先選 Coding Agent 整合或獨立 CLI；本機金鑰與 CI secrets 要分開設定。"
@@ -31,6 +30,24 @@ image: "/blog/63-langchain-openwiki/title_image.webp"
 > **花花的一句話**
 >
 > OpenWiki 是可以追問來源的專案導覽。讀到答案之後，還要知道去哪個檔案驗證它。
+
+## 三步完成第一次查詢與驗證
+
+選一個尚未建立 Wiki 的小型 Git 儲存庫，挑一條熟悉的呼叫路徑。專案若有登入功能，就追登入路由呼叫的 handler，也可以改追既有的 API 或 CLI 子命令。這是可跟做的示例。我的實測經驗見[17 頁增量更新紀錄](#實際更新觀察17-頁暫停以及剩餘-14-頁)。
+
+1. **選入口並安裝。** 用 `node --version` 確認 Node.js 至少是 `22.22.0`，再執行 `npm install --global openwiki@0.7.3`。平常已用 Codex 就選整合，沿用 Host 的模型工作階段。想在終端機獨立執行，就選 CLI 並在初始化時設定自己的 provider、認證和模型。[兩種入口的差異](#先選入口既有-coding-agent還是獨立-cli)
+2. **初始化 Wiki 再提問。**
+
+   - [Codex 整合](#接到既有-coding-agent)執行 `openwiki integrations install codex`。重啟 Codex 並開啟儲存庫，請它「依目前程式碼與測試初始化這個儲存庫的 OpenWiki」。
+   - [獨立 CLI](#獨立-cli-與金鑰放置位置)在儲存庫根目錄執行 `openwiki --init`。若已有 Wiki，可直接提問，重新執行 `--init` 會替換既有的生成內容。[0.7.3 CLI 說明](https://github.com/langchain-ai/openwiki/blob/v0.7.3/README.md#run-openwiki-directly)
+
+   Wiki 就緒後，在 Codex 貼引號內的問題，或在根目錄用 CLI 執行整行。可把 `login` 換成你要追的功能。
+
+   ```bash
+   openwiki -p "Trace login from route to handler. Cite the wiki page and source files."
+   ```
+
+3. **親手核對一條呼叫路徑。** 打開答案指向的 Wiki 段落，再回目前 checkout 的來源檔案，確認路由實際註冊的 handler 和下一個呼叫。如果工具沒載入，可從 `openwiki/quickstart.md` 找相關頁面。有對應測試就檢查它是否覆蓋同一路徑，缺少證據的步驟先標為待確認。第一次驗收只需要確認一條路徑，並留下能重查的檔案路徑與函式名稱。[Markdown、Claims 與來源怎麼讀](#產物怎麼讀markdownclaims-與更新狀態各負責什麼)
 
 ## 哪些工作值得先查 OpenWiki？
 

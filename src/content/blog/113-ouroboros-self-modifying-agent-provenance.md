@@ -1,5 +1,6 @@
 ---
 title: "自我修改 Agent 如何在部署前留下可查的發布 provenance？以 Ouroboros v7.4.4 為例"
+mobileLead: "用一份證據索引把發布標籤、來源 commit、產物雜湊、SBOM 和冒煙測試結果串起來，部署前就能查到產物從哪裡來、驗過什麼。"
 description: "從 Ouroboros v7.4.4 拆解自我修改 Agent 的發布證據鏈：把身分、記憶、程式演化與受管理的子 Agent，綁到 SHA256、SBOM、GitHub build provenance 與 smoke receipts。"
 pubDate: 2026-09-22
 updatedDate: 2026-09-22

@@ -37,8 +37,8 @@ const {
 } = Astro.props;
 const hasSummary = Astro.slots.has('summary');
 const hasFooter = Astro.slots.has('footer');
-const canResume = Boolean(resumeLabel) && readingMinutes >= 5
-  && tocHeadings.filter((heading) => heading.depth === 2).length >= 2;
+const chapters = tocHeadings.filter((heading) => heading.depth === 2);
+const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length >= 2;
 ---
 
 <div
@@ -72,7 +72,7 @@ const canResume = Boolean(resumeLabel) && readingMinutes >= 5
     <slot name="header" />
     {canResume && (
       <p class="article-reading-resume" data-reading-resume hidden>
-        <a data-reading-resume-link>
+        <a data-reading-resume-link href={`#${chapters[0].slug}`}>
           <strong>{resumeLabel}</strong>{' '}<span aria-hidden="true">→</span>{' '}<span data-reading-resume-title></span>
         </a>
       </p>

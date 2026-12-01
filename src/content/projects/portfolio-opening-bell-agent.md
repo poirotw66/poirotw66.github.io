@@ -125,5 +125,4 @@ image: "/projects/protfolio-agnet/screenshot-profile.webp"
 
 ## 延伸閱讀
 
-- [TrendScope 會議趨勢平台](/projects/trendscope/)：比較另一種多來源內容整理與報告流程，留意輸入資料與輸出用途的差異。
 - [綜合物業管理系統](/projects/property-management-system/)：比較不同業務資料的儀表板、歷史紀錄與狀態保存方式。

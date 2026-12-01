@@ -29,7 +29,7 @@ const copy = isEn
       experienceTitle: 'Engineering background',
       experienceLead: 'My practical experience connects document intelligence, hybrid retrieval, agent orchestration, and platform governance. Each area links to verified projects or deep-dive notes.',
       talksTitle: 'Selected talks',
-      talksLead: 'Public conference sessions backed by verifiable project implementations, evaluation benchmarks, and architecture articles.',
+      talksLead: 'Public conference sessions with links to event programs, related articles, and available slides.',
       topicsTitle: 'Topics I can speak about',
       topicsLead: 'Structured sessions tailored for engineering leadership, AI architects, and development teams.',
       kitTitle: 'Speaker kit & media',
@@ -63,7 +63,7 @@ const copy = isEn
       experienceTitle: '工程經歷',
       experienceLead: '我的實務路徑串起文件智能、混合檢索、Agent 協作狀態機與平台治理；每項經歷皆可連結至公開案例或架構專文查驗。',
       talksTitle: '代表演講',
-      talksLead: '每場分享都連回可查驗的專案實作、系統成果、基準測試或架構專文。',
+      talksLead: '公開研討會分享，附活動議程、相關文章與可下載的投影片。',
       topicsTitle: '可以分享的主題',
       topicsLead: '針對技術主管、AI 架構師與工程團隊設計的結構化主題。',
       kitTitle: '講者資料與活動素材',
@@ -138,15 +138,6 @@ const talks = [
       ? 'GenAI Workflow: Building an Intelligent Technology Trend Insight System'
       : 'GenAI Workflow：打造智能化技術趨勢洞察系統',
     href: 'https://pretalx.coscup.org/coscup-2025/speaker/YQF8FJ/',
-    description: isEn
-      ? 'Open-source data pipelines, GenAI workflows, and interactive visualization for continuously tracking technology trends.'
-      : '以開源資料管線、GenAI 工作流與互動式視覺化，持續追蹤並拆解技術趨勢。',
-    takeaway: isEn
-      ? 'Learn how to build open-source data pipelines with GenAI workflows to turn fragmented information into interactive trend analysis.'
-      : '了解如何串接開源資料管線與 GenAI 工作流，將分散的技術資訊整理為互動式趨勢分析。',
-    relatedHref: toLocalizedPath('/projects/trendscope/', lang),
-    relatedLabel: isEn ? 'Explore the TrendScope implementation →' : '查看 TrendScope 專案實作 →',
-    slidesHref: null,
   },
   {
     year: '2026',
@@ -360,18 +351,24 @@ const editorialMethod = isEn
                       <span>{talk.event}</span>
                     </div>
                     <h4><a href={talk.href} target="_blank" rel="noopener">{talk.title}</a></h4>
-                    <p>{talk.description}</p>
-                    <p class="speaking-takeaway">
-                      <strong>{copy.takeawayLabel}</strong> {talk.takeaway}
-                    </p>
-                    <div class="speaking-links-row">
-                      <a class="speaking-history-related" href={talk.relatedHref}>{talk.relatedLabel}</a>
-                      {talk.slidesHref && (
-                        <a class="speaking-slides-link" href={talk.slidesHref} target="_blank" rel="noopener">
-                          {copy.slidesLabel}
-                        </a>
-                      )}
-                    </div>
+                    {talk.description && <p>{talk.description}</p>}
+                    {talk.takeaway && (
+                      <p class="speaking-takeaway">
+                        <strong>{copy.takeawayLabel}</strong> {talk.takeaway}
+                      </p>
+                    )}
+                    {(talk.relatedHref || talk.slidesHref) && (
+                      <div class="speaking-links-row">
+                        {talk.relatedHref && (
+                          <a class="speaking-history-related" href={talk.relatedHref}>{talk.relatedLabel}</a>
+                        )}
+                        {talk.slidesHref && (
+                          <a class="speaking-slides-link" href={talk.slidesHref} target="_blank" rel="noopener">
+                            {copy.slidesLabel}
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>

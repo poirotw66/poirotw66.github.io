@@ -123,14 +123,17 @@ async function checkBlogSearch(prefix) {
     await settled();
     assert.deepEqual(await results(), ranked, `${route} must accept aliases in either query order`);
 
+    await page.click('.blog-filter-more > summary');
     await page.click('#blog-filter-lane [data-lane="starter"]');
     await setFilter(page, '#blog-filter-category', 'Enterprise AI', 'change');
     await setFilter(page, '#blog-filter-tag', 'Evaluation', 'change');
     await settled();
     const filtered = await results();
+    assert.equal(await page.$eval('#blog-filter-more-count', (count) => count.innerText), route.startsWith('/en/') ? '3 active' : '已啟用 3 項');
     assert.ok(filtered.includes(`${route}65-enterprise-rag-guide/`));
     assert.ok(filtered.length < ranked.length && filtered.every((href) => ranked.includes(href)));
     await page.click('#blog-filter-reset');
+    assert.equal(await page.$eval('#blog-filter-more-count', (count) => count.hidden), true);
     assert.deepEqual(await results(), initial, `${route} must restore the initial archive order and limit`);
   } finally {
     await page.close();

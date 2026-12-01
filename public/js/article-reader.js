@@ -135,8 +135,10 @@
     }
 
     var navigation = window.performance.getEntriesByType('navigation')[0];
-    var chapter = chapters.find(function (heading) {
-      return heading.id === saved;
+    // An edited chapter can keep its former fragment on a child anchor.
+    var savedTarget = saved && document.getElementById(saved);
+    var chapter = savedTarget && chapters.find(function (heading) {
+      return heading === savedTarget || heading === savedTarget.parentElement;
     });
     // Restored pages retain their original layout and scroll position.
     if (chapter && !window.location.hash && (!navigation || navigation.type === 'navigate')) {

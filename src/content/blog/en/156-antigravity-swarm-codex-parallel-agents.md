@@ -2,7 +2,8 @@
 title: "How Antigravity Swarm Works—and What Codex Can Do"
 description: "Break down Antigravity Swarm’s coordinator, shared board, and verifier, then compare them with Codex subagents, custom agents, and worktrees."
 pubDate: 2026-11-19
-updatedDate: 2026-11-19
+updatedDate: 2026-12-02
+revisionSummary: "Added a Bloss0m redesign case showing how three subagents split the work and how the main agent checked both homepages."
 tldr:
   - "Swarm makes parallel work observable: a coordinator splits tasks, workers report on a shared board, and a verifier checks the results."
   - "Codex already supports subagents, specialized roles, and agent threads; worktrees isolate file changes across separate Codex chats."
@@ -72,6 +73,16 @@ Each agent should report its conclusion, evidence, and open questions. Wait for 
 This lets several agents investigate different angles at once. The main agent acts as coordinator, combines the findings, and makes the decision. Start implementation only after the root cause has evidence behind it. If the change can be divided into non-overlapping files, give each area a single owner and have another agent review the integrated result. For multiple independent changes, separate Codex chats in separate worktrees are easier to reconcile than several writers changing the same checkout.
 
 To make reports easier to inspect, include a return format in every brief: owned scope, files changed, verification commands and results, and unresolved issues. Then ask the main agent to wait for all work and compare each report with the actual diff and test output. This is a workflow convention created by the prompt, not an additional product guarantee.
+
+### How three subagents split a Bloss0m redesign
+
+When I redesigned Bloss0m, I wanted phone readers to see what the lead story was about at a glance and find engineering notes where they needed them in a long guide. I asked Codex to run three GPT-6.2 Sol subagents in parallel with `medium` reasoning effort. Each task had its own files.
+
+- **Homepage lead story.** The subagent updated `HomeLatestUpdates.astro`, the homepage CSS, and the corresponding test. The lead headline now appears above its cover, and the other stories keep their thumbnails on the left.
+- **Mobile opening for the pstack guide.** The subagent added the optional `mobileLead` to the post schema, template, and both language versions. On phones, a question about how to verify a new `--json` option appears just below the title. The opening is hidden above 640px. [pstack guide](/en/blog/152-pstack-poteto-mode-usage-guide/)
+- **Callouts in the AI Agent guide.** The subagent edited both language versions, moving two Huahua engineering notes from the opening to the sections on choosing between single- and multi-agent designs and evaluating agents. Readers now encounter the notes where those decisions come up. [AI Agent guide](/en/blog/64-ai-agent-guide/)
+
+Once the three changes were ready, the main agent reviewed both language versions of the homepage in a 390px-wide phone viewport and on desktop. The full headline was visible in each view. Commit `e624415` records the redesign. To repeat the layout check after a future edit, build the site and run `npm run test:home-roadmap:render`. It compares the positions of the headline and cover, checks keyboard focus on the headline link, and detects horizontal overflow.
 
 ## A verifier must do more than ask another agent
 

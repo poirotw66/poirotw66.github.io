@@ -86,7 +86,6 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
       : '分享 Generative AI、企業 AI 與即時 AI 的設計、評估與工程落地。'
   }
   lang={lang}
-  hubPreview
 >
   <Fragment slot="head">
     <link rel="stylesheet" href="/css/blog-hub.css" />
@@ -121,13 +120,13 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
               autocomplete="off"
             />
           </div>
-          <nav id="blog-filter-lane" class="blog-lane-options" aria-label={isEn ? 'Reading paths' : '閱讀路徑'}>
-            <a href={toLocalizedPath('/blog/', lang)} data-lane="" data-lane-label={isEn ? 'All paths' : '全部路徑'} aria-current="true">{isEn ? 'All paths' : '全部路徑'}</a>
-            {laneOptions.map((lane) => <a href={toLocalizedPath(`/blog/?lane=${lane.id}`, lang)} data-lane={lane.id} data-lane-label={lane.label}>{lane.label}</a>)}
-          </nav>
           <div class="blog-filter-actions">
             <details class="blog-filter-more">
-              <summary>{isEn ? 'More filters' : '更多篩選'} <span id="blog-filter-more-count" hidden></span></summary>
+              <summary>{isEn ? 'Paths & filters' : '閱讀路徑與篩選'} <span id="blog-filter-more-count" hidden></span></summary>
+              <nav id="blog-filter-lane" class="blog-lane-options" aria-label={isEn ? 'Reading paths' : '閱讀路徑'}>
+                <a href={toLocalizedPath('/blog/', lang)} data-lane="" data-lane-label={isEn ? 'All paths' : '全部路徑'} aria-current="true">{isEn ? 'All paths' : '全部路徑'}</a>
+                {laneOptions.map((lane) => <a href={toLocalizedPath(`/blog/?lane=${lane.id}`, lang)} data-lane={lane.id} data-lane-label={lane.label}>{lane.label}</a>)}
+              </nav>
               <div class="blog-filter-more-fields">
                 <div class="blog-filter-row">
                   <label class="blog-filter-label" for="blog-filter-category">{isEn ? 'Content type' : '內容類型'}</label>
@@ -145,33 +144,15 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
                 </div>
               </div>
             </details>
-          <button type="button" id="blog-filter-reset" class="btn btn-secondary blog-filter-reset" disabled>
-            {isEn ? 'Reset' : '清除篩選'}
-          </button>
+            <button type="button" id="blog-filter-reset" class="btn btn-secondary blog-filter-reset" disabled>
+              {isEn ? 'Reset' : '清除篩選'}
+            </button>
           </div>
         </div>
       </div>}
 
-      {!isArchivePage && <details class="blog-recommendations">
-        <summary>{isEn ? 'Recommended starting points' : '精選入門文章'}</summary>
-        <BlogHubLanes posts={posts} lang={lang} />
-      </details>}
-
-      {recentRevisions.length > 0 && <details id="recent-revisions" class="blog-recommendations">
-        <summary>{isEn ? 'Recently revised' : '最近修訂'}</summary>
-        <ul class="blog-revisions">
-          {recentRevisions.map((revision) => (
-            <li>
-              <time datetime={revision.date.toISOString().slice(0, 10)}>{formatPublishedDate(revision.date, lang)}</time>
-              <a href={toLocalizedPath(`/blog/${revision.slug}/`, lang)}>{revision.title}</a>
-              <p>{revision.summary}</p>
-            </li>
-          ))}
-        </ul>
-      </details>}
-
       <div class="blog-results-head">
-        <h2 id="blog-results-heading">{isArchivePage ? (isEn ? `Article archive — page ${currentPage}` : `文章封存｜第 ${currentPage} 頁`) : (isEn ? 'Latest articles' : '最新文章')}</h2>
+        <h2 id="blog-results-heading" tabindex={isArchivePage ? undefined : -1}>{isArchivePage ? (isEn ? `Article archive — page ${currentPage}` : `文章封存｜第 ${currentPage} 頁`) : (isEn ? 'Latest articles' : '最新文章')}</h2>
         <p id="blog-filter-summary" class="article-meta" role="status" aria-live="polite">{isArchivePage ? (isEn ? `Showing articles ${pageStart + 1}–${pageStart + initialPosts.length}` : `顯示第 ${pageStart + 1}–${pageStart + initialPosts.length} 篇文章`) : (isEn ? `Showing ${initialPosts.length} latest articles` : `顯示最新 ${initialPosts.length} 篇文章`)}</p>
         {!isArchivePage && <button type="button" id="blog-filter-retry" class="btn btn-secondary" hidden>{isEn ? 'Retry loading' : '重新載入'}</button>}
       </div>
@@ -237,6 +218,22 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
           {isEn ? 'Show more articles' : '顯示更多文章'}
         </button>
       </div>}
+      {!isArchivePage && <details class="blog-recommendations">
+        <summary>{isEn ? 'Recommended starting points' : '精選入門文章'}</summary>
+        <BlogHubLanes posts={posts} lang={lang} />
+      </details>}
+      {recentRevisions.length > 0 && <details id="recent-revisions" class="blog-recommendations">
+        <summary>{isEn ? 'Recently revised' : '最近修訂'}</summary>
+        <ul class="blog-revisions">
+          {recentRevisions.map((revision) => (
+            <li>
+              <time datetime={revision.date.toISOString().slice(0, 10)}>{formatPublishedDate(revision.date, lang)}</time>
+              <a href={toLocalizedPath(`/blog/${revision.slug}/`, lang)}>{revision.title}</a>
+              <p>{revision.summary}</p>
+            </li>
+          ))}
+        </ul>
+      </details>}
       <ArchivePagination
         basePath="/blog/"
         currentPage={currentPage}

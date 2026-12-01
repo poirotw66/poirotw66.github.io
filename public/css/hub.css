@@ -1176,8 +1176,11 @@
   }
 
   .blog-list .blog-list-desc {
-    display: -webkit-box;
     margin-top: 0.4rem;
+  }
+
+  .blog-list:not(#blog-list) .blog-list-desc {
+    display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

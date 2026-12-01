@@ -186,6 +186,7 @@ function resumeReader({
     id, textContent: ' ' + id + ' ',
     getBoundingClientRect: () => ({ top: 600 + index * 800 - window.scrollY }),
   }));
+  const formerAnchor = { id: 'former-methods', parentElement: headings[1] };
   const content = {
     querySelectorAll: () => headings,
     getBoundingClientRect: () => ({ bottom: 3000 - window.scrollY }),
@@ -202,7 +203,7 @@ function resumeReader({
     document: {
       readyState: 'complete',
       querySelectorAll: () => [root],
-      getElementById: (id) => headings.find((heading) => heading.id === id),
+      getElementById: (id) => [...headings, formerAnchor].find((element) => element.id === id),
     },
     window,
     getComputedStyle: () => ({ scrollPaddingTop: '108px', scrollMarginTop: '108px' }),
@@ -239,6 +240,13 @@ test('resume is hidden for deep links, restored pages and stale anchors', () => 
     assert.equal(reader.prompt.hidden, true);
     assert.equal(reader.link.href, undefined);
   }
+});
+
+test('a bookmark from before a chapter was renamed resumes at its current heading', () => {
+  const reader = resumeReader({ saved: 'former-methods' });
+  assert.equal(reader.prompt.hidden, false);
+  assert.equal(reader.link.href, '#' + encodeURIComponent(chapterIds[1]));
+  assert.equal(reader.title.textContent, chapterIds[1]);
 });
 
 test('scrolling saves changes to the current chapter and flushes the last pending scroll on navigation', () => {

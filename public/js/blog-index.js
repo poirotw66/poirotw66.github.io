@@ -114,7 +114,8 @@ import { createSearchIndex, searchItems } from './search-match.js';
       tagSelect?.value ?? '',
     ].filter(Boolean).length;
 
-    const activeAdvancedFilterCount = () => [
+    const activePathAndFilterCount = () => [
+      selectedLane,
       categorySelect?.value ?? '',
       tagSelect?.value ?? '',
     ].filter(Boolean).length;
@@ -123,15 +124,15 @@ import { createSearchIndex, searchItems } from './search-match.js';
 
     const updateFilterControls = () => {
       const count = activeFilterCount();
-      const advancedCount = activeAdvancedFilterCount();
+      const pathAndFilterCount = activePathAndFilterCount();
       if (resetButton) resetButton.disabled = count === 0;
       laneLinks.forEach((link) => {
         if (link.dataset.lane === selectedLane) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
       });
       if (moreFilterCount) {
-        moreFilterCount.hidden = advancedCount === 0;
-        moreFilterCount.textContent = isEn ? `${advancedCount} active` : `已啟用 ${advancedCount} 項`;
+        moreFilterCount.hidden = pathAndFilterCount === 0;
+        moreFilterCount.textContent = isEn ? `${pathAndFilterCount} active` : `已啟用 ${pathAndFilterCount} 項`;
       }
     };
 
@@ -383,6 +384,7 @@ import { createSearchIndex, searchItems } from './search-match.js';
       event.preventDefault();
       selectedLane = lane;
       applyFiltersWithArchive();
+      if (!root.contains(link)) resultsHeading?.focus();
     });
     laneNav?.addEventListener('click', (event) => {
       const link = event.target.closest('[data-lane=""]');

@@ -59,7 +59,6 @@ export function createBudgets(dist = DEFAULT_DIST) {
         'css/base.css',
         'css/layout.css',
         'css/hub.css',
-        'css/preview.css',
         'css/blog-hub.css',
       ]),
       // This now includes the archive controls previously emitted as inline CSS.

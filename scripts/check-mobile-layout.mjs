@@ -87,6 +87,27 @@ try {
     assert.equal(result.overflow, false, `${route} overflows at 390px`);
     if (route === '/blog/' || route === '/en/blog/') {
       assert.equal(result.currentNav, route);
+      for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 390, height: 844 }]) {
+        await page.setViewport(viewport);
+        const firstArticle = await page.$eval('#blog-list > li:first-child .blog-list-body', (body) => {
+          const title = body.querySelector(':scope > a');
+          const summary = body.querySelector('.blog-list-desc');
+          const sentence = new Intl.Segmenter(document.documentElement.lang, { granularity: 'sentence' })
+            .segment(summary.textContent).containing(0).segment.trimEnd();
+          function visibleText(element, end) {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            if (end !== undefined) range.setEnd(element.firstChild, end);
+            const text = range.getBoundingClientRect();
+            const box = element.getBoundingClientRect();
+            return text.height > 0 && text.top >= 0 && text.bottom <= innerHeight
+              && text.bottom <= box.bottom + 1 && text.left >= 0 && text.right <= innerWidth;
+          }
+          return { title: visibleText(title), summary: visibleText(summary, sentence.length) };
+        });
+        assert.ok(firstArticle.title, `${route} at ${viewport.width}×${viewport.height}: first title must be fully visible before scrolling`);
+        assert.ok(firstArticle.summary, `${route} at ${viewport.width}×${viewport.height}: first summary sentence must be fully visible before scrolling`);
+      }
       await page.click('#recent-revisions > summary');
       const revisions = await page.$$eval('#recent-revisions li', (rows) => rows.map((row) => ({
         date: row.querySelector('time').dateTime,

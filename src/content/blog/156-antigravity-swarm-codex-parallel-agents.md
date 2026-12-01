@@ -2,7 +2,8 @@
 title: "Antigravity Swarm 如何協作？Codex 能組出相似流程嗎？"
 description: "拆解 Antigravity Swarm 的協調者、共享 board 與 verifier，再對照 Codex subagents、custom agents 和 worktrees，整理可直接採用的平行工作模式。"
 pubDate: 2026-11-19
-updatedDate: 2026-11-19
+updatedDate: 2026-12-02
+revisionSummary: "補上 Bloss0m 改版實例，說明三位 subagent 如何分工，以及主 Agent 如何驗收中英文首頁。"
 tldr:
   - "Swarm 把平行工作做成一個可觀察的團隊流程：協調者切任務、worker 在共享 board 回報、verifier 檢查成果。"
   - "Codex 已支援 subagents、專門角色與多個 agent thread；用 worktree 可隔離不同 Codex 對話的檔案變更。"
@@ -72,6 +73,16 @@ Codex 的官方建議是從讀取型工作開始：程式碼探索、測試分�
 這種安排讓多位 agent 同時讀不同面向，最後由主 Agent 擔任 coordinator，整合並做決定。等根因有證據後，再開第二階段實作。若變更範圍能切成互不重疊的檔案，可以為每個區塊定義唯一負責者，之後讓另一個 agent 審查整合結果；若需要平行進行多個完整改動，使用不同 worktree 的 Codex 對話會比讓多位寫作者同時改同一 checkout 更容易整理。
 
 想讓回報像 board 一樣容易檢查，就把輸出格式也寫進 brief：每人回報負責範圍、已改檔案、驗證命令與結果、未解問題。接著要求主 Agent 等所有工作完成，再逐項對照 diff 和測試輸出。這是提示所建立的流程約定，不是額外的產品保證。
+
+### 三位 subagent 怎麼分工改版 Bloss0m？
+
+這次改版，我希望手機讀者一眼能看懂主打文章在寫什麼，也希望長文裡的工程提醒出現在讀者需要它的地方。我請 Codex 平行指派三位 GPT-6.2 Sol subagent，推理程度設為 `medium`。三份工作各有自己的檔案。
+
+- **首頁主打文章**調整 `HomeLatestUpdates.astro`、首頁 CSS 與相應測試，讓主打標題排在封面上方，其他文章維持左側縮圖。
+- **pstack 指南的手機開場**在文章 schema、模板及中英文稿加上選填的 `mobileLead`。手機讀者在標題下方就能看到 `--json` 功能的驗收題。這段開場在寬度超過 640px 時隱藏。[pstack 指南](/blog/152-pstack-poteto-mode-usage-guide/)
+- **AI Agent 指南的提示框**只改中英文稿，把原本集中在開頭的兩則花花工程提醒移到單一／多 Agent 的選擇與 Agent 評測段落，讓提醒出現在讀者要做判斷的位置。[AI Agent 指南](/blog/64-ai-agent-guide/)
+
+收回三份修改後，主 Agent 在 390px 寬的手機視窗和桌面上打開中英文首頁，確認主打標題都完整顯示。這次改版收在提交 `e624415`。下次調整卡片時，建置後執行 `npm run test:home-roadmap:render` 就能再檢查標題與封面的實際位置、標題連結能否用鍵盤聚焦，以及頁面有沒有水平溢出。
 
 ## verifier 不能只是「再問一個 Agent」
 

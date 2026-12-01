@@ -2,8 +2,8 @@
 title: "Enterprise RAG Guide: Retrieval Architecture, Evaluation, and Production Delivery"
 description: "A practical framework for enterprise RAG data pipelines, hybrid search, reranking, GraphRAG, agentic RAG, evaluation, access governance, failure diagnosis, and operations."
 pubDate: 2026-07-18
-updatedDate: 2026-10-23
-revisionSummary: "Added Target’s product search case to illustrate how to assess lexical retrieval, vector retrieval, and candidate fusion."
+updatedDate: 2026-12-02
+revisionSummary: "Fixed section numbering, moved the Target case to the retrieval section, and connected the launch checklist to the enterprise assistant’s 100-question evaluation."
 tldr:
   - "Enterprise RAG is a governed knowledge supply chain, not merely vector search plus an LLM."
   - "Retrieval, evidence, faithfulness, permissions, latency, and cost require separate evaluation."
@@ -55,7 +55,7 @@ Search may return a current SOP, a superseded policy, and instructions for a dif
 
 RAG must establish identity and time conditions, retrieve only authorized sources, validate the controlling policy, and ask a clarification question when necessary. Treating a similar passage as an executable instruction is the dangerous shortcut this guide seeks to avoid.
 
-## 2. The complete RAG pipeline
+## 3. The complete RAG pipeline<span id="2-the-complete-rag-pipeline"></span>
 
 ### 1. Sources and ingestion
 
@@ -73,6 +73,8 @@ Enterprise search usually keeps lexical and vector indexes. Lexical retrieval ha
 
 Resolve language, abbreviations, time range, and required filters before searching. Hybrid search should fuse results with a measurable method, not simply add retrievers. Query rewriting must preserve the original intent rather than turn the request into a different question.
 
+Use [Target’s retail product search case](/en/blog/127-target-retail-product-search/) to compare what lexical retrieval, vector retrieval, and candidate fusion contribute. The case measures product search. Use your own question set to evaluate the quality of generated answers.
+
 ### 5. Reranking and context assembly
 
 A reranker addresses relevant documents in the wrong order. Context assembly deduplicates passages, covers distinct subquestions, respects the token budget, and preserves citations. A larger top-k can reduce quality by burying the strongest evidence in noise.
@@ -85,7 +87,7 @@ The prompt should require answers from permitted evidence, preserve citations, a
 
 Within privacy constraints, retain retrieved candidates, reranking scores, final context, citations, and feedback. Without this trace, changing a model, index, or prompt cannot be tied to a specific improvement.
 
-## 3. Choosing a RAG architecture
+## 4. Choosing a RAG architecture<span id="3-choosing-a-rag-architecture"></span>
 
 | Architecture | Best fit | Primary cost |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ Within privacy constraints, retain retrieved candidates, reranking scores, final
 
 The default should be hybrid retrieval with a reranker. Add graph, agent, or multimodal capabilities only when evaluation proves that relationships, cross-source planning, or visual evidence are the bottleneck.
 
-## 4. Knowledge change and index release are separate concerns
+## 5. Knowledge change and index release are separate concerns<span id="4-knowledge-change-and-index-release-are-separate-concerns"></span>
 
 The common "document → chunk → embedding → index" diagram omits a vital boundary: **successfully indexed does not mean reviewed and approved**, especially for policies with effective dates and exceptions.
 
@@ -112,7 +114,7 @@ A practical option is `build → validate → publish`: create a candidate index
 
 This is a **governance architecture recommendation**, not a claim that every RAG product includes knowledge compilation or approvals. Compare the synthetic policy-change exercise in [LLM Wiki knowledge change validation](/en/blog/143-llm-wiki-knowledge-change-validation/).
 
-## 4. What should RAG evaluation measure?
+## 6. What should RAG evaluation measure?<span id="4-what-should-rag-evaluation-measure"></span>
 
 Do not reduce quality to whether an answer “looks good.” Evaluate five layers:
 
@@ -130,13 +132,13 @@ Even with 100 questions, a **98% weighted score** does not mean **98 fully corre
 
 Treat **hard gates** (cross-tenant access, authorization breaches, unsafe high-impact actions) separately from **quality thresholds** (recall, faithfulness, latency, cost, freshness). Freeze questions and source versions when comparing retrievers or models, or the apparent improvement may come from a changed test rather than a better system.
 
-## 5. Access control and knowledge governance
+## 7. Access control and knowledge governance<span id="5-access-control-and-knowledge-governance"></span>
 
 Apply ACLs during retrieval instead of fetching everything and asking the model to ignore forbidden content. Indexes must synchronize deletions and permission changes. Cache keys must include tenant and authorization scope. Citation pages must authorize again so a safe answer cannot link to an exposed source.
 
 Every chunk should retain source, version, owner, ingestion time, expiry, language, structural location, and allowed principals. Highly sensitive collections may require separate indexes, encryption keys, or service boundaries.
 
-## 6. Diagnosing common failures
+## 8. Diagnosing common failures<span id="6-diagnosing-common-failures"></span>
 
 | Symptom | Inspect first | Common direction |
 | --- | --- | --- |
@@ -150,7 +152,7 @@ Every chunk should retain source, version, owner, ingestion time, expiry, langua
 
 Find the failing layer before changing its component. A larger model often hides a data or retrieval defect while raising cost.
 
-## 7. A path from PoC to production
+## 9. A path from PoC to production<span id="7-a-path-from-poc-to-production"></span>
 
 1. Select one knowledge domain and 50–200 representative questions.
 2. Establish lexical, vector, and hybrid baselines; measure retrieval and answers separately.
@@ -159,28 +161,19 @@ Find the failing layer before changing its component. A larger model often hides
 5. Classify errors through traces and upgrade architecture only for proven bottlenecks.
 6. Set launch gates for quality, P95 latency, cost per query, and index freshness.
 
-## 8. Topic reading path
-
-Read the cluster in this order:
-
-1. [Agentic RAG: Vector Search Meets Agent Reasoning](/en/blog/07-agentic-rag/)
-2. [PixelRAG: Visual Evidence for Complex Documents](/en/blog/23-pixelrag/)
-3. [Open Knowledge Format: Portable, Governed Knowledge](/en/blog/24-open-knowledge-format/)
-4. [Graph RAG and LLMs: Relations and Multi-Hop Retrieval](/en/blog/35-graph-rag-llm/)
-5. [Financial GenAI Platform Engineering: RAG Governance and Operations](/en/blog/38-financial-genai-platform-engineering/)
-6. [LangChain OpenWiki: Building Retrieval from Open Knowledge](/en/blog/63-langchain-openwiki/)
-
-For a production comparison focused on retrieval, read [Target's retail product search case](/en/blog/127-target-retail-product-search/). It covers lexical and vector retrieval and candidate fusion; use it to assess retrieval design separately from answer generation.
-
-See the full delivery context in the [Agentic RAG enterprise knowledge assistant case study](/en/projects/agentic-rag/), whose frozen 100-question evaluation reached a 98% weighted score; a separate rule-first route averaged about 2.6 seconds. These figures are not one universal performance benchmark. For systems that act beyond retrieval, continue with the [AI Agent guide](/en/blog/64-ai-agent-guide/).
-
-## 9. Limits and trade-offs
+## 10. Limits and trade-offs<span id="9-limits-and-trade-offs"></span>
 
 RAG cannot turn low-quality, contradictory, or ungoverned knowledge into reliable truth, nor guarantee that a model reasons correctly from good evidence. More complex architectures cover more cases but increase update, evaluation, and operational cost.
 
 The sustainable approach is to **establish data, permissions, baselines, and evaluation first, then use observed failures to justify GraphRAG, agentic RAG, or a larger model.**
 
-## 10. Method sources
+## 11. Next step — the enterprise assistant’s 100-question evaluation<span id="8-topic-reading-path"></span>
+
+When you’re setting launch criteria for your own knowledge domain, read the [Agentic RAG enterprise knowledge assistant case study](/en/projects/agentic-rag/#14-evaluation-and-convergence-from-usable-to-freezable). Its evaluation section shows how the team froze its question set, distinguished fully and partially correct answers, and analyzed errors. Use the method to decide which question types and thresholds fit your own system.
+
+The v22 quality evaluation used 100 fixed questions covering internal IT and processes. It recorded 96 fully correct answers and four partially correct answers, giving a 98% weighted score. A later run of the rule-first direct workflow averaged about 2.6 seconds. Read each result in the context of its version, scoring rules, and test path.
+
+## 12. Method sources<span id="10-method-sources"></span>
 
 - [Dense Passage Retrieval (Karpukhin et al.)](https://arxiv.org/abs/2004.04906): the dual-encoder baseline for dense retrieval.
 - [Retrieval-Augmented Generation (Lewis et al.)](https://arxiv.org/abs/2005.11401): the original architecture combining retrieval and generation.

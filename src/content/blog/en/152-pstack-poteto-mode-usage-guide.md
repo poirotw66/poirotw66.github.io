@@ -6,6 +6,9 @@ description: "A source-grounded pstack guide covering poteto-mode, model setup, 
 pubDate: 2026-11-06
 updatedDate: 2026-12-02
 revisionSummary: "Reformatted both comparison tables for easier skill and host lookup on phones."
+revisionAnchors:
+  - when-should-you-name-another-skill-directly
+  - keep-cursor-claude-code-and-codex-distinct
 tldr:
   - "Start with poteto-mode, a goal, a completion check, and the evidence you need; most tasks do not need a hand-written chain of skills."
   - "Skills define working methods, playbooks sequence tasks, and principles guide engineering decisions; installation does not activate every workflow."

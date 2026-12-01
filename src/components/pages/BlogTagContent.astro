@@ -11,6 +11,7 @@ import PageHeader from '../PageHeader.astro';
 import CtaLinkedIn from '../CtaLinkedIn.astro';
 import { toLocalizedPath } from '../../i18n/utils';
 import { blogSlug, resolveBlogPostsForLang } from '../../utils/blogLocale';
+import { estimateReadingMinutes } from '../../utils/readingTime';
 import { isTagPageIndexable } from '../../utils/seo';
 
 interface Props {
@@ -23,6 +24,28 @@ if (!tagSlug) throw new Error('Missing tagSlug prop');
 
 const allPosts = resolveBlogPostsForLang(await getCollection('blog'), lang);
 const posts = sortByPubDate(getPostsByTag(allPosts, tagSlug));
+const readingPaths = tagSlug === 'ai-agent' ? [
+  {
+    slug: '64-ai-agent-guide',
+    zh: { intent: '第一次理解 Agent', rationale: '先釐清 Agent 和固定工作流的差異，再看工具、狀態與權限如何組成一個 Agent。' },
+    en: { intent: 'New to AI agents', rationale: 'See how agents differ from fixed workflows and how tools, state, and permissions fit together.' },
+  },
+  {
+    slug: '07-agentic-rag',
+    zh: { intent: '想看一次實作', rationale: '帳號被鎖定時，搜尋可能找到另一套系統的解鎖步驟。看實際交付的 IT 問答助理如何檢索和驗證。' },
+    en: { intent: 'See an implementation', rationale: 'A search for account recovery can return steps for the wrong system. See how a shipped IT assistant retrieves and verifies evidence.' },
+  },
+  {
+    slug: '136-paranoiaeval-risk-treatment',
+    zh: { intent: '正在設計評測', rationale: '用成對任務只改一項風險證據，分開衡量任務有沒有完成、處置是否合理。' },
+    en: { intent: 'Designing an evaluation', rationale: 'Change one piece of risk evidence across paired tasks and score task completion and risk handling separately.' },
+  },
+].map(({ slug, ...copy }) => {
+  const post = posts.find((entry) => blogSlug(entry) === slug);
+  if (!post) throw new Error(`Missing AI Agent tag recommendation for ${lang}: ${slug}`);
+
+  return { ...copy[lang], post, minutes: estimateReadingMinutes(post.body ?? '') };
+}) : [];
 const displayName = getDisplayNameForTagSlug(allPosts, tagSlug);
 const site = Astro.site ?? new URL('https://www.bloss0m.com');
 const canonicalUrl = new URL(toLocalizedPath(`/blog/tag/${tagSlug}/`, lang), site).toString();
@@ -62,7 +85,26 @@ const tagModified = posts.reduce<Date | undefined>((newest, post) => {
       </a>
     </p>
 
-    <section class="section-spacer inner-page-sections">
+    {readingPaths.length > 0 && (
+      <section class="section-spacer" aria-labelledby="reading-paths-heading">
+        <h2 id="reading-paths-heading" class="tag-section-heading">{lang === 'en' ? 'Where to start' : '從這裡開始讀'}</h2>
+        <ul class="tag-reading-paths" role="list">
+          {readingPaths.map(({ intent, rationale, post, minutes }) => (
+            <li>
+              <h3>{intent}</h3>
+              <a href={toLocalizedPath(`/blog/${blogSlug(post)}/`, lang)}>{post.data.title}</a>
+              <p>{rationale}</p>
+              <span>{lang === 'en' ? `${minutes} min read` : `閱讀約 ${minutes} 分鐘`}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="section-spacer inner-page-sections" aria-labelledby={readingPaths.length > 0 ? 'tag-archive-heading' : undefined}>
+      {readingPaths.length > 0 && (
+        <h2 id="tag-archive-heading" class="tag-section-heading">{lang === 'en' ? 'All posts · Newest first' : '全部文章・由新到舊'}</h2>
+      )}
       {posts.length === 0 ? (
         <p class="article-meta">{lang === 'en' ? 'No posts with this tag.' : '尚無此標籤的文章。'}</p>
       ) : (
@@ -81,3 +123,67 @@ const tagModified = posts.reduce<Date | undefined>((newest, post) => {
     <CtaLinkedIn lang={lang} />
   </div>
 </Layout>
+
+<style>
+  .tag-section-heading {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  .tag-reading-paths {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tag-reading-paths li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+  }
+
+  .tag-reading-paths h3 {
+    margin: 0;
+    font-size: var(--type-body-sm);
+  }
+
+  .tag-reading-paths a {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.17em;
+    overflow-wrap: anywhere;
+  }
+
+  .tag-reading-paths a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .tag-reading-paths p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .tag-reading-paths span {
+    margin-top: auto;
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+
+  @media (min-width: 900px) {
+    .tag-reading-paths {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

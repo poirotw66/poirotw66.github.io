@@ -32,7 +32,7 @@ showToc: true
 **Phil Schmid（2026）. The importance of Agent Harness in 2026.**
 來源：[Phil Schmid：The importance of Agent Harness in 2026](https://www.philschmid.de/agent-harness-2026)
 
-### 背景：排行榜 的 1% 測不到什麼
+## 背景：排行榜 的 1% 測不到什麼
 
 Schmid 的論證很具體：
 
@@ -42,12 +42,12 @@ Schmid 的論證很具體：
 
 因此我們需要新的能力展示方式：**不是單輪輸出分數，而是系統（模型 + harness）能否完成長鏈、多步、可驗證的工作流**。這與 [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 強調的 Terminal Bench「換 harness 排名劇變」、[Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 兩千次 session 實驗，是同一問題的不同尺度。
 
-### 核心概念 1：Agent Harness 是什麼（與 framework 差在哪）
+## 核心概念 1：Agent Harness 是什麼（與 framework 差在哪）
 
 **定義**：Agent Harness = 圍繞 AI 模型、管理 **長時間任務** 的基礎設施。
 **不是** Agent 本身；而是讓 Agent **可靠（reliable）、可引導（steerable）、有效率** 的系統。
 
-#### 電腦類比（原文核心比喻）
+### 電腦類比（原文核心比喻）
 
 | 元件 | 類比 | 職責 |
 |------|------|------|
@@ -58,14 +58,14 @@ Schmid 的論證很具體：
 
 Harness 實作 **Context Engineering** 策略：compaction、狀態卸載到儲存、子 Agent 隔離任務——讓開發者專注「應用邏輯」，少重造 OS。
 
-#### 高於 framework
+### 高於 framework
 
 - **Framework**（LangChain 等）：提供積木——tool 抽象、agent loop、chain。
 - **Harness**：**含電池**的預設——prompt 預設、tool 處理慣例、生命週期 hook、規劃、檔案系統、子 Agent 管理。
 
 通用 Harness 仍稀少；**Claude Code**、**Claude Agent SDK**、**LangChain DeepAgents** 被視為萌芽。也可說 **Coding CLI** 都是垂直 Harness。
 
-### 核心概念 2：Benchmark 典範在變，但仍測不夠長
+## 核心概念 2：Benchmark 典範在變，但仍測不夠長
 
 趨勢：從「單輪模型輸出」→「**系統評測**」（模型 + 工具 + 環境），例如 AIMO、SWE-Bench。
 
@@ -76,7 +76,7 @@ Harness 實作 **Context Engineering** 策略：compaction、狀態卸載到儲�
 
 Schmid 認為 **標準 benchmark 難以捕捉長工作流需要的 durability**。
 
-#### Harness 對生態的三個作用
+### Harness 對生態的三個作用
 
 1. **驗證真實進展（Validating Real-World Progress）**
    Benchmark 常與**使用者真實需求**錯位；新模型兩週一發。Harness 讓大家用**同一套系統結構**，在自己的場景與約束下比較新模型——對齊「用戶體驗」而非「榜單」。
@@ -89,7 +89,7 @@ Schmid 認為 **標準 benchmark 難以捕捉長工作流需要的 durability**�
    Schmid 引用 Sutton 系思想：**改進系統的能力，與你能多容易驗證輸出，成正比**。
    Harness 把模糊的多步工作流變成**結構化資料**，才能有效迭代 benchmark 與產品。
 
-### 核心概念 3：Bitter Lesson——Harness 要能拆掉
+## 核心概念 3：Bitter Lesson——Harness 要能拆掉
 
 Rich Sutton **Bitter Lesson**：依賴 **通用方法 + 算力** 的系統，長期勝過堆砌人類專家知識。Agent 基建正在重演：
 
@@ -105,7 +105,7 @@ Rich Sutton **Bitter Lesson**：依賴 **通用方法 + 算力** 的系統，長
 - Harness **必須輕量、模組化**；否則下一次模型更新會**打壞**你的控制流。
 - 與 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/)「逐行 AGENTS.md」並不衝突：外顯規則可以累積，**重型編排**要準備刪。
 
-### 核心概念 4：訓練與推理環境正在收斂
+## 核心概念 4：訓練與推理環境正在收斂
 
 Schmid 預測方向：
 
@@ -124,7 +124,7 @@ Schmid 預測方向：
 3. **The harness is the dataset**
    競爭優勢越來越不是 secret prompt，而是 Harness 捕捉的**失敗軌跡**——尤其 workflow **晚期**不跟指令的 case，是下一輪訓練與產品迭代的金礦。
 
-### 與本系列其他文的對照
+## 與本系列其他文的對照
 
 | 文章 | Schmid 18 補上的視角 |
 |------|---------------------|
@@ -133,18 +133,18 @@ Schmid 預測方向：
 | [OpenAI 11](/blog/11-harness-engineering/) | 組織級 harness；Schmid 談評測與產品化 |
 | [HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/) | 配置面戰術；Schmid 談戰略與模型世代 |
 
-### 啟示與建議
+## 啟示與建議
 
 1. **選模型**：除榜單外，跑一條 **50+ tool call** 的真實工作流，看是否 drift。
 2. **建產品**：把 trajectory logging、grading 做進 Harness，讓每次失敗可分析、可回歸。
 3. **維護 Harness**：每季審計——哪些 pipeline 只因舊模型笨而存在？刪。
 4. **別與 Bitter Lesson 對抗**：保留「可刪性」比保留「當初很聰明的編排」更重要。
 
-### 小結
+## 小結
 
 Schmid 的文章短，但定位清晰：**2026 的競爭力 increasingly 在 Harness，不在多 1% 的 MMLU**。durability、OS 類比、hill climbing 與 build-to-delete，給技術負責人一個檢查清單——你的系統是在「比模型」，還是在「比誰更會包一層可驗證的 OS」？
 
-### 系列導讀
+## 系列導讀
 
 - [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)
 - [17 平行 Agent 編譯器](/blog/17-anthropic-parallel-c-compiler-agents/) · [19 Parallel.ai 科普](/blog/19-parallel-ai-what-is-agent-harness/)

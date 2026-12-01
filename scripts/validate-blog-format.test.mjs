@@ -4,6 +4,7 @@ import { validateBlogDocument } from './validate-blog-format.mjs';
 
 const frontmatter = `---
 title: Test
+showToc: true
 ---
 `;
 
@@ -37,9 +38,41 @@ test('ignores examples inside fenced code blocks', () => {
 \`\`\`markdown
 ---
 > [!NOTE]
+### Example heading
 \`\`\`
 `;
   assert.deepEqual(validateBlogDocument(source, 'zh'), []);
+});
+
+test('reports the source line of a TOC heading before the first chapter', () => {
+  const source = `${frontmatter}
+### Missing chapter
+
+## Chapter
+`;
+  assert.deepEqual(validateBlogDocument(source, 'en', 'article.md'), [
+    'article.md:6: H3 skips H2 before the first article chapter',
+  ]);
+});
+
+test('does not require a chapter before subsections when the TOC is disabled', () => {
+  const source = `${frontmatter.replace('showToc: true', 'showToc: false')}
+### Section
+`;
+  assert.deepEqual(validateBlogDocument(source, 'en'), []);
+});
+
+test('accepts sections and nested subsections beneath the article title', () => {
+  const source = `${frontmatter}
+## Chapter
+
+### Subsection
+
+#### Example
+
+## Next chapter
+`;
+  assert.deepEqual(validateBlogDocument(source, 'en'), []);
 });
 
 test('rejects unescaped currency dollars outside code fences', () => {

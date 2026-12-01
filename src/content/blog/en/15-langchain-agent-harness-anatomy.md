@@ -28,7 +28,7 @@ This article compares with [Martin Fowler's control loops](/en/blog/14-martin-fo
 >
 > The naked model is not an Agent, and the Harness components (such as sandbox environment, Bash execution, memory mechanism and Context management) required to infer the expected behavior must be used. By productizing these primitives, model capabilities can be transformed into deliverable working engines.
 
-### The Boundaries of Harness: What Counts and What Doesn't
+## The Boundaries of Harness: What Counts and What Doesn't
 
 **Harness** = everything outside the model: code, configuration, execution logic.
 **A bare model is not an Agent**; it only becomes a work engine when augmented with state, tool execution, feedback loops, and enforceable constraints.
@@ -43,7 +43,7 @@ Specifically, it can include (as listed in the original text):
 
 The boundaries can be debated, but Trivedy's reason for choosing this division is very practical: **it forces us to design the system around the model's intelligence**, rather than treating the Agent as a "chatty API."
 
-### The Starting Point: What Models Natively Cannot Do
+## The Starting Point: What Models Natively Cannot Do
 
 Models (in most cases) take text/multimodal input and output text. Out of the box, they **cannot**:
 
@@ -62,7 +62,7 @@ LangChain's deduction template:
 
 This aligns with Fowler's steering loop: see the problem → change the guide or sensor (in LangChain's context, this often means adding a tool, hook, Skill, or script).
 
-### File System: The Most Fundamental Primitive
+## File System: The Most Fundamental Primitive
 
 **Desired Behavior**: The Agent can touch real data, offload content that doesn't fit into the context, and continue working across sessions.
 
@@ -76,7 +76,7 @@ Unlocked Capabilities:
 
 **Git** adds versioning on top of the file system: tracking, rollbacks, and branching. The later mentioned plan files, Ralph Loop, and long-running tasks all assume that "the source of truth is in the repo."
 
-### Bash + Code: General-Purpose Tools, Not Infinite Pre-built Tools
+## Bash + Code: General-Purpose Tools, Not Infinite Pre-built Tools
 
 **Desired Behavior**: Autonomous problem solving, without humans needing to pre-write tools for every action.
 
@@ -86,7 +86,7 @@ The Harness can still provide specialized tools (browsers, DBs), but the **defau
 
 Comparing with [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): Bash outputs + test runners are the carriers of **computational sensors**.
 
-### Sandboxes and Environments: Where to Run and What to See
+## Sandboxes and Environments: Where to Run and What to See
 
 **Desired Behavior**: Safe execution, observable results, and the ability to install dependencies.
 
@@ -100,7 +100,7 @@ Comparing with [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/
 
 This is on the same "observable behavior" track as [Anthropic's long task article 10](/en/blog/10-effective-harnesses-for-long-running-agents/) which emphasizes Puppeteer MCP and running the dev server successfully before E2E.
 
-### Memory and Search: Knowledge Beyond Weights
+## Memory and Search: Knowledge Beyond Weights
 
 **Desired Behavior**: Remember what has been seen, and access new knowledge post-training.
 
@@ -113,7 +113,7 @@ This is on the same "observable behavior" track as [Anthropic's long task articl
 
 When weights cannot be changed at runtime, **context injection** is the only standard channel—this is also why [OpenAI 11](/en/blog/11-harness-engineering/) makes knowledge into repo artifacts.
 
-### Context Rot: Harness as a Context Delivery System
+## Context Rot: Harness as a Context Delivery System
 
 **Desired Behavior**: Reasoning quality should not collapse during prolonged tasks.
 
@@ -127,7 +127,7 @@ When weights cannot be changed at runtime, **context injection** is the only sta
 
 This complements the compaction discussion in [blog 10](/en/blog/10-effective-harnesses-for-long-running-agents/): Anthropic says compaction alone isn't enough; LangChain says compaction is a Harness necessity, which also needs to be paired with files, plans, and git.
 
-### Long-Running Autonomy: How Primitives Stack Up
+## Long-Running Autonomy: How Primitives Stack Up
 
 **Desired Behavior**: Complex tasks, long durations, correctness, and autonomy.
 
@@ -156,7 +156,7 @@ Pain points of current models (original text):
 
 Here we can see the **conceptual alignment** between [blog 10](/en/blog/10-effective-harnesses-for-long-running-agents/)'s initializer/coding agent, feature list, and LangChain's product primitives: both externalize "handoffs and completion definitions."
 
-### Model Training and Harness Co-Evolution
+## Model Training and Harness Co-Evolution
 
 Claude Code, Codex, etc., often **incorporate the Harness during post-training**:
 
@@ -173,7 +173,7 @@ Useful primitive → Enters Harness → Next generation model becomes better at 
 
 **Practical Conclusion**: Choosing a model requires looking at its performance "on your tasks, on your harness," not just looking at the leaderboard. The ROI of investing in a harness might be greater than switching models.
 
-### Will Harnesses Decrease? Why You Still Need to Learn Harness Engineering
+## Will Harnesses Decrease? Why You Still Need to Learn Harness Engineering
 
 Models might build in more planning, self-verification, and long-term consistency → some context injection will decrease.
 But LangChain believes that **Harness Engineering will persist in the long term, just like Prompt Engineering**:
@@ -187,7 +187,7 @@ But LangChain believes that **Harness Engineering will persist in the long term,
 - Agents analyzing their own traces to fix harness-level failure modes
 - **Just-in-time** assembly of tools and context, rather than full pre-configuration
 
-### Comparison Table with Fowler, OpenAI, and Anthropic
+## Comparison Table with Fowler, OpenAI, and Anthropic
 
 | Theme | LangChain 15 | Fowler 14 | OpenAI 11 | Anthropic 10 |
 |------|--------------|-----------|-----------|--------------|
@@ -196,7 +196,7 @@ But LangChain believes that **Harness Engineering will persist in the long term,
 | Verification | In-sandbox tests, browser | sensors | E2E, UI, metrics | Puppeteer E2E |
 | Long-Running | Ralph, compaction | Sensors throughout lifecycle | GC drift | Progressive features |
 
-### Insights and Recommendations: From Component List to Implementation Order
+## Insights and Recommendations: From Component List to Implementation Order
 
 If you are going to build or evaluate a Coding Agent product, you can check the order of dependency:
 
@@ -209,7 +209,7 @@ If you are going to build or evaluate a Coding Agent product, you can check the 
 
 During team discussions, mapping LangChain's vocabulary (filesystem, Ralph, Skills) to Fowler's vocabulary (guide, sensor) can help avoid the pitfall of thinking "we already have a linter," when it actually only covers a tiny corner of sensors.
 
-### Conclusion
+## Conclusion
 
 The value of this LangChain article lies in making the Harness **components and deduction chain clear**: every capability answers "what does the model natively lack → what does the Harness supplement." When implementing, one still needs to go back to Fowler: **which ones are computational, which ones are inferential**, and whether the **behaviour harness** is merely supported by AI testing.
 

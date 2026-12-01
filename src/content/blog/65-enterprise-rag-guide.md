@@ -4,6 +4,9 @@ description: "系統整理企業 RAG 的資料管線、Hybrid Search、重排、
 pubDate: 2026-07-18
 updatedDate: 2026-12-02
 revisionSummary: "修正章節編號，將 Target 案例移到檢索設計處，並以企業知識助理的 100 題評測銜接上線驗收。"
+revisionAnchors:
+  - 4-查詢理解與檢索
+  - 十一下一步看企業知識助理如何用-100-題驗收
 tldr:
   - "Enterprise RAG 是可治理的知識供應鏈，不只是向量搜尋加上 LLM。"
   - "檢索命中、證據品質、答案忠實度、權限、延遲與成本必須分層評估。"

@@ -29,7 +29,7 @@ The audio version is not currently publicly available. The complete article rema
 >
 > When assessing the impact of AI on the industry, we should shift from "theoretical capabilities" to "actual tool exposure and application scenarios", and plan corporate transformation and personal careers from a more pragmatic perspective.
 
-### Why Do We Need Another Study on "AI and Jobs"?
+## Why Do We Need Another Study on "AI and Jobs"?
 
 In the past few years since the popularization of generative AI, "Will AI take my job?" has become a cliché. However, looking back at predictions over the last two decades, many "seemingly severe" warnings ultimately did not come true:
 
@@ -39,7 +39,7 @@ In the past few years since the popularization of generative AI, "Will AI take m
 
 What this study aims to do is to establish an **iteratively updatable measurement framework** before "the impact of AI fully materializes," to track AI's effect on various jobs and demographics, rather than guessing the causes in hindsight.
 
-### The Core of the Study: From "Theoretically Capable" to "Actually Used"
+## The Core of the Study: From "Theoretically Capable" to "Actually Used"
 
 Most labor studies focusing on AI share a key concept: **exposure**. Simply put, it refers to how many tasks in a job can theoretically be handled by AI.
 
@@ -64,7 +64,7 @@ Specifically, the study combines three types of data:
 The study finds that this "theoretical capability" is highly correlated with "actual usage":
 **97% of tasks observed in actual usage fall within the scope of tasks that can theoretically be accelerated by AI (β = 0.5 or 1).**
 
-### Observed Exposure: A Risk Metric Closer to Reality
+## Observed Exposure: A Risk Metric Closer to Reality
 
 The new metric proposed by the authors is called **"observed exposure."** The central question is:
 
@@ -92,7 +92,7 @@ Looking at the chart results (Original Figure 2):
   - However, **the tasks actually observed to be covered by AI currently stand at only around 30%**.
 - That is to say, **there is still a large unrealized gap between AI's "theoretical capability" and "actual penetration."**
 
-### Which Jobs Are Currently Most "Exposed" to AI?
+## Which Jobs Are Currently Most "Exposed" to AI?
 
 In occupational rankings (Original Figure 3), the group currently observed to have the highest AI exposure largely aligns with our intuition:
 
@@ -119,11 +119,11 @@ These occupations share two commonalities:
 From this, a key point emerges:
 **The jobs most deeply affected by AI currently are still knowledge and service jobs primarily focused on "text and information processing," rather than purely physical labor.**
 
-### Who Are the Workers in High-Exposure Occupations?
+## Who Are the Workers in High-Exposure Occupations?
 
 The authors then link observed exposure with the 2024–2034 occupational employment growth projections released by the US Department of Labor in 2025, as well as demographic characteristics.
 
-#### The Relationship Between Employment Growth Projections and Exposure
+### The Relationship Between Employment Growth Projections and Exposure
 
 - Running a weighted regression at the occupation level (weighted by current employment numbers), the results show:
   - **For every 10 percentage point increase in observed exposure, the occupation's projected employment growth rate declines by approximately 0.6 percentage points.**
@@ -135,7 +135,7 @@ In other words, **what truly matters is not how much AI can do, but where people
 
 ![Scatter plot of the relationship between occupational exposure and 2024–2034 projected employment growth rate](/blog/05-labor-market-impacts-of-ai/%20BLS%20projected%20employment.webp)
 
-#### Differences Between High-Exposure and Zero-Exposure Groups (Original Figure 5)
+### Differences Between High-Exposure and Zero-Exposure Groups (Original Figure 5)
 
 Using Current Population Survey (CPS) data from August–October 2022, the authors compared:
 
@@ -156,7 +156,7 @@ This brings up a very important, yet often overlooked, fact:
 
 ![Demographic and wage differences between high AI exposure and zero exposure workers](/blog/05-labor-market-impacts-of-ai/%20Differences%20between%20high%20and%20low.webp)
 
-### Which Metrics Reveal the True Impact of AI?
+## Which Metrics Reveal the True Impact of AI?
 
 Many existing studies look at:
 
@@ -175,11 +175,11 @@ The authors' hypothesis is:
 
 The Current Population Survey is well-suited for this analysis because unemployed respondents report the occupation and industry of their last job, which can be used to track the unemployment status of specific occupational cohorts.
 
-### Early Results: No "Mass Unemployment" Seen Yet, but Youth Hiring Shows Signs of Slowing
+## Early Results: No "Mass Unemployment" Seen Yet, but Youth Hiring Shows Signs of Slowing
 
 The authors then merged observed exposure with CPS unemployment data since 2016 to test several key questions.
 
-#### 1. Has the unemployment rate for highly exposed workers risen significantly?
+### 1. Has the unemployment rate for highly exposed workers risen significantly?
 
 - Define the "treatment group" as workers in the top 25% of occupational exposure, and the "control group" as the 30% of workers completely uncovered by AI.
 - Using a difference-in-differences approach to observe:
@@ -204,7 +204,7 @@ But current data shows that such a massive jump has not happened.
 
 ![Comparison of long-term unemployment rate trends between high-exposure and zero-exposure occupation workers](/blog/05-labor-market-impacts-of-ai/Trends%20in%20the%20unemployment.webp)
 
-#### 2. Is it harder for young people to enter high-exposure occupations?
+### 2. Is it harder for young people to enter high-exposure occupations?
 
 Previous work by Brynjolfsson et al. (2025) found a 6–16% decline in employment of 22–25-year-olds in high-exposure occupations, seemingly driven by **slower hiring rather than increased firing**.
 
@@ -237,7 +237,7 @@ The authors also caution that there are other possible explanations:
 
 ![Changes in job opportunities for 22–25-year-old young workers entering high-exposure and zero-exposure occupations](/blog/05-labor-market-impacts-of-ai/%20New%20job%20starts%20among%20workers%20.webp)
 
-### Implications of This Study
+## Implications of This Study
 
 Synthesizing the above, the signals provided by this framework so far can be roughly summarized in several points:
 
@@ -253,11 +253,11 @@ Synthesizing the above, the signals provided by this framework so far can be rou
 - **What truly merits attention may be changes in "entry opportunities," rather than "immediate unemployment."**
   The chances for young people to enter high-exposure, high-paying white-collar jobs seem to have begun a slight decline; this could be where the labor shock of AI first appears.
 
-### Practical Advice for Policy and Individual Careers
+## Practical Advice for Policy and Individual Careers
 
 From this study, we can extrapolate several concrete directions for policymakers, businesses, and individuals to consider.
 
-#### For Policymakers
+### For Policymakers
 
 - **Don't just stare at headline unemployment rates**:
   Unemployment might remain stable, but the employment structure and "who can get into good jobs" are already shifting.
@@ -268,7 +268,7 @@ From this study, we can extrapolate several concrete directions for policymakers
 - **Strengthen data and measurement frameworks**:
   Exposure metrics like this that combine theoretical capability with actual usage data should be continuously updated and made as open to external research communities as possible.
 
-#### For Businesses
+### For Businesses
 
 - **Treat AI as a tool to augment manpower, not just a means to cut headcount**:
   In practice, current AI usage in many high-exposure occupations still leans toward "augmentation" rather than "replacement."
@@ -278,7 +278,7 @@ From this study, we can extrapolate several concrete directions for policymakers
   - High-degree interpersonal interaction and trust building;
   - Cross-departmental communication and integration.
 
-#### For Individual Workers
+### For Individual Workers
 
 - **Don't just ask, "Will my job be replaced by AI?"**
   The more critical questions are:
@@ -291,7 +291,7 @@ From this study, we can extrapolate several concrete directions for policymakers
   - Treat "how to collaborate with AI" as a foundational skill, not just a bonus;
   - Stay flexible—choose skills and disciplines that can transfer across functions.
 
-### Conclusion: The AI Labor Shock is Currently More Like an "Undertow" than a "Tsunami"
+## Conclusion: The AI Labor Shock is Currently More Like an "Undertow" than a "Tsunami"
 
 The value of this study lies not in offering a sensational conclusion, but in providing an **updatable observation dashboard**:
 

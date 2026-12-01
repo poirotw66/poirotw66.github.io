@@ -33,7 +33,7 @@ The audio version is not currently publicly available. The complete article rema
 >
 > When building a system that relies on inference models (such as o1, etc.), the transparency of the chain of thought (CoT) can be regarded as a reliable basis for security monitoring and debugging, because it is difficult for the model to deliberately disguise its reasoning process.
 
-### What is "Chain of Thought Controllability"?
+## What is "Chain of Thought Controllability"?
 
 Modern reasoning models (such as OpenAI's o-series, GPT-5.x Thinking) generate a series of **intermediate reasoning steps** before answering a question, which is known as a **Chain of Thought (CoT)**.
 
@@ -47,7 +47,7 @@ For example: "Please do not use the word XOR during your reasoning," "Add a spec
 This seems like a simple formatting instruction, but the core of the issue is:
 **If the model could perfectly follow even this kind of "instruction to alter CoT," then theoretically, it would also have the ability to deliberately disguise its reasoning process under monitoring.**
 
-### Study Design: The CoT-Control Evaluation Suite
+## Study Design: The CoT-Control Evaluation Suite
 
 To systematically measure this capability, the research team created an open-source evaluation suite called **CoT-Control**, featuring:
 
@@ -59,7 +59,7 @@ The brilliance of this design lies in: CoT instructions are deliberately designe
 
 The study tested a total of **13 reasoning models**, covering OpenAI's own models and several open-weights models.
 
-### Main Findings: Controllability is Generally Extremely Low
+## Main Findings: Controllability is Generally Extremely Low
 
 The results are very clear:
 
@@ -77,17 +77,17 @@ The original article cites an actual case of GPT-5.2 Thinking:
 
 This phenomenon illustrates: **It is not that the model doesn't want to comply, but rather it lacks the ability to precisely control its own train of thought during reasoning.**
 
-### Further Patterns: Scale, Training Volume, and Adversarial Settings
+## Further Patterns: Scale, Training Volume, and Adversarial Settings
 
 The study also uncovered several interesting patterns:
 
-#### The larger the scale, the slightly higher the controllability — but with diminishing returns
+### The larger the scale, the slightly higher the controllability — but with diminishing returns
 
 In the open-weights model family, larger models do exhibit slightly higher CoT controllability, but this improvement tends to plateau as model scale continues to increase, **not showing linear growth**.
 
 ![In open-weights models, chain of thought controllability increases with the number of parameters](/blog/06-reasoning-cot-controllability/在開放權重模型中，思路鏈可控性會隨參數量增加而提升.svg)
 
-#### The longer the thought and the more the training, the lower the controllability
+### The longer the thought and the more the training, the lower the controllability
 
 This is one of the most counterintuitive findings:
 
@@ -101,7 +101,7 @@ This is one of the most counterintuitive findings:
 
 This suggests: **post-training and deeper reasoning actually strengthen the robustness of the model's "autonomous train of thought,"** making it harder to be swayed by external instructions.
 
-#### Informing it is being monitored slightly increases controllability — but the margin is limited
+### Informing it is being monitored slightly increases controllability — but the margin is limited
 
 The study also tested two "adversarial" settings:
 
@@ -112,7 +112,7 @@ Both indeed slightly improved controllability, but not by much. Moreover, highly
 
 ![Although the impact of situational awareness on chain of thought controllability is small, it cannot be ignored](/blog/06-reasoning-cot-controllability/情境意識對思路鏈可控性的影響雖然不大，但不容忽視.svg)
 
-### Why is "Inability to Control" Actually a Good Thing?
+## Why is "Inability to Control" Actually a Good Thing?
 
 This result is unexpectedly good news for the AI safety community:
 
@@ -126,7 +126,7 @@ OpenAI's safety strategy adopts a "**defense-in-depth**" architecture:
 
 The premise of CoT monitoring is that "the steps a model reveals during reasoning are genuine and trustworthy." This study provides the most direct empirical support to date for this premise.
 
-### Outlook: As an Early Warning Indicator
+## Outlook: As an Early Warning Indicator
 
 The research team also clearly pointed out that this optimistic conclusion has its premises and limitations:
 
@@ -141,7 +141,7 @@ Based on these considerations, OpenAI announced:
 
 This makes the CoT controllability evaluation a **"canary eval"**: once the score starts to climb significantly, it will serve as an early warning that AI systems are developing the capability to "deliberately fake reasoning."
 
-### Conclusion: A Piece of the AI Safety Puzzle, Still Intact for Now
+## Conclusion: A Piece of the AI Safety Puzzle, Still Intact for Now
 
 The core message conveyed by this study can be simplified into one sentence:
 

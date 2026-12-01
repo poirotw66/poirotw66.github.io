@@ -48,6 +48,15 @@ const pubDateObj = toDate(post.data.pubDate);
 const pubIso = pubDateObj.toISOString();
 const updatedDateObj = post.data.updatedDate ? toDate(post.data.updatedDate) : null;
 const modifiedIso = updatedDateObj?.toISOString() ?? pubIso;
+const { revisionSummary, revisionAnchors } = post.data;
+const revisedHeadings = [...new Set(revisionAnchors)].map((anchor) => {
+  const heading = headings.find(({ slug, text, depth }) => slug === anchor && text.trim() && depth >= 2);
+  if (!heading) {
+    throw new Error(`Blog post ${post.id}: revisionAnchors entry ${JSON.stringify(anchor)} does not match a rendered section heading.`);
+  }
+  return heading;
+});
+const showRevision = updatedDateObj && updatedDateObj > pubDateObj && revisionSummary && revisedHeadings.length > 0;
 const readingMinutes = estimateReadingMinutes(body);
 const readerCopy = lang === 'en'
   ? { progress: 'Article reading progress', copy: 'Copy code', copied: 'Copied', copyFailed: 'Copy failed', read: `${readingMinutes} min read`, published: 'Published', readingTime: 'Reading time', updated: 'Updated', guideVersion: 'Guide version', topics: 'Article topics' }
@@ -146,7 +155,7 @@ const useWideHeader = post.data.wideHeader !== false;
             <h1>{post.data.displayTitle ?? post.data.title}</h1>
             {post.data.mobileLead && <p class="article-mobile-lead">{post.data.mobileLead}</p>}
             {post.data.subtitle && <p class="article-subtitle">{post.data.subtitle}</p>}
-            <p class="article-meta article-facts article-facts--compact">
+            <div class="article-meta article-facts article-facts--compact">
               <span class="article-fact article-fact-topic"><CategoryBadge label={post.data.category} lane={postLane ?? undefined} /></span>
               <span class="article-fact article-fact-date">
                 <span class="article-fact-label">{readerCopy.published}</span>
@@ -156,7 +165,21 @@ const useWideHeader = post.data.wideHeader !== false;
                 <span class="article-fact-label">{readerCopy.readingTime}</span>
                 <span class="article-reading-time">{readerCopy.read}</span>
               </span>
-              {updatedDateObj && (
+              {showRevision && updatedDateObj ? (
+                <details class="article-fact-updated article-revision">
+                  <summary>
+                    <span class="article-fact-label">{readerCopy.updated}</span>
+                    <time datetime={modifiedIso}>{formatPublishedDate(updatedDateObj, lang)}</time>
+                    <span class="article-revision-label">{lang === 'en' ? 'What changed' : '這次改了什麼'}</span>
+                  </summary>
+                  <div class="article-revision-body">
+                    <p>{revisionSummary}</p>
+                    <ul>
+                      {revisedHeadings.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}
+                    </ul>
+                  </div>
+                </details>
+              ) : updatedDateObj && (
                 <span class="article-fact article-fact-updated">
                   <span class="article-fact-label">{readerCopy.updated}</span>
                   <time datetime={modifiedIso}>{formatPublishedDate(updatedDateObj, lang)}</time>
@@ -168,7 +191,7 @@ const useWideHeader = post.data.wideHeader !== false;
                   <span>{post.data.guideVersion}</span>
                 </span>
               )}
-            </p>
+            </div>
             {post.data.tags && post.data.tags.length > 0 && (
               <ul class="post-tags article-tags">
                 {post.data.tags.map((tag, index) => (
@@ -206,3 +229,58 @@ const useWideHeader = post.data.wideHeader !== false;
     <FollowWriting lang={lang} compact />
   </div>
 </Layout>
+
+<style>
+  .article-revision {
+    min-width: 0;
+  }
+
+  .article-revision[open] {
+    flex-basis: 100%;
+  }
+
+  .article-revision summary {
+    cursor: pointer;
+    line-height: 1.5;
+    padding-block: 0.35rem;
+    list-style-position: inside;
+  }
+
+  @media (max-width: 640px) {
+    .article-revision summary {
+      min-block-size: 2.75rem;
+      align-content: center;
+    }
+  }
+
+  .article-revision-label {
+    margin-inline-start: 0.35rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .article-revision-body {
+    margin-block: 0.35rem 0.5rem;
+    padding-inline-start: 0.7rem;
+    border-inline-start: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .article-revision-body p,
+  .article-revision-body ul {
+    margin-block: 0;
+  }
+
+  .article-revision-body ul {
+    margin-top: 0.25rem;
+    padding-inline-start: 1rem;
+  }
+
+  .article-revision-body a {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+</style>

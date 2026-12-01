@@ -4,6 +4,8 @@ description: "從三種決策題型、Python 範例到信心門檻與多模態�
 pubDate: 2026-11-12
 updatedDate: 2026-12-02
 revisionSummary: "新增客服分流門檻練習，可用範例回應比較人工覆核與建議佇列的條件。"
+revisionAnchors:
+  - 試調分流門檻
 tldr:
   - "Decisions API 對共用的多模態輸入評估是非題、選擇題或有序評分，回傳機率與信心。"
   - "各題獨立作答；流程依賴、門檻與後續動作必須由應用程式處理。"
@@ -156,9 +158,10 @@ else:
 
 依示範程式，雖然支援案件的機率是 0.96，`queue` 的信心 0.78 仍低於示意門檻 0.85，所以會轉人工。`urgency` 的最高機率等級為 1，但只有 0.5，且高等級仍占 0.3；若嚴重漏判代價高，不應只看 1.1 的平均分數就自動降低優先級。實際 `legend` 會對應傳入的完整等級描述；`usage` 還能包含各模態 token 數，應以實際回應為準。
 
+### 試調分流門檻
+
 <link rel="stylesheet" href="/blog/154-gemini-decisions-api/threshold.css">
 <div class="decisions-threshold" data-decisions-threshold data-review="轉人工覆核" data-route="建議佇列為 network" data-pass="達到門檻" data-below="低於門檻">
-  <p><strong>試調分流門檻</strong></p>
   <p>練習沿用上方的假想分數，無需 API 金鑰。支援案件機率和佇列信心都達到門檻時，程式才會建議佇列。</p>
   <div data-threshold-controls hidden>
     <div class="decisions-threshold-label">

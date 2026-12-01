@@ -25,7 +25,7 @@ The core proposition boils down to one sentence:
 
 This can also be compared with [FinOps × Agent Governance](/en/blog/58-ecloudvalley-omifin-maiah-governance/) and [HoyaBit Bedrock AgentCore](/en/blog/56-aws-hoyabit-bedrock-agentcore/) on this site — the former discusses cost governance platforms, while this article discusses how "changing to the right chips, writing the right code, and building the right infrastructure" can directly slash your bills.
 
-### Source
+## Source
 
 In addition to this summary of the talk, Tomofun and AWS also published a complete architecture and code explanation on the official tech blog:
 

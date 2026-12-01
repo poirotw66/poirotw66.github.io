@@ -31,7 +31,7 @@ This note unpacks Fowler's April 2026 Thoughtworks article [Harness Engineering]
 >
 > Building trust in the Coding Agent relies on designable feedforward and feedback mechanisms (guides/sensors). Implementing control logic in the outer harness can effectively improve first-time accuracy and allow the system to self-correct before manual review.
 
-### Background: Why Engineers Inherently Distrust AI-Generated Code
+## Background: Why Engineers Inherently Distrust AI-Generated Code
 
 LLMs are **non-deterministic**, **unaware of your context**, and **do not operate on "understanding code" in a human sense** (Fowler describes this using token thinking). Under this premise, the outer Harness must simultaneously achieve:
 
@@ -40,7 +40,7 @@ LLMs are **non-deterministic**, **unaware of your context**, and **do not operat
 
 This aligns with OpenAI's "observable, verifiable, and enforceable architectural boundaries"; the difference is that Fowler provides a **taxonomy**, allowing you to audit "what controls we already have, and which categories we lack."
 
-### Core Framework 1: Guides (Feedforward) and Sensors (Feedback)
+## Core Framework 1: Guides (Feedforward) and Sensors (Feedback)
 
 A Harness simultaneously needs **prevention** and **detection for correction**:
 
@@ -54,7 +54,7 @@ Typical symptom of **only feedforward**: AGENTS.md is very long, but adherence i
 
 A mature approach uses both, and feedback signals are ideally **designed for LLM consumption**: for example, linter output embedding "Please fix Y according to project X conventions"—Fowler calls this a positive prompt injection, making the correction loop **machine-readable and auto-iterative**.
 
-#### Comparison Examples from the Original Text
+### Comparison Examples from the Original Text
 
 | Direction | Computational / Inferential | Implementation Example |
 |-----------|----------------------------|------------------------|
@@ -64,7 +64,7 @@ A mature approach uses both, and feedback signals are ideally **designed for LLM
 | Module Boundaries | Feedback · Computational | ArchUnit in pre-commit / hooks |
 | Review Methods | Feedback · Inferential | "How to review" type Skills |
 
-### Core Framework 2: Computational and Inferential
+## Core Framework 2: Computational and Inferential
 
 | Execution Type | Characteristics | Typical Tools |
 |----------------|-----------------|---------------|
@@ -76,7 +76,7 @@ A mature approach uses both, and feedback signals are ideally **designed for LLM
 
 Fowler cites the intuition from **Ashby's Law of Requisite Variety**: The complexity of the controller must match that of the controlled system; for Agents, this means you cannot rely on just one type of sensor for everything.
 
-### Steering Loop: The Human's Job is to Modify the Harness
+## Steering Loop: The Human's Job is to Modify the Harness
 
 When the same problem **reappears repeatedly**, the engineering response should be:
 
@@ -85,7 +85,7 @@ When the same problem **reappears repeatedly**, the engineering response should 
 
 Coding Agents have also lowered the cost of "writing Harness": using Agents to generate structural tests, draft rules from observed patterns, or write how-tos through codebase archaeology—this shares the same spirit as OpenAI using Agents for "garbage collection" drift cleanup, but Fowler formulates it as a habit adoptable by **teams of any scale**.
 
-### Shift Left on Quality: Paving Sensors Across the Lifecycle
+## Shift Left on Quality: Paving Sensors Across the Lifecycle
 
 The old problem of continuous integration is magnified in the Agent era: **Where on the timeline should checks be placed?**
 
@@ -101,11 +101,11 @@ The old problem of continuous integration is magnified in the Agent era: **Where
 
 Inferential sensors **cannot all be piled onto PR gates**—cost and latency will crush throughput; they must be allocated by **criticality**. This point can be juxtaposed with OpenAI's narrative of shortening PR lifecycles and reducing blocking gates: it's not about not checking, but about **reconfiguring checks**.
 
-### Three Types of Regulation: Maintainability, Architecture Fitness, Behavior
+## Three Types of Regulation: Maintainability, Architecture Fitness, Behavior
 
 Fowler uses "regulation targets" to slice Harness, preventing the term "Harness" from being too hollow.
 
-#### 1. Maintainability harness (Currently the most mature)
+### 1. Maintainability harness (Currently the most mature)
 
 Most examples in this article fall into this category: internal quality, maintainability, style, structure. Existing toolchains can be hooked up directly.
 
@@ -119,7 +119,7 @@ He maps **common Coding Agent failure modes** against the coverage of this type 
 
 The last row is crucial: Harness cannot replace **requirements and intent**; it can only maintain "defined goodness."
 
-#### 2. Architecture fitness harness
+### 2. Architecture fitness harness
 
 Corresponds to **Fitness Functions** (evolutionary architecture vocabulary):
 
@@ -128,7 +128,7 @@ Corresponds to **Fitness Functions** (evolutionary architecture vocabulary):
 
 This bridges "writing elegant code" and "the system performing acceptably in production."
 
-#### 3. Behaviour harness (The elephant in the room)
+### 3. Behaviour harness (The elephant in the room)
 
 **Does the functional behavior meet the requirements?** The status quo for most high-autonomy teams is:
 
@@ -139,7 +139,7 @@ Fowler believes that **over-trusting AI self-generated tests** is still insuffic
 
 This directly fills the gap between [OpenAI 11](/en/blog/11-harness-engineering/) and [Anthropic Long-Running 10](/en/blog/10-effective-harnesses-for-long-running-agents/): the former emphasizes repo and E2E reproducibility, while the latter emphasizes feature lists and browser automation, but **a "universal solution for behavior harness"** is still awaiting industry consensus.
 
-### Harnessability: Greenfield vs Legacy
+## Harnessability: Greenfield vs Legacy
 
 Not every codebase is equally easy to "harness":
 
@@ -152,7 +152,7 @@ Not every codebase is equally easy to "harness":
 
 **Harness templates** (corresponding to common enterprise service templates): Packaging guides + sensors for API services, event processing, dashboards, etc. The risks are the same as with templates: detachment from upstream after instantiation; non-deterministic guides are harder to version and regression-test.
 
-### The Human Role: Implicit Harness Cannot Be Fully Explicit
+## The Human Role: Implicit Harness Cannot Be Fully Explicit
 
 Human engineers naturally bring:
 
@@ -165,7 +165,7 @@ Agents **do not** have an aesthetic aversion to 300-line functions, cannot disti
 
 Harness attempts to make experience **explicit**, but Fowler clearly states: the goal is not to eliminate human input, but to direct input toward **intent, trade-offs, and exceptions**—consistent with the distinction between Harness vs Prompt / Context in [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
 
-### Industry Dynamics (Practical signals cited in the original text)
+## Industry Dynamics (Practical signals cited in the original text)
 
 At the end of the article, several "already happening" Harness engineering efforts are listed, making it easy to compare with your own practices:
 
@@ -177,7 +177,7 @@ At the end of the article, several "already happening" Harness engineering effor
 
 These are not checklists to copy, but to illustrate: **Harness engineering is an ongoing engineering practice**, not a one-time configuration file.
 
-### How to Read Alongside OpenAI and LangChain
+## How to Read Alongside OpenAI and LangChain
 
 | Dimension | OpenAI 11 | Fowler 14 | LangChain 15 |
 |-----------|-----------|-----------|--------------|
@@ -185,7 +185,7 @@ These are not checklists to copy, but to illustrate: **Harness engineering is an
 | Keywords | AGENTS.md, layering, GC, merge culture | guides, sensors, regulation types | files, bash, sandbox, compaction |
 | Honest Gap | Human attention | behaviour harness, harness quality metrics | Behavior verification still relies on test stacks |
 
-### Pending Questions to Clarify (Research and Tool Opportunities)
+## Pending Questions to Clarify (Research and Tool Opportunities)
 
 Fowler intentionally leaves open questions for teams and tool vendors to align on:
 
@@ -195,7 +195,7 @@ Fowler intentionally leaves open questions for teams and tool vendors to align o
 4. Can we evaluate **the coverage and quality of the harness itself**, just like coverage / mutation?
 5. Feedforward and feedback are scattered across IDEs, pre-commits, CI, and runtime—is a platform for **unified configuration and inference** needed?
 
-### Takeaways and Recommendations: An Audit Checklist for Teams
+## Takeaways and Recommendations: An Audit Checklist for Teams
 
 If you can only do one thing this week, it is recommended to do a **Harness Audit Checklist** (you don't have to finish it all at once):
 
@@ -205,11 +205,11 @@ If you can only do one thing this week, it is recommended to do a **Harness Audi
 4. Open a separate column for **behaviour**: What are "definition of done" and "verification" right now? Are you overly relying on AI-written tests?
 5. Ask every quarter: Are we **steering** the Harness, or just steering prompts?
 
-### Summary
+## Summary
 
 Fowler converges Harness Engineering from a buzzword into: **A control system composed of feedforward guides and feedback sensors within the boundaries of a Coding Agent**, while using three types of regulation to highlight that **behavior verification** remains a weak point. Paired with OpenAI's scale narrative and LangChain's component map, you will get a more complete "Theory + Product + Organizational Practice" triangle.
 
-### Series Guide
+## Series Guide
 
 - [Harness Engineering Reading Map](/en/blog/13-harness-engineering-reading-map/)
 - [LangChain Harness Anatomy](/en/blog/15-langchain-agent-harness-anatomy/) · [Hashimoto's Six Phases](/en/blog/16-mitchell-hashimoto-harness-origin/)

@@ -41,7 +41,7 @@ The following provides an in-depth analysis of its source code design and core t
 >
 > When processing documents rich in tables, charts, or complex layouts, consider using a visual native search framework such as PixelRAG, and use VLM to read screenshots directly to avoid information loss caused by traditional text parsing.
 
-### §1 Pipeline: Five-Stage Pixel-Native Pipeline
+## §1 Pipeline: Five-Stage Pixel-Native Pipeline
 
 ![PixelRAG Pixel-Native RAG operational pipeline compared to traditional text RAG](/blog/23-pixelrag/pipeline.webp)
 
@@ -76,7 +76,7 @@ The complete operational flow of PixelRAG can be divided into the following five
         [vLLM / VLM]──► Vision model directly reads images to generate answers
 ```
 
-### §2 Chromium Custom High-Performance Rendering (109 tiles/s)
+## §2 Chromium Custom High-Performance Rendering (109 tiles/s)
 
 For large-scale visual RAG, the biggest engineering bottleneck lies in the **throughput of rendering screenshots**. When facing millions of web pages, traditional headless browsers (such as Puppeteer, Playwright) usually have a throughput of only a few images per second due to the overhead of cross-process IPC communication, Base64 serialization transmission, network waiting, and disk writing.
 
@@ -94,45 +94,45 @@ The PixelRAG team conducted custom development deeply within the Chromium founda
 | 7 | `.jpg` in Chromium ThreadPool | 95 t/s | −3% | JPEG encoding including disk-write cost |
 | 8 | 500-article steady-state batch | **109 t/s** | +15% | Amortizes startup/drain pipeline overhead |
 
-#### 2.1 Direct Disk Writing with `rawFilePath`
+### 2.1 Direct Disk Writing with `rawFilePath`
 Traditional browser screenshots require converting the image to Base64 encoding via the Chrome DevTools Protocol (CDP), then sending it to a Node.js/Python process via Websocket for secondary decoding and saving.
 PixelRAG extended the `Page.captureScreenshot` interface in the Chromium source code to support passing the `rawFilePath` attribute. After the Chromium rendering thread obtains the raw BGRA pixel data, it uses its internal `ThreadPool` to asynchronously write it directly to a shared memory disk mounted in memory (`/dev/shm`). The Python client only receives a "write complete" signal, completely eliminating the bandwidth bottleneck of Websocket serialization and data transmission.
 
-#### 2.2 Asynchronous JPEG Encoding in Chromium Internal ThreadPool
+### 2.2 Asynchronous JPEG Encoding in Chromium Internal ThreadPool
 If lossless PNG is saved directly, the disk write volume is large and subsequent compression is slow. The PixelRAG patch makes Chromium detect the `rawFilePath` suffix. If it is `.jpg`, it automatically calls Chromium's internal high-performance JPEG encoder to complete the compression in the asynchronous worker thread pool at the bottom layer of Chromium. This not only avoids the single-thread bottleneck on the Python side but also greatly reduces the E2E time consumption.
 
-#### 2.3 `directClip` and Lightweight `ForceRedraw`
+### 2.3 `directClip` and Lightweight `ForceRedraw`
 When chunking and screenshotting ultra-long pages, the traditional approach is to continuously change the Viewport and scroll the page. However, PixelRAG introduced `directClip`, which can copy a specified rectangular area directly from the current Surface (`CopyFromSurface`) without changing the viewport or simulating state.
 To solve the race condition issue where `about:blank` or an unrendered interface might be captured under high concurrency, it added a lightweight `ForceRedraw` mechanism before `CopyFromSurface` to ensure that the Compositor has submitted the latest frame, achieving 100% correctness in the team's reported pixel-verification tests. That is not a guarantee that every webpage or rendering race is handled.
 
-### §3 GPU-Accelerated Image Preprocessing and Chunking
+## §3 GPU-Accelerated Image Preprocessing and Chunking
 
 Document screenshots (e.g., 875×8192 px) typically have an extremely long vertical span. Directly inputting them to the VLM embedding model will lead to **substantially more visual tokens and preprocessing work**, which not only consumes VRAM but also disperses the model's focus.
 
-#### 3.1 Vertical Slicing Strategy (Pre-chunking)
+### 3.1 Vertical Slicing Strategy (Pre-chunking)
 In the [chunk_article](https://github.com/StarTrail-org/PixelRAG/blob/main/embed/src/pixelrag_embed/chunk.py#L63) function of [chunk.py](https://github.com/StarTrail-org/PixelRAG/blob/main/embed/src/pixelrag_embed/chunk.py), PixelRAG vertically slices large screenshots into standard small slices of 1024px height. During slicing, it designed a mechanism to merge tiny tails (if the remaining pixels are less than 28px, they are directly merged into the previous slice to avoid producing small strips that cannot be properly chunked by the VLM).
 The project comments report **about 8× fewer visual tokens** when embedding chunks instead of full tiles in their configuration. This does not imply an 8× improvement in end-to-end cost, throughput, or accuracy.
 
-#### 3.2 GPU-Level Preprocessing Acceleration (60x Acceleration)
+### 3.2 GPU-Level Preprocessing Acceleration (60x Acceleration)
 When generating vectors offline on a large scale, the loading, cropping, scaling, and normalization (Preprocessing) of images often become a fatal CPU bottleneck.
 In [_init_direct_gpu](https://github.com/StarTrail-org/PixelRAG/blob/main/embed/src/pixelrag_embed/embed.py#L569) of [embed.py](https://github.com/StarTrail-org/PixelRAG/blob/main/embed/src/pixelrag_embed/embed.py), PixelRAG ingeniously moves the transformers' `Processor` preprocessing operations to the GPU (i.e., processing tensors directly on the CUDA device). For the project's batch-size-64 preprocessing comparison, the code comments report **12 seconds on CPU versus 0.2 seconds on GPU**. This is a stage-specific improvement, not a 60× speedup of full RAG answer latency.
 
-### §4 Dual-Tower Visual Embedding LoRA Fine-Tuning Recipe
+## §4 Dual-Tower Visual Embedding LoRA Fine-Tuning Recipe
 
 The visual retrieval model used by PixelRAG is deeply fine-tuned via LoRA based on `Qwen/Qwen3-VL-Embedding-2B`. To solve the problems of "the visual model only recognizing images and not plain text Queries" and "easily confusing web pages with similar layouts," the team designed a very ingenious training recipe (for code details, see [train_contrastors.py](https://github.com/StarTrail-org/PixelRAG/blob/main/train/train_contrastors.py)):
 
-#### 4.1 Text Warmup
+### 4.1 Text Warmup
 In the first 50 steps of visual contrastive training (`--text-warmup-steps 50`), the model is initially fed only **plain text Query → plain text Passage** paired data for training. The purpose of this stage is to prevent the model from losing its language understanding and alignment capabilities for complex text Queries after exposure to a large number of screenshot images.
 
-#### 4.2 Hard Negative Mining
+### 4.2 Hard Negative Mining
 For visual web page screenshots, the navigation bars, backgrounds, and even sidebars of many web pages are completely identical, with differences only in a few numbers or charts in the main body. If simple In-batch Negatives are used, the model can easily take shortcuts and judge similarity solely through the page framework.
 During the data preparation phase, PixelRAG mined 2 visually extremely similar but actually irrelevant Hard Negatives for each Query. When calculating the contrastive learning loss, it forces the model to focus on the text details in local areas of the image (e.g., specific values in a table), thereby raising the QA score from **0.715 to 0.785** in the authors' cited training comparison, not establishing the same gain for other datasets or backbones.
 
-#### 4.3 GradCache Gradient Caching Optimization
+### 4.3 GradCache Gradient Caching Optimization
 Contrastive learning requires as large a Batch Size as possible to achieve optimal results, but when training a Vision model that easily contains thousands of Tokens, the VRAM is extremely prone to OOM (Out of Memory).
 [train_contrastors.py](https://github.com/StarTrail-org/PixelRAG/blob/main/train/train_contrastors.py) integrates GradCache technology. It splits a large Batch (like 64) into multiple small chunks (like 4) to perform forward propagation sequentially and cache activation values, and finally uniformly performs backward propagation and gradient updates. This makes it mathematically equivalent while allowing training to use massive contrastive Batches even on the limited VRAM of a single H100.
 
-### §5 The Eyes of AI Agents: Claude Code `pixelbrowse` Plugin
+## §5 The Eyes of AI Agents: Claude Code `pixelbrowse` Plugin
 
 In addition to serving as a large-scale visual RAG platform that can be deployed privately, PixelRAG can also serve AI terminals in the form of a lightweight plugin. In [SKILL.md](https://github.com/StarTrail-org/PixelRAG/blob/main/plugin/skills/pixelbrowse/SKILL.md), PixelRAG provides the `pixelbrowse` skill plugin adapted for Claude Code.
 
@@ -147,11 +147,11 @@ pixelshot https://news.ycombinator.com --output /tmp/pixelbrowse --tile-height 1
 ```
 Then, it can **directly use the Vision interface to read `/tmp/pixelbrowse/xxx.png.tiles/tile_0000.jpg`**.
 
-#### 💡 Core Tips for Agent Image Reading
+### Core Tips for Agent Image Reading<span id="-core-tips-for-agent-image-reading"></span>
 1. **The Secret of `--tile-height 1568`**: The visual limit for multimodal models like Claude 3.5 Sonnet is that when a single side of an image exceeds 1568px, the model internally automatically performs a **proportional downscale** on it. If an ultra-long image of 8192px is captured directly, the text will blur into a mosaic after downscaling and become completely unrecognizable. Therefore, the slice is forced to be limited to a height of 1568px here, reducing text loss from downscaling but not guaranteeing that small fonts, low-resolution source pages, or dense charts will be read correctly.
 2. **`--wait-network-idle` Solves the SPA Blank Issue**: Since most modern web pages are asynchronously rendered on the client side, if the browser screenshots just by waiting for the `DOMContentLoaded` event, it might capture a skeleton screen. This option waits for a network-idle condition and reduces the risk of capturing a skeleton screen. Pages with polling or long-lived requests may still fail to become idle, and screenshot completeness must be checked.
 
-### §6 Conclusion
+## §6 Conclusion
 
 From engineering optimizations (custom Chromium rendering foundation, GPU preprocessing acceleration) to algorithmic design (dual-tower fine-tuning, Text Warmup, GradCache), PixelRAG provides a concrete pixel-native RAG implementation worth benchmarking; production reliability still depends on source freshness, changing layouts, permission filtering, visual readability, and per-query cost. It makes us realize: **Sometimes, letting AI "take a look" at a web page is indeed much more elegant and accurate than painstakingly trying to parse the HTML source code.**
 

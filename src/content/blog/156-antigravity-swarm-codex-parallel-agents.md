@@ -4,6 +4,8 @@ description: "拆解 Antigravity Swarm 的協調者、共享 board 與 verifier�
 pubDate: 2026-11-19
 updatedDate: 2026-12-02
 revisionSummary: "補上 Bloss0m 改版實例，說明三位 subagent 如何分工，以及主 Agent 如何驗收中英文首頁。"
+revisionAnchors:
+  - 三位-subagent-怎麼分工改版-bloss0m
 tldr:
   - "Swarm 把平行工作做成一個可觀察的團隊流程：協調者切任務、worker 在共享 board 回報、verifier 檢查成果。"
   - "Codex 已支援 subagents、專門角色與多個 agent thread；用 worktree 可隔離不同 Codex 對話的檔案變更。"

@@ -4,6 +4,9 @@ description: "A practical framework for enterprise RAG data pipelines, hybrid se
 pubDate: 2026-07-18
 updatedDate: 2026-12-02
 revisionSummary: "Fixed section numbering, moved the Target case to the retrieval section, and connected the launch checklist to the enterprise assistant’s 100-question evaluation."
+revisionAnchors:
+  - 4-query-understanding-and-retrieval
+  - 11-next-step--the-enterprise-assistants-100-question-evaluation
 tldr:
   - "Enterprise RAG is a governed knowledge supply chain, not merely vector search plus an LLM."
   - "Retrieval, evidence, faithfulness, permissions, latency, and cost require separate evaluation."

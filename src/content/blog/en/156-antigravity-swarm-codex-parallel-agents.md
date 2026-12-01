@@ -4,6 +4,8 @@ description: "Break down Antigravity Swarm’s coordinator, shared board, and ve
 pubDate: 2026-11-19
 updatedDate: 2026-12-02
 revisionSummary: "Added a Bloss0m redesign case showing how three subagents split the work and how the main agent checked both homepages."
+revisionAnchors:
+  - how-three-subagents-split-a-bloss0m-redesign
 tldr:
   - "Swarm makes parallel work observable: a coordinator splits tasks, workers report on a shared board, and a verifier checks the results."
   - "Codex already supports subagents, specialized roles, and agent threads; worktrees isolate file changes across separate Codex chats."

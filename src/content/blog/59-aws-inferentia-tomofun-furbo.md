@@ -24,7 +24,7 @@ image: "/blog/59-aws-inferentia-tomofun-furbo/title_image.webp"
 
 亦可對照本站 [FinOps × Agent 治理](/blog/58-ecloudvalley-omifin-maiah-governance/) 與 [HoyaBit Bedrock AgentCore](/blog/56-aws-hoyabit-bedrock-agentcore/)——前者談成本治理平台，本篇則談「換對晶片、寫對程式、架對基礎設施」如何直接砍掉帳單。
 
-### 原文出處
+## 原文出處
 
 本場演講整理之外，Tomofun 與 AWS 亦在官方技術部落格發布完整架構與程式碼說明：
 

@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseFrontmatter } from '@astrojs/markdown-remark';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BLOG_DIR = path.join(ROOT, 'src', 'content', 'blog');
+const markdown = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 const LABELS = {
   zh: new Set(['花花的一句話', '花花的工程提醒', '花花的判斷']),
@@ -16,10 +22,6 @@ function listMarkdownFiles(directory) {
     if (entry.isDirectory()) return listMarkdownFiles(fullPath);
     return /\.mdx?$/.test(entry.name) ? [fullPath] : [];
   });
-}
-
-function bodyWithoutFrontmatter(source) {
-  return source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
 }
 
 function linesOutsideFences(body) {
@@ -39,9 +41,17 @@ function linesOutsideFences(body) {
 
 export function validateBlogDocument(source, locale, file = '<memory>') {
   const errors = [];
-  const body = bodyWithoutFrontmatter(source);
+  const { frontmatter, content: body } = parseFrontmatter(source, { frontmatter: 'empty-with-lines' });
   const lines = linesOutsideFences(body);
   let calloutCount = 0;
+
+  if (frontmatter.showToc === true) {
+    const firstSection = markdown.parse(body).children.find((node) => node.type === 'heading' && node.depth >= 2);
+    if (firstSection && firstSection.depth > 2) {
+      const line = firstSection.position.start.line;
+      errors.push(`${file}:${line}: H${firstSection.depth} skips H2 before the first article chapter`);
+    }
+  }
 
   for (const { line, number } of lines) {
     if (/^\s*---\s*$/.test(line)) {

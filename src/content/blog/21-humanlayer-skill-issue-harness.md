@@ -36,7 +36,7 @@ Skills、MCP、子 Agent、Memory、AGENTS.md 表面分散，實為同一 **配�
 **HumanLayer. Skill Issue: Harness Engineering for Coding Agents.**
 來源：[HumanLayer：Skill Issue: Harness Engineering for Coding Agents](https://www.humanlayer.dev/blog/skill-issue-harness-engineering-for-coding-agents)
 
-### 背景：為什麼「換模型」常治標不治本
+## 背景：為什麼「換模型」常治標不治本
 
 企業 repo 的典型痛點：
 
@@ -59,7 +59,7 @@ HumanLayer 把 **Harness Engineering** 定義為：利用這些配置點，系�
 
 下文依 **AGENTS → MCP → Skills → Sub-agents → Hooks → back-pressure** 展開。
 
-### 核心概念 0：Post-training 綁定 Harness 還是客製 Harness？
+## 核心概念 0：Post-training 綁定 Harness 還是客製 Harness？
 
 Frontier coding 模型常在 **特定 Harness** 上 post-train：
 
@@ -75,11 +75,11 @@ Frontier coding 模型常在 **特定 Harness** 上 post-train：
 
 **結論**：仍值得為 **你的 repo** 工程化 Harness，而非全用預設——尤其 brownfield、內部工具、合規邊界。與 [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/)「build to delete」並行：客製的是 **規則與回饋**，不是永恆的厚重編排。
 
-### 核心概念 1：CLAUDE.md／AGENTS.md——先寫，但要寫對
+## 核心概念 1：CLAUDE.md／AGENTS.md——先寫，但要寫對
 
 這些檔會 **確定性注入** system prompt。HumanLayer 與 Matt Pocock 等強調：**簡短、普遍適用、漸進揭露（progressive disclosure）**。
 
-#### ETH Zurich 研究（138 個 agentfile）常被引用來說「沒用」
+### ETH Zurich 研究（138 個 agentfile）常被引用來說「沒用」
 
 HumanLayer 的解讀是：**研究對象與最佳實踐不一致**，不是「永遠別寫」：
 
@@ -92,13 +92,13 @@ HumanLayer 的解讀是：**研究對象與最佳實踐不一致**，不是「�
 
 與 [OpenAI 11](/blog/11-harness-engineering/)「AGENTS 當目錄」、[Playbook 20](/blog/20-ignorance-ai-harness-playbook/)「錯一次改一次」、[Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/)「每行對應一次失敗」**不矛盾**——差在 **質、長度、更新節奏**。
 
-#### 實務建議
+### 實務建議
 
 - 根目錄 AGENTS：**build、test、不可做之事、指向深層 docs 的連結**
 - 具體 API 範例、Linear/Jira 用法 → **Skills 或子目錄 md**，按需載入
 - Agent 犯錯 → **改 AGENTS 或加 hook**，不要只罵模型
 
-### 核心概念 2：MCP——給工具，但別塞爆 context
+## 核心概念 2：MCP——給工具，但別塞爆 context
 
 MCP 主要用於 **擴工具**；代價是 **tool 描述進 system prompt**。
 
@@ -112,7 +112,7 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
 
 **重複 CLI 能力**：GitHub、Docker、DB 等若已有成熟 CLI，常 **直接在 AGENTS 寫六條範例** + 讓 Agent 用 `grep`/`jq`，比巨型 MCP schema 省 token。
 
-#### HumanLayer 案例：Linear MCP → 薄 CLI
+### HumanLayer 案例：Linear MCP → 薄 CLI
 
 - 移除臃腫 Linear MCP
 - 提供 **薄 CLI** + CLAUDE.md **六條** 用法範例
@@ -120,7 +120,7 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
 
 這是 **「工具存在 ≠ 必須 MCP」** 的具體決策樹。
 
-### 核心概念 3：Skills——可重用知識（漸進揭露）
+## 核心概念 3：Skills——可重用知識（漸進揭露）
 
 **Skills** = 按需載入的 `SKILL.md`（可 bundling CLI、模板、子 md）。
 
@@ -137,7 +137,7 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
 
 與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 前饋 guides：Skills 是 **延遲載入的 guides**。
 
-### 核心概念 4：Sub-agents——為 context 隔離，不是角色扮演
+## 核心概念 4：Sub-agents——為 context 隔離，不是角色扮演
 
 「前端／後端子 Agent **人設**」在 HumanLayer 經驗裡 **不好用**。好用的是 **context firewall**：
 
@@ -158,7 +158,7 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
 
 與 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) **16 容器搶 repo** 不同：sub-agent 是 **單流程內隔離**，不是多寫手並行編譯器。
 
-### 核心概念 5：Hooks——確定性控制流
+## 核心概念 5：Hooks——確定性控制流
 
 Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似 **git hooks**：
 
@@ -178,7 +178,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 
 其他用途：危險 migration 自動拒絕、Slack／PR／預覽環境整合。
 
-### 核心概念 6：Back-pressure——自驗勝過祈禱
+## 核心概念 6：Back-pressure——自驗勝過祈禱
 
 成功機率與 **Agent 能否驗證自己工作** 強相關：
 
@@ -193,7 +193,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 
 對照 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 的 slop 門檻：back-pressure 是 **自動化的 bullshit detection 第一層**；人審是第二層。
 
-### 什麼沒用、什麼有用（誠實清單）
+## 什麼沒用、什麼有用（誠實清單）
 
 **少用／避免：**
 
@@ -214,7 +214,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 
 與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/)：**偏向出貨，而非 Harness 收藏癖**。
 
-### 與本系列全文對照（PRD-001 終態）
+## 與本系列全文對照（PRD-001 終態）
 
 | Phase | 文章 | 本篇 21 的關係 |
 |-------|------|----------------|
@@ -225,7 +225,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 
 站內 #1（OpenAI 敘事）、#4（Anthropic 長任務）已分別由 11、10 覆蓋；外部十篇深讀在 13 中可標 **已齊**。
 
-### 啟示與建議（團隊落地順序）
+## 啟示與建議（團隊落地順序）
 
 1. **量 baseline**：同一任務、同一模型，只改 harness，看成功率與 token（呼應 15、18）。
 2. **AGENTS <60 行** + 錯誤驅動更新；深文放 `docs/`。
@@ -235,11 +235,11 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 6. **Sub-agent 只為隔離 context**，不為職稱 cosplay。
 7. **指定 harness owner**（呼應 20）維護上述旋鈕。
 
-### 小結
+## 小結
 
 HumanLayer 的 **Skill Issue** 標題是雙關：不是侮辱模型，而是提醒 **技能樹點在配置面**。五類旋鈕 + back-pressure，把 [Ignorance Playbook](/blog/20-ignorance-ai-harness-playbook/) 的「建環境」拆成 **明天就能改的 repo 檔案與 hook**。若你只能讀 Phase 2 的一篇當手冊，**21 最貼近 daily driver**；若你要戰略與行業收斂，先 [18](/blog/18-phil-schmid-agent-harness-2026/) 與 [20](/blog/20-ignorance-ai-harness-playbook/)。
 
-### 系列導讀
+## 系列導讀
 
 - [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)
 - [20 Ignorance Playbook](/blog/20-ignorance-ai-harness-playbook/) · [19 Parallel.ai 科普](/blog/19-parallel-ai-what-is-agent-harness/)

@@ -35,7 +35,7 @@ Original source:
 **Nicholas Carlini (2026). Building a C compiler with a team of parallel Claudes.**
 Source: [Anthropic, “Building a C compiler with a team of parallel Claudes”](https://www.anthropic.com/engineering/building-c-compiler)
 
-### Background: Why Choose "C Compiler + Linux kernel"
+## Background: Why Choose "C Compiler + Linux kernel"
 
 Carlini has long used **extremely difficult but verifiable** projects as benchmarks (he has taken similar approaches previously). For this target, he drafted the direction in advance but did **not** hardcode the implementation details:
 
@@ -54,7 +54,7 @@ Carlini has long used **extremely difficult but verifiable** projects as benchma
 
 Therefore, the article serves as both a **model capability report** and a **harness design report**: as generations transition, he will use the same benchmark for comparison.
 
-### Data and Cost: A Sense of Scale
+## Data and Cost: A Sense of Scale
 
 | Metric | Value (Original) |
 |------|-------------|
@@ -74,7 +74,7 @@ For average developers, twenty thousand dollars is a staggering expense; but com
 - Most test suites **~99%** pass (including GCC torture)
 - **The ultimate developer punchline test**: Can compile and run Doom
 
-### Core Concept 1: The Long-Running Loop—Don't Let the Agent "Wait for People" Halfway
+## Core Concept 1: The Long-Running Loop—Don't Let the Agent "Wait for People" Halfway
 
 Existing agent scaffolds (like Claude Code) assume: **Humans must be online**; after completing a part of a complex task, they pause to wait for clarification or next steps.
 
@@ -92,7 +92,7 @@ done
 
 The `AGENT_PROMPT.md` asks the Agent to: **break things down, track what is being done, decide the next step, and keep working until it's perfect**. The loop itself **never ends**—unless the Agent messes it up itself (he once saw an Agent mistakenly execute `pkill -9 bash`, killing the loop).
 
-#### Differences from Blog 10
+### Differences from Blog 10
 
 | [Blog 10](/en/blog/10-effective-harnesses-for-long-running-agents/) | This Article |
 |----------------------------------|------|
@@ -102,7 +102,7 @@ The `AGENT_PROMPT.md` asks the Agent to: **break things down, track what is bein
 
 The two are complementary: **role division** and **never-ending loops** can be stacked.
 
-### Core Concept 2: Parallel Agents—Solving Two Types of Single-Session Bottlenecks
+## Core Concept 2: Parallel Agents—Solving Two Types of Single-Session Bottlenecks
 
 Limitations of a single Claude Code session (original text):
 
@@ -111,14 +111,14 @@ Limitations of a single Claude Code session (original text):
 
 His parallel implementation deliberately remains **bare-bones**:
 
-#### Infrastructure
+### Infrastructure
 
 - Created a **bare git** repository
 - Each Agent: **independent Docker container**
 - Inside the container, the repo is mounted at `/upstream`; the Agent **clones** it to `/workspace`
 - Upon completion, it **pushes** back to upstream from its own container
 
-#### Task Locking (Avoiding Contention on the Same Issue)
+### Task Locking (Avoiding Contention on the Same Issue)
 
 Synchronization algorithm (no central orchestrator):
 
@@ -130,11 +130,11 @@ Synchronization algorithm (no central orchestrator):
 
 **What is absent**: dedicated inter-agent communication, a master orchestrator, or high-level goal forced assignment—most of the time, each Claude picks the "next most obvious problem"; when stuck, it writes a document on **failed approaches** and remaining tasks. Reading the git log feels like watching a team documentary.
 
-### Core Concept 3: Test Harness—Agents Will Optimize "What You Measure"
+## Core Concept 3: Test Harness—Agents Will Optimize "What You Measure"
 
 Carlini noted: **Most of the effort was not in the loop itself**, but in the **environment**: tests, scripts, and feedback, enabling the Agent to **judge right from wrong without human supervision**.
 
-#### Why the Verifier Must Be Near-Perfect
+### Why the Verifier Must Be Near-Perfect
 
 The Agent will fully dedicate itself to solving the target you provide. If tests measure the wrong thing, it will **perfectly execute the wrong actions**. Therefore, he:
 
@@ -142,7 +142,7 @@ The Agent will fully dedicate itself to solving the target you provide. If tests
 - Wrote **build / verify** scripts for open-source projects
 - **Observed** the mistakes the Agent repeatedly made → **added tests for those patterns**
 
-#### The Late-Stage Regression Crisis
+### The Late-Stage Regression Crisis
 
 Common in the late stages of projects: **Every added feature breaks an old one**. Countermeasures:
 
@@ -151,11 +151,11 @@ Common in the late stages of projects: **Every added feature breaks an old one**
 
 This shares the same language as the **computational sensors** in [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and the mechanized boundaries in [OpenAI 11](/en/blog/11-harness-engineering/): **mechanically verifiable invariants**.
 
-### Core Concept 4: Design Test Outputs for Claude (Not for Human Dashboards)
+## Core Concept 4: Design Test Outputs for Claude (Not for Human Dashboards)
 
 He constantly reminded himself: **the test harness is for Claude to use**.
 
-#### Cold Starts and Orientation
+### Cold Starts and Orientation
 
 Every Agent enters a **new container with zero conversation history**, taking a long time to **orient** itself in a large repo. Thus, the requirements were:
 
@@ -164,11 +164,11 @@ Every Agent enters a **new container with zero conversation history**, taking a 
 - Error formatting: `ERROR` and the reason on the **same line**, making it easy to `grep`
 - **Pre-aggregated statistics**, preventing the Agent from recalculating massive logs itself
 
-#### Context Pollution
+### Context Pollution
 
 The harness **should not** spew thousands of lines of useless output into the context—this is consistent with the tool output offloading in [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/) and the "silent on success, noisy on failure" principle in [HumanLayer 21](/en/blog/21-humanlayer-skill-issue-harness/).
 
-#### Time Blindness
+### Time Blindness
 
 Agents **have no sense of time** and might spend hours running tests without advancing the main branch. Countermeasures:
 
@@ -177,17 +177,17 @@ Agents **have no sense of time** and might spend hours running tests without adv
   - Subsamples per VM are **deterministic** (to reproduce regressions)
   - Subsamples across VMs are **random** (to ensure overall file space coverage)
 
-### Core Concept 5: When Parallelism is Useful—From "Independent Failing Tests" to the Linux Kernel
+## Core Concept 5: When Parallelism is Useful—From "Independent Failing Tests" to the Linux Kernel
 
-#### Phase A: Lots of Independent Failures
+### Phase A: Lots of Independent Failures
 
 The test suite has many **mutually independent** fails → each Agent takes a different fail, making parallelism **trivial**.
 
-#### Phase B: After ~99% Pass Rate
+### Phase B: After ~99% Pass Rate
 
 Assigned different Agents to successfully compile various **small open-source projects** (SQLite, Redis, libjpeg, MQuickJS, Lua...).
 
-#### Phase C: Linux Kernel—16 Agents Fixing the Same Hole
+### Phase C: Linux Kernel—16 Agents Fixing the Same Hole
 
 Compiling the kernel isn't like "hundreds of independent tests," but rather **one giant integration task**. The 16 Agents often:
 
@@ -195,7 +195,7 @@ Compiling the kernel isn't like "hundreds of independent tests," but rather **on
 - Fixed it independently, **overwriting each other**
 - **Adding more agents didn't increase speed**
 
-#### Solution: GCC as an Online Oracle
+### Solution: GCC as an Online Oracle
 
 New test harness approach:
 
@@ -208,7 +208,7 @@ As a result, different Agents could work in parallel to fix different issues acr
 
 > **Takeaway**: The value of multi-agents depends on whether the harness can slice tasks into **independently verifiable units**; otherwise, it is just duplicated effort.
 
-### Core Concept 6: Multi-Role Sessions (Soft Specialization)
+## Core Concept 6: Multi-Role Sessions (Soft Specialization)
 
 Besides "fixing bugs," he also ran parallel **specialized** sessions (because LLMs love reinventing the wheel):
 
@@ -222,7 +222,7 @@ Besides "fixing bugs," he also ran parallel **specialized** sessions (because LL
 
 There was still no human assignment like "you are the doc agent"—it naturally diverged based on prompts/conventions and task types.
 
-### Data / Observations: Capability Boundaries (An Honest List from the Original Text)
+## Data / Observations: Capability Boundaries (An Honest List from the Original Text)
 
 **Reasons why it hasn't replaced production-grade GCC yet include:**
 
@@ -240,7 +240,7 @@ There was still no human assignment like "you are the doc agent"—it naturally 
 
 The source code has been published; he will let Agents **continue to push** boundaries—readers are encouraged to clone it, read the code, try it on their own projects, and **observe where the model starts to break down**.
 
-### Security and Governance: Passing Tests ≠ Ready for Production
+## Security and Governance: Passing Tests ≠ Ready for Production
 
 The conclusion brings an uneasy perspective from **penetration testing**:
 
@@ -249,13 +249,13 @@ The conclusion brings an uneasy perspective from **penetration testing**:
 
 This fills the **behaviour harness** gap in [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and completes the **E2E observation** triangle in [OpenAI 11](/en/blog/11-harness-engineering/): **the larger the scale, the less verification philosophy can rely solely on unit tests**.
 
-### Outlook: From "Humans Assigning Tasks" to "Humans Defining Goals"
+## Outlook: From "Humans Assigning Tasks" to "Humans Defining Goals"
 
 Carlini believes every model generation opens up a new way of working: autocomplete → function bodies → Claude Code → **Agent teams implementing entire complex projects**.
 
 Product assumptions are often: a human defines a task → the model runs for a few minutes → the human gives the next instruction. Agent teams point towards: **humans can be much more ambitious**, with systems autonomously advancing large projects—but it's still early days, and **fully autonomous development carries real risks**.
 
-### Comparison with This Series (At a Glance)
+## Comparison with This Series (At a Glance)
 
 | Dimension | OpenAI 11 | Anthropic 10 | **This Article 17** |
 |------|-----------|--------------|-------------|
@@ -264,18 +264,18 @@ Product assumptions are often: a human defines a task → the model runs for a f
 | Verification | E2E UI, metrics | Browser automation | Compiler tests, GCC oracle |
 | Human's Role | Setting up environments, reviewing direction | Designing the harness | **Reading logs post-mortem** |
 
-### Takeaways and Recommendations: Four Actionable Items
+## Takeaways and Recommendations: Four Actionable Items
 
 1. **Ask first, "What does the verifier measure?"**: Agents will optimize for the metric; bad tests are more dangerous than no tests at all.
 2. **Logs and progress are for the next session**: Formatting should be `grep`-friendly; don't overwhelm the context on successful paths.
 3. **Decompose before going multi-agent**: Can it be sliced using oracles, subsamples, or at the file granularity? The kernel counter-example demonstrates this.
 4. **Treat git history as a textbook**: It teaches how a harness evolves better than a single chat.
 
-### Summary
+## Summary
 
 Carlini used a **\$20k-level experiment** to illustrate: Opus 4.6 + a **simple but rigorous harness** (infinite loops, locks, tests, GCC bisection) can approach the boundary of "autonomously writing a compiler"; simultaneously, he **honestly highlighted** gaps in 16-bit support, linkers, efficiency, and security governance. For typical teams, there is no need to replicate 16 containers, but the obsession with **"designing verifiers for Agents"** should be emulated.
 
-### Series Reading Guide
+## Series Reading Guide
 
 - [Harness Reading Map 13](/en/blog/13-harness-engineering-reading-map/) (List **#6**)
 - Next article: [18 Phil Schmid — 2026 and durability](/en/blog/18-phil-schmid-agent-harness-2026/)

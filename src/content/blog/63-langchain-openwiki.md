@@ -4,6 +4,9 @@ description: "以 OpenWiki 0.7.3 與一次中斷續跑實例，說明 Coding Age
 pubDate: 2026-07-09
 updatedDate: 2026-11-04
 revisionSummary: "補上 OpenWiki 0.7.3 的安裝步驟，並以一次 17 頁更新示範如何中斷續跑與檢查結果。"
+revisionAnchors:
+  - 先選入口既有-coding-agent還是獨立-cli
+  - 實際更新觀察17-頁暫停以及剩餘-14-頁
 tldr:
   - "OpenWiki 讓程式庫知識變成可搜尋、可追溯來源、可增量維護的 Markdown Wiki。"
   - "先選 Coding Agent 整合或獨立 CLI；本機金鑰與 CI secrets 要分開設定。"

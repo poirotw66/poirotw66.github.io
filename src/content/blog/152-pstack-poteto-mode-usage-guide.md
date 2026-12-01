@@ -6,6 +6,9 @@ description: "依 pstack 官方指南，說明 poteto-mode、模型設定與常�
 pubDate: 2026-11-06
 updatedDate: 2026-12-02
 revisionSummary: "調整兩張比較表的手機版排版，方便逐項查找技能與執行環境。"
+revisionAnchors:
+  - 什麼時候直接點名其他-skill
+  - cursorclaude-codecodex-要分開看
 tldr:
   - "先用 poteto-mode 加上目標、完成標準與證據需求；大多數任務不必手動串接 skills。"
   - "Skill 定義單項工作方法，playbook 安排任務步驟，principle 約束工程判斷；安裝不等於全部自動啟動。"

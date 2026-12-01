@@ -4,6 +4,8 @@ description: "Install the `$advisor` skill in stock Codex or download the custom
 pubDate: 2026-10-04
 updatedDate: 2026-11-18
 revisionSummary: "Added a verified installation procedure for the Advisor skill and an example of choosing a model for one consultation."
+revisionAnchors:
+  - add-the-advisor-skill-to-stock-codex
 tldr:
   - "Install `$advisor` in stock Codex for on-demand advice. The custom Apple Silicon CLI adds native `/advisor` so the main agent can choose when to consult."
   - "Codex `/review` can inspect local changes without editing the working tree, and `review_model` can select a model different from the current session."

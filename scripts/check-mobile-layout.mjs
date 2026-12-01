@@ -296,7 +296,32 @@ try {
 
   for (const prefix of ['', '/en']) {
     await page.setViewport({ width: 320, height: 568 });
+    await page.goto(`${base}${prefix}/blog/tag/ai-agent/`);
+    const picks = await page.$$eval('.tag-reading-paths li', (cards) => cards.map((card) => ({
+      path: card.querySelector('a').pathname,
+      visible: card.getBoundingClientRect().width > 0 && card.getBoundingClientRect().right <= window.innerWidth,
+      minutes: /\d/.test(card.querySelector('span').textContent),
+    })));
+    const archiveLinks = await page.$$eval('.blog-list li > a', (links) => links.map((link) => link.pathname));
+    assert.equal(new Set(picks.map((pick) => pick.path)).size, 3, 'the AI Agent tag should offer three distinct starting points');
+    assert.ok(picks.every((pick) => pick.visible && pick.minutes && pick.path.startsWith(`${prefix}/blog/`) && archiveLinks.includes(pick.path)));
+
     await page.goto(`${base}${prefix}/blog/152-pstack-poteto-mode-usage-guide/`);
+    const revision = '.article-revision';
+    await page.focus(`${revision} summary`);
+    await page.keyboard.press('Enter');
+    const targets = await page.$$eval(`${revision} a`, (links) => links.map((link) => {
+      const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      return heading && link.textContent.trim() === heading.textContent.trim();
+    }));
+    assert.deepEqual(targets, [true, true], 'the PSTACK revision should link to both updated comparison sections');
+    await page.click(`${revision} a`);
+    await page.waitForFunction(() => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const heading = document.getElementById(id);
+      return heading && heading.getBoundingClientRect().top >= document.querySelector('.nav').getBoundingClientRect().bottom - 1
+        && heading.getBoundingClientRect().top < innerHeight / 2;
+    });
     const comparisons = await page.$$eval('.article-content table', (tables) => tables.map((table) => {
       const cards = [...table.nextElementSibling.querySelectorAll('.role-comparison-card')];
       const rows = [...table.tBodies[0].rows];

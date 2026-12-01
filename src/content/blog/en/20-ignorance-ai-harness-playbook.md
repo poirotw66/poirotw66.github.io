@@ -33,13 +33,13 @@ Original Source:
 **Ignorance.ai (2026). The Emerging "Harness Engineering" Playbook.**
 Source: [Ignorance.ai, “The Emerging Harness Engineering Playbook”](https://www.ignorance.ai/p/the-emerging-harness-engineering)
 
-### Background: From Demo to Production-Grade Agent Fleet
+## Background: From Demo to Production-Grade Agent Fleet
 
 The author previously described the evolution of tools: **Copilot → Chat → Agent → Background Agent → Agent Fleet**, with each step faster than the last. The qualitative change in recent months is that **entire teams are restructuring around Agents**, rather than just individuals trying new tools.
 
 Greg Brockman (2026) relayed: Engineers inside OpenAI have stated that, since a certain point, the **nature of their work has changed**—previously, Codex mostly wrote unit tests; today, **almost all coding and a massive amount of operations/debugging** is done by Agents. For those who haven't caught up, the bottleneck is often the **environment and processes**, not the ceiling of model capabilities.
 
-#### Three Anchor Points (For calibrating magnitude, not exact audits)
+### Three Anchor Points (For calibrating magnitude, not exact audits)
 
 | Entity | Phenomenon (Original Text) | Interpretation |
 |------|----------------|------|
@@ -49,11 +49,11 @@ Greg Brockman (2026) relayed: Engineers inside OpenAI have stated that, since a 
 
 **Common Conclusion**: The bottleneck is usually not "can the model write code?", but rather **structure, tools, and feedback**—consistent with OpenAI 11. Although the three cases have different risk tolerances (open-source experiment vs. internal tool vs. payment-grade production), they converge on the same points, making the **signal even stronger**.
 
-### Core Concept 1: The Engineer's Work Splits in Half (and happens concurrently)
+## Core Concept 1: The Engineer's Work Splits in Half (and happens concurrently)
 
 Echoing the shift "from maker schedule to manager schedule," but more granularly:
 
-#### Half A: Building the environment (Building the harness)
+### Half A: Building the environment (Building the harness)
 
 The OpenAI team expressed: When Codex gets stuck, the question isn't "try tweaking the prompt again," but rather:
 
@@ -61,13 +61,13 @@ The OpenAI team expressed: When Codex gets stuck, the question isn't "try tweaki
 
 This includes: architectural boundaries, linters, CI, file systems, and observability tools—which is exactly [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/)'s **"Agent makes a mistake → engineer it so it doesn't happen again."**
 
-#### Half B: Managing the work
+### Half B: Managing the work
 
 - Steinberger: **Extensive planning followed by execution**; acts as an architectural gatekeeper on OpenClaw, discussing only architecture in Discord, not line-by-line code.
 - Brockman: Each team appoints an **agents captain** to think about how Agents fit into workflows.
 - The author himself: After Codex App changed his rhythm, his time shifted from **implementation** to **scoping, directing, and reviewing**.
 
-#### Coupling of the Two Halves
+### Coupling of the Two Halves
 
 It is **not** "build the harness first, then manage the Agents." Both happen **simultaneously**:
 
@@ -76,9 +76,9 @@ It is **not** "build the harness first, then manage the Agents." Both happen **s
 
 Cross-referencing [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): guides (feedforward) and sensors (feedback) must be used together; you can't just write AGENTS without validation.
 
-### Core Concept 2: Building the Harness—Four Recurring Practices
+## Core Concept 2: Building the Harness—Four Recurring Practices
 
-#### 2.1 Architecture as guardrails
+### 2.1 Architecture as guardrails
 
 **OpenAI** (From the Harness Engineering post, cited by Playbook):
 
@@ -98,7 +98,7 @@ Cross-referencing [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-revi
 | Stripe | Isomorphic devbox + tool parity |
 | General Teams | ArchUnit, module boundaries, prohibiting cross-layer imports |
 
-#### 2.2 Tools are both foundation and feedback (Tools)
+### 2.2 Tools are both foundation and feedback (Tools)
 
 Brockman suggests:
 
@@ -113,7 +113,7 @@ Tools **don't just expand capabilities**—with linters, tests, and browser auto
 
 Brockman added: **Fast tests + high-quality component interfaces**—letting the Agent assemble within boundaries, rather than wiring things haphazardly.
 
-#### 2.3 Documentation is the system record (Documentation)
+### 2.3 Documentation is the system record (Documentation)
 
 **AGENTS.md** (The agents.md consensus): A README for the Agent—build, test, conventions, architecture, and gotchas. Claude Code still defaults to `CLAUDE.md`, causing slight friction in the ecosystem.
 
@@ -131,7 +131,7 @@ Brockman added: **Fast tests + high-quality component interfaces**—letting the
 
 - Progress files, feature lists; even **JSON tracking**, which is harder for Agents to mess up compared to Markdown—like **a handover between engineers who have never met**.
 
-#### 2.4 Planning is the new "writing code" (Planning)
+### 2.4 Planning is the new "writing code" (Planning)
 
 Industry consensus: **Written plans first, reviewed by a human, before execution**. Most coding tools already have a **Plan mode**.
 
@@ -145,9 +145,9 @@ Industry consensus: **Written plans first, reviewed by a human, before execution
 
 The author's feeling: After Codex App upended his daily routine, **the most important work happens before any code is written**.
 
-### Core Concept 3: Becoming an AI Manager—Three Daily Skills
+## Core Concept 3: Becoming an AI Manager—Three Daily Skills
 
-#### 3.1 Say no to slop
+### 3.1 Say no to slop
 
 Brockman's 5th point:
 
@@ -159,7 +159,7 @@ Although Steinberger doesn't read line-by-line, he **deeply cares about architec
 
 The author calls this **bullshit detection**—the higher the output volume, the more it is needed: is it too clever? will it be hard to maintain in six months? is the abstraction level correct?
 
-#### 3.2 Orchestration, not just delegation
+### 3.2 Orchestration, not just delegation
 
 | Mode | Who is doing it | Characteristics |
 |------|--------|------|
@@ -170,7 +170,7 @@ Unattended mode requires a **much heavier harness** (Toolshed, devbox, CI)—mos
 
 Cross-referencing [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/): 16 parallel containers is an extreme attended + locked-task design; Stripe is productized unattended.
 
-### Core Concept 4: Four Open Questions That Remain Difficult
+## Core Concept 4: Four Open Questions That Remain Difficult
 
 The Playbook honestly lists areas where there is **no convincing consensus yet**:
 
@@ -186,7 +186,7 @@ The Playbook honestly lists areas where there is **no convincing consensus yet**
 4. **Cultural adoption**
    It won't happen automatically—it requires someone to build the harness, define processes, and iterate. **The good news**: The investment compounds—every AGENTS update, every linter tutorial, and every MCP tool accelerates subsequent tasks.
 
-### Comparison with Phase 1 / Phase 2 Series
+## Comparison with Phase 1 / Phase 2 Series
 
 | Article | Position in the Playbook |
 |------|-------------------|
@@ -200,7 +200,7 @@ The Playbook honestly lists areas where there is **no convincing consensus yet**
 
 The unique value of the Playbook: **Synthesizing cases into a checklist**, making it easy to self-assess "are we missing environment building, work management, or validation?"
 
-### Takeaways and Recommendations (Actionable)
+## Takeaways and Recommendations (Actionable)
 
 1. **Roles**: Appoint a **harness owner** or **agents captain**; otherwise, the dividends of model upgrades will be consumed by environment debt.
 2. **Linters**: Error messages must **teach the Agent how to fix**, not just block CI.
@@ -209,13 +209,13 @@ The unique value of the Playbook: **Synthesizing cases into a checklist**, makin
 5. **Concurrency Strategy**: Strengthen the harness first before pushing for unattended; keep complex tasks attended.
 6. **Review**: Maintain the bar for slop; practice **high-abstraction reviews** (architecture, maintainability), not line-by-line spell checking.
 
-### Summary
+## Summary
 
 The Ignorance.ai Playbook documents a **discipline in the making**: an intertwining of software architecture, team management, and context engineering. Steinberger observed: People who love algorithmic puzzles have a harder time being agent-native; those who love **shipping products** adapt faster—"letting go of writing every line by hand" is itself an emotional cost.
 
 For readers, the most practical takeaway from this article is **the two halves of work + four environment-building practices + three management skills + four open questions**—you can use a single table to cross-reference your own organization, and then decide whether next quarter's investment should be in linters, Toolshed-like integrations, or Plan/AGENTS discipline.
 
-### Series Guide
+## Series Guide
 
 - [Reading Map 13](/en/blog/13-harness-engineering-reading-map/)
 - [21 HumanLayer Skill Issue](/en/blog/21-humanlayer-skill-issue-harness/) · [19 Parallel.ai Explained](/en/blog/19-parallel-ai-what-is-agent-harness/)

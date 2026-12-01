@@ -32,7 +32,7 @@ Original Source:
 **Parallel.ai (2025). What is an agent harness?**
 Source: [Parallel, “What is an agent harness?”](https://parallel.ai/articles/what-is-an-agent-harness)
 
-### Background: From "Model + Chat" to "Orchestration + Harness"
+## Background: From "Model + Chat" to "Orchestration + Harness"
 
 Early ChatGPT was practically just **LLM + conversational interface**. Today, behind advanced assistants there is usually:
 
@@ -48,11 +48,11 @@ An architect's definition in the original article can be condensed as:
 
 > Harness = A complete architectural system surrounding the LLM that manages the entire workflow of context from **intent capture → specification → compilation → execution → verification → persistence**.
 
-### Core Concept 1: Why Harness Appeared (Four Types of Practical Gaps)
+## Core Concept 1: Why Harness Appeared (Four Types of Practical Gaps)
 
 When an Agent is asked to write cross-session software, query APIs, analyze long documents, or operate UIs, the **bare LLM** exposes four types of gaps:
 
-#### 1. Limited Memory and Context
+### 1. Limited Memory and Context
 
 Standard LLMs have a fixed context window, and each session starts from zero—Parallel compares this to an **engineer with daily amnesia**. Harness uses:
 
@@ -62,19 +62,19 @@ Standard LLMs have a fixed context window, and each session starts from zero—P
 
 Allowing work to span across multiple context windows. Compare this to the initializer / coding agent and `claude-progress.txt` in [Anthropic 10](/en/blog/10-effective-harnesses-for-long-running-agents/).
 
-#### 2. Models Can Only Spit Text, but Need to "Take Action"
+### 2. Models Can Only Spit Text, but Need to "Take Action"
 
 Harness **listens for tool-call instructions** → pauses generation → executes search / program / API → stuffs the results back into the context, as if the model itself "wrote out" the observations. This is giving the **model hands and eyes**.
 
-#### 3. Lack of Structured Workflow
+### 3. Lack of Structured Workflow
 
 Complex tasks need to be broken down and verified at each step. Without structure, outputs are often **superficially reasonable, but collapse upon closer inspection**. Harness formalizes intent, sets acceptance criteria, and forces incremental progress.
 
-#### 4. Long-Horizon Tasks
+### 4. Long-Horizon Tasks
 
 Anthropic engineering post (cited by Parallel): No matter how strong a coding model is, without an external system for **project initialization, progress tracking, and leaving artifacts for the next session**, it is hard to build large apps well. What Harness fills is the **glue between sessions**.
 
-### Core Concept 2: How Harness Works (The Five-Step Loop)
+## Core Concept 2: How Harness Works (The Five-Step Loop)
 
 ```mermaid
 flowchart LR
@@ -110,7 +110,7 @@ flowchart LR
 
 **Key point**: Harness **does not alter model weights**; it is the architectural layer that enhances the problem-solving capabilities of pre-trained models.
 
-### Core Concept 3: Common Components (Checklist)
+## Core Concept 3: Common Components (Checklist)
 
 | Component | Responsibility |
 |------|------|
@@ -123,7 +123,7 @@ flowchart LR
 
 **Academic validation (ICML 2025 Game Agent Paper, cited by Parallel)**: The same GPT-4 class model, added with a harness of **perception + memory + reasoning** modules, has a **consistently higher win rate than without harness** across multiple games—proving that bottlenecks often lie in the **surrounding systems**, not in training a little bit more.
 
-### Core Concept 4: Examples and Stack Clarification
+## Core Concept 4: Examples and Stack Clarification
 
 | Name | Harness Role |
 |------|----------------|
@@ -132,26 +132,26 @@ flowchart LR
 | **AutoGPT, Copilot X, Cursor** | Early or productized instances containing rudimentary harness |
 | **LM Evaluation Harness** | ⚠️ **Evaluation harness**, different context from agent harness |
 
-#### Harness vs Framework
+### Harness vs Framework
 
 - **Framework** (LangChain, LlamaIndex): Building blocks—tool abstraction, chains, agent loops.
 - **Harness**: A **complete runtime with defaults**, often built on top of frameworks (DeepAgents uses LangChain).
 
-#### Harness vs Orchestrator
+### Harness vs Orchestrator
 
 - **Orchestrator**: **Logic and control flow**—when to call the model again, ReAct loops.
 - **Harness**: **Capabilities and side effects**—executing tools, managing IO, compiling context.
 - Both are **used in tandem**: the orchestrator says "run one more step"; the harness ensures that step has tools and the correct prompt.
 
-#### Harness vs Prompt engineering
+### Harness vs Prompt engineering
 
 Prompt engineering is a **technique**; harness is the **overall architecture including prompt decisions** (tools, memory, loops, persistence).
 
-#### Multi-Model Sharing
+### Multi-Model Sharing
 
 Harness can **swap models** without rewriting the whole system; even **model routing** (simple steps use smaller models). What needs adjustment are the details of tool syntax and prompt formatting for each model.
 
-### Core Concept 5: Benefits of Proper Design
+## Core Concept 5: Benefits of Proper Design
 
 | Benefit | Mechanism |
 |------|------|
@@ -163,7 +163,7 @@ Harness can **swap models** without rewriting the whole system; even **model rou
 
 Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks the product"**—same LLM, harness difference = user experience difference. Compare to [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/), [Ignorance 20](/en/blog/20-ignorance-ai-harness-playbook/).
 
-### FAQ Highlights (Original Key Points)
+## FAQ Highlights (Original Key Points)
 
 | Question | Short Answer |
 |------|------|
@@ -171,7 +171,7 @@ Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks t
 | Harness Engineering vs Traditional Software Engineering? | Borrows modules, states, tests, but must deal with a **non-deterministic core**, token limits, hallucinations |
 | Only applicable to text LLMs? | The concept can extend to robotics, environment wrappers for RL |
 
-### Comparison with Other Articles in This Series
+## Comparison with Other Articles in This Series
 
 | You want to... | Read which post |
 |--------|--------|
@@ -182,20 +182,20 @@ Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks t
 | Industry Playbook Convergence | [Ignorance 20](/en/blog/20-ignorance-ai-harness-playbook/) |
 | Coding Configuration Tactics | [HumanLayer 21](/en/blog/21-humanlayer-skill-issue-harness/) |
 
-### Insights and Recommendations
+## Insights and Recommendations
 
 1. **External Communication**: Use the "CPU / RAM / OS / App" analogy (see [18](/en/blog/18-phil-schmid-agent-harness-2026/)), then use the five-step loop in this article to explain what the OS does.
 2. **Architecture Decisions**: Mark new features as falling under **orchestrator** or **harness** first; avoid lacking in both.
 3. **Long-Task Defaults**: Progress file + verification steps + incremental commits, rather than infinitely lengthening the system prompt.
 4. **Investment Sequence**: First ensure a **single harness path** can be logged and scored (echoing Schmid's hill climbing), before talking about swapping models.
 
-### Summary
+## Summary
 
 The Parallel.ai article is a **textbook-level definition piece**: converging practices scattered across Anthropic, LangChain, and academic game experiments into **lifecycle + five-step loop + stack vocabulary**. It doesn't replace the implementation details in [10](/en/blog/10-effective-harnesses-for-long-running-agents/) or the extreme stress tests in [17](/en/blog/17-anthropic-parallel-c-compiler-agents/), but is suitable as the first reading for a team's **common language**.
 
 **Editor's Judgment:** Stack analogies are convenient for external communication, but Parallel.ai **did not provide a quantifiable harness ROI**; in practice, it is still necessary to refer to the validation chain of OpenAI 11, avoiding treating the five-step loop as a checklist while ignoring domain constraints.
 
-### Series Guide
+## Series Guide
 
 - [Reading Map 13](/en/blog/13-harness-engineering-reading-map/)
 - [20 Ignorance.ai Playbook](/en/blog/20-ignorance-ai-harness-playbook/) · [21 HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/)

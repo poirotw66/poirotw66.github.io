@@ -38,7 +38,7 @@ Original Source:
 **HumanLayer. Skill Issue: Harness Engineering for Coding Agents.**
 Source: [HumanLayer, “Skill Issue: Harness Engineering for Coding Agents”](https://www.humanlayer.dev/blog/skill-issue-harness-engineering-for-coding-agents)
 
-### Background: Why "Changing the Model" Often Treats Symptoms, Not Causes
+## Background: Why "Changing the Model" Often Treats Symptoms, Not Causes
 
 Typical pain points in enterprise repos:
 
@@ -61,7 +61,7 @@ The core five questions (from the original text):
 
 The following expands based on **AGENTS → MCP → Skills → Sub-agents → Hooks → back-pressure**.
 
-### Core Concept 0: Post-training Bound Harness or Custom Harness?
+## Core Concept 0: Post-training Bound Harness or Custom Harness?
 
 Frontier coding models often post-train on a **specific Harness**:
 
@@ -77,11 +77,11 @@ Some deduce "it's best to use the original factory Harness." HumanLayer sees **b
 
 **Conclusion**: It is still worth engineering a Harness for **your repo**, rather than relying entirely on defaults—especially for brownfield, internal tools, and compliance boundaries. Parallel to [Schmid 18](/en/blog/18-phil-schmid-agent-harness-2026/)'s "build to delete": What you customize are **rules and feedback**, not eternal, heavy orchestration.
 
-### Core Concept 1: CLAUDE.md/AGENTS.md — Write It First, But Write It Right
+## Core Concept 1: CLAUDE.md/AGENTS.md — Write It First, But Write It Right
 
 These files **deterministically inject** into the system prompt. HumanLayer, Matt Pocock, and others emphasize: **Brief, universally applicable, and progressive disclosure**.
 
-#### The ETH Zurich Study (138 agentfiles) is often cited to say "it's useless"
+### The ETH Zurich Study (138 agentfiles) is often cited to say "it's useless"
 
 HumanLayer's interpretation is: **The study subjects are inconsistent with best practices**, it's not "never write them":
 
@@ -94,13 +94,13 @@ HumanLayer's interpretation is: **The study subjects are inconsistent with best 
 
 This **does not contradict** [OpenAI 11](/en/blog/11-harness-engineering/)'s "AGENTS as an index", [Playbook 20](/en/blog/20-ignorance-ai-harness-playbook/)'s "update after every mistake", or [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/)'s "every line corresponds to a failure"—the difference lies in **quality, length, and update cadence**.
 
-#### Practical Advice
+### Practical Advice
 
 - Root directory AGENTS: **build, test, things not to do, links to deeper docs**
 - Specific API examples, Linear/Jira usage → **Skills or subdirectory md files**, loaded on demand
 - When the Agent makes a mistake → **update AGENTS or add a hook**, don't just blame the model
 
-### Core Concept 2: MCP — Give Tools, But Don't Clutter Context
+## Core Concept 2: MCP — Give Tools, But Don't Clutter Context
 
 MCP is mainly used to **expand tools**; the cost is that **tool descriptions go into the system prompt**.
 
@@ -114,7 +114,7 @@ Anthropic's direction: **MCP tool search**—progressively disclose tools, rathe
 
 **Overlapping CLI capabilities**: If GitHub, Docker, DB, etc. already have mature CLIs, it's often better to **just write six examples in AGENTS** + let the Agent use `grep`/`jq`, which saves tokens compared to giant MCP schemas.
 
-#### HumanLayer Case: Linear MCP → Thin CLI
+### HumanLayer Case: Linear MCP → Thin CLI
 
 - Removed bloated Linear MCP
 - Provided **thin CLI** + **six** usage examples in CLAUDE.md
@@ -122,7 +122,7 @@ Anthropic's direction: **MCP tool search**—progressively disclose tools, rathe
 
 This is a specific decision tree for **"the existence of a tool ≠ must use MCP"**.
 
-### Core Concept 3: Skills — Reusable Knowledge (Progressive Disclosure)
+## Core Concept 3: Skills — Reusable Knowledge (Progressive Disclosure)
 
 **Skills** = `SKILL.md` loaded on demand (can bundle CLIs, templates, sub-md files).
 
@@ -139,7 +139,7 @@ Note:
 
 Related to [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s feedforward guides: Skills are **lazy-loaded guides**.
 
-### Core Concept 4: Sub-agents — For Context Isolation, Not Roleplay
+## Core Concept 4: Sub-agents — For Context Isolation, Not Roleplay
 
 "Frontend/Backend Sub-agent **personas**" are **not useful** in HumanLayer's experience. What is useful is a **context firewall**:
 
@@ -160,7 +160,7 @@ Echoing **context rot**: The longer the context, the worse the performance; irre
 
 Unlike [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/)'s **16 containers fighting over the repo**: Sub-agents are **isolated within a single flow**, not parallel compilers with multiple writers.
 
-### Core Concept 5: Hooks — Deterministic Control Flow
+## Core Concept 5: Hooks — Deterministic Control Flow
 
 Claude Code **hooks** and OpenCode **plugins** (Codex doesn't have an exact equivalent yet) are similar to **git hooks**:
 
@@ -180,7 +180,7 @@ This is in the same family as [Carlini 17](/en/blog/17-anthropic-parallel-c-comp
 
 Other uses: Automatically rejecting dangerous migrations, Slack/PR/preview environment integration.
 
-### Core Concept 6: Back-pressure — Self-verification Beats Praying
+## Core Concept 6: Back-pressure — Self-verification Beats Praying
 
 The probability of success strongly correlates with **whether the Agent can verify its own work**:
 
@@ -195,7 +195,7 @@ The probability of success strongly correlates with **whether the Agent can veri
 
 Compared to [Playbook 20](/en/blog/20-ignorance-ai-harness-playbook/)'s slop threshold: back-pressure is **the first layer of automated bullshit detection**; human review is the second layer.
 
-### What Doesn't Work, What Works (An Honest List)
+## What Doesn't Work, What Works (An Honest List)
 
 **Use Less / Avoid:**
 
@@ -216,7 +216,7 @@ Compared to [Playbook 20](/en/blog/20-ignorance-ai-harness-playbook/)'s slop thr
 
 With [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): **Bias towards shipping, rather than Harness hoarding**.
 
-### Cross-reference with the Entire Series (PRD-001 End State)
+## Cross-reference with the Entire Series (PRD-001 End State)
 
 | Phase | Article | Relation to This Piece (21) |
 |-------|------|----------------|
@@ -227,7 +227,7 @@ With [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): **Bias 
 
 Internal site #1 (OpenAI narrative) and #4 (Anthropic long tasks) are already covered by 11 and 10 respectively; the ten external in-depth reads in 13 can be marked as **completed**.
 
-### Takeaways and Recommendations (Team Implementation Sequence)
+## Takeaways and Recommendations (Team Implementation Sequence)
 
 1. **Measure baseline**: Same task, same model, only change the harness, observe success rate and tokens (echoing 15, 18).
 2. **AGENTS <60 lines** + error-driven updates; deep articles go in `docs/`.
@@ -237,11 +237,11 @@ Internal site #1 (OpenAI narrative) and #4 (Anthropic long tasks) are already co
 6. **Sub-agents are only for isolating context**, not for job title cosplay.
 7. **Assign a harness owner** (echoing 20) to maintain the aforementioned knobs.
 
-### Conclusion
+## Conclusion
 
 HumanLayer's title **Skill Issue** is a pun: it's not an insult to the model, but a reminder that **the skill tree points belong in the configuration surface**. Five types of knobs + back-pressure break down the "building environments" from the [Ignorance Playbook](/en/blog/20-ignorance-ai-harness-playbook/) into **repo files and hooks you can change tomorrow**. If you can only read one article from Phase 2 as a manual, **21 is the closest to a daily driver**; if you want strategy and industry convergence, start with [18](/en/blog/18-phil-schmid-agent-harness-2026/) and [20](/en/blog/20-ignorance-ai-harness-playbook/).
 
-### Series Guide
+## Series Guide
 
 - [Reading Map 13](/en/blog/13-harness-engineering-reading-map/)
 - [20 Ignorance Playbook](/en/blog/20-ignorance-ai-harness-playbook/) · [19 Parallel.ai Explained](/en/blog/19-parallel-ai-what-is-agent-harness/)

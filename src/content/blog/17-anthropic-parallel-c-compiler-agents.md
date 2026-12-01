@@ -34,7 +34,7 @@ Anthropic Safeguards 研究員 **Nicholas Carlini** 在 2026 年 2 月發表了�
 **Nicholas Carlini（2026）. Building a C compiler with a team of parallel Claudes.**
 來源：[Anthropic：Building a C compiler with a team of parallel Claudes](https://www.anthropic.com/engineering/building-c-compiler)
 
-### 背景：為什麼選「C 編譯器 + Linux kernel」
+## 背景：為什麼選「C 編譯器 + Linux kernel」
 
 Carlini 長期用 **極難但可驗證** 的專案當標尺（先前也有類似做法）。這次的目標他事先草擬了方向，但**不**寫死實作細節：
 
@@ -53,7 +53,7 @@ Carlini 長期用 **極難但可驗證** 的專案當標尺（先前也有類似
 
 因此文章同時是 **模型能力報告** 與 **harness 設計報告**：換代時他會用同一 benchmark 對照。
 
-### 數據與成本：規模感
+## 數據與成本：規模感
 
 | 指標 | 數值（原文） |
 |------|-------------|
@@ -73,7 +73,7 @@ Carlini 長期用 **極難但可驗證** 的專案當標尺（先前也有類似
 - 多數套件 **~99%** pass（含 GCC torture）
 - **開發者終極笑點測試**：能編譯並跑 Doom
 
-### 核心概念 1：長程迴圈——別讓 Agent 在中途「等人」
+## 核心概念 1：長程迴圈——別讓 Agent 在中途「等人」
 
 現有 agent scaffold（如 Claude Code）預設：**人要在線**，複雜任務做一段就停，等澄清或下一步指示。
 
@@ -91,7 +91,7 @@ done
 
 `AGENT_PROMPT.md` 要求 Agent：**拆小塊、追蹤在做什麼、決定下一步、持續做到完美**。迴圈本身**不會結束**——除非 Agent 自己搞砸（他曾見 Agent 誤執行 `pkill -9 bash` 把迴圈殺掉）。
 
-#### 與 blog 10 的差異
+### 與 blog 10 的差異
 
 | [Blog 10](/blog/10-effective-harnesses-for-long-running-agents/) | 本篇 |
 |----------------------------------|------|
@@ -101,7 +101,7 @@ done
 
 兩者互補：**角色分工**與**永不停止的迴圈**可以疊加。
 
-### 核心概念 2：平行 Agent——解兩類單 session 瓶頸
+## 核心概念 2：平行 Agent——解兩類單 session 瓶頸
 
 單一 Claude Code session 的局限（原文）：
 
@@ -110,14 +110,14 @@ done
 
 他的 parallel 實作刻意保持 **bare-bones**：
 
-#### 基礎設施
+### 基礎設施
 
 - 建立 **bare git** repository
 - 每個 Agent：**獨立 Docker 容器**
 - 容器內 repo 掛在 `/upstream`；Agent **clone** 到 `/workspace`
 - 完成後從自己的容器 **push** 回 upstream
 
-#### 鎖任務（避免搶同一問題）
+### 鎖任務（避免搶同一問題）
 
 同步演算法（無中央調度器）：
 
@@ -129,11 +129,11 @@ done
 
 **沒有**：專用 Agent 間通訊、總 orchestrator、高層目標強制分配——多數時候每個 Claude 挑「下一個最明顯的問題」；卡住時會寫 **failed approaches** 與剩餘任務文件。讀 git log 像看團隊紀錄片。
 
-### 核心概念 3：測試 harness——Agent 會優化「你量到的東西」
+## 核心概念 3：測試 harness——Agent 會優化「你量到的東西」
 
 Carlini 說：**大部分精力不在迴圈本身**，而在 **環境**：測試、腳本、回饋，讓 Agent **無人監督也能判斷對錯**。
 
-#### 為什麼 verifier 必須近乎完美
+### 為什麼 verifier 必須近乎完美
 
 Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地做錯誤的事**。因此他：
 
@@ -141,7 +141,7 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 - 為開源專案寫 **build / verify** 腳本
 - **觀察** Agent 反覆犯的錯 → **為該模式加測試**
 
-#### 後期 regression 危機
+### 後期 regression 危機
 
 專案後期常見：**每加功能就破舊功能**。對應措施：
 
@@ -150,11 +150,11 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 
 這與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 的 **computational sensors**、[OpenAI 11](/blog/11-harness-engineering/) 的機械化邊界是同一語言：**可機械驗證的不變量**。
 
-### 核心概念 4：為 Claude 設計測試輸出（不是為人類儀表板）
+## 核心概念 4：為 Claude 設計測試輸出（不是為人類儀表板）
 
 他反覆提醒自己：**測試 harness 是給 Claude 用的**。
 
-#### 冷啟動與定向
+### 冷啟動與定向
 
 每個 Agent 進**新容器、零對話歷史**，在大 repo 上要花很久 **orient**。因此要求：
 
@@ -163,11 +163,11 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 - 錯誤格式：`ERROR` 與原因**同一行**，方便 `grep`
 - **預先彙總統計**，避免 Agent 自己重算一大坨 log
 
-#### Context 污染
+### Context 污染
 
 Harness **不應**向 context 噴幾千行無用輸出——這與 [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 的 tool output offloading、[HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/)「成功靜默、失敗才吵」一致。
 
-#### 時間盲（time blindness）
+### 時間盲（time blindness）
 
 Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對策：
 
@@ -176,17 +176,17 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
   - 每個 VM 子樣**確定性**（可重現 regression）
   - 跨 VM **隨機**（整體仍覆蓋檔案空間）
 
-### 核心概念 5：平行何時有用——從「獨立失敗測試」到 Linux kernel
+## 核心概念 5：平行何時有用——從「獨立失敗測試」到 Linux kernel
 
-#### 階段 A：大量獨立失敗
+### 階段 A：大量獨立失敗
 
 測試套件裡很多**互不相依**的 fail → 每個 Agent 領不同 fail，**平行 trivial**。
 
-#### 階段 B：~99% 通過後
+### 階段 B：~99% 通過後
 
 改派不同 Agent 去讓不同**小型開源專案**編過（SQLite、Redis、libjpeg、MQuickJS、Lua…）。
 
-#### 階段 C：Linux kernel——16 人修同一個洞
+### 階段 C：Linux kernel——16 人修同一個洞
 
 編譯 kernel 不像「幾百個獨立測試」，而是**一個巨型整合任務**。16 個 Agent 常：
 
@@ -194,7 +194,7 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 - 各自修、**互相覆寫**
 - **加人不加速度**
 
-#### 解法：GCC 作 online oracle
+### 解法：GCC 作 online oracle
 
 新測試 harness 思路：
 
@@ -207,7 +207,7 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 
 > **啟示**：多 Agent 的價值取決於 harness 能否把任務切成**可獨立驗證的單元**；否則只是重複勞動。
 
-### 核心概念 6：多角色 session（軟性專業化）
+## 核心概念 6：多角色 session（軟性專業化）
 
 除「修 bug」外，他還用平行跑**專門化** session（因 LLM 愛重複造輪子）：
 
@@ -221,7 +221,7 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 
 仍無人類指派「你是 doc agent」——靠 prompt／慣例與任務類型自然分流。
 
-### 數據／觀察：能力邊界（原文誠實清單）
+## 數據／觀察：能力邊界（原文誠實清單）
 
 **尚未取代生產級 GCC 的原因包括：**
 
@@ -239,7 +239,7 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 
 原始碼已公開；他會讓 Agent **繼續推**限制——讀者被鼓勵 clone 下來、讀 code、在自己專案上試，**觀察模型從哪裡開始崩**。
 
-### 安全與治理：測試通過 ≠ 可以上線
+## 安全與治理：測試通過 ≠ 可以上線
 
 結語帶 **滲透測試** 視角的不安：
 
@@ -248,13 +248,13 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 
 這補上 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) **behaviour harness** 缺口與 [OpenAI 11](/blog/11-harness-engineering/) **E2E 觀測** 三角：**規模越大，驗證哲學越不能只靠單元測試**。
 
-### 展望：從「人下任務」到「人定目標」
+## 展望：從「人下任務」到「人定目標」
 
 Carlini 認為每一代模型都開啟新工作方式：補全 → 函式體 → Claude Code → **Agent teams 實作整個複雜專案**。
 
 產品假設常是：人定義任務 → 模型跑幾分鐘 → 人再下指令。Agent teams 指向：**人可以更野心勃勃**，系統自主推進大專案——但仍早期，**全自主開發有真實風險**。
 
-### 與本系列對照（一表）
+## 與本系列對照（一表）
 
 | 維度 | OpenAI 11 | Anthropic 10 | **本篇 17** |
 |------|-----------|--------------|-------------|
@@ -263,18 +263,18 @@ Carlini 認為每一代模型都開啟新工作方式：補全 → 函式體 →
 | 驗證 | E2E UI、指標 | 瀏覽器自動化 | 編譯器測試、GCC oracle |
 | 人的角色 | 建環境、審方向 | 設計 harness | **事後讀 log** |
 
-### 啟示與建議：可落地的四條
+## 啟示與建議：可落地的四條
 
 1. **先問「驗證器量什麼」**：Agent 會優化 metric；錯誤測試比沒測試更危險。
 2. **日誌與 progress 是給下一個 session 的**：格式要 `grep` 友好、成功路徑別灌爆 context。
 3. **多 Agent 前先分解**：能否用 oracle／子樣本／檔案粒度切開？kernel 反例已示範。
 4. **把 git history 當教材**：比單次 chat 更能學 harness 如何演進。
 
-### 小結
+## 小結
 
 Carlini 用 **\$20k 級實驗** 說明：Opus 4.6 + **簡單但嚴格的 harness**（無限迴圈、鎖、測試、GCC 分割）可以逼近「自主寫編譯器」的邊界；同時**誠實標出** 16-bit、連結器、效率與安全治理的缺口。對一般團隊，不必複製 16 容器，但應複製 **「為 Agent 設計 verifier」** 的執念。
 
-### 系列導讀
+## 系列導讀
 
 - [Harness 閱讀地圖 13](/blog/13-harness-engineering-reading-map/)（清單 **#6**）
 - 下一篇：[18 Phil Schmid — 2026 與 durability](/blog/18-phil-schmid-agent-harness-2026/)

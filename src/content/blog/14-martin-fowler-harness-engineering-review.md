@@ -31,7 +31,7 @@ showToc: true
 >
 > 建立對 Coding Agent 的信任仰賴可設計的前饋與回饋機制（guides/sensors）。在 outer harness 中實作控制邏輯，能有效提高首次正確率，並讓系統在人工審查前具備自我修正能力。
 
-### 背景：為什麼工程師天然不信任 AI 產碼
+## 背景：為什麼工程師天然不信任 AI 產碼
 
 LLM **非決定**、**不知你的脈絡**、也**不以人類意義上的「理解程式」運作**（Fowler 用 token 思維描述）。在這種前提下，外層 Harness 要同時做到：
 
@@ -40,7 +40,7 @@ LLM **非決定**、**不知你的脈絡**、也**不以人類意義上的「理
 
 這與 OpenAI 的「可觀測、可驗證、可強制架構邊界」同向；差別在 Fowler 提供**分類法**，讓你可以盤點「我們已經有哪些控制、缺哪一類」。
 
-### 核心框架一：Guides（前饋）與 Sensors（回饋）
+## 核心框架一：Guides（前饋）與 Sensors（回饋）
 
 Harness 同時需要**預防**與**偵測修正**：
 
@@ -54,7 +54,7 @@ Harness 同時需要**預防**與**偵測修正**：
 
 成熟做法是兩者並用，且回饋訊號最好**為 LLM 消費而設計**：例如 linter 輸出內嵌「請依專案 X 慣例修正 Y」——Fowler 稱這是一種正向的 prompt 注入，讓修正迴路**可機讀、可自動迭代**。
 
-#### 原文中的對照範例
+### 原文中的對照範例
 
 | 方向 | 計算／推論 | 實作範例 |
 |------|------------|----------|
@@ -64,7 +64,7 @@ Harness 同時需要**預防**與**偵測修正**：
 | 模組邊界 | 回饋 · 計算 | pre-commit / hook 跑 ArchUnit |
 | 審查方式 | 回饋 · 推論 | 「如何 review」類 Skill |
 
-### 核心框架二：Computational 與 Inferential
+## 核心框架二：Computational 與 Inferential
 
 | 執行類型 | 特性 | 典型工具 |
 |----------|------|----------|
@@ -76,7 +76,7 @@ Harness 同時需要**預防**與**偵測修正**：
 
 Fowler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度必須匹配被控系統；對 Agent 而言，意味著不能只用一種感測器打天下。
 
-### 轉向迴路（Steering loop）：人的工作是改 Harness
+## 轉向迴路（Steering loop）：人的工作是改 Harness
 
 當同一問題**反覆出現**，工程反應應是：
 
@@ -85,7 +85,7 @@ Fowler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度�
 
 Coding Agent 也降低了「寫 Harness」的成本：用 Agent 生成結構測試、從觀察到的模式起草規則、從 codebase 考古寫 how-to——這與 OpenAI 用 Agent 做「垃圾回收式」漂移清理是同一 spirit，但 Fowler 把它寫成**任何規模團隊**都能採用的習慣。
 
-### 品質左移：在生命週期上鋪感測器
+## 品質左移：在生命週期上鋪感測器
 
 持續整合的老問題在 Agent 時代被放大：**檢查要放在時間軸哪一段？**
 
@@ -101,11 +101,11 @@ Coding Agent 也降低了「寫 Harness」的成本：用 Agent 生成結構測�
 
 Inferential 感測器**不能全部堆在 PR 門禁**——成本與延遲會拖垮吞吐；要按**臨界性**分配，這點與 OpenAI 縮短 PR 生命週期、減少阻擋式 gate 的敘事可以並置思考：不是不檢查，而是**檢查重新配置**。
 
-### 三類 Regulation：維護性、架構適配、行為
+## 三類 Regulation：維護性、架構適配、行為
 
 Fowler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 
-#### 1. Maintainability harness（目前最成熟）
+### 1. Maintainability harness（目前最成熟）
 
 本文多數例子都屬這類：內部品質、可維護性、風格、結構。既有工具鏈可直接接上。
 
@@ -119,7 +119,7 @@ Fowler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 
 最後一列很重要：Harness 不能取代**需求與意圖**；它只能讓「已定義的好」被維持。
 
-#### 2. Architecture fitness harness
+### 2. Architecture fitness harness
 
 對應 **Fitness Functions**（演化式架構語彙）：
 
@@ -128,7 +128,7 @@ Fowler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 
 這橋接了「程式寫得漂亮」與「系統在生產環境表現可接受」。
 
-#### 3. Behaviour harness（大象在房間裡）
+### 3. Behaviour harness（大象在房間裡）
 
 **功能行為是否符合需求？** 多數高自主團隊現狀是：
 
@@ -139,7 +139,7 @@ Fowler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoug
 
 這直接補上 [OpenAI 11](/blog/11-harness-engineering/) 與 [Anthropic 長任務 10](/blog/10-effective-harnesses-for-long-running-agents/) 之間的缺口：前者強調 repo 與 E2E 可重現，後者強調 feature list 與瀏覽器自動化，但「**行為 harness 的通解**」仍待業界共識。
 
-### Harnessability：Greenfield vs Legacy
+## Harnessability：Greenfield vs Legacy
 
 不是每個 codebase 都同樣好「套繩」：
 
@@ -152,7 +152,7 @@ Fowler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoug
 
 **Harness templates**（對應企業常見 service template）：為 API 服務、事件處理、儀表板等拓撲打包 guides + sensors。風險與 template 相同：實例化後與上游脫節；非決定性的 guide 更難做版本與回歸測試。
 
-### 人的角色：隱性 Harness 無法完全外顯
+## 人的角色：隱性 Harness 無法完全外顯
 
 人類工程師自帶：
 
@@ -165,7 +165,7 @@ Agent **沒有**對 300 行函式的審美厭惡、分不清慣例是承重牆�
 
 Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類輸入，而是把輸入導向**意圖、取捨與例外**——與 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) 中 Harness vs Prompt / Context 的區分一致。
 
-### 業界動態（原文引用的實務信號）
+## 業界動態（原文引用的實務信號）
 
 文章末尾列舉「已在發生」的 Harness 工程，便於你對照自家實踐：
 
@@ -177,7 +177,7 @@ Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類
 
 這些不是讓你抄清單，而是說明：**Harness engineering 已是進行式工程實踐**，不是一次性設定檔。
 
-### 與 OpenAI、LangChain 如何並讀
+## 與 OpenAI、LangChain 如何並讀
 
 | 維度 | OpenAI 11 | Fowler 14 | LangChain 15 |
 |------|-----------|-----------|--------------|
@@ -185,7 +185,7 @@ Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類
 | 關鍵詞 | AGENTS.md、分層、GC、merge 文化 | guides、sensors、regulation 類型 | 檔案、bash、沙箱、compaction |
 | 誠實缺口 | 人類注意力 | behaviour harness、harness 品質度量 | 行為驗證仍靠測試堆疊 |
 
-### 仍待釐清的問題（研究與工具機會）
+## 仍待釐清的問題（研究與工具機會）
 
 Fowler 刻意留開放問題，供團隊與工具商對齊：
 
@@ -195,7 +195,7 @@ Fowler 刻意留開放問題，供團隊與工具商對齊：
 4. 能否像 coverage / mutation 一樣，評估 **harness 本身的覆蓋與品質**？
 5. 前饋與回饋散落在 IDE、pre-commit、CI、執行時——是否需要**統一配置與推理**的平台？
 
-### 啟示與建議：團隊可用的盤點步驟
+## 啟示與建議：團隊可用的盤點步驟
 
 若你本週只能做一件事，建議做 **Harness 盤點表**（不必一次做完）：
 
@@ -205,11 +205,11 @@ Fowler 刻意留開放問題，供團隊與工具商對齊：
 4. 單獨開一欄 **behaviour**：目前「完成定義」與「驗證」是什麼？是否過度依賴 AI 自寫測試？
 5. 每季度問：我們是在 **steering** Harness，還是只在 steering prompt？
 
-### 小結
+## 小結
 
 Fowler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界內，用前饋引導與回饋感測器組成的控制系統**，並用三類 regulation 標出**行為驗證**仍是弱點。與 OpenAI 的規模敘事、LangChain 的元件地圖搭配，你會得到較完整的「理論 + 產品 + 組織實戰」三角。
 
-### 系列導讀
+## 系列導讀
 
 - [Harness Engineering 閱讀地圖](/blog/13-harness-engineering-reading-map/)
 - [LangChain Harness 解剖](/blog/15-langchain-agent-harness-anatomy/) · [Hashimoto 六階段](/blog/16-mitchell-hashimoto-harness-origin/)

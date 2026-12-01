@@ -4,6 +4,8 @@ description: "Explore Gemini Decision 1's three question types, a Python routing
 pubDate: 2026-11-12
 updatedDate: 2026-12-02
 revisionSummary: "Added a threshold exercise using the sample response to show when the code sends a request to review or suggests a queue."
+revisionAnchors:
+  - try-the-routing-threshold
 tldr:
   - "Decisions API evaluates yes/no, choice, and ordered scoring questions against shared multimodal input and returns probabilities and confidence."
   - "Questions are independent; application code must handle dependencies, thresholds, and subsequent actions."
@@ -156,9 +158,10 @@ The following response is hypothetical and illustrates the structure; it is not 
 
 Under the example policy, the 0.96 scope probability passes, but the 0.78 queue confidence falls below the illustrative 0.85 threshold, so the request goes to review. Urgency's most likely level is 1, but it has probability 0.5 and the high level still has 0.3. When missing a severe case is costly, an average of 1.1 alone should not automatically lower priority. In a real response, `legend` maps back to the full supplied descriptions; `usage` can also contain token counts by modality. Inspect the actual response for your request.
 
+### Try the routing threshold
+
 <link rel="stylesheet" href="/blog/154-gemini-decisions-api/threshold.css">
 <div class="decisions-threshold" data-decisions-threshold data-review="Send to human review" data-route="Suggest the network queue" data-pass="meets the threshold" data-below="falls below the threshold">
-  <p><strong>Try the routing threshold</strong></p>
   <p>The exercise uses the hypothetical scores above and needs no API key. The code suggests a queue when both the scope probability and queue confidence meet the threshold.</p>
   <div data-threshold-controls hidden>
     <div class="decisions-threshold-label">

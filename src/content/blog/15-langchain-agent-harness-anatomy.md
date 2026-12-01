@@ -28,7 +28,7 @@ showToc: true
 >
 > 裸模型並非 Agent，必須由期望行為反推所需 Harness 元件（如沙箱環境、Bash 執行、記憶機制與 Context 管理）。透過產品化這些 primitive，才能將模型能力轉化為可交付的工作引擎。
 
-### Harness 的邊界：什麼算、什麼不算
+## Harness 的邊界：什麼算、什麼不算
 
 **Harness** = 模型之外的一切：程式碼、設定、執行邏輯。
 **裸模型不是 Agent**；加上狀態、工具執行、回饋迴路、可強制約束，才成為工作引擎。
@@ -43,7 +43,7 @@ showToc: true
 
 邊界可以爭論，但 Trivedy 選這個切法的原因很實用：**逼我們圍繞模型智慧設計系統**，而不是把 Agent 當成「會聊天的 API」。
 
-### 起點：模型原生做不了的事
+## 起點：模型原生做不了的事
 
 模型（多數情況）輸入文字／多模態，輸出文字。開箱即用**不能**：
 
@@ -62,7 +62,7 @@ LangChain 的推導模板：
 
 這與 Fowler 的 steering loop 一致：看見問題 → 改 guide 或 sensor（在 LangChain 語境裡常是加 tool、hook、Skill、腳本）。
 
-### 檔案系統：最基礎的 primitive
+## 檔案系統：最基礎的 primitive
 
 **期望行為**：Agent 能碰真實資料、把塞不進 context 的內容卸載、跨 session 延續工作。
 
@@ -76,7 +76,7 @@ LangChain 的推導模板：
 
 **Git** 在檔案系統上再加版本：追蹤、回滾、分支。後文的 plan 檔、Ralph Loop、長程任務都假設「真相在 repo 裡」。
 
-### Bash + 程式碼：通用工具，而非無限預置工具
+## Bash + 程式碼：通用工具，而非無限預置工具
 
 **期望行為**：自主解題，不必人類為每種動作預寫工具。
 
@@ -86,7 +86,7 @@ Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**
 
 與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 對照：Bash 輸出 + 測試 runner 是 **computational sensors** 的載體。
 
-### 沙箱與環境：在哪裡跑、看見什麼
+## 沙箱與環境：在哪裡跑、看見什麼
 
 **期望行為**：安全執行、可觀察結果、能裝依賴。
 
@@ -100,7 +100,7 @@ Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**
 
 這與 [Anthropic 長任務文 10](/blog/10-effective-harnesses-for-long-running-agents/) 強調 Puppeteer MCP、先跑通 dev server 再 E2E 是同一條「行為可見」路線。
 
-### 記憶與搜尋：權重之外的知识
+## 記憶與搜尋：權重之外的知识
 
 **期望行為**：記住見過的、存取訓練後的新知識。
 
@@ -113,7 +113,7 @@ Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**
 
 無法在執行時改權重時，**context 注入**是唯一正規管道——這也是為什麼 [OpenAI 11](/blog/11-harness-engineering/) 把知識做成 repo 工件。
 
-### Context Rot：Harness 即 context 配送系統
+## Context Rot：Harness 即 context 配送系統
 
 **期望行為**：工作變長時，推理品質不要崩。
 
@@ -127,7 +127,7 @@ Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**
 
 這與 [blog 10](/blog/10-effective-harnesses-for-long-running-agents/) 的 compaction 討論互補：Anthropic 說 compaction  alone 不夠；LangChain 說 compaction 是 Harness 必備之一，還要搭配檔案、plan、git。
 
-### 長程自治：primitive 如何疊加
+## 長程自治：primitive 如何疊加
 
 **期望行為**：複雜工作、長時間、正確、自主。
 
@@ -156,7 +156,7 @@ Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**
 
 這裡能看到 [blog 10](/blog/10-effective-harnesses-for-long-running-agents/) 的 initializer／coding agent、feature list 與 LangChain 產品 primitive 的**概念對齊**：都是把「交接與完成定義」外部化。
 
-### 模型訓練與 Harness 共演化
+## 模型訓練與 Harness 共演化
 
 Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 
@@ -173,7 +173,7 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 
 **實務結論**：選模型要看「在你的任務、你的 harness 上」的表現，不是只看 leaderboard。投資 harness 的 ROI 可能大於換模型。
 
-### Harness 會變少嗎？為什麼仍要學 Harness Engineering
+## Harness 會變少嗎？為什麼仍要學 Harness Engineering
 
 模型可能內建更多規劃、自驗、長程一致性 → 部分 context 注入減少。
 但 LangChain 認為 **Harness Engineering 會像 Prompt Engineering 一樣長期存在**：
@@ -187,7 +187,7 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 - Agent 分析自己的 trace，修 harness 級失敗模式
 - **Just-in-time** 組裝工具與 context，而非全預配置
 
-### 與 Fowler、OpenAI、Anthropic 的對照表
+## 與 Fowler、OpenAI、Anthropic 的對照表
 
 | 主題 | LangChain 15 | Fowler 14 | OpenAI 11 | Anthropic 10 |
 |------|--------------|-----------|-----------|--------------|
@@ -196,7 +196,7 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 | 驗證 | 沙箱內測試、瀏覽器 | sensors | E2E、UI、指標 | Puppeteer E2E |
 | 長程 | Ralph、compaction | 生命週期鋪感測器 | GC 漂移 | 漸進特徵 |
 
-### 啟示與建議：從元件清單到實作順序
+## 啟示與建議：從元件清單到實作順序
 
 若你要自建或評估一個 Coding Agent 產品，可依賴程度排序檢查：
 
@@ -209,7 +209,7 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 
 團隊討論時，用 LangChain 的詞彙（filesystem、Ralph、Skills）對 Fowler 的詞彙（guide、sensor），可以避免「我們已經有 linter 了」其實只覆蓋了 sensor 的一小角。
 
-### 小結
+## 小結
 
 LangChain 這篇文章的價值是把 Harness **零件化與推導鏈寫清楚**：每一項能力都回答「模型原生缺什麼 → Harness 補什麼」。實作時仍要回到 Fowler：**哪些是 computational、哪些是 inferential**，以及 **behaviour harness** 是否只靠 AI 測試在撐。
 

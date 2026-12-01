@@ -4,6 +4,8 @@ description: "在原版 Codex 安裝 `$advisor` skill，或下載自訂 CLI 使�
 pubDate: 2026-10-04
 updatedDate: 2026-11-18
 revisionSummary: "補上 Advisor skill 的安裝驗證，以及單次諮詢時指定模型的範例。"
+revisionAnchors:
+  - 在原版-codex-加裝-advisor-skill
 tldr:
   - "原版 Codex 可以安裝 `$advisor` skill 按需諮詢。自訂的 Apple Silicon CLI 提供原生 `/advisor`，讓主 Agent 自行選擇諮詢時機。"
   - "Codex `/review` 可針對本地差異產生唯讀審查，並以 `review_model` 指定不同於目前工作階段的模型。"

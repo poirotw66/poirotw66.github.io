@@ -32,7 +32,7 @@ Original Source:
 **Phil Schmid (2026). The importance of Agent Harness in 2026.**
 Source: [Phil Schmid, “The importance of Agent Harness in 2026”](https://www.philschmid.de/agent-harness-2026)
 
-### Background: The 1% on Leaderboards Measures Almost Nothing
+## Background: The 1% on Leaderboards Measures Almost Nothing
 
 Schmid's argument is highly specific:
 
@@ -42,12 +42,12 @@ Schmid's argument is highly specific:
 
 Thus, we need a new way to demonstrate capabilities: **Not single-turn output scores, but whether the system (model + harness) can complete long-chain, multi-step, and verifiable workflows**. This mirrors the observation in [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/) regarding Terminal Bench where "changing the harness drastically changes the ranking," and the two-thousand-session experiment in [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/)—different scales of the exact same problem.
 
-### Core Concept 1: What Is an Agent Harness (And How It Differs From a Framework)
+## Core Concept 1: What Is an Agent Harness (And How It Differs From a Framework)
 
 **Definition**: Agent Harness = The infrastructure surrounding an AI model that manages **long-duration tasks**.
 It is **not** the Agent itself; rather, it is the system that makes the Agent **reliable, steerable, and efficient**.
 
-#### The Computer Analogy (Core Metaphor from the Original)
+### The Computer Analogy (Core Metaphor from the Original)
 
 | Component | Analogy | Responsibility |
 |------|------|------|
@@ -58,14 +58,14 @@ It is **not** the Agent itself; rather, it is the system that makes the Agent **
 
 The Harness implements **Context Engineering** strategies: compaction, state offloading to storage, and sub-Agent task isolation—allowing developers to focus on "application logic" and spend less time reinventing the OS.
 
-#### Higher Than Frameworks
+### Higher Than Frameworks
 
 - **Frameworks** (like LangChain): Provide building blocks—tool abstractions, agent loops, chains.
 - **Harnesses**: **Batteries-included** defaults—default prompts, tool processing conventions, lifecycle hooks, planning, file systems, and sub-Agent management.
 
 Universal Harnesses are still rare; **Claude Code**, **Claude Agent SDK**, and **LangChain DeepAgents** are seen as early stages. One could also argue that **Coding CLIs** are all vertical Harnesses.
 
-### Core Concept 2: Benchmark Paradigms Are Changing, But Still Don't Measure Long Enough
+## Core Concept 2: Benchmark Paradigms Are Changing, But Still Don't Measure Long Enough
 
 Trend: Moving from "single-turn model outputs" to "**system evaluations**" (model + tools + environment), such as AIMO and SWE-Bench.
 
@@ -76,7 +76,7 @@ Trend: Moving from "single-turn model outputs" to "**system evaluations**" (mode
 
 Schmid believes that **standard benchmarks struggle to capture the durability required for long workflows**.
 
-#### Three Roles of Harnesses in the Ecosystem
+### Three Roles of Harnesses in the Ecosystem
 
 1. **Validating Real-World Progress**
    Benchmarks often misalign with **real user needs**; new models drop every two weeks. A Harness allows everyone to use **the exact same system structure** to compare new models under their own scenarios and constraints—aligning with "user experience" rather than "leaderboards."
@@ -89,7 +89,7 @@ Schmid believes that **standard benchmarks struggle to capture the durability re
    Schmid references Sutton-esque ideas: **The ability to improve a system is directly proportional to how easily you can verify its outputs.**
    A Harness turns ambiguous multi-step workflows into **structured data**, which is the only way to effectively iterate on benchmarks and products.
 
-### Core Concept 3: The Bitter Lesson—Harnesses Must Be Disposable
+## Core Concept 3: The Bitter Lesson—Harnesses Must Be Disposable
 
 Rich Sutton's **Bitter Lesson**: Systems that rely on **general methods + computation** will eventually outperform those packed with human expert knowledge over the long term. Agent infrastructure is replaying this history:
 
@@ -105,7 +105,7 @@ Rich Sutton's **Bitter Lesson**: Systems that rely on **general methods + comput
 - A Harness **must be lightweight and modular**; otherwise, the next model update will **break** your control flow.
 - This doesn't conflict with [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/)'s "line-by-line AGENTS.md": explicit rules can accumulate, but you must be ready to delete **heavy orchestration**.
 
-### Core Concept 4: Training and Inference Environments Are Converging
+## Core Concept 4: Training and Inference Environments Are Converging
 
 Schmid predicts the following directions:
 
@@ -124,7 +124,7 @@ Three pieces of advice for **builders** (from the original):
 3. **The harness is the dataset**
    Competitive advantage is increasingly shifting away from secret prompts to the **failure trajectories** captured by your Harness—especially cases where the workflow fails to follow instructions **late** in the game, which is a goldmine for the next round of training and product iteration.
 
-### Comparison With Other Articles in This Series
+## Comparison With Other Articles in This Series
 
 | Article | The Perspective Added by Schmid 18 |
 |------|---------------------|
@@ -133,18 +133,18 @@ Three pieces of advice for **builders** (from the original):
 | [OpenAI 11](/en/blog/11-harness-engineering/) | Organization-level harness; Schmid discusses evaluation and productization |
 | [HumanLayer 21](/en/blog/21-humanlayer-skill-issue-harness/) | Configuration tactics; Schmid discusses strategy and model generations |
 
-### Takeaways and Recommendations
+## Takeaways and Recommendations
 
 1. **Choosing Models**: Beyond leaderboards, run a real workflow with **50+ tool calls** to see if it drifts.
 2. **Building Products**: Integrate trajectory logging and grading into the Harness so every failure is analyzable and subject to regression testing.
 3. **Maintaining the Harness**: Audit quarterly—which pipelines only exist because older models were dumb? Delete them.
 4. **Don't Fight the Bitter Lesson**: Preserving "deletability" is far more important than preserving "orchestration that was once clever."
 
-### Summary
+## Summary
 
 Schmid's article is short but its positioning is clear: **In 2026, competitiveness increasingly lies in the Harness, not in an extra 1% on MMLU**. Durability, OS analogies, hill climbing, and build-to-delete provide tech leads with a checklist—is your system competing on "models," or on "who is better at wrapping a verifiable OS layer"?
 
-### Series Guide
+## Series Guide
 
 - [Reading Map 13](/en/blog/13-harness-engineering-reading-map/)
 - [17 Parallel Agent Compiler](/en/blog/17-anthropic-parallel-c-compiler-agents/) · [19 Parallel.ai Explained](/en/blog/19-parallel-ai-what-is-agent-harness/)

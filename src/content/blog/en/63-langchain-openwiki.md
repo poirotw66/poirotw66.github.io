@@ -4,6 +4,9 @@ description: "A versioned OpenWiki 0.7.3 guide with a real interrupted refresh, 
 pubDate: 2026-07-09
 updatedDate: 2026-11-04
 revisionSummary: "Added setup steps for OpenWiki 0.7.3 and a 17-page refresh showing how to resume an interrupted run and check the results."
+revisionAnchors:
+  - choose-an-entry-point-an-existing-coding-agent-or-the-standalone-cli
+  - a-real-refresh-17-pages-an-interruption-and-14-remaining-pages
 tldr:
   - "OpenWiki turns repository context into searchable, source-linked Markdown that can be incrementally updated."
   - "Choose between a coding-agent integration and the standalone CLI; local credentials and CI secrets are configured separately."

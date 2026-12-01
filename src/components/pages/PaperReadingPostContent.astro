@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import { render, type CollectionEntry, getCollection } from 'astro:content';
 import PaperInfoCard from '../PaperInfoCard.astro';
 import ArticlePageLayout from '../article/ArticlePageLayout.astro';
+import ArticleChapterPicker from '../article/ArticleChapterPicker.astro';
 import ArticleBrief from '../article/ArticleBrief.astro';
 import CtaLinkedIn from '../CtaLinkedIn.astro';
 import FollowWriting from '../FollowWriting.astro';
@@ -136,6 +137,7 @@ const topics = entry.data.topics.flatMap((topicId) => {
       ],
     })} />
   </Fragment>
+  <ArticleChapterPicker slot="article-chapters" lang={lang} showToc={showToc} headings={tocHeadings} readingMinutes={readingMinutes} />
 
   <div class="content-region">
     <section class="section-spacer-lg">

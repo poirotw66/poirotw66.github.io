@@ -1,0 +1,121 @@
+---
+import type { MarkdownHeading } from 'astro';
+import type { Lang } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+
+interface Props {
+  lang: Lang;
+  showToc: boolean;
+  headings: readonly MarkdownHeading[];
+  readingMinutes: number;
+  labels?: Record<string, string>;
+}
+
+const { lang, showToc, headings, readingMinutes, labels = {} } = Astro.props;
+const chapters = headings.filter((heading) => heading.depth === 2);
+const label = useTranslations(lang)('article.chapters');
+---
+
+{showToc && readingMinutes >= 5 && chapters.length >= 2 && (
+  <div class="article-chapter-picker" data-article-chapter-picker hidden>
+    <button
+      class="article-chapter-picker-button"
+      type="button"
+      popovertarget="article-chapters"
+      aria-controls="article-chapters"
+    >
+      {label}<span class="article-toc-chevron" aria-hidden="true"></span>
+    </button>
+    <div class="article-chapter-picker-panel" id="article-chapters" popover="auto" role="group" aria-label={label}>
+      <ol class="article-toc-list">
+        {chapters.map((heading) => (
+          <li><a href={`#${heading.slug}`}>{labels[heading.slug] ?? heading.text}</a></li>
+        ))}
+      </ol>
+    </div>
+  </div>
+)}
+
+<style>
+  .article-chapter-picker,
+  .article-chapter-picker-panel {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .article-chapter-picker:not([hidden]) {
+      display: block;
+      flex: 0 0 auto;
+    }
+
+    :global(.nav-is-open) .article-chapter-picker {
+      display: none;
+    }
+
+    .article-chapter-picker-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 2.75rem;
+      padding: 0.25rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      font: 650 0.8rem/1.25 var(--font-sans);
+      cursor: pointer;
+    }
+
+    .article-chapter-picker-button:focus-visible,
+    .article-chapter-picker-panel a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .article-chapter-picker:has(:popover-open) .article-chapter-picker-button {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .article-chapter-picker:has(:popover-open) .article-toc-chevron {
+      transform: rotate(225deg) translate(-2px, -2px);
+    }
+
+    .article-chapter-picker-panel:popover-open {
+      display: block;
+      position: fixed;
+      inset: var(--chapter-picker-top) max(0.75rem, env(safe-area-inset-right)) auto auto;
+      width: min(26rem, calc(100vw - max(0.75rem, env(safe-area-inset-left)) - max(0.75rem, env(safe-area-inset-right))));
+      max-height: min(26rem, calc(100dvh - var(--chapter-picker-top) - max(0.75rem, env(safe-area-inset-bottom))));
+      margin: 0;
+      padding: 0.5rem;
+      overflow: auto;
+      overscroll-behavior: contain;
+      border: 1px solid var(--editorial-line);
+      border-radius: var(--radius-md);
+      background: var(--surface-card);
+      box-shadow: var(--editorial-shadow);
+      color: var(--text);
+    }
+
+    .article-chapter-picker-panel a {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: 0.45rem 0.75rem;
+      font-size: 1rem;
+      overflow-wrap: anywhere;
+    }
+
+    .article-chapter-picker-panel a:hover {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 380px) {
+    :global(.nav:not(.nav-is-open) .nav-inner:has(.article-chapter-picker:not([hidden])) > .nav-logo > span) {
+      display: none;
+    }
+  }
+</style>

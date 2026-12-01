@@ -1,0 +1,46 @@
+.decisions-threshold {
+  margin-block: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+
+.article-body .decisions-threshold p {
+  margin-block: 0 0.75rem;
+}
+
+.article-body .decisions-threshold [data-threshold-controls] > p:last-child,
+.article-body .decisions-threshold > p:last-child {
+  margin-bottom: 0;
+}
+
+.decisions-threshold-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-weight: 650;
+}
+
+.decisions-threshold [data-threshold-value] {
+  font-family: var(--font-mono);
+}
+
+.decisions-threshold input[type="range"] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.decisions-threshold-result {
+  padding: 0.75rem;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+.decisions-threshold-result > strong {
+  display: block;
+}

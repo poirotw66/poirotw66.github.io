@@ -45,6 +45,68 @@ const browser = await puppeteer.launch({ headless: true, executablePath: chrome,
 const base = `http://127.0.0.1:${server.address().port}`;
 const page = await browser.newPage();
 
+async function checkArticleChapterPicker(page, route) {
+  const inline = '.article-toc--mobile';
+  const button = '.article-chapter-picker-button';
+  const panel = '#article-chapters';
+  await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  assert.equal(await page.$eval(button, (element) => element.getBoundingClientRect().width), 0, `${route} shows the picker before reaching the article`);
+  await page.tap(`${inline} summary`);
+  assert.equal(await page.$eval(`${inline} details`, (details) => details.open), true, `${route} inline TOC cannot be opened`);
+  await page.tap(`${inline} summary`);
+
+  const chapters = await page.$$eval(`${panel} a`, (links) => links.map((link) => decodeURIComponent(link.hash.slice(1))));
+  const current = chapters.at(-1);
+  await page.evaluate((id) => {
+    const heading = document.getElementById(id);
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    window.scrollTo({ top: heading.getBoundingClientRect().top + window.scrollY - offset, behavior: 'instant' });
+  }, current);
+  await page.waitForSelector(button, { visible: true });
+  const header = await page.$eval('.nav-inner', (nav) => Array.from(nav.querySelectorAll('.nav-logo, .article-chapter-picker-button, .theme-btn, .lang-switcher a, .nav-menu-toggle'))
+    .map((control) => {
+      const { left, right, width } = control.getBoundingClientRect();
+      return { left, right, width };
+    }).filter((rect) => rect.width > 0));
+  assert.equal(header.length, 5, `${route} has a missing mobile header action`);
+  assert.ok(header.every((rect, i) => rect.left >= (i ? header[i - 1].right - 1 : 0) && rect.right <= 320), `${route} has overlapping or clipped header actions`);
+  assert.equal(await page.$eval(button, (element) => element.textContent.trim()), route.startsWith('/en/') ? 'Chapters' : '章節');
+
+  await page.$eval(button, (element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement.matches('#article-chapters [aria-current="location"]'));
+  const active = await page.$eval(`${panel} [aria-current="location"]`, (link) => {
+    const row = link.getBoundingClientRect();
+    const panel = link.closest('[popover]').getBoundingClientRect();
+    return { id: decodeURIComponent(link.hash.slice(1)), visible: row.top >= panel.top && row.bottom <= panel.bottom };
+  });
+  assert.deepEqual(active, { id: current, visible: true }, `${route} does not reveal the current chapter when opened`);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$eval(panel, (element) => element.matches(':popover-open')), false);
+  assert.equal(await page.$eval(button, (element) => element === document.activeElement), true);
+
+  await page.tap(button);
+  await page.waitForSelector(`${panel}:popover-open`);
+  await page.tap(`${panel} li:nth-child(2) a`);
+  const destination = await page.evaluate((id) => ({
+    hash: decodeURIComponent(location.hash),
+    focused: document.activeElement.id,
+    open: document.querySelector('#article-chapters').matches(':popover-open'),
+    top: document.getElementById(id).getBoundingClientRect().top,
+    headerBottom: document.querySelector('.nav').getBoundingClientRect().bottom,
+  }), chapters[1]);
+  assert.equal(destination.hash, `#${chapters[1]}`);
+  assert.equal(destination.focused, chapters[1]);
+  assert.equal(destination.open, false);
+  assert.ok(destination.top >= destination.headerBottom && destination.top < destination.headerBottom + 80, `${route} chapter jump missed the reading position`);
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForSelector(button, { hidden: true });
+  await page.emulateMediaFeatures([]);
+  await page.setViewport({ width: 390, height: 844 });
+}
+
 try {
   await page.setViewport({ width: 390, height: 844 });
   for (const route of [
@@ -155,6 +217,7 @@ try {
       assert.ok(result.chapterCount >= 5, `${route} TOC chapter count: ${result.chapterCount}`);
       assert.equal(result.validChapterTargets, true, `${route} has broken TOC chapter anchor targets`);
       assert.ok(result.firstChapter && result.firstChapter.length > 0, `${route} first chapter title is missing`);
+      await checkArticleChapterPicker(page, route);
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${route} overflows in dark mode`);
@@ -215,10 +278,12 @@ try {
       prose: document.querySelector('.article-content').getBoundingClientRect().width,
       header: document.querySelector('.article-header').getBoundingClientRect().width,
       table: document.querySelector('.article-content table')?.getBoundingClientRect().width,
+      chapterPicker: Boolean(document.querySelector('.article-chapter-picker-button')?.getBoundingClientRect().width),
     }));
     // The wide-prose token is 84ch; pixel width varies slightly with font metrics (e.g. ~794px).
     assert.ok(widths.prose >= 780 && widths.prose <= 900, `${route} prose width ${widths.prose}`);
     assert.ok(widths.header > widths.prose, `${route} masthead is not wider than prose`);
+    assert.equal(widths.chapterPicker, false, `${route} mobile chapter control appears on desktop`);
     if (widths.table) assert.ok(widths.table <= widths.prose + 1, `${route} table exceeds the prose column`);
   }
 
@@ -229,7 +294,41 @@ try {
     assert.ok((await page.$eval('#site-search-results', (item) => item.textContent)).includes('Benchling'));
   }
 
-  console.log('Mobile layout, article width, navigation, paper discovery, and search checks passed.');
+  for (const prefix of ['', '/en']) {
+    await page.setViewport({ width: 320, height: 568 });
+    await page.goto(`${base}${prefix}/blog/152-pstack-poteto-mode-usage-guide/`);
+    const comparisons = await page.$$eval('.article-content table', (tables) => tables.map((table) => {
+      const cards = [...table.nextElementSibling.querySelectorAll('.role-comparison-card')];
+      const rows = [...table.tBodies[0].rows];
+      const headers = [...table.tHead.rows[0].cells].slice(1);
+      return table.getBoundingClientRect().width === 0 && cards.length === rows.length && rows.every((row, i) => {
+        const card = cards[i];
+        return Math.abs(card.getBoundingClientRect().width - card.parentElement.clientWidth) <= 1
+          && card.getBoundingClientRect().width > 0 && card.scrollWidth <= card.clientWidth + 1
+          && card.querySelector('.role-comparison-card-title').textContent === row.cells[0].textContent
+          && headers.every((header, j) => {
+            const label = card.querySelectorAll('dt')[j];
+            return label?.textContent === header.textContent && label.nextElementSibling.textContent === row.cells[j + 1].textContent;
+          });
+      });
+    }));
+    assert.deepEqual(comparisons, [true, true], `${prefix}/blog/152 mobile rows must preserve both comparison tables`);
+
+    await page.goto(`${base}${prefix}/blog/154-gemini-decisions-api/`);
+    const slider = '[data-decisions-threshold] input[type="range"]';
+    await page.waitForSelector(slider, { visible: true });
+    const result = () => page.$eval('[data-threshold-outcome]', (el) => el.textContent.trim());
+    const review = prefix ? 'Send to human review' : '轉人工覆核';
+    assert.equal(await page.$eval(slider, (el) => el.valueAsNumber), 0.85);
+    assert.equal(await result(), review);
+    await page.focus(slider);
+    for (let value = 85; value > 78; value--) await page.keyboard.press('ArrowLeft');
+    assert.match(await result(), /network/, 'a score equal to the threshold should pass');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await result(), review, 'a queue score below the threshold requires review');
+  }
+
+  console.log('Mobile layout, article navigation, comparisons, threshold exercise, paper discovery, and search checks passed.');
 } finally {
   await browser.close();
   server.close();

@@ -19,7 +19,8 @@
   function scrollToTarget(target, updateHash) {
     if (!target) return;
     var top = window.scrollY + target.getBoundingClientRect().top - anchorOffset();
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    var behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    window.scrollTo({ top: Math.max(0, top), behavior: behavior });
     if (updateHash && target.id) {
       history.replaceState(null, '', '#' + target.id);
     }
@@ -36,27 +37,93 @@
     return document.getElementById(id);
   }
 
-  function initToc(root) {
-    var links = Array.from(root.querySelectorAll('.article-toc-list a[href^="#"]'));
-    var entries = links.map(function (link) {
-      var hash = link.getAttribute('href');
-      return { link: link, target: targetFromHash(hash) };
+  function tocEntries(root) {
+    return Array.from(root.querySelectorAll('.article-toc-list a[href^="#"]')).map(function (link) {
+      return { link: link, target: targetFromHash(link.getAttribute('href')) };
     }).filter(function (entry) {
       return Boolean(entry.target);
     });
+  }
 
-    links.forEach(function (link) {
-      link.addEventListener('click', function (event) {
-        var hash = link.getAttribute('href');
-        if (!hash || hash.length < 2) return;
-        var target = targetFromHash(hash);
-        if (!target) return;
+  function markCurrent(entries, current) {
+    entries.forEach(function (entry) {
+      var active = Boolean(current && entry.target === current.target);
+      entry.link.classList.toggle('is-active', active);
+      if (active) entry.link.setAttribute('aria-current', 'location');
+      else entry.link.removeAttribute('aria-current');
+    });
+  }
+
+  function chapterPicker(root) {
+    var panel = document.getElementById('article-chapters');
+    if (!panel || typeof panel.showPopover !== 'function') return null;
+
+    var picker = panel.closest('[data-article-chapter-picker]');
+    if (!picker) return null;
+    var nav = picker.closest('.nav');
+    var inlineToc = root.querySelector('.article-toc--mobile');
+    var body = root.querySelector('.article-content');
+    var media = window.matchMedia('(max-width: 900px)');
+    var chapters = tocEntries(panel);
+    if (!nav || !inlineToc || !body || chapters.length < 2) return null;
+
+    function positionPanel() {
+      panel.style.setProperty('--chapter-picker-top', (nav.getBoundingClientRect().bottom + 8) + 'px');
+    }
+
+    panel.addEventListener('beforetoggle', function (event) {
+      if (event.newState === 'open') positionPanel();
+    });
+    panel.addEventListener('toggle', function (event) {
+      if (event.newState !== 'open') return;
+      var link = panel.querySelector('[aria-current="location"]') || chapters[0].link;
+      link.focus({ preventScroll: true });
+      panel.scrollTop += link.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+    });
+
+    chapters.forEach(function (entry) {
+      entry.link.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        scrollToTarget(target, true);
+        panel.hidePopover();
+        if (!entry.target.hasAttribute('tabindex')) {
+          entry.target.setAttribute('tabindex', '-1');
+          entry.target.addEventListener('blur', function () {
+            entry.target.removeAttribute('tabindex');
+          }, { once: true });
+        }
+        entry.target.focus({ preventScroll: true });
+        scrollToTarget(entry.target, true);
+      });
+    });
+
+    return function updatePicker(offset) {
+      var navBottom = nav.getBoundingClientRect().bottom;
+      var available = media.matches && inlineToc.getBoundingClientRect().bottom <= navBottom
+        && body.getBoundingClientRect().bottom > navBottom;
+      if (!available && panel.matches(':popover-open')) panel.hidePopover();
+      picker.hidden = !available;
+      if (!available) return;
+      var current = null;
+      chapters.forEach(function (entry) {
+        if (entry.target.getBoundingClientRect().top <= offset) current = entry;
+      });
+      markCurrent(chapters, current);
+      if (panel.matches(':popover-open')) positionPanel();
+    };
+  }
+
+  function initToc(root) {
+    var entries = tocEntries(root);
+    entries.forEach(function (entry) {
+      entry.link.addEventListener('click', function (event) {
+        event.preventDefault();
+        scrollToTarget(entry.target, true);
       });
     });
 
     if (entries.length === 0) return;
+    var updatePicker = chapterPicker(root);
     var ticking = false;
     function updateCurrent() {
       var offset = anchorOffset() + 24;
@@ -65,12 +132,7 @@
       entries.forEach(function (entry) {
         if (entry.target.getBoundingClientRect().top <= offset) current = entry;
       });
-      entries.forEach(function (entry) {
-        var active = Boolean(current && entry.target === current.target);
-        entry.link.classList.toggle('is-active', active);
-        if (active) entry.link.setAttribute('aria-current', 'location');
-        else entry.link.removeAttribute('aria-current');
-      });
+      markCurrent(entries, current);
       if (compact) {
         var currentHash = current && current.link.getAttribute('href');
         root.querySelectorAll('.article-toc-chapter-details').forEach(function (details) {
@@ -80,6 +142,7 @@
           }));
         });
       }
+      if (updatePicker) updatePicker(offset);
       ticking = false;
     }
 

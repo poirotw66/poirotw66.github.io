@@ -4,7 +4,8 @@ displayTitle: "Using pstack: Six Practical Workflows"
 mobileLead: "How would you check a new --json option built with /poteto-mode? Try parsing its JSON, then run the original command and compare its text output byte for byte."
 description: "A source-grounded pstack guide covering poteto-mode, model setup, and six prompts for debugging, features, refactoring, investigation, review, and design, with Cursor, Claude Code, and Codex boundaries."
 pubDate: 2026-11-06
-updatedDate: 2026-11-06
+updatedDate: 2026-12-02
+revisionSummary: "Reformatted both comparison tables for easier skill and host lookup on phones."
 tldr:
   - "Start with poteto-mode, a goal, a completion check, and the evidence you need; most tasks do not need a hand-written chain of skills."
   - "Skills define working methods, playbooks sequence tasks, and principles guide engineering decisions; installation does not activate every workflow."
@@ -166,6 +167,8 @@ The official [architect skill](https://github.com/cursor/plugins/blob/c742dd6170
 
 When the desired output is already specific, naming a skill can keep scope clearer than initiating a full development workflow. The following map follows the [official skill guide](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-help/SKILL.md). These are separate use cases, not a checklist to run on every task.
 
+<!-- role-comparison -->
+
 | Your current question | Skill | Main output | What to specify |
 | --- | --- | --- | --- |
 | How does this code work now? | `/how` | Architecture and execution flow | A module or feature scope |
@@ -180,6 +183,8 @@ When the desired output is already specific, naming a skill can keep scope clear
 ## Keep Cursor, Claude Code, and Codex distinct
 
 Different tools can read a skill document while differing in tool names, model roles, rule paths, and long-running execution. The pstack [help guide](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-help/SKILL.md) explicitly flags these portability limits.
+
+<!-- role-comparison -->
 
 | Host | Task entry point | Model settings and orchestration | Boundary to check |
 | --- | --- | --- | --- |

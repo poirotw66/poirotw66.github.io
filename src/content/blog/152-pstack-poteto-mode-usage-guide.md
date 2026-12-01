@@ -4,7 +4,8 @@ displayTitle: "pstack 怎麼用？六個 AI 開發任務範例"
 mobileLead: "請 /poteto-mode 替 CLI 新增 --json 選項，你會怎麼驗收？先看 JSON 能否解析，再跑原本的指令，確認文字輸出連一個位元組都沒變。"
 description: "依 pstack 官方指南，說明 poteto-mode、模型設定與常用 skills，提供修 bug、加功能、重構、調查、審查與設計範例，並區分 Cursor、Claude Code 和 Codex 的使用邊界。"
 pubDate: 2026-11-06
-updatedDate: 2026-11-06
+updatedDate: 2026-12-02
+revisionSummary: "調整兩張比較表的手機版排版，方便逐項查找技能與執行環境。"
 tldr:
   - "先用 poteto-mode 加上目標、完成標準與證據需求；大多數任務不必手動串接 skills。"
   - "Skill 定義單項工作方法，playbook 安排任務步驟，principle 約束工程判斷；安裝不等於全部自動啟動。"
@@ -162,6 +163,8 @@ JSON 要包含 id、status 與 message。
 
 需要的產出已經很明確時，直接選 skill 比完整開發流程更容易控制範圍。以下依[官方技能對照](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-help/SKILL.md)整理；這些是用途說明，不代表一次任務應全部使用。
 
+<!-- role-comparison -->
+
 | 你現在的問題 | Skill | 主要產出 | 使用時要說清楚 |
 | --- | --- | --- | --- |
 | 程式現在如何運作？ | `/how` | 架構與執行流程說明 | 指定模組或功能 |
@@ -176,6 +179,8 @@ JSON 要包含 id、status 與 message。
 ## Cursor、Claude Code、Codex 要分開看
 
 Skill 文件可以被不同工具閱讀，但文件裡的工具名稱、模型角色、規則路徑和長時間執行能力，仍依宿主環境而定。pstack 的[使用指南](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-help/SKILL.md)也明確指出這個限制。
+
+<!-- role-comparison -->
 
 | 環境 | 任務入口 | 模型設定與編排 | 應核對的邊界 |
 | --- | --- | --- | --- |

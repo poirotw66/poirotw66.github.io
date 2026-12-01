@@ -2,7 +2,8 @@
 title: "Gemini Decisions API: Routing AI Agents with Probabilities and Confidence"
 description: "Explore Gemini Decision 1's three question types, a Python routing example, confidence thresholds, and multimodal limits."
 pubDate: 2026-11-12
-updatedDate: 2026-11-12
+updatedDate: 2026-12-02
+revisionSummary: "Added a threshold exercise using the sample response to show when the code sends a request to review or suggests a queue."
 tldr:
   - "Decisions API evaluates yes/no, choice, and ordered scoring questions against shared multimodal input and returns probabilities and confidence."
   - "Questions are independent; application code must handle dependencies, thresholds, and subsequent actions."
@@ -154,6 +155,26 @@ The following response is hypothetical and illustrates the structure; it is not 
 ```
 
 Under the example policy, the 0.96 scope probability passes, but the 0.78 queue confidence falls below the illustrative 0.85 threshold, so the request goes to review. Urgency's most likely level is 1, but it has probability 0.5 and the high level still has 0.3. When missing a severe case is costly, an average of 1.1 alone should not automatically lower priority. In a real response, `legend` maps back to the full supplied descriptions; `usage` can also contain token counts by modality. Inspect the actual response for your request.
+
+<link rel="stylesheet" href="/blog/154-gemini-decisions-api/threshold.css">
+<div class="decisions-threshold" data-decisions-threshold data-review="Send to human review" data-route="Suggest the network queue" data-pass="meets the threshold" data-below="falls below the threshold">
+  <p><strong>Try the routing threshold</strong></p>
+  <p>The exercise uses the hypothetical scores above and needs no API key. The code suggests a queue when both the scope probability and queue confidence meet the threshold.</p>
+  <div data-threshold-controls hidden>
+    <div class="decisions-threshold-label">
+      <label for="decisions-threshold">Shared threshold</label>
+      <span data-threshold-value aria-hidden="true">0.85</span>
+    </div>
+    <input id="decisions-threshold" type="range" min="0" max="1" step="0.01" value="0.85" aria-valuetext="0.85">
+    <p class="decisions-threshold-result" role="status">
+      <strong data-threshold-outcome>Send to human review</strong>
+      <span>Scope probability 0.96 <span data-threshold-check="0.96">meets the threshold</span>. Queue confidence 0.78 <span data-threshold-check="0.78">falls below the threshold</span>.</span>
+    </p>
+    <p>Try 0.75, then 0.78 to see what happens when a score equals the threshold.</p>
+  </div>
+  <p class="decisions-threshold-result" data-threshold-fallback>At 0.85, queue confidence (0.78) falls short, so the request goes to human review. At 0.75 or 0.78, both scores meet the threshold and the code suggests the <code>network</code> queue.</p>
+</div>
+<script type="module" src="/blog/154-gemini-decisions-api/threshold.js"></script>
 
 ### Confidence is not the same as the probability of yes
 

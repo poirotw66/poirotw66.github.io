@@ -647,12 +647,15 @@ html:has(.article-layout--with-toc) {
   margin-bottom: 0.5rem;
 }
 
+.article-body:not(.article-layout--with-toc) :is(h2, h3, h4, h5, h6) {
+  scroll-margin-top: var(--article-anchor-offset, 6.75rem);
+}
+
 .article-body h2 {
   font-family: var(--font-heading);
   font-size: 1.4rem;
   margin-top: 2rem;
   margin-bottom: 0.75rem;
-  scroll-margin-top: var(--article-anchor-offset, 6.75rem);
 }
 
 .page-article .article-content h2 {
@@ -662,6 +665,12 @@ html:has(.article-layout--with-toc) {
   border-top: 1px solid var(--editorial-line);
   font-size: clamp(1.7rem, 3vw, 2.35rem);
   line-height: 1.2;
+}
+
+.page-article .article-content h2 > span[id]:empty {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
 }
 
 .page-article .article-content h2::before {
@@ -683,7 +692,6 @@ html:has(.article-layout--with-toc) {
   margin-top: 1.75rem;
   margin-bottom: 0.6rem;
   line-height: 1.35;
-  scroll-margin-top: var(--article-anchor-offset, 6.75rem);
 }
 
 .article-body h4,
@@ -696,7 +704,6 @@ html:has(.article-layout--with-toc) {
   margin-top: 1.35rem;
   margin-bottom: 0.5rem;
   line-height: 1.35;
-  scroll-margin-top: var(--article-anchor-offset, 6.75rem);
 }
 
 .article-body p {
@@ -1335,6 +1342,7 @@ html:has(.article-layout--with-toc) {
   }
 
   .page-article--focused .role-comparison-card {
+    width: 100%;
     padding: 0.9rem 1rem;
     border: 1px solid var(--editorial-line);
     border-radius: var(--radius);

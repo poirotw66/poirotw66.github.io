@@ -129,6 +129,16 @@ html:has(.article-layout--with-toc) {
   min-width: 0;
 }
 
+.article-mobile-lead {
+  margin: 0.5rem 0 0;
+}
+
+@media (width > 640px) {
+  .article-mobile-lead {
+    display: none;
+  }
+}
+
 .article-masthead-kicker {
   margin: 0 0 0.65rem;
   font-family: var(--font-sans);

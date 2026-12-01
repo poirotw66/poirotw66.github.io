@@ -135,6 +135,7 @@ const useWideHeader = post.data.wideHeader !== false;
             <a href={toLocalizedPath('/blog/', lang)} class="back">← {lang === 'en' ? 'Blog' : '部落格'}</a>
             <p class="article-masthead-kicker">{post.data.kind === 'guide' ? (lang === 'en' ? 'Field guide' : '深度指南') : (lang === 'en' ? 'Engineering note' : '工程筆記')}</p>
             <h1>{post.data.displayTitle ?? post.data.title}</h1>
+            {post.data.mobileLead && <p class="article-mobile-lead">{post.data.mobileLead}</p>}
             {post.data.subtitle && <p class="article-subtitle">{post.data.subtitle}</p>}
             <p class="article-meta article-facts article-facts--compact">
               <span class="article-fact article-fact-topic"><CategoryBadge label={post.data.category} lane={postLane ?? undefined} /></span>

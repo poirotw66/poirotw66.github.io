@@ -15,11 +15,11 @@ const distDir = path.join(root, 'dist');
 const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 768, height: 1024 },
-  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'desktop', width: 1280, height: 844 },
 ];
 const LOCALES = [
-  { path: '/', expectedTitle: '精選工程文章', expectedCtaHref: '/now/', expectedStatusCount: 1 },
-  { path: '/en/', expectedTitle: 'Selected engineering writing', expectedCtaHref: '/en/now/', expectedStatusCount: 1 },
+  { path: '/', expectedTitle: '最新文章' },
+  { path: '/en/', expectedTitle: 'Latest writing' },
 ];
 const THEMES = ['warm', 'dark'];
 
@@ -192,6 +192,7 @@ test('homepage updates render without overflow across viewport, locale, and them
   });
 
   const page = await browser.newPage();
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 
   for (const locale of LOCALES) {
     for (const viewport of VIEWPORTS) {
@@ -199,6 +200,7 @@ test('homepage updates render without overflow across viewport, locale, and them
         await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
         await page.goto(`${baseUrl}${locale.path}`, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('#updates');
+        await page.evaluate(() => document.fonts.ready);
         await page.evaluate((nextTheme) => {
           document.documentElement.setAttribute('data-theme', nextTheme);
           document.documentElement.style.scrollBehavior = 'auto';
@@ -235,25 +237,13 @@ test('homepage updates render without overflow across viewport, locale, and them
             }
 
             const heading = roadmap.querySelector('h2');
-            const statusNodes = [...roadmap.querySelectorAll('.home-update-label')];
-            const cards = [...roadmap.querySelectorAll('.home-current-item, .home-latest-posts article')];
-            const cta = roadmap.querySelector('.home-current-item a');
+            const cards = [...roadmap.querySelectorAll('.home-latest-posts article')];
+            const lead = cards[0];
+            const title = lead?.querySelector('h3');
+            const media = lead?.querySelector('.home-featured-post-media');
             const docEl = document.documentElement;
             const roadmapStyle = window.getComputedStyle(roadmap);
             const roadmapBox = roadmap.getBoundingClientRect();
-
-            const statuses = statusNodes.map((node) => {
-              const style = window.getComputedStyle(node);
-              const box = node.getBoundingClientRect();
-              return {
-                text: node.textContent?.trim() ?? '',
-                display: style.display,
-                visibility: style.visibility,
-                opacity: style.opacity,
-                width: box.width,
-                height: box.height,
-              };
-            });
 
             const clippedCards = cards.filter((card) => {
               const box = card.getBoundingClientRect();
@@ -264,11 +254,19 @@ test('homepage updates render without overflow across viewport, locale, and them
               ok: true,
               heading: heading?.textContent?.trim() ?? '',
               expectedTitle,
-              statusCount: statuses.length,
-              statuses,
-              hasCta: Boolean(cta),
-              ctaHref: cta?.getAttribute('href') ?? '',
-              ctaTabIndex: cta?.tabIndex ?? null,
+              cardCount: cards.length,
+              titleBox: title?.getBoundingClientRect().toJSON(),
+              titleFirst: Boolean(title && lead.firstElementChild?.firstElementChild === title),
+              mediaTop: media?.getBoundingClientRect().top,
+              secondaryMediaLeft: cards.slice(1).every((card) => {
+                const thumbnail = card.querySelector('.home-featured-post-media').getBoundingClientRect();
+                return thumbnail.right < card.querySelector('h3').getBoundingClientRect().left;
+              }),
+              titleHref: title?.querySelector('a')?.getAttribute('href'),
+              mediaHref: media?.getAttribute('href'),
+              ctaHref: lead?.querySelector('.section-cta')?.getAttribute('href'),
+              archiveHref: roadmap.querySelector('.home-all-writing-link')?.getAttribute('href'),
+              feedHref: roadmap.querySelector('a[type="application/rss+xml"]')?.getAttribute('href'),
               scrollWidth: docEl.scrollWidth,
               clientWidth: docEl.clientWidth,
               theme: docEl.getAttribute('data-theme'),
@@ -303,9 +301,10 @@ test('homepage updates render without overflow across viewport, locale, and them
             });
             return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
           };
-          const kicker = document.querySelector('#cta .section-kicker');
-          const foreground = luminance(getComputedStyle(kicker).color);
-          const background = luminance(getComputedStyle(document.querySelector('#cta')).backgroundColor);
+          const lead = document.querySelector('#updates .home-featured-post--lead');
+          const title = lead.querySelector('h3 a');
+          const foreground = luminance(getComputedStyle(title).color);
+          const background = luminance(getComputedStyle(lead).backgroundColor);
           const links = [...document.querySelectorAll('.home-playable-open')];
           return {
             contrast: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
@@ -313,27 +312,24 @@ test('homepage updates render without overflow across viewport, locale, and them
             namesIncludeLabels: links.every((link) => link.getAttribute('aria-label')?.includes(link.textContent.trim())),
           };
         });
-        assert.ok(accessibility.contrast >= 4.5, `${label}: collaboration kicker contrast ${accessibility.contrast} < 4.5`);
+        assert.ok(accessibility.contrast >= 4.5, `${label}: lead title contrast ${accessibility.contrast} < 4.5`);
         assert.ok(accessibility.linkCount > 0, `${label}: playable links must exist`);
         assert.equal(accessibility.namesIncludeLabels, true, `${label}: accessible link names must include visible labels`);
         assert.equal(result.ok, true, `${label}: ${result.reason}`);
         assert.equal(result.heading, locale.expectedTitle, `${label}: heading`);
-        assert.equal(result.statusCount, locale.expectedStatusCount, `${label}: status count`);
-        assert.ok(
-          result.statuses.every(
-            (status) =>
-              status.text.length > 0 &&
-              status.display !== 'none' &&
-              status.visibility !== 'hidden' &&
-              Number(status.opacity) > 0 &&
-              status.width > 0 &&
-              status.height > 0,
-          ),
-          `${label}: status text must remain computed-visible`,
-        );
-        assert.equal(result.hasCta, true, `${label}: CTA missing`);
-        assert.equal(result.ctaHref, locale.expectedCtaHref, `${label}: CTA href must match locale`);
-        assert.notEqual(result.ctaTabIndex, -1, `${label}: CTA must be focusable`);
+        assert.equal(result.cardCount, 3, `${label}: latest article count`);
+        assert.ok(result.titleFirst, `${label}: the lead headline must be the first content in its card`);
+        assert.ok(result.titleBox.bottom < result.mediaTop, `${label}: lead headline must render above its cover`);
+        if (viewport.name === 'desktop') {
+          assert.ok(isVisibleBox(result.titleBox, result.viewport), `${label}: lead headline must be visible at page load`);
+          assert.ok(result.titleBox.bottom <= viewport.height, `${label}: the entire lead headline must fit in the first viewport`);
+        }
+        assert.ok(result.secondaryMediaLeft, `${label}: secondary cards must retain their left thumbnails`);
+        assert.ok(result.titleHref?.startsWith(`${locale.path}blog/`), `${label}: the lead headline must link to the localized article`);
+        assert.equal(result.mediaHref, result.titleHref, `${label}: cover target`);
+        assert.equal(result.ctaHref, result.titleHref, `${label}: read article target`);
+        assert.equal(result.archiveHref, `${locale.path}blog/`, `${label}: archive target`);
+        assert.equal(result.feedHref, `${locale.path}feed.xml`, `${label}: RSS target`);
         assert.equal(result.theme, theme, `${label}: theme`);
         assert.notEqual(result.roadmapDisplay, 'none', `${label}: roadmap display`);
         assert.notEqual(result.roadmapVisibility, 'hidden', `${label}: roadmap visibility`);
@@ -348,12 +344,12 @@ test('homepage updates render without overflow across viewport, locale, and them
           `${label}: horizontal overflow ${result.scrollWidth} > ${result.clientWidth}`,
         );
 
-        await page.focus('#updates .home-current-item a');
-        const activeIsCta = await page.evaluate(() => {
-          const cta = document.querySelector('#updates .home-current-item a');
-          return document.activeElement === cta;
+        await page.focus('#updates .home-featured-post--lead h3 a');
+        const activeIsTitle = await page.evaluate(() => {
+          const link = document.querySelector('#updates .home-featured-post--lead h3 a');
+          return document.activeElement === link;
         });
-        assert.equal(activeIsCta, true, `${label}: CTA must accept keyboard focus`);
+        assert.equal(activeIsTitle, true, `${label}: title link must accept keyboard focus`);
       }
     }
   }

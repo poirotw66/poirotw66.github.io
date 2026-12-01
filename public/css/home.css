@@ -813,6 +813,7 @@
 }
 
 .page-home .home-featured-post--secondary .home-featured-post-media {
+  grid-area: 1 / 1;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1225,14 +1226,9 @@
   }
 
   .page-home .home-featured-post--lead {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    align-items: start;
-    gap: 1rem;
     padding: 1rem;
   }
 
-  .page-home .home-featured-post--lead .home-featured-post-copy h3 { font-size: 1.125rem; line-height: 1.5; }
   .page-home .home-featured-post-meta { flex-wrap: wrap; gap: 0.35rem 0.5rem; }
 
   .page-home .home-featured-post--secondary {

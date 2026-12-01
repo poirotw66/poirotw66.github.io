@@ -32,8 +32,21 @@ const sectionTitle = isEn ? 'Latest writing' : '最新文章';
       const href = toLocalizedPath(`/blog/${blogSlug(post)}/`, lang);
       const cover = getBlogCoverMeta(post, lang);
       const isLead = index === 0;
+      const title = <h3><a href={href}>{post.data.title}</a></h3>;
+      const metadata = (
+        <p class="home-featured-post-meta">
+          <span class="home-featured-post-index">{String(index + 1).padStart(2, '0')}</span>
+          <span class="home-featured-post-cat">{post.data.category}</span>
+          <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{formatDate(post.data.pubDate)}</time>
+        </p>
+      );
       return (
         <article class:list={['home-featured-post', isLead ? 'home-featured-post--lead' : 'home-featured-post--secondary']}>
+          <div class="home-featured-post-copy">
+            {isLead ? [title, metadata] : [metadata, title]}
+            {post.data.description && <p class="home-featured-post-desc">{post.data.description}</p>}
+            <a class="section-cta" href={href}>{isEn ? 'Read article →' : '閱讀筆記 →'}</a>
+          </div>
           <a class="home-featured-post-media" href={href} aria-hidden="true" tabindex="-1">
             <EditorialCover
               title={post.data.title}
@@ -42,16 +55,6 @@ const sectionTitle = isEn ? 'Latest writing' : '最新文章';
               size={isLead ? 'hero' : 'card'}
             />
           </a>
-          <div class="home-featured-post-copy">
-            <p class="home-featured-post-meta">
-              <span class="home-featured-post-index">{String(index + 1).padStart(2, '0')}</span>
-              <span class="home-featured-post-cat">{post.data.category}</span>
-              <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{formatDate(post.data.pubDate)}</time>
-            </p>
-            <h3><a href={href}>{post.data.title}</a></h3>
-            {post.data.description && <p class="home-featured-post-desc">{post.data.description}</p>}
-            <a class="section-cta" href={href}>{isEn ? 'Read article →' : '閱讀筆記 →'}</a>
-          </div>
         </article>
       );
     })}

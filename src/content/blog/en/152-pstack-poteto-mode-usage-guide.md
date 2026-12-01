@@ -1,6 +1,7 @@
 ---
 title: "How to Use pstack: poteto-mode, Workflow Basics, and Six Practical Examples"
 displayTitle: "Using pstack: Six Practical Workflows"
+mobileLead: "How would you check a new --json option built with /poteto-mode? Try parsing its JSON, then run the original command and compare its text output byte for byte."
 description: "A source-grounded pstack guide covering poteto-mode, model setup, and six prompts for debugging, features, refactoring, investigation, review, and design, with Cursor, Claude Code, and Codex boundaries."
 pubDate: 2026-11-06
 updatedDate: 2026-11-06

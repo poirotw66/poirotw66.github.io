@@ -28,14 +28,6 @@ This hub guide provides a decision map: establish whether the task needs an agen
 >
 > An agent is not a smarter chatbot. It is a system that keeps acting against a goal by using state, tools, and observable results.
 
-> **Huahua's engineering note**
->
-> Prove the complete task loop with one agent first. Split into multiple agents only when permissions, specialization, or context isolation create a concrete boundary.
-
-> **Huahua's engineering note**
->
-> Accuracy belongs to the entire workflow. E·P·J·T stands for Evidence, Policy, Judge (evaluation), and Trace (auditability); a larger model cannot substitute for missing controls.
-
 ## 1. What is an AI agent?
 
 A useful agent has at least five parts:
@@ -98,6 +90,10 @@ A single agent centralizes state, reduces latency, and is easier to debug. Multi
 - Domains have clear input and output contracts.
 - Work can run in parallel and the aggregation rule is explicit.
 
+> **Huahua's engineering note**
+>
+> Prove the complete task loop with one agent first. Split into multiple agents only when permissions, specialization, or context isolation create a concrete boundary.
+
 Role-play is not an architecture boundary. If every agent shares the same tools, data, and prompt, multiple agents mostly add tokens, failure points, and unclear ownership. Start with one agent and split only when traces reveal stable specialization or conflicting permissions.
 
 ## 5. How should agents be evaluated?
@@ -113,6 +109,10 @@ Evaluation sets should include missing data, tool timeouts, insufficient permiss
 | Operations | Can the system be afforded and maintained? | P95 latency, cost, availability |
 
 Offline evaluation compares versions quickly. Online monitoring captures real distributions and changing dependencies. Human review covers high-risk judgments that resist simple rules. None can replace the others.
+
+> **Huahua's engineering note**
+>
+> Accuracy belongs to the entire workflow. E·P·J·T stands for Evidence, Policy, Judge (evaluation), and Trace (auditability); a larger model cannot substitute for missing controls.
 
 **Production gate (IT runtime example):** The first-party case uses a frozen 100-question set with four levels (correct, partially correct, correct refusal, incorrect/unsafe). It reports **96 fully correct, four partially correct, zero incorrect or unsafe** responses: **96% strict accuracy and 98% weighted accuracy**. Weighted 98% does not mean 98 fully correct questions. Reported ablations are Naive RAG 87%, Hybrid-only 83.5%, and full Agentic 98%; retain the original scoring protocol and task scope when comparing them. See [platform engineering](/en/blog/38-financial-genai-platform-engineering/) and the [case](/en/projects/agentic-rag/). This is not evidence for fully automating high-risk business decisions.
 

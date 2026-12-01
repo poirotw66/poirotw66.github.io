@@ -13,7 +13,13 @@ const VALIDATORS = [
 ];
 
 export function normalizeMessage(message, root) {
-  return message.replaceAll(`${path.resolve(root)}${path.sep}`, '')
+  const [first, ...relativeParts] = message.split(`${path.resolve(root)}${path.sep}`);
+  // Use stable path separators in fingerprints without changing Markdown escapes in excerpts.
+  const relativeMessage = first + relativeParts.map((part) => part.replace(
+    /^[^:\r\n]*?\.md\b/,
+    (file) => file.split(path.sep).join('/'),
+  )).join('');
+  return relativeMessage
     .replace(/^(\d{2,}-[^\s:]+)\.md:/, '$1:').replace(/\s+/g, ' ').trim();
 }
 

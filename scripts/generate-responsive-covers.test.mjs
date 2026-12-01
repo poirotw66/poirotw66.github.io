@@ -79,7 +79,7 @@ test('cache invalidation covers recipes, tool code, damaged payloads and unavail
   assert.equal((await cacheImageDerivative(options)).generated, true);
   await fs.writeFile(outputPath, 'damaged output');
   assert.equal((await cacheImageDerivative(options)).generated, false);
-  assert.equal((await sharp(outputPath).metadata()).format, 'webp');
+  assert.equal((await sharp(await fs.readFile(outputPath)).metadata()).format, 'webp');
   assert.equal(calls, 1);
   const changed = { ...options, recipe: { quality: 60 } };
   assert.equal((await cacheImageDerivative(changed)).generated, true);
@@ -96,5 +96,5 @@ test('cache invalidation covers recipes, tool code, damaged payloads and unavail
     assert.equal((await cacheImageDerivative({ ...options, cacheDir: unavailable })).generated, true);
   } finally { console.warn = warn; }
   assert.equal(warnings.length, 1);
-  assert.equal((await sharp(outputPath).metadata()).format, 'webp');
+  assert.equal((await sharp(await fs.readFile(outputPath)).metadata()).format, 'webp');
 });

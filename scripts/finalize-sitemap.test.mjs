@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 import {
   buildEntries,
@@ -44,10 +45,11 @@ test('prefers dateModified over datePublished', () => {
 });
 
 test('maps sitemap URLs onto built files', () => {
-  assert.equal(distPathForUrl(`${ORIGIN}/`, '/dist'), '/dist/index.html');
-  assert.equal(distPathForUrl(`${ORIGIN}/blog/x/`, '/dist'), '/dist/blog/x/index.html');
-  assert.equal(distPathForUrl(`${ORIGIN}/blog/x`, '/dist'), '/dist/blog/x/index.html');
-  assert.equal(distPathForUrl(`${ORIGIN}/feed.xml`, '/dist'), '/dist/feed.xml');
+  const dist = path.resolve('dist');
+  assert.equal(distPathForUrl(`${ORIGIN}/`, dist), path.join(dist, 'index.html'));
+  assert.equal(distPathForUrl(`${ORIGIN}/blog/x/`, dist), path.join(dist, 'blog', 'x', 'index.html'));
+  assert.equal(distPathForUrl(`${ORIGIN}/blog/x`, dist), path.join(dist, 'blog', 'x', 'index.html'));
+  assert.equal(distPathForUrl(`${ORIGIN}/feed.xml`, dist), path.join(dist, 'feed.xml'));
 });
 
 test('pairs an English route back to its Chinese counterpart', () => {

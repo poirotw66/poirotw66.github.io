@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { encodeSearchItems } from '../public/js/search-index-codec.js';
 import * as legacyJson from './check-legacy-json.mjs';
 
 const { checkLegacyJson } = legacyJson;
-const script = new URL('./check-legacy-json.mjs', import.meta.url);
+const script = fileURLToPath(new URL('./check-legacy-json.mjs', import.meta.url));
 
 function fixture(t) {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-json-'));
@@ -104,7 +105,7 @@ test('capacity reporting preserves compatibility and reader-isolation validation
 
 test('CLI prints informational capacity rows and machine-readable JSON on request', (t) => {
   const { dist } = fixture(t);
-  const run = (...args) => spawnSync(process.execPath, [script.pathname, `--dist=${dist}`, ...args], { encoding: 'utf8' });
+  const run = (...args) => spawnSync(process.execPath, [script, `--dist=${dist}`, ...args], { encoding: 'utf8' });
   const plain = run();
   assert.equal(plain.status, 0, plain.stderr);
   assert.match(plain.stdout, /^Legacy JSON compatibility and reader isolation passed:/);
@@ -120,7 +121,7 @@ test('CLI fails without a success report when compatibility is broken', (t) => {
   const { dist, write } = fixture(t);
   write('en/paper-reading/data/essence.json', {});
   for (const args of [[], ['--json']]) {
-    const result = spawnSync(process.execPath, [script.pathname, `--dist=${dist}`, ...args], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [script, `--dist=${dist}`, ...args], { encoding: 'utf8' });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /coverage differs/);

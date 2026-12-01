@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-開發伺服器預設為 `http://localhost:4321`。`npm run dev` 會先執行 `generate:covers`，所以第一次啟動可能會先生成封面衍生圖。
+開發伺服器預設為 `http://localhost:4321`。`npm run dev` 和 `npm run build` 都會執行 `generate:covers`。版本控制保留原始封面，`-thumb.webp`、`-card.webp` 和 `-hero.webp` 衍生圖由指令產生，並由 Git 忽略。
 
 提交前至少執行：
 

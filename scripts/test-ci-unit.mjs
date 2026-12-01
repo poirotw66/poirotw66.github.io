@@ -11,6 +11,8 @@ const files = [
   'scripts/normalize-markdown-emphasis.test.mjs',
   'scripts/validate-blog-format.test.mjs',
   'src/utils/blogIndexData.test.ts',
+  'src/utils/readingTime.test.ts',
+  'src/data/projectEvidence.test.ts',
   'scripts/archive-pagination.test.mjs',
   'scripts/blog-lanes.test.mjs',
   'scripts/rehype-role-comparison.test.mjs',

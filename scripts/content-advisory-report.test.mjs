@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildReport, collectAdvisories, mergeFindings, normalizeMessage, parseAdvisories, validateBaseline } from './content-advisory-report.mjs';
 
-const root = '/tmp/content-source';
+const root = path.resolve(os.tmpdir(), 'content-source');
 const finding = (message) => mergeFindings([{ validator: 'reading-quality', messages: [message] }], root)[0];
 const baseline = (entries = []) => ({ schemaVersion: 1, sourceCommit: 'test-commit', entries });
 
@@ -14,7 +14,8 @@ test('only advisory sections are parsed, preserving strict diagnostic separation
 });
 
 test('multiline excerpts preserve continuations and all subsequent advisories', () => {
-  const output = 'Reading quality advisories:\n- Claim in /tmp/content-source/src/content/paperReading/10-demo.md: first line\n  continuation with 75% and Figure 4\n\nA second paragraph in the same excerpt\n- Another finding\nReading quality validation passed (0 warnings, 2 advisories).';
+  const file = path.join(root, 'src/content/paperReading/10-demo.md');
+  const output = `Reading quality advisories:\n- Claim in ${file}: first line\n  continuation with 75% and Figure 4\n\nA second paragraph in the same excerpt\n- Another finding\nReading quality validation passed (0 warnings, 2 advisories).`;
   const parsed = parseAdvisories(output);
   assert.equal(parsed.length, 2);
   assert.match(parsed[0], /first line\n  continuation with 75% and Figure 4\nA second paragraph/);
@@ -35,15 +36,19 @@ test('structured console records preserve embedded Markdown list items as one ad
 });
 
 test('fingerprints are portable and duplicate validator findings merge without merging languages', () => {
+  const zh = path.join(root, 'src/content/paperReading/10-demo.md');
+  const en = path.join(root, 'src/content/paperReading/en/10-demo.md');
   const messages = [
-    { validator: 'reading-quality', messages: [`Unconditioned claim in ${root}/src/content/paperReading/en/10-demo.md: result`, '10-demo.md: bilingual quantitative claims differ'] },
-    { validator: 'paper-pair', messages: [`Unconditioned claim in ${root}/src/content/paperReading/en/10-demo.md: result`, '10-demo: bilingual quantitative claims differ', `Unconditioned claim in ${root}/src/content/paperReading/10-demo.md: result`] },
+    { validator: 'reading-quality', messages: [`Unconditioned claim in ${en}: result`, '10-demo.md: bilingual quantitative claims differ'] },
+    { validator: 'paper-pair', messages: [`Unconditioned claim in ${en}: result`, '10-demo: bilingual quantitative claims differ', `Unconditioned claim in ${zh}: result`] },
   ];
   const findings = mergeFindings(messages, root);
   assert.equal(findings.length, 3);
   assert.equal(findings.find((entry) => entry.message.startsWith('10-demo:')).validators.length, 2);
-  const moved = mergeFindings(messages.map((entry) => ({ ...entry, messages: entry.messages.map((message) => message.replaceAll(root, '/another/checkout')) })), '/another/checkout');
+  const movedRoot = path.resolve(os.tmpdir(), 'another', 'checkout');
+  const moved = mergeFindings(messages.map((entry) => ({ ...entry, messages: entry.messages.map((message) => message.replaceAll(root, movedRoot)) })), movedRoot);
   assert.deepEqual(moved, findings);
+  assert.equal(normalizeMessage(`Claim in ${zh}: result \\times`, root), 'Claim in src/content/paperReading/10-demo.md: result \\times');
   assert.equal(normalizeMessage('10-demo.md: pair issue', root), '10-demo: pair issue');
 });
 

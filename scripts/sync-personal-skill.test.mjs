@@ -47,12 +47,14 @@ test('preflight preserves installed-only files and prevents partial synchronizat
   assert.equal(fs.readFileSync(path.join(destination, 'personal-note.md'), 'utf8'), 'Keep me');
 });
 
-test('refuses a symlink destination without altering its target', (t) => {
+test('refuses a linked directory destination without altering its target', (t) => {
   const { root, destination, run } = fixture(t);
   const target = path.join(root, 'unrelated');
   fs.mkdirSync(target);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
-  fs.symlinkSync(target, destination);
-  assert.equal(run().status, 1);
+  fs.symlinkSync(target, destination, process.platform === 'win32' ? 'junction' : 'dir');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Refusing symlink destination/);
   assert.deepEqual(fs.readdirSync(target), []);
 });

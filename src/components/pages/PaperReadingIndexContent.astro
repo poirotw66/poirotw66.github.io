@@ -88,7 +88,7 @@ const difficultyLabel = (value: string): string => {
         placeholder={isEn ? 'Search title, summary, field, tags...' : '搜尋標題、摘要、領域、標籤...'}
         autocomplete="off"
       />
-      <p id="paper-reading-summary" class="article-meta" role="status" aria-live="polite">{isEn ? `${entries.length} notes; ${initialEntries.length} loaded` : `${entries.length} 篇精讀，已載入 ${initialEntries.length} 篇`}</p>
+      <p id="paper-reading-summary" class="article-meta" role="status" aria-live="polite">{isEn ? `${entries.length} notes; ${initialEntries.length} shown` : `${entries.length} 篇精讀，目前顯示 ${initialEntries.length} 篇`}</p>
       <div id="paper-list-error" hidden role="status">
         <p>{isEn ? 'Some notes could not be loaded. Results may be incomplete.' : '部分筆記未能載入，目前結果可能不完整。'}</p>
         <button id="paper-list-retry" type="button" class="btn btn-secondary">{isEn ? 'Retry missing notes' : '重試未載入筆記'}</button>
@@ -153,14 +153,13 @@ const difficultyLabel = (value: string): string => {
           </ul>
           {!isArchivePage && entries.length > PAPER_INDEX_PAGE_SIZE && (
             <div class="paper-list-pagination" id="paper-list-pagination">
-              <p class="paper-list-pagination-status" id="paper-list-status" role="status">
+              <p class="paper-list-pagination-status" id="paper-list-status">
                 {isEn ? `Showing ${initialEntries.length} of ${entries.length} notes` : `已顯示 ${initialEntries.length} / ${entries.length} 篇精讀`}
               </p>
               <button
                 type="button"
                 class="btn btn-secondary paper-list-more-btn"
                 id="paper-list-more"
-                data-next-page="2"
                 data-total-pages={totalPages}
                 data-total-count={entries.length}
               >
@@ -546,6 +545,9 @@ const difficultyLabel = (value: string): string => {
   .paper-list-more-btn {
     min-height: 2.75rem;
     padding: 0.6rem 1.4rem;
+  }
+  .paper-library :global(.archive-pagination[hidden]) {
+    display: none;
   }
   @media (max-width: 1080px) {
     .research-topic-grid {

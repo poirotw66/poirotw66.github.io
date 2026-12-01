@@ -1,17 +1,22 @@
 import { createPaperArchiveLoader } from './paper-archive-loader.js';
 import { createSearchIndex, searchItems } from './search-match.js';
 
-const root = document;
 const list = document.getElementById('paper-reading-list');
 const summary = document.getElementById('paper-reading-summary');
 const moreBtn = document.getElementById('paper-list-more');
 const statusEl = document.getElementById('paper-list-status');
 if (list) {
-  const queryEl = root.querySelector('#filter-query');
-  const fieldEl = root.querySelector('#filter-field');
-  const difficultyEl = root.querySelector('#filter-difficulty');
-  const yearEl = root.querySelector('#filter-year');
+  const queryEl = document.getElementById('filter-query');
+  const controls = {
+    q: queryEl,
+    field: document.getElementById('filter-field'),
+    difficulty: document.getElementById('filter-difficulty'),
+    year: document.getElementById('filter-year'),
+  };
+  const filterControls = Object.entries(controls);
   const resetEl = document.getElementById('filter-reset');
+  const staticPagination = document.querySelector('#paper-library .archive-pagination');
+  const languageLinks = document.querySelectorAll('.lang-switcher a');
   const isEn = document.documentElement.lang === 'en';
 
   const initialItems = [...list.querySelectorAll('[data-paper-reading-item="1"]')];
@@ -21,6 +26,12 @@ if (list) {
   const totalCount = Number(moreBtn?.getAttribute('data-total-count') ?? initialItems.length);
   const errorEl = document.getElementById('paper-list-error');
   const retryBtn = document.getElementById('paper-list-retry');
+  let browsePage = 1;
+  let browseLoading = false;
+  let browseFailed = false;
+  let searchAttempted = false;
+  let searchRequest;
+  let editingQuery = false;
   let archive;
 
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -97,13 +108,15 @@ if (list) {
     return li;
   };
 
+  const readFilters = () => Object.fromEntries(filterControls.map(([key, control]) => [key, control?.value.trim() ?? '']));
+  const hasFilters = () => Object.values(readFilters()).some(Boolean);
+
   const apply = () => {
-    const query = (queryEl?.value ?? '').trim();
-    const field = fieldEl?.value ?? '';
-    const difficulty = difficultyEl?.value ?? '';
-    const year = yearEl?.value ?? '';
-    const archiveCards = [...cardsByPage].sort(([a], [b]) => a - b).flatMap(([, cards]) => cards);
-    let candidates = archiveCards;
+    const { q: query, field, difficulty, year } = readFilters();
+    const filtering = Boolean(query || field || difficulty || year);
+    const pages = [...cardsByPage].sort(([a], [b]) => a - b);
+    const archiveCards = pages.flatMap(([, cards]) => cards);
+    let candidates = filtering ? archiveCards : pages.filter(([page]) => page <= browsePage).flatMap(([, cards]) => cards);
     if (query) {
       searchIndex ??= createSearchIndex(archiveCards.map((card) => ({
         card,
@@ -133,24 +146,34 @@ if (list) {
     }
 
     const state = archive.snapshot();
-    const filtering = Boolean(query || field || difficulty || year);
-    if (summary) {
-      summary.textContent = state.loading && filtering
-        ? (isEn ? `Searching… ${state.loadedCount} of ${totalCount} notes loaded.` : `搜尋中…已載入 ${state.loadedCount} / ${totalCount} 篇。`)
-        : filtering
-          ? (state.complete
-            ? (isEn ? `${visibleCount} result(s) across ${totalCount} notes` : `共 ${visibleCount} 筆結果，已搜尋 ${totalCount} 篇精讀`)
-            : (isEn ? `Partial results: ${visibleCount} match(es); ${state.loadedCount} of ${totalCount} notes loaded.` : `部分結果：${visibleCount} 篇符合，已載入 ${state.loadedCount} / ${totalCount} 篇。`))
-          : (isEn ? `${totalCount} notes; ${state.loadedCount} loaded` : `${totalCount} 篇精讀，已載入 ${state.loadedCount} 篇`);
+    const { loading, failed, complete } = filtering ? state : {
+      loading: browseLoading,
+      failed: browseFailed && !cardsByPage.has(browsePage + 1),
+      complete: browsePage === totalPages,
+    };
+    const resultsLabel = isEn ? `${visibleCount} ${visibleCount === 1 ? 'result' : 'results'}` : `${visibleCount} 筆結果`;
+    let summaryText = isEn ? `${totalCount} notes; ${visibleCount} shown` : `${totalCount} 篇精讀，目前顯示 ${visibleCount} 篇`;
+    let statusText = isEn ? `Showing ${visibleCount} of ${totalCount} notes` : `已顯示 ${visibleCount} / ${totalCount} 篇精讀`;
+    if (filtering && complete) {
+      summaryText = isEn ? `${resultsLabel} across ${totalCount} notes` : `共 ${resultsLabel}，已搜尋 ${totalCount} 篇精讀`;
+      statusText = isEn ? `Showing ${resultsLabel}` : `已顯示 ${resultsLabel}`;
+    } else if (filtering) {
+      const progress = isEn ? `${state.loadedCount} of ${totalCount} notes searched` : `已搜尋 ${state.loadedCount} / ${totalCount} 篇`;
+      summaryText = loading
+        ? (isEn ? `Searching… ${resultsLabel} so far. ${progress}.` : `搜尋中…目前有 ${resultsLabel}，${progress}。`)
+        : (isEn ? `Partial results: ${resultsLabel}. ${progress}.` : `部分結果：${resultsLabel}，${progress}。`);
+      statusText = isEn ? `Showing ${resultsLabel} so far` : `目前顯示 ${resultsLabel}`;
     }
-    if (statusEl) statusEl.textContent = isEn ? `Showing ${state.loadedCount} of ${totalCount} notes` : `已顯示 ${state.loadedCount} / ${totalCount} 篇精讀`;
+    if (summary && summary.textContent !== summaryText) summary.textContent = summaryText;
+    if (statusEl && statusEl.textContent !== statusText) statusEl.textContent = statusText;
+    if (staticPagination) staticPagination.hidden = filtering;
     if (moreBtn) {
-      moreBtn.disabled = state.loading;
-      moreBtn.style.display = state.complete ? 'none' : '';
+      moreBtn.disabled = loading;
+      moreBtn.style.display = filtering || complete ? 'none' : '';
     }
-    if (errorEl) errorEl.hidden = !state.failed;
-    if (retryBtn) retryBtn.disabled = state.loading;
-    list.setAttribute('aria-busy', String(state.loading));
+    if (errorEl) errorEl.hidden = !failed;
+    if (retryBtn) retryBtn.disabled = loading;
+    list.setAttribute('aria-busy', String(loading));
   };
 
   archive = createPaperArchiveLoader({
@@ -185,24 +208,106 @@ if (list) {
     },
   });
 
-  const hasFilters = () => Boolean(queryEl?.value.trim() || fieldEl?.value || difficultyEl?.value || yearEl?.value);
-  const load = () => (hasFilters() ? archive.loadAll() : archive.loadNext()).catch(() => apply());
-  const onFilterInput = () => {
-    if (hasFilters() && !archive.snapshot().complete && !archive.snapshot().failed) load();
+  const loadSearch = () => {
+    if (searchRequest) return searchRequest;
+    searchAttempted = true;
+    searchRequest = archive.loadAll().catch(apply).finally(() => {
+      searchRequest = undefined;
+    });
+    return searchRequest;
+  };
+  const load = async () => {
+    if (hasFilters()) return loadSearch();
+    if (browseLoading || browsePage >= totalPages) return;
+
+    browseLoading = true;
+    apply();
+    try {
+      if (!cardsByPage.has(browsePage + 1)) await archive.loadNext();
+      browsePage += 1;
+      browseFailed = false;
+    } catch {
+      browseFailed = true;
+    } finally {
+      browseLoading = false;
+      apply();
+    }
+  };
+
+  const refreshFilters = () => {
+    const state = archive.snapshot();
+    if (hasFilters() && !state.complete && (!searchAttempted || !state.failed)) loadSearch();
     apply();
   };
+
+  const syncLanguageLinks = (url) => {
+    for (const link of languageLinks) {
+      const target = new URL(link.href);
+      link.href = `${target.pathname}${url.search}${url.hash}`;
+    }
+  };
+
+  const persistFilters = (mode) => {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(readFilters())) {
+      const current = url.searchParams.getAll(key);
+      if (value && (current.length !== 1 || current[0] !== value)) {
+        url.searchParams.set(key, value);
+      } else if (!value && current.length) {
+        url.searchParams.delete(key);
+      }
+    }
+    syncLanguageLinks(url);
+    if (url.href === window.location.href) return false;
+    window.history[mode](window.history.state, '', url);
+    return true;
+  };
+
+  const restoreFilters = () => {
+    editingQuery = false;
+    const params = new URL(window.location.href).searchParams;
+    for (const [key, control] of filterControls) {
+      if (!control) continue;
+      control.value = key === 'q' ? (params.get(key) ?? '').trim() : params.get(key) ?? '';
+      if (control instanceof HTMLSelectElement && control.selectedIndex < 0) control.value = '';
+    }
+    persistFilters('replaceState');
+    refreshFilters();
+  };
+
+  const updateQuery = (event) => {
+    if (event.isComposing) return;
+    if (persistFilters(editingQuery ? 'replaceState' : 'pushState')) editingQuery = true;
+    refreshFilters();
+  };
+  const commitFilters = () => {
+    editingQuery = false;
+    persistFilters('pushState');
+    refreshFilters();
+  };
+
   moreBtn?.addEventListener('click', load);
   retryBtn?.addEventListener('click', load);
-  queryEl?.addEventListener('input', onFilterInput);
-  fieldEl?.addEventListener('change', onFilterInput);
-  difficultyEl?.addEventListener('change', onFilterInput);
-  yearEl?.addEventListener('change', onFilterInput);
+  queryEl?.addEventListener('input', updateQuery);
+  queryEl?.addEventListener('compositionend', updateQuery);
+  queryEl?.addEventListener('blur', () => { editingQuery = false; });
+  queryEl?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) editingQuery = false;
+  });
+  for (const control of [controls.field, controls.difficulty, controls.year]) {
+    control?.addEventListener('change', commitFilters);
+  }
   resetEl?.addEventListener('click', () => {
-    if (queryEl) queryEl.value = '';
-    if (fieldEl) fieldEl.value = '';
-    if (difficultyEl) difficultyEl.value = '';
-    if (yearEl) yearEl.value = '';
-    apply();
+    for (const [, control] of filterControls) if (control) control.value = '';
+    commitFilters();
+  });
+  window.addEventListener('popstate', restoreFilters);
+  window.addEventListener('hashchange', () => {
+    editingQuery = false;
+    syncLanguageLinks(new URL(window.location.href));
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) restoreFilters();
   });
 
   const essenceRequests = new Map();
@@ -268,5 +373,5 @@ if (list) {
       });
   }, true);
 
-  apply();
+  restoreFilters();
 }

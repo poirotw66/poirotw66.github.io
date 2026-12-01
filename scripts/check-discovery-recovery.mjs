@@ -54,6 +54,37 @@ const setFilter = (page, selector, value, event = 'input') => page.$eval(selecto
 
 const archiveLinks = (page, selector) => page.$$eval(selector, (links) => links.map((link) => link.pathname));
 
+const visiblePaperRows = '#paper-reading-list > li:not([style*="display: none"]) .blog-list-title a';
+const paperPagination = '#paper-library .archive-pagination';
+const paperSettled = (page) => page.waitForFunction(() => (
+  document.querySelector('#paper-reading-list').getAttribute('aria-busy') === 'false'
+));
+
+async function assertPaperCounts(page, prefix, total, mode, expected) {
+  const state = await page.evaluate(({ rows, pagination }) => ({
+    count: document.querySelectorAll(rows).length,
+    header: document.querySelector('#paper-reading-summary').textContent,
+    footer: document.querySelector('#paper-list-status').textContent,
+    pagination: getComputedStyle(document.querySelector(pagination)).display !== 'none',
+    more: getComputedStyle(document.querySelector('#paper-list-more')).display !== 'none',
+    retry: !document.querySelector('#paper-list-error').hidden,
+  }), { rows: visiblePaperRows, pagination: paperPagination });
+  const { count } = state;
+  const en = prefix === '/en';
+  if (expected !== undefined) assert.equal(count, expected);
+  assert.equal(state.pagination, mode === 'browse');
+  assert.equal(state.more, mode === 'browse' && count < total);
+  assert.equal(state.retry, mode === 'partial');
+  if (mode === 'browse') {
+    assert.equal(state.header, en ? `${total} notes; ${count} shown` : `${total} 篇精讀，目前顯示 ${count} 篇`);
+    assert.equal(state.footer, en ? `Showing ${count} of ${total} notes` : `已顯示 ${count} / ${total} 篇精讀`);
+  } else {
+    const results = en ? `${count} ${count === 1 ? 'result' : 'results'}` : `${count} 筆結果`;
+    assert.ok(state.header.includes(results), state.header);
+    assert.ok(state.footer.includes(results), state.footer);
+  }
+}
+
 async function checkBlogSearch(prefix) {
   const page = await browser.newPage();
   const route = `${prefix}/blog/`;
@@ -196,63 +227,100 @@ try {
     await page.setViewport({ width: 390, height: 844 });
     let failPage = true;
     let failEssence = true;
+    let releasePage;
+    const firstFailure = new Promise((resolve) => { releasePage = resolve; });
     const calls = new Map();
     await page.setRequestInterception(true);
-    page.on('request', (request) => {
+    page.on('request', async (request) => {
       const url = new URL(request.url());
       if (url.pathname === `${prefix}/paper-reading/data/3.json`) {
         calls.set(url.pathname, (calls.get(url.pathname) ?? 0) + 1);
-        if (failPage) return request.respond({ status: 404, contentType: 'application/json', body: '{}' });
+        if (failPage) {
+          await firstFailure;
+          return request.respond({ status: 404, contentType: 'application/json', body: '{}' });
+        }
       } else if (/\/paper-reading\/data\/\d+\.json$/.test(url.pathname)) calls.set(url.pathname, (calls.get(url.pathname) ?? 0) + 1);
       if (url.pathname.includes('/data/essence/') && failEssence) return request.respond({ status: 500, body: '{}' });
-      return request.continue();
+      return url.origin === base ? request.continue() : request.abort();
     });
-    await page.goto(`${base}${prefix}/paper-reading/`, { waitUntil: 'networkidle0' });
+    const route = `${prefix}/paper-reading/`;
+    const defaultSuffix = '?campaign=fixture#paper-library';
+    await page.goto(`${base}${route}${defaultSuffix}`, { waitUntil: 'networkidle0' });
     const rows = '#paper-reading-list .blog-list-title a';
-    const visibleRows = '#paper-reading-list > li:not([style*="display: none"]) .blog-list-title a';
     const initial = await archiveLinks(page, rows);
-    assert.equal(calls.size, 0, `${prefix}/paper-reading/ must defer later pages`);
+    assert.equal(calls.size, 0, `${route} must defer later pages`);
     const total = await page.$eval('#paper-list-more', (el) => Number(el.dataset.totalCount));
+    await assertPaperCounts(page, prefix, total, 'browse', initial.length);
     const started = performance.now();
+    const initialHistory = await page.evaluate(() => history.length);
     await page.click('#paper-list-more');
     await page.type('#filter-query', 'RAGSieve');
+    await page.waitForFunction(() => /Searching|搜尋中/.test(document.querySelector('#paper-reading-summary').textContent));
+    await assertPaperCounts(page, prefix, total, 'searching');
+    assert.equal(await page.evaluate(() => history.length), initialHistory + 1, 'One keyword edit should create one history entry');
+    releasePage();
     await page.waitForFunction(() => document.querySelector('#paper-reading-list').getAttribute('aria-busy') === 'false' && !document.querySelector('#paper-list-error').hidden);
     const partial = await page.evaluate(() => ({
       count: document.querySelectorAll('[data-paper-reading-item="1"]').length,
       text: document.querySelector('#paper-reading-summary').textContent,
-      moreVisible: getComputedStyle(document.querySelector('#paper-list-more')).display !== 'none',
     }));
-    assert.equal(partial.count, total - 24);
+    assert.equal(partial.count, total - initial.length);
     assert.match(partial.text, /Partial results|部分結果/);
-    assert.equal(partial.moreVisible, true);
+    await assertPaperCounts(page, prefix, total, 'partial');
     failPage = false;
     await page.click('#paper-list-retry');
-    await page.waitForFunction(() => document.querySelector('#paper-list-error').hidden && getComputedStyle(document.querySelector('#paper-list-more')).display === 'none');
+    await paperSettled(page);
     assert.equal(await page.$$eval('[data-paper-reading-item="1"]', (els) => new Set(els.map((el) => el.querySelector('details').dataset.paperEssence)).size), total);
     assert.equal(calls.get(`${prefix}/paper-reading/data/3.json`), 2);
     for (const [url, count] of calls) if (!url.endsWith('/3.json')) assert.equal(count, 1, url);
     const finalText = await page.$eval('#paper-reading-summary', (el) => el.textContent);
-    assert.match(finalText, /result\(s\) across|筆結果，已搜尋/);
+    assert.match(finalText, /results? across|筆結果，已搜尋/);
+    await assertPaperCounts(page, prefix, total, 'filtered');
     timings.push({ route: `${prefix}/paper-reading/`, searchAndFailedRetryMs: Math.round(performance.now() - started) });
     await setFilter(page, '#filter-query', '評估 檢索增強');
-    const ranked = await archiveLinks(page, visibleRows);
+    const ranked = await archiveLinks(page, visiblePaperRows);
     const titleMatch = `${prefix}/paper-reading/70-rat-unified-bayesian-rag-evaluation/`;
     const tagMatch = `${prefix}/paper-reading/78-stale-document-poisoning/`;
     assert.ok(ranked.includes(titleMatch) && ranked.includes(tagMatch));
     assert.ok(ranked.indexOf(titleMatch) < ranked.indexOf(tagMatch), 'The original paper title must contribute to title relevance');
     await setFilter(page, '#filter-query', 'RAG evaluation');
-    assert.deepEqual(await archiveLinks(page, visibleRows), ranked);
+    assert.deepEqual(await archiveLinks(page, visiblePaperRows), ranked);
     await setFilter(page, '#filter-field', 'Information Retrieval', 'change');
     await setFilter(page, '#filter-difficulty', 'advanced', 'change');
     await setFilter(page, '#filter-year', '2026', 'change');
     await setFilter(page, '#filter-query', '檢索增強 RAGSieve');
-    assert.ok((await archiveLinks(page, visibleRows)).includes(`${prefix}/paper-reading/55-ragsieve-rag-poison-detection/`));
-    assert.ok(await page.$$eval(visibleRows, (links) => links.every((link) => {
+    const filtered = await archiveLinks(page, visiblePaperRows);
+    assert.ok(filtered.includes(`${route}55-ragsieve-rag-poison-detection/`));
+    assert.ok(await page.$$eval(visiblePaperRows, (links) => links.every((link) => {
       const { field, difficulty, year } = link.closest('li').dataset;
       return field === 'Information Retrieval' && difficulty === 'advanced' && year === '2026';
     })));
+    await assertPaperCounts(page, prefix, total, 'filtered', filtered.length);
+    const sharedUrl = new URL(page.url());
+    assert.deepEqual(Object.fromEntries(sharedUrl.searchParams), {
+      campaign: 'fixture', q: '檢索增強 RAGSieve', field: 'Information Retrieval', difficulty: 'advanced', year: '2026',
+    });
+    assert.equal(sharedUrl.hash, '#paper-library');
     await page.click('#filter-reset');
-    assert.deepEqual((await archiveLinks(page, rows)).slice(0, initial.length), initial, 'Reset must restore the initial chronological order');
+    assert.equal(page.url(), `${base}${route}${defaultSuffix}`);
+    await assertPaperCounts(page, prefix, total, 'browse', initial.length * 2);
+    const browsed = await archiveLinks(page, visiblePaperRows);
+    assert.deepEqual(browsed.slice(0, initial.length), initial, 'Reset must restore the chronological browse order');
+    await page.goBack();
+    await paperSettled(page);
+    assert.equal(page.url(), sharedUrl.href);
+    assert.deepEqual(await archiveLinks(page, visiblePaperRows), filtered);
+    assert.deepEqual(await page.$$eval('#filter-query, #filter-field, #filter-difficulty, #filter-year', (controls) => controls.map((control) => control.value)), [
+      '檢索增強 RAGSieve', 'Information Retrieval', 'advanced', '2026',
+    ]);
+    await page.goForward();
+    await paperSettled(page);
+    assert.equal(page.url(), `${base}${route}${defaultSuffix}`);
+    assert.deepEqual(await archiveLinks(page, visiblePaperRows), browsed);
+    await page.click('#paper-list-more');
+    await paperSettled(page);
+    await assertPaperCounts(page, prefix, total, 'browse', initial.length * 3);
+    assert.equal(calls.get(`${route}data/3.json`), 2, 'Browse should reuse pages loaded by the filter');
     await page.click('.paper-essence summary');
     await page.waitForSelector('[data-essence-error]');
     failEssence = false;
@@ -263,7 +331,37 @@ try {
     const requests = [...calls.values()].reduce((sum, value) => sum + value, 0);
     await page.type('#filter-query', 'no-match-zzzz');
     await page.waitForFunction(() => /0 result|0 筆/.test(document.querySelector('#paper-reading-summary').textContent));
+    await assertPaperCounts(page, prefix, total, 'filtered', 0);
     assert.equal([...calls.values()].reduce((sum, value) => sum + value, 0), requests);
+
+    await page.goto(sharedUrl.href, { waitUntil: 'networkidle0' });
+    await assertPaperCounts(page, prefix, total, 'filtered', filtered.length);
+    assert.deepEqual(await archiveLinks(page, visiblePaperRows), filtered);
+    await page.reload({ waitUntil: 'networkidle0' });
+    assert.deepEqual(await archiveLinks(page, visiblePaperRows), filtered);
+    const alternate = `${prefix ? '' : '/en'}/paper-reading/`;
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle0' }),
+      page.click(`.lang-switcher a[href^="${alternate}?"]`),
+    ]);
+    assert.equal(page.url(), `${base}${alternate}${sharedUrl.search}${sharedUrl.hash}`);
+    assert.ok((await archiveLinks(page, visiblePaperRows)).includes(`${alternate}55-ragsieve-rag-poison-detection/`));
+
+    const callsBeforeInvalid = [...calls.values()].reduce((sum, count) => sum + count, 0);
+    await page.goto(`${base}${route}?q=%20&field=unknown&difficulty=none&year=9999&campaign=fixture#paper-library`, { waitUntil: 'networkidle0' });
+    assert.equal(page.url(), `${base}${route}${defaultSuffix}`);
+    await assertPaperCounts(page, prefix, total, 'browse', initial.length);
+    assert.equal([...calls.values()].reduce((sum, count) => sum + count, 0), callsBeforeInvalid, 'Invalid filters should leave the default archive lazy');
+
+    await page.setJavaScriptEnabled(false);
+    await page.goto(sharedUrl.href, { waitUntil: 'networkidle0' });
+    assert.equal(await page.$eval('#filter-query', (el) => el.getBoundingClientRect().height), 0);
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle0' }),
+      page.click(`${paperPagination} a[rel="next"]`),
+    ]);
+    assert.equal(page.url(), `${base}${route}page/2/`);
+    assert.equal((await archiveLinks(page, rows)).length, initial.length);
     await page.close();
     const search = await browser.newPage();
     let failSearch = true;
@@ -301,7 +399,7 @@ try {
     timings.push({ route: `${prefix}/search/`, coldFirstSearchMs: Math.round(performance.now() - coldStarted), localGzipTransfer: transfer });
     await coldContext.close();
   }
-  console.log('Bilingual browser checks passed for archive relevance, aliases, filters, lazy loading, retries, paper summaries, and theme consistency when storage is unavailable.');
+  console.log('Bilingual browser checks passed for archive relevance, filters, URL state, pagination, lazy loading, retries, paper summaries, and theme consistency when storage is unavailable.');
   console.log(JSON.stringify(timings));
 } finally {
   await browser.close();

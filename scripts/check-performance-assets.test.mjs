@@ -45,7 +45,7 @@ test('reader budgets do not require legacy payloads and retain their hard limits
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, ' '.repeat(bytes));
   };
-  for (const name of ['fonts', 'base', 'layout', 'home', 'hub', 'preview', 'blog-hub', 'article', 'article-code', 'article-mermaid', 'article-math']) {
+  for (const name of ['fonts', 'base', 'layout', 'home', 'hub', 'preview', 'blog-hub', 'article', 'article-code', 'article-mermaid', 'article-math', 'article-roles']) {
     write(`css/${name}.css`);
   }
   write('js/blog-index.js');

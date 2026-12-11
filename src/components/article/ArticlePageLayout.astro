@@ -1,6 +1,7 @@
 ---
 import type { MarkdownHeading } from 'astro';
 import ArticleToc from './ArticleToc.astro';
+import ReadingControls from './ReadingControls.astro';
 
 interface Props {
   showToc: boolean;
@@ -36,7 +37,6 @@ const {
   wideProse = false,
 } = Astro.props;
 const hasSummary = Astro.slots.has('summary');
-const hasFooter = Astro.slots.has('footer');
 const chapters = tocHeadings.filter((heading) => heading.depth === 2);
 const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length >= 2;
 ---
@@ -70,6 +70,7 @@ const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length
   </div>
   <div class="article-header">
     <slot name="header" />
+    <ReadingControls />
     {canResume && (
       <p class="article-reading-resume" data-reading-resume hidden>
         <a data-reading-resume-link href={`#${chapters[0].slug}`}>
@@ -91,11 +92,10 @@ const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length
   <div class="article-content">
     <slot />
   </div>
-  {hasFooter && (
-    <div class="article-footer">
-      <slot name="footer" />
-    </div>
-  )}
+  <div class="article-footer">
+    <ReadingControls footer />
+    <slot name="footer" />
+  </div>
   {showToc && <script src="/js/article-toc-scroll.js" defer></script>}
   <script src="/js/article-reader.js" defer></script>
 </div>

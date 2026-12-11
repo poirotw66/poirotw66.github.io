@@ -1,0 +1,70 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { Image } from 'astro:assets';
+import type { Lang } from '../../i18n/ui';
+import { toLocalizedPath } from '../../i18n/utils';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
+const path = (href: string) => toLocalizedPath(href, lang);
+const title = t('我是 Justin', 'I’m Justin');
+const intro = t('我做 AI 平台與 Agent 系統，也在 Bloss0m 寫工程筆記。我喜歡把論文裡的做法帶回手邊的問題，看看它在哪些條件下才有用。', 'I build AI platforms and agent systems. On Bloss0m I write about what happens when I take a method from a paper and try to find the conditions under which it helps.');
+const work = [
+  ['agentic-rag', t('從一個答錯的問題開始', 'Start with one wrong answer'),
+    t('早期做 Agentic RAG 時，我遇到一種很難從總分看出的錯誤。系統找到了對的文件，回答卻混進另一套系統的規定。要看清楚原因，就得把原始問題、檢索結果和最後送給模型的段落排在一起。', 'In my early Agentic RAG work, the system could find the right document and still answer with a rule from another system. To understand why, I had to compare the question, retrieved results and passages that reached the model.')],
+  ['ocr-automation', t('從一個數字追回原始欄位', 'Trace a number back to the page'),
+    t('醫院收據讓我看到另一種相似的問題。辨識出來的數字完全正確，卻可能來自錯的欄位。要判斷該改影像處理還是抽取規則，我會先看裁切區域。', 'Hospital receipts pose a similar problem. Every digit can be right while the amount belongs to the wrong field. I inspect the crop before deciding whether to change image processing or extraction rules.')],
+  ['agentic-ai-platform', t('讓工作流程能分開修改', 'Give each workflow a boundary'),
+    t('做 LINE 機器人時，新聞摘要和文件查詢都有自己的處理方式，卻得遵守同一套回覆限制。把格式處理集中後，才能分開檢查任務做得對不對、訊息有沒有送完整。', 'News summaries and document lookups in my LINE chatbot share delivery constraints. A common reply adapter lets me check task quality and message delivery independently.')],
+  ['teams-agent', t('近期投入 Teams 對話與知識維護', 'Current work in Teams'),
+    t('現在我把注意力放在兩個相連的問題。使用者只說「連不上」時，助理該問什麼？維護者改了 FAQ 以後，又怎麼知道下一次回答用的是新版？', 'I’m working on two connected questions. What should an assistant ask when someone says “I can’t connect”? After an editor changes an FAQ, how can we tell whether the next answer uses that revision?')],
+];
+const principles = [
+  ['157-rag-rule-first-routing', t('比較結果前，先確認評分方式相同。', 'Check the scoring method before comparing results.')],
+  ['158-agent-workflow-router', t('把常一起改的規則放在一起。', 'Keep rules that change together in one place.')],
+  ['159-ocr-field-normalization', t('保留能讓錯誤現形的測試樣本。', 'Keep test cases that expose mistakes.')],
+  ['160-teams-knowledge-publishing', t('沿著使用者的原始問題驗收更新。', 'Test a revision with the original question.')],
+];
+---
+<Layout lang={lang} title={t('認識 Justin','About Justin') + ' | Bloss0m'} description={intro}>
+  <article class="story">
+    <header>
+      <Image src="/bloom.webp" alt={t('Bloss0m 的三花貓花花', 'Huahua, the Bloss0m calico cat')} width="212" height="212" format="webp" loading="eager" />
+      <div><small>JUSTIN / BLOSS0M</small><h1>{title}</h1><p>{intro}</p></div>
+    </header>
+    <h2>{t('我怎麼拆解工程問題', 'How I approach an engineering problem')}</h2>
+    {work.map(([slug,heading,body]) => (
+      <section>
+        <h3>{heading}</h3>
+        <div><p>{body}</p>
+          <a href={path('/projects/' + slug + '/')}>{slug === 'teams-agent' ? 'Teams Agent' : t('閱讀案例','Read the case study')} →</a>
+          {slug === 'teams-agent' && <a href={path('/projects/teams-backoffice/')}>Teams Backoffice →</a>}
+        </div>
+      </section>
+    ))}
+    <h2>{t('四個專案留下的工程原則', 'Lessons from four projects')}</h2>
+    <ol>{principles.map(([slug,label], i) => <li><a href={path('/blog/' + slug + '/')}><small>ADR-00{i+1}</small>{label}</a></li>)}</ol>
+    <footer>
+      <p>{t('想討論評測怎麼設計、文件怎麼處理，或邀請我分享實作經驗？', 'Interested in evaluation design, document processing or a talk about these projects?')}</p>
+      <a href={path('/contact/')}>{t('演講與聯絡','Speaking and contact')} →</a>
+      <a href={path('/now/')}>{t('最近在讀什麼','What I’m reading')} →</a>
+    </footer>
+  </article>
+</Layout>
+<style>
+  .story { max-width: 58rem; margin: auto; padding: clamp(1rem,5vw,4rem) 1.2rem; }
+  header,section { display: grid; gap: 1rem; }
+  img { width: min(42vw, 13rem); aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 50%; }
+  small { font: 600 .85rem/1.6 var(--font-mono); color: var(--accent); }
+  h1,h2,h3 { font-family: var(--font-heading); text-wrap: balance; line-height: 1.3; }
+  h1 { font-size: clamp(2.3rem,6vw,3.8rem); margin: .45rem 0; }
+  h2 { margin: 3rem 0 1.25rem; }
+  h3, p { margin: 0; }
+  p { font-size: 1.0625rem; line-height: 1.85; }
+  section { padding: 1.6rem 0 1rem; border-top: 1px solid var(--border); }
+  a { display: inline-flex; align-items: baseline; gap: 1rem; color: var(--accent); min-height: 44px; padding: .6rem 0; margin-right: 1rem; text-underline-offset: .22em; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  footer { background: var(--surface-card); padding: 1.4rem; margin: 2rem 0; border-radius: 1rem; border: 1px solid var(--border); }
+  @media(min-width: 44rem) { header { align-items: center; } header,section { grid-template-columns: 1fr 2.4fr; gap: 2.5rem; } }
+</style>

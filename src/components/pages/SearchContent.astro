@@ -17,24 +17,29 @@ const SEARCH_PAGE_SIZE = 12;
 const locale = isEn ? 'en-US' : 'zh-TW';
 const formatInitialDate = (iso: string) =>
   new Date(iso).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
-const typeLabel = (type: SearchItem['type']) => ({
-  blog: 'Blog',
-  paperReading: isEn ? 'Paper Reading' : '論文閱讀',
-  projects: isEn ? 'Project' : '專案',
-})[type];
+const typeLabels: Record<SearchItem['type'], string> = {
+  paths: isEn ? 'Learning paths' : '知識地圖',
+  projects: isEn ? 'Projects' : '專案',
+  decisions: isEn ? 'Decisions' : '工程決策',
+  blog: isEn ? 'Blog' : '部落格',
+  paperReading: isEn ? 'Paper Reading' : '論文精讀',
+  glossary: isEn ? 'Glossary' : '術語庫',
+  pages: isEn ? 'Site pages' : '站內頁面',
+};
 const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
 ---
 
 <Layout
   title={isEn ? 'Search | Bloss0m' : '搜尋 | Bloss0m'}
-  description={isEn ? 'Search across blog posts, paper reading notes, and projects.' : '跨部落格、論文精讀與專案內容搜尋。'}
+  description={isEn ? 'Find engineering notes, projects, decisions and research across Bloss0m.' : '搜尋 Bloss0m 工程筆記、專案實作、架構決策與論文精讀。'}
   lang={lang}
   noindex
 >
+  <meta slot="head" name="referrer" content="no-referrer" />
   <div class="content-region">
     <PageHeader
       title={isEn ? 'Search' : '搜尋'}
-      subtitle={isEn ? 'Find blog posts, paper notes, and projects' : '快速找到部落格、論文精讀與專案'}
+      subtitle={isEn ? 'Explore engineering notes, projects, decisions and papers together.' : '從同一個問題找到實作、決策與論文。'}
     />
 
     <section class="section-spacer inner-page-sections">
@@ -45,19 +50,19 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
             id="site-search-input"
             type="search"
             class="search-input"
-            placeholder={isEn ? 'Search title, description, tags...' : '搜尋標題、描述、標籤...'}
+            placeholder={isEn ? 'RAG, ADR-001, Teams…' : '試試 RAG、ADR-001、Teams…'}
             autocomplete="off"
+            list="site-search-suggestions"
             maxlength="500"
             aria-describedby="site-search-help"
           />
+          <datalist id="site-search-suggestions"></datalist>
         </div>
         <div class="search-row">
           <label class="search-label" for="site-search-type">{isEn ? 'Type' : '類型'}</label>
           <select id="site-search-type" class="search-select">
             <option value="all">{isEn ? 'All types' : '全部類型'}</option>
-            <option value="blog">Blog</option>
-            <option value="paperReading">{isEn ? 'Paper Reading' : '論文精讀'}</option>
-            <option value="projects">{isEn ? 'Projects' : '專案'}</option>
+            {Object.entries(typeLabels).map(([type, label]) => <option value={type}>{label}</option>)}
           </select>
         </div>
         <button type="button" id="site-search-reset" class="btn btn-secondary search-reset">
@@ -66,8 +71,13 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
       </div>
 
       <p id="site-search-help" class="search-help">{isEn
-        ? 'Separate keywords with spaces. All keywords must match; Chinese and English aliases such as RAG and 檢索增強 are supported. Title matches appear first.'
-        : '用空格分開多個關鍵字，結果需全部符合；支援「檢索增強／RAG」等中英別名，標題相關的內容優先顯示。'}</p>
+        ? 'Separate keywords with spaces to match them all. Try “RAG evaluation” or “ADR-001”.'
+        : '用空格分開要同時符合的關鍵字，例如「RAG 評測」。也能輸入決策編號，如 ADR-001。'} <kbd>Ctrl / ⌘ K</kbd></p>
+      <div id="recent-searches" hidden>
+        <span>{isEn ? 'Recent · this browser' : '最近搜尋 · 僅此瀏覽器'}</span>
+        <div id="search-history-items"></div>
+        <button type="button" id="clear-search-history">{isEn ? 'Clear history' : '清除紀錄'}</button>
+      </div>
       <p id="site-search-summary" class="article-meta" role="status" aria-live="polite">
         {isEn
           ? `${items.length} result(s), showing ${initialItems.length}`
@@ -78,7 +88,7 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
           <li class="blog-list-item">
             <div class="blog-list-body">
               <a href={item.url}>{item.title}</a>
-              <div class="meta">{typeLabel(item.type)}, {item.category} · {formatInitialDate(item.date)}</div>
+              <div class="meta">{[typeLabels[item.type], item.category, item.date && formatInitialDate(item.date)].filter(Boolean).join(' · ')}</div>
               <p class="blog-list-desc">{item.description}</p>
               {item.tags.length > 0 && (
                 <ul class="post-tags">
@@ -123,9 +133,9 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
   </div>
 </Layout>
 
-<script is:inline type="module" define:vars={{ lang, pageSize: SEARCH_PAGE_SIZE, indexUrl: toLocalizedPath('/search/data.json', lang) }}>
+<script is:inline type="module" define:vars={{ lang, typeLabels, pageSize: SEARCH_PAGE_SIZE, indexUrl: toLocalizedPath('/search/data.json', lang) }}>
   import { readSearchState, writeSearchState } from '/js/search-state.js';
-  import { createSearchIndex, searchItems } from '/js/search-match.js';
+  import { createSearchIndex, searchItems, searchHighlights, groupSearchResults } from '/js/search-match.js';
 
   const input = document.getElementById('site-search-input');
   const typeSelect = document.getElementById('site-search-type');
@@ -136,6 +146,11 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
   const emptyState = document.getElementById('site-search-empty');
   const emptyQuery = document.getElementById('site-search-empty-query');
   const emptyResetButton = document.getElementById('site-search-empty-reset');
+  const suggestions = document.getElementById('site-search-suggestions');
+  const recent = document.getElementById('recent-searches');
+  const historyItems = document.getElementById('search-history-items');
+  const historyKey = 'bloss0m:recent-searches:v1';
+  let emptyTimer;
   const locale = lang === 'en' ? 'en-US' : 'zh-TW';
   const PAGE_SIZE = pageSize;
   let visibleCount = PAGE_SIZE;
@@ -181,12 +196,6 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
     return indexPromise;
   };
 
-  const TYPE_LABEL = {
-    blog: 'Blog',
-    paperReading: lang === 'en' ? 'Paper Reading' : '論文精讀',
-    projects: lang === 'en' ? 'Project' : '專案',
-  };
-
   const formatDate = (iso) =>
     new Date(iso).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -196,7 +205,11 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
     const matched = searchItems(searchIndex, query, selectedType);
     visibleCount = Math.min(visibleCount, Math.max(PAGE_SIZE, Math.ceil(matched.length / PAGE_SIZE) * PAGE_SIZE));
     persistState();
-    const visibleItems = matched.slice(0, visibleCount);
+    const grouped = query && selectedType === 'all';
+    const groups = grouped ? groupSearchResults(matched, visibleCount) : [{ items: matched.slice(0, visibleCount) }];
+    const visibleItems = groups.flatMap(group => group.items);
+    const options = query ? [...new Set(matched.slice(0, 5).map(item => item.title))] : [];
+    suggestions.replaceChildren(...options.map(value => new Option(value, value)));
 
     if (summary) {
       if (lang === 'en') {
@@ -236,6 +249,9 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
 
     if (!hasResults) {
       resultList.replaceChildren();
+      if (query) emptyTimer = setTimeout(() => {
+        document.dispatchEvent(new CustomEvent('blossom:metric', { detail: { event: 'search_no_results' } }));
+      }, 750);
       return;
     }
 
@@ -246,36 +262,90 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;');
 
-    resultList.innerHTML = visibleItems
-      .map((item) => {
+    const split = searchHighlights(query);
+    const highlight = text => split(text).map((part, index) =>
+      index % 2 ? '<mark>' + escapeHtml(part) + '</mark>' : escapeHtml(part)).join('');
+    resultList.innerHTML = groups.flatMap(group => group.items.map((item, i) => {
+        const heading = grouped && !i
+          ? '<h2 class="result-heading">' + typeLabels[item.type] + ' · ' + group.items.length + ' / ' + group.total + '</h2>'
+          : '';
+        const meta = [...new Set([typeLabels[item.type], item.category, item.date && formatDate(item.date)].filter(Boolean))];
         const tags = (item.tags ?? [])
           .slice(0, 4)
-          .map((tag) => `<li><span class="tag-pill">${escapeHtml(tag)}</span></li>`)
+          .map((tag) => `<li><span class="tag-pill">${highlight(tag)}</span></li>`)
           .join('');
         const tagsHtml = tags ? `<ul class="post-tags">${tags}</ul>` : '';
         return `
           <li class="blog-list-item">
             <div class="blog-list-body">
-              <a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>
-              <div class="meta">${TYPE_LABEL[item.type]}, ${escapeHtml(item.category)} · ${formatDate(item.date)}</div>
-              <p class="blog-list-desc">${escapeHtml(item.description)}</p>
+              ${heading}
+              <a href="${escapeHtml(item.url)}">${highlight(item.title)}</a>
+              <div class="meta">${highlight(meta.join(' · '))}</div>
+              <p class="blog-list-desc">${highlight(item.description)}</p>
               ${tagsHtml}
             </div>
           </li>
         `;
-      })
+      }))
       .join('');
   };
 
+  let revision = 0;
   const updateResults = async () => {
+    const current = ++revision;
+    clearTimeout(emptyTimer);
     if (summary) summary.textContent = lang === 'en' ? 'Searching…' : '搜尋中…';
     try {
       await loadItems();
-      render();
+      if (current === revision) render();
     } catch {
       if (summary) summary.textContent = lang === 'en' ? 'Search is temporarily unavailable. Please try again.' : '搜尋暫時無法使用，請稍後重試。';
     }
   };
+
+  // Keep only intentional searches, never partial keystrokes or URL visits.
+  const readHistory = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      return list.filter(text => typeof text === 'string' && text.length && text.length <= 100).slice(0, 5);
+    } catch { return []; }
+  };
+  const showHistory = () => {
+    const list = readHistory();
+    recent.hidden = !list.length;
+    historyItems.replaceChildren(...list.map(query => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = query;
+      button.addEventListener('click', () => {
+        input.value = query;
+        typeSelect.value = 'all';
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+      });
+      return button;
+    }));
+  };
+  const remember = () => {
+    const query = input.value.trim();
+    if (!query || query.length > 100) return;
+    const list = [query, ...readHistory().filter(value => value !== query)].slice(0, 5);
+    try { localStorage.setItem(historyKey, JSON.stringify(list)); } catch { return; }
+    showHistory();
+  };
+  document.getElementById('clear-search-history').addEventListener('click', () => {
+    try { localStorage.removeItem(historyKey); } catch { return; }
+    showHistory();
+    input.focus();
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) remember();
+  });
+  resultList.addEventListener('click', event => {
+    if (event.target.closest('a')) remember();
+  });
+  showHistory();
+  if (location.hash === '#site-search-input') input.focus();
 
   input?.addEventListener('input', () => {
     visibleCount = PAGE_SIZE;
@@ -314,6 +384,7 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      showHistory();
       restoreState();
       updateResults();
     }
@@ -323,6 +394,35 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
 </script>
 
 <style>
+  #recent-searches:not([hidden]), #search-history-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+  }
+  #recent-searches { color: var(--text-muted); font-size: .9rem; margin-bottom: 1rem; }
+  #search-history-items { min-width: 0; }
+  #recent-searches :global(button) {
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: .6rem;
+    padding: .5rem .7rem;
+    overflow-wrap: anywhere;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  #recent-searches :global(button:hover), #recent-searches #clear-search-history { color: var(--accent); text-decoration: underline; }
+  #site-search-results :global(.result-heading) {
+    color: var(--accent);
+    font: 600 .95rem/1.6 var(--font-mono);
+    margin: 0 0 .8rem;
+  }
+  #site-search-results :global(mark) { color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  #site-search-input { scroll-margin-top: 8rem; min-width: 0; }
+  kbd { font-family: var(--font-mono); white-space: nowrap; }
   .search-help {
     margin: 0.75rem 0;
     color: var(--text-muted);
@@ -360,7 +460,7 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
   }
   .search-input,
   .search-select {
-    height: 42px;
+    height: 44px;
     padding: 0.55rem 0.72rem;
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -380,7 +480,7 @@ const initialItems = items.slice(0, SEARCH_PAGE_SIZE);
     background: var(--bg);
   }
   .search-reset {
-    height: 42px;
+    height: 44px;
     align-self: end;
     white-space: nowrap;
     padding-left: 1rem;

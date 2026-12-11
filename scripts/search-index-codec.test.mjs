@@ -27,3 +27,8 @@ test('malformed payloads and invalid dictionary references fail instead of retur
     assert.throws(() => decodeSearchItems(data));
   }
 });
+
+test('evergreen pages, paths, glossary and decisions round-trip without fabricated dates', () => {
+  const rows = ['paths', 'decisions', 'glossary', 'pages'].map(type => ({ ...item, type, date: '', category: '' }));
+  assert.deepEqual(decodeSearchItems(encodeSearchItems(rows)), rows);
+});

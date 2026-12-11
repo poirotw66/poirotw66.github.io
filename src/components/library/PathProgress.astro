@@ -1,0 +1,43 @@
+---
+interface Props { steps: string[][] }
+const { steps } = Astro.props;
+---
+<div data-path-progress={JSON.stringify(steps.map(([href]) => href))} hidden>
+  <progress max={steps.length} value="0"></progress>
+  <span></span>
+</div>
+<script>
+  import { loadLibrary, libraryKey, readingPath } from '../../utils/readingLibrary';
+  function refreshPaths() {
+    const en = document.documentElement.lang === 'en';
+    let complete: Set<string>;
+    try {
+      complete = new Set(loadLibrary().filter(item => item.complete).map(item => item.path));
+    } catch { return; }
+    document.querySelectorAll<HTMLElement>('[data-path-progress]').forEach(block => {
+      const paths: string[] = JSON.parse(block.dataset.pathProgress!);
+      const count = paths.filter(path => complete.has(readingPath(path))).length;
+      const status = (en ? 'Read ' : '已讀 ') + count + ' / ' + paths.length;
+      const bar = block.querySelector('progress')!;
+      bar.value = count;
+      bar.setAttribute('aria-label', status);
+      block.querySelector('span')!.textContent = status;
+      block.hidden = false;
+      block.closest('section')?.querySelectorAll<HTMLAnchorElement>('.topic-path li a').forEach(link => {
+        const icon = link.querySelector('b')!;
+        const done = complete.has(readingPath(link.pathname));
+        icon.textContent = done ? '✓' : '→';
+        if (done) link.setAttribute('aria-label', link.innerText.replace('✓', '') + (en ? ', read' : '，已讀'));
+        else link.removeAttribute('aria-label');
+      });
+    });
+  }
+  refreshPaths();
+  window.addEventListener('storage', event => { if (!event.key || event.key === libraryKey) refreshPaths(); });
+  window.addEventListener('pageshow', refreshPaths);
+  document.addEventListener('library:change', refreshPaths);
+</script>
+<style>
+  [data-path-progress]:not([hidden]) { display: flex; align-items: center; gap: .65rem; margin-top: .5rem; font-size: .875rem; color: var(--text-muted); }
+  progress { accent-color: var(--accent); height: .7rem; width: min(42%, 9rem); }
+</style>

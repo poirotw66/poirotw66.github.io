@@ -2,6 +2,8 @@
 title: "Gemini Decisions API：用機率與信心分數設計 AI Agent 路由"
 description: "從三種決策題型、Python 範例到信心門檻與多模態限制，理解 Gemini Decision 1 適合處理哪些自動化判斷。"
 pubDate: 2026-11-12
+reviewPolicy: api
+guideVersion: "google-genai ≥ 3.2"
 updatedDate: 2026-12-02
 revisionSummary: "新增客服分流門檻練習，可用範例回應比較人工覆核與建議佇列的條件。"
 revisionAnchors:

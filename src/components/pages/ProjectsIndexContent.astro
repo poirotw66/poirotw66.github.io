@@ -77,7 +77,7 @@ const title = t('工程實作', 'Engineering projects');
       </nav>
     </header>
 
-    <div class="portfolio-filters" hidden>
+    <div class="portfolio-filters" data-pending>
       <div class="filter-options" role="group" aria-label={t('依技術領域篩選', 'Filter by subject')}>
         {Object.entries(filters).map(([key, label]) => (
           <button type="button" data-filter={key} aria-pressed={key === 'all'}>{label}</button>
@@ -194,7 +194,7 @@ const title = t('工程實作', 'Engineering projects');
       else url.searchParams.set('topic', topic);
       history.replaceState(history.state, '', url);
     }));
-    controls.hidden = false;
+    controls.removeAttribute('data-pending');
   }
 </script>
 
@@ -212,6 +212,10 @@ const title = t('工程實作', 'Engineering projects');
   .portfolio-intro h1 { font: 700 clamp(2.1rem, 5vw, 3.75rem)/1.1 var(--font-heading); margin: .6rem 0 .9rem; letter-spacing: -.035em; }
   .portfolio-lead { margin: 0; max-width: 61ch; color: var(--text-muted); line-height: 1.75; text-wrap: pretty; }
   .portfolio-filters { align-items: center; border-block: 1px solid var(--editorial-line); padding: .75rem 0; }
+  .portfolio-filters[data-pending] { visibility: hidden; }
+  @media (scripting: none) {
+    .portfolio-filters[data-pending] { display: none; }
+  }
   .filter-options { display: flex; flex-wrap: wrap; gap: .25rem; }
   .filter-options button {
     padding: .5rem .95rem;

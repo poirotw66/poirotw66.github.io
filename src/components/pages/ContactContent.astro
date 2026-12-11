@@ -322,6 +322,7 @@ const editorialMethod = isEn
         <p class="section-kicker">ENGINEERING PATH</p>
         <h2>{copy.experienceTitle}</h2>
         <p class="contact-block-lead">{copy.experienceLead}</p>
+        <a class="section-cta" href={toLocalizedPath('/about/', lang)}>{isEn ? 'Read my engineering story →' : '認識 Justin 與我的工程選擇 →'}</a>
         <ol class="contact-experience-list">
           {experience.map((item, index) => (
             <li>

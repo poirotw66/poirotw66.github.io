@@ -4,6 +4,8 @@ displayTitle: "Using pstack: Six Practical Workflows"
 mobileLead: "Start with /poteto-mode, a goal, and a completion check. For --json, parse the JSON and confirm the original text output matches byte for byte."
 description: "A source-grounded pstack guide covering poteto-mode, model setup, and six prompts for debugging, features, refactoring, investigation, review, and design, with Cursor, Claude Code, and Codex boundaries."
 pubDate: 2026-11-06
+reviewedDate: 2026-11-06
+reviewPolicy: tool
 updatedDate: 2026-12-02
 revisionSummary: "Reformatted both comparison tables for easier skill and host lookup on phones."
 revisionAnchors:

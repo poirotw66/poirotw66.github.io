@@ -68,6 +68,28 @@ async function toggleDetails(page, selector, open) {
 }
 
 try {
+  const journey = await createPage();
+  const secret = 'qxvzu008qprivatekeyword';
+  await journey.goto(base + '/search/?q=' + secret);
+  await journey.waitForFunction(() => sessionStorage.getItem('bloss0m:empty-search') === '/search/');
+  assert.equal(await journey.$('script[src*="googletagmanager"]'), null);
+  await journey.goto(base + '/projects/');
+  await journey.click('[data-filter="agent"]');
+  assert.equal((await analyticsEvents(journey, 'search_no_results')).length, 1);
+  assert.equal((await analyticsEvents(journey, 'project_filter_change'))[0].topic, 'agent');
+  assert.ok(!await journey.evaluate(value => JSON.stringify(window.dataLayer).includes(value), secret));
+  await journey.goto(base + '/projects/agentic-rag/');
+  await journey.click('#trace-0 details:not([open]) summary');
+  assert.equal((await analyticsEvents(journey, 'project_step_open')).length, 1);
+  await journey.click('.scenarios label:nth-of-type(2)');
+  assert.equal((await analyticsEvents(journey, 'project_scenario_select'))[0].scenario, 2);
+  await journey.evaluate(() => {
+    document.dispatchEvent(new CustomEvent('blossom:metric', {detail: {event:'reading_saved', text:'private-input'}}));
+    document.dispatchEvent(new CustomEvent('blossom:metric', {detail: {event:'lab_experiment', tool:'private-input'}}));
+  });
+  assert.equal((await analyticsEvents(journey, 'reading_saved')).length, 1);
+  assert.ok(!await journey.evaluate(() => JSON.stringify(window.dataLayer).includes('private-input')));
+  await journey.close();
   for (const prefix of ['', '/en']) {
     const page = await createPage();
     const response = await page.goto(`${base}${prefix}/paper-reading/`, { waitUntil: 'networkidle0' });

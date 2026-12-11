@@ -20,6 +20,7 @@ const picks = HOME_READER_PICKS.flatMap((pick) => {
     <h2 id="reader-picks-title">{isEn ? 'New here? Start with these.' : '第一次來，推薦從這裡讀。'}</h2>
     <p>{isEn ? 'Two guides for the foundations, then a hands-on account of putting a tool to work.' : '兩篇指南建立全貌，再看一篇把工具用起來的實作紀錄。'}</p>
     <div><a href={toLocalizedPath('/learn/', lang)}>{isEn ? 'Explore four AI engineering paths →' : '探索 AI 工程知識地圖 →'}</a></div>
+    <div><a href={toLocalizedPath('/lab/ai/', lang)}>{isEn ? 'Run a retrieval experiment →' : '動手試一次 RAG 檢索 →'}</a></div>
     <a href={toLocalizedPath('/paper-reading/', lang)}>{isEn ? 'Looking for paper readings? →' : '想直接讀論文精讀？→'}</a>
   </div>
   <ol class="reader-picks-list">

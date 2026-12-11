@@ -80,6 +80,7 @@ export function createBudgets(dist = DEFAULT_DIST) {
         'css/article-code.css',
         'css/article-mermaid.css',
         'css/article-math.css',
+        'css/article-roles.css',
       ]),
       max: 60 * KB,
       targetHeadroom: CSS_TARGET_HEADROOM,

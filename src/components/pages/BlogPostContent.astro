@@ -88,6 +88,7 @@ const useWideHeader = post.data.wideHeader !== false;
   bodyClass={isFocusedReading ? 'page-article page-article--focused' : 'page-article'}
 >
   <Fragment slot="head">
+    {isFocusedReading && <link rel="stylesheet" href="/css/article-roles.css" media="(max-width: 640px)" />}
     {hasCode && <link rel="stylesheet" href="/css/article-code.css" />}
     {hasMermaid && <link rel="stylesheet" href="/css/article-mermaid.css" />}
     {hasMath && <link rel="stylesheet" href="/css/katex.min.css" />}
@@ -184,6 +185,12 @@ const useWideHeader = post.data.wideHeader !== false;
                 <span class="article-fact article-fact-updated">
                   <span class="article-fact-label">{readerCopy.updated}</span>
                   <time datetime={modifiedIso}>{formatPublishedDate(updatedDateObj, lang)}</time>
+                </span>
+              )}
+              {post.data.reviewedDate && (
+                <span class="article-fact">
+                  <span class="article-fact-label">{lang === 'en' ? 'Sources checked' : '資料查核'}</span>
+                  <time datetime={post.data.reviewedDate.toISOString()}>{formatPublishedDate(post.data.reviewedDate, lang)}</time>
                 </span>
               )}
               {post.data.guideVersion && (

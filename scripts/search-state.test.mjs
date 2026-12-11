@@ -23,3 +23,10 @@ test('default state removes only owned params and duplicate values are canonical
   assert.equal(url.hash, '#top');
   assert.equal(writeSearchState(url, readSearchState(url)).href, url.href);
 });
+
+test('new destination types survive a copied URL', () => {
+  for (const type of ['paths', 'decisions', 'glossary', 'pages']) {
+    const url = writeSearchState('https://example.com/search/', { type });
+    assert.equal(readSearchState(url).type, type);
+  }
+});

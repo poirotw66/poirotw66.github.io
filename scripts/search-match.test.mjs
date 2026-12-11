@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSearchIndex, searchItems } from '../public/js/search-match.js';
+import { createSearchIndex, searchItems, searchHighlights, groupSearchResults } from '../public/js/search-match.js';
 
 const post = (title, overrides = {}) => ({
   type: 'blog', title, description: '', tags: [], category: '',
@@ -84,4 +84,35 @@ test('empty queries and relevance ties preserve incoming chronological order wit
   assert.deepEqual(titles(items, '   ', 'projects'), ['A project']);
   assert.deepEqual(titles(items, 'rag'), ['RAG newer', 'RAG older']);
   assert.deepEqual(items, before);
+});
+
+test('decision IDs work with or without a hyphen, zero padding and bilingual aliases', () => {
+  const items = [post('ADR-001 · Rules', { type: 'decisions' }), post('ADR-010 · Routing', { type: 'decisions' })];
+  for (const query of ['ADR-001', 'adr 1', 'ADR1', 'ＡＤＲ００１']) {
+    assert.deepEqual(titles(items, query, 'decisions'), [items[0].title]);
+  }
+  assert.deepEqual(titles(items, '工程決策紀錄'), items.map(item => item.title));
+  assert.deepEqual(titles([post('AI 工程知識地圖')], 'learning paths'), ['AI 工程知識地圖']);
+  assert.deepEqual(titles([post('AI glossary')], '术语库'), ['AI glossary']);
+});
+
+test('highlights preserve original punctuation and avoid partial alias matches', () => {
+  const split = searchHighlights('檢索增強');
+  assert.deepEqual(split('Storage · Retrieval-Augmented Generation (RAG)'), [
+    'Storage · ', 'Retrieval-Augmented Generation', ' (', 'RAG', ')',
+  ]);
+  assert.deepEqual(searchHighlights('C++')('C++ #1'), ['', 'C++', ' #1']);
+  assert.deepEqual(searchHighlights('?')('<hello>'), ['<hello>']);
+});
+
+test('grouped pagination keeps relevance within types and exposes rarer matches early', () => {
+  const notes = Array.from({ length: 30 }, (_, i) => post('Note ' + i));
+  const matches = [...notes, post('Teams', { type: 'projects' }), post('RAG', { type: 'glossary' })];
+  const page = groupSearchResults(matches, 12);
+  assert.deepEqual(page.map(group => [group.type, group.total, group.items.length]),
+    [['blog', 30, 10], ['projects', 1, 1], ['glossary', 1, 1]]);
+  assert.deepEqual(page[0].items, notes.slice(0, 10));
+  assert.deepEqual(groupSearchResults(matches, 48).flatMap(group => group.items), matches);
+  assert.equal(groupSearchResults([...matches, post('RAG', { type: 'paths' })], 12)[0].type, 'paths');
+  assert.deepEqual(groupSearchResults([], 12), []);
 });

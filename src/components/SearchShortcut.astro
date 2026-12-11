@@ -1,0 +1,21 @@
+<script>
+  const search = document.querySelector<HTMLAnchorElement>('.nav-search-link');
+  if (search) {
+    search.setAttribute('aria-keyshortcuts', 'Control+k Meta+k');
+    search.title += ' (Ctrl / ⌘ K)';
+    document.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey
+        || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], dialog'))) return;
+      event.preventDefault();
+      const input = document.querySelector<HTMLInputElement>('#site-search-input');
+      if (input) {
+        input.focus();
+        input.select();
+      } else {
+        location.assign(search.href + '#site-search-input');
+      }
+    });
+  }
+</script>

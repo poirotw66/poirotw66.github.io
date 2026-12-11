@@ -19,34 +19,82 @@ window.gtag = window.gtag || function gtag(...args) {
   window.dataLayer.push(args);
 };
 
+const isSearch = /^\/(?:en\/)?search\/?$/.test(location.pathname);
+const pendingKey = 'bloss0m:empty-search';
+
 function track(
   eventName: string,
   params: Record<string, string | number | boolean> = {},
 ) {
+  if (isSearch) return;
   const debugMode = new URLSearchParams(window.location.search).get('analytics_debug') === '1';
   window.gtag('event', eventName, {
     page_path: window.location.pathname,
+    page_location: location.origin + location.pathname,
     ...(debugMode ? { debug_mode: true } : {}),
     ...params,
   });
 }
 
-function linkLabel(link: HTMLAnchorElement): string {
-  return (link.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-}
+// Count a visit with an empty result once, on the next non-search page in this tab.
+// No query, result label, form field or library contents cross this boundary.
+window.addEventListener('blossom:analytics-ready', () => {
+  try {
+    const pending = sessionStorage.getItem(pendingKey);
+    sessionStorage.removeItem(pendingKey);
+    if (pending === '/search/' || pending === '/en/search/') {
+      track('search_no_results', { page_path: pending, page_location: location.origin + pending });
+    }
+  } catch { /* Session storage may be disabled. */ }
+}, { once: true });
+
+document.addEventListener('blossom:metric', event => {
+  if (!(event instanceof CustomEvent)) return;
+  const { event: name, tool } = event.detail ?? {};
+  if (name === 'search_no_results' && isSearch) {
+    try { sessionStorage.setItem(pendingKey, location.pathname); } catch { /* Optional telemetry. */ }
+  } else if (name === 'reading_saved' || name === 'reading_resumed') {
+    track(name);
+  } else if (name === 'lab_experiment' && ['retrieval', 'routing', 'evaluation', 'cost'].includes(tool)) {
+    track(name, { tool });
+  }
+});
+
+document.addEventListener('change', ({ target }) => {
+  if (target instanceof HTMLInputElement && target.matches('.scenarios input[name="workflow"]:checked')) {
+    const choices = [...document.querySelectorAll('.scenarios input[name="workflow"]')];
+    track('project_scenario_select', { scenario: choices.indexOf(target) + 1 });
+  }
+});
 
 document.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
+  const summary = target.closest<HTMLElement>('.scenarios .trace summary');
+  const trace = summary?.closest('.trace');
+  if (trace && summary && !summary.closest('details')?.open) {
+    track('project_step_open', {
+      scenario: [...document.querySelectorAll('.scenarios .trace')].indexOf(trace) + 1,
+      step: [...trace.querySelectorAll('summary')].indexOf(summary) + 1,
+    });
+  }
+  const filter = target.closest<HTMLButtonElement>('[data-portfolio] button[data-filter]');
+  if (filter && filter.dataset.filter) track('project_filter_change', { topic: filter.dataset.filter });
   const link = target.closest<HTMLAnchorElement>('a[href]');
   if (!link) return;
 
   const href = link.getAttribute('href') ?? '';
   const params = {
-    link_url: link.href,
-    link_text: linkLabel(link),
+    link_url: link.protocol === 'mailto:' ? 'mailto:' : link.origin + link.pathname,
   };
 
+  if (link.matches('[data-project-connection]')) track('project_connection_click', params);
+  if (link.closest('.case-metrics, .case-links') || link.hash === '#case-evaluation') {
+    track('project_evidence_click', params);
+  }
+  if (link.closest('.decisions li') || link.pathname.endsWith('/blog/decisions/')) {
+    track('decision_record_click', params);
+  }
   if (link.matches('[data-paper-next]')) {
     track('paper_reading_next_click', {
       ...params,

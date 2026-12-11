@@ -1,4 +1,4 @@
-const TYPES = new Set(['all', 'blog', 'paperReading', 'projects']);
+const TYPES = new Set(['all', 'blog', 'paperReading', 'projects', 'paths', 'decisions', 'glossary', 'pages']);
 const MAX_PAGE = 100;
 const MAX_QUERY_LENGTH = 500;
 

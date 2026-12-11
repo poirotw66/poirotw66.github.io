@@ -1,0 +1,139 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { toLocalizedPath } from '../../i18n/utils';
+import type { Lang } from '../../i18n/ui';
+import { questions } from '../../utils/aiLab';
+import './aiLab.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const en = lang === 'en';
+const t = (zh: string, eng: string) => en ? eng : zh;
+const title = t('AI 工程實驗室', 'AI engineering lab');
+const intro = t('用一組模擬的 IT 支援資料，試著找文件、拆任務、看評分，再算一次要花多少錢。輸入只在這個分頁計算。', 'Work through an IT support example. Retrieve documents, route requests, evaluate results and estimate cost. Inputs stay in this tab.');
+const tools = [
+  ['retrieval', t('RAG 檢索', 'RAG retrieval'), t('把每段從一句改成三句，觀察哪一段升到第一名。', 'Change the chunk size from one sentence to three. Which passage moves into first place?')],
+  ['routing', t('Agent 路由', 'Agent routing'), t('在同一則訊息裡加上「安裝軟體」，看系統多分出哪個任務。', 'Add “install software” to the same message and watch a new branch appear.')],
+  ['evaluation', t('評測計算機', 'Evaluation'), t('先看部分正確的給分如何影響總分，再改變文件順序比較排名指標。', 'Change partial credit to see its effect on accuracy. Then reorder the documents to compare ranking metrics.')],
+  ['cost', t('Token 成本', 'Token cost'), t('比較兩組假設單價。調整快取比例，看看兩個模型每月相差多少。', 'Compare two hypothetical price schedules. Adjust the cached share to see the monthly difference.')],
+];
+const sliders = [
+  ['k', 'Top-K', 1, 12, 3],
+  ['chunk', t('每段句數', 'Sentences per chunk'), 1, 3, 1],
+  ['weight', t('字詞權重 %', 'Lexical weight %'), 0, 100, 40],
+  ['threshold', t('初篩門檻 %', 'Minimum initial score %'), 0, 100, 10],
+] as const;
+const volume = [
+  ['input', t('每次輸入 Token', 'Input tokens per request'), 1200, 1e9],
+  ['output', t('每次輸出 Token', 'Output tokens per request'), 300, 1e9],
+  ['cached', t('輸入快取比例 %', 'Cached input %'), 40, 100],
+  ['requests', t('每天請求數', 'Requests per day'), 1000, 1e9],
+  ['days', t('本月使用天數', 'Active days this month'), 30, 31],
+] as const;
+const scores = [
+  ['full', t('完全正確', 'Correct'), 96],
+  ['partial', t('部分正確', 'Partial'), 4],
+  ['wrong', t('錯誤', 'Wrong'), 0],
+  ['credit', t('部分給分 %', 'Partial credit %'), 50],
+] as const;
+const example = t('我忘了密碼，而且電腦連不上 VPN。', 'I forgot my password and my laptop cannot connect to the VPN.');
+---
+<Layout lang={lang} title={title + ' | Bloss0m'} description={intro}>
+  <div class="ai-lab" data-locale={lang}>
+    <header>
+      <a href={toLocalizedPath('/lab/', lang)}>← {t('創意實驗室', 'Creative lab')}</a>
+      <h1>{title}</h1>
+      <p>{intro}</p>
+    </header>
+    <nav id="experiments" aria-label={t('選擇實驗', 'Choose an experiment')}>
+      {tools.map(([id, name], i) => <a href={'#' + id}><small>0{i + 1}</small>{name}</a>)}
+    </nav>
+    <noscript>{t('請開啟 JavaScript 以執行本機計算。', 'Enable JavaScript for local calculations.')}</noscript>
+    {tools.map(([id, name, hint], index) => (
+      <section id={id} aria-labelledby={id + '-heading'}>
+        <h2 id={id + '-heading'}><small>0{index + 1}</small>{name}</h2>
+        <p>{hint}</p>
+        <div class="bench">
+          <form data-tool={id} autocomplete="off" aria-labelledby={id + '-heading'}>
+            {id === 'retrieval' && <>
+              <label>{t('範例查詢', 'Example query')}
+                <select name="question">{questions.map((question, i) => <option value={i}>{question[en ? 1 : 0]}</option>)}</select>
+              </label>
+              <div class="pairs">
+                {sliders.map(([key, label, min, max, value]) => (
+                  <label><span>{label} <b data-value={key}>{value}</b></span>
+                    <input name={key} type="range" min={min} max={max} value={value} />
+                  </label>
+                ))}
+              </div>
+              <label class="check"><input type="checkbox" name="rerank" />{t('用相鄰詞對重排', 'Rerank with adjacent word pairs')}</label>
+            </>}
+            {id === 'routing' && <>
+              <label>{t('模擬訊息', 'Sample message')}
+                <textarea name="message" maxlength="300" rows="3">{example}</textarea>
+              </label>
+              <div class="presets">
+                {[t('帳號需要權限', 'Need account access'), t('請幫忙安裝軟體', 'Install software'), t('壞了', 'It broke')].map(preset => (
+                  <button type="button" data-message={preset}>{preset}</button>
+                ))}
+              </div>
+              <p>{t('這個示範只比對密碼、網路、軟體與權限關鍵字。它無法辨識否定句，也不會建立工單。請勿輸入個資。', 'This demo matches password, network, software and access keywords. It misses negation and never creates tickets. Avoid personal data.')}</p>
+            </>}
+            {id === 'evaluation' && <>
+              <div class="pairs">
+                {scores.map(([key, label, value]) => <label>{label}
+                  <input type="number" step="1" min="0" max={key === 'credit' ? 100 : 1e9} value={value} name={key} required />
+                </label>)}
+              </div>
+              <label>{t('每列一題，左側是排名，右側是全部相關文件', 'One query per row. Ranked IDs on the left, all relevant IDs on the right.')}
+                <textarea class="ids" rows="3" name="ranking" maxlength="2000" spellcheck="false" dir="ltr">{'A B C | B C\nD E F | D G'}</textarea>
+              </label>
+              <p>{t('以空格分開編號，用 | 分隔左右兩組。試試把第一列的 B 移到最前面。', 'Separate IDs with spaces. Split the two lists with |. Try moving B to the start of row one.')}</p>
+            </>}
+            {id === 'cost' && <>
+              <div class="pairs">
+                {volume.map(([key, label, value, max]) => <label>{label}
+                  <input type="number" step="1" min="0" max={max} value={value} name={key} required />
+                </label>)}
+              </div>
+              <p>{t('每百萬 Token 的美元單價，範例可自行替換。', 'USD per million tokens. Replace these example rates with your own.')}</p>
+              {['A', 'B'].map((model, i) => <fieldset>
+                <legend>{t('模型', 'Model')} {model}</legend>
+                <div class="prices">
+                  {[t('輸入', 'Input'), t('快取', 'Cached'), t('輸出', 'Output')].map((label, j) => <label>{label}
+                    <input type="number" min="0" step="any" max="1000000" value={[[2, .5, 8], [1, .25, 5]][i][j]} name={model + j} required />
+                  </label>)}
+                </div>
+              </fieldset>)}
+            </>}
+            <button type="reset">{t('還原範例', 'Reset example')}</button>
+          </form>
+          <div class="results">
+            <h3>{t('即時計算', 'Live result')}</h3>
+            <div data-results aria-live="polite" aria-atomic="true"></div>
+          </div>
+        </div>
+        <details>
+          <summary>{t('計算方法與限制', 'Method and limitations')}</summary>
+          {id === 'retrieval' && <>
+            <p>{t('四份模擬文件各三句，從頭依序切段，不跨文件。字詞以中文字或英文單字切分。字詞與人工主題標籤分別用 Dice 係數計分（交集大小的兩倍除以兩個集合大小之和）。主題標籤只模擬同義詞，沒有呼叫向量模型。', 'Four fictional documents of three sentences each are chunked separately. Tokens are English words or individual Chinese characters. Lexical and manually assigned topic sets each use the Dice coefficient (twice the overlap divided by the sum of set sizes). Topic labels simulate synonyms without an embedding model.')}</p>
+            <p>{t('初分依字詞權重與剩餘的主題權重混合，先排除零分或未達門檻的段落。重排時取初分的 70%，加上相鄰詞對 Dice 分數的 30%，最後保留前 K 段。', 'The initial score blends lexical weight and the remaining topic weight. Drop zero scores and scores below the threshold. Optional reranking uses 70% initial score and 30% Dice on adjacent token pairs. Return the top K.')}</p>
+          </>}
+          {id === 'routing' && <p>{t('同一類詞只分派一次。未命中任何類別就要求補充資訊。分支表示建議的下一步，無法評估意圖是否正確。', 'Each matched topic gets one branch. Unmatched text triggers clarification. Branches suggest next steps and cannot measure intent accuracy.')}</p>}
+          {id === 'evaluation' && <>
+            <p>{t('嚴格準確率只計完全正確，加權準確率另加部分正確題數乘以給分比例，再除以總題數。上下兩組輸入各自計算。', 'Strict accuracy divides fully correct answers by the total. Weighted accuracy adds partial answers multiplied by their credit fraction to the numerator. The two input groups are independent.')}</p>
+            <p>{t('每題以左側長度為 K。Precision 看取回的文件中有多少相關，Recall 看所有相關文件找回多少。F1 是兩者的調和平均。MRR 取第一筆相關文件的排名倒數，未命中算零。nDCG 用二元相關性與 1 / log₂(排名 + 1) 折扣，再除以相同 K 的理想分數。各指標都先逐題計算，再平均。', 'K is the returned list length for each query. Precision is hits divided by K, recall is hits divided by all relevant IDs, and F1 is their harmonic mean. MRR averages reciprocal first-hit ranks with zero for misses. Binary nDCG discounts each hit by 1 / log₂(rank + 1) and divides by the ideal score at the same K. Metrics are averaged across queries.')}</p>
+          </>}
+          {id === 'cost' && <p>{t('分別計算一般輸入、快取輸入與輸出費用，再乘以每天請求數及使用天數。節省金額以同模型完全不使用快取為基準。假設兩個模型用量相同，不含快取寫入、儲存、工具或稅費。', 'Sum regular input, cached input and output charges. Multiply by calls per day and active days. Savings compare with uncached input on the same model. Both models use identical volumes. Cache writes, storage, tools and taxes are excluded.')}</p>}
+        </details>
+        <footer>
+          <a href={toLocalizedPath(['/projects/agentic-rag/#case-explorer', '/projects/teams-agent/', '/projects/agentic-rag/#case-evaluation', '/blog/157-rag-rule-first-routing/'][index], lang)}>{[t('對照 RAG 工作流', 'Inspect the RAG workflow'), t('看 Teams Agent 如何分工', 'Explore Teams Agent'), t('對照 100 題評測', 'Inspect a 100-query evaluation'), t('何時能省下一次模型呼叫？', 'When can a model call be skipped?')][index]} →</a>
+          <a href="#experiments">{t('選擇實驗', 'Experiments')} ↑</a>
+        </footer>
+      </section>
+    ))}
+  </div>
+</Layout>
+<script>
+  import '../../scripts/aiLab';
+</script>

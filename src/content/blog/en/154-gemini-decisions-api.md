@@ -2,6 +2,8 @@
 title: "Gemini Decisions API: Routing AI Agents with Probabilities and Confidence"
 description: "Explore Gemini Decision 1's three question types, a Python routing example, confidence thresholds, and multimodal limits."
 pubDate: 2026-11-12
+reviewPolicy: api
+guideVersion: "google-genai ≥ 3.2"
 updatedDate: 2026-12-02
 revisionSummary: "Added a threshold exercise using the sample response to show when the code sends a request to review or suggests a queue."
 revisionAnchors:

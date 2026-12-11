@@ -8,6 +8,18 @@ const CONCEPTS = [
   ['evaluation', 'evaluations', 'eval', 'evals', '評測', '評估', '评测', '评估'],
   ['enterprise', '企業', '企业'],
   ['governance', '治理'],
+  ['ocr', 'optical character recognition', '光學字元辨識', '文字辨識', '文字识别'],
+  ['adr', 'architecture decision record', 'engineering decision records', '工程決策紀錄', '工程决策记录', '架構決策紀錄'],
+  ['learning paths', 'learning path', 'knowledge map', '知識地圖', '知识地图', '學習路線'],
+  ['glossary', '術語庫', '术语库', '術語', '术语'],
+  ['library', '閱讀空間', '稍後閱讀', '阅读空间', '稍后阅读'],
+  ['lab', '實驗室', '实验室'],
+  ['about', '關於', '关于'],
+  ['document intelligence', '文件智能', '文档智能'],
+  ['platform', '平台'],
+  ['routing', '路由', '分流'],
+  ['embedding', 'embeddings', '嵌入向量', '向量嵌入'],
+  ['rerank', 'reranking', '重排', '重新排序'],
 ];
 
 function normalize(value) {
@@ -35,11 +47,11 @@ const aliasMatcher = new RegExp([...conceptByAlias.keys()]
   .sort((a, b) => b.length - a.length).map(aliasPattern).join('|'), 'gu');
 
 function queryTerms(query) {
-  const text = normalize(query);
+  const text = normalize(query).replace(/\badr\s*0*(\d{1,3})\b/g, (_, n) => 'adr ' + n.padStart(3, '0'));
   const terms = new Map();
   const addLiteral = (value) => {
     for (const token of value.match(/[\p{L}\p{N}+#]+/gu) ?? []) {
-      terms.set(`text:${token}`, { matches: (field) => field.includes(token) });
+      terms.set(`text:${token}`, { matches: (field) => field.includes(token), highlights: [escapePattern(token)] });
     }
   };
   let offset = 0;
@@ -48,11 +60,45 @@ function queryTerms(query) {
   for (const match of text.matchAll(aliasMatcher)) {
     addLiteral(text.slice(offset, match.index));
     const concept = conceptByAlias.get(match[0]);
-    terms.set(`concept:${concept.key}`, { matches: (field) => concept.patterns.some((pattern) => pattern.test(field)) });
+    terms.set(`concept:${concept.key}`, {
+      matches: (field) => concept.patterns.some((pattern) => pattern.test(field)),
+      highlights: concept.values.map(aliasPattern),
+    });
     offset = match.index + match[0].length;
   }
   addLiteral(text.slice(offset));
   return [...terms.values()];
+}
+
+/** The caller renders text nodes and <mark> elements, never user-supplied HTML. */
+export function searchHighlights(query) {
+  const patterns = queryTerms(query).flatMap(term => term.highlights);
+  if (patterns.length === 0) return text => [text];
+  const pattern = patterns.sort((a, b) => b.length - a.length).join('|').replaceAll(' ', '[^\\p{L}\\p{N}+#]+');
+  const matcher = new RegExp('(' + pattern + ')', 'giu');
+  return text => text.split(matcher);
+}
+
+/** Share each page across matching types without burying rare types under a long list of posts. */
+export function groupSearchResults(matches, limit) {
+  const groups = new Map();
+  for (const item of matches) {
+    if (!groups.has(item.type)) groups.set(item.type, { type: item.type, items: [], count: 0 });
+    groups.get(item.type).items.push(item);
+  }
+  const ordered = [...groups.values()].sort((a, b) => Number(b.type === 'paths') - Number(a.type === 'paths'));
+  let remaining = Math.min(limit, matches.length);
+  while (remaining > 0) {
+    for (const group of ordered) {
+      if (remaining && group.count < group.items.length) {
+        group.count++;
+        remaining--;
+      }
+    }
+  }
+  return ordered.filter(group => group.count).map(({ type, items, count }) => ({
+    type, total: items.length, items: items.slice(0, count),
+  }));
 }
 
 /** Normalize each field once when the lazily fetched search index arrives. */

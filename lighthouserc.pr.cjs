@@ -9,6 +9,9 @@ module.exports = {
       url: [
         'http://localhost/',
         'http://localhost/blog/',
+        'http://localhost/projects/',
+        'http://localhost/learn/',
+        'http://localhost/blog/decisions/',
         'http://localhost/en/blog/',
         'http://localhost/paper-reading/',
         'http://localhost/blog/64-ai-agent-guide/',

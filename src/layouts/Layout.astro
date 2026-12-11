@@ -2,6 +2,7 @@
 import { getAlternatePath, getHtmlLang, toLocalizedPath, useTranslations } from '../i18n/utils';
 import type { Lang } from '../i18n/ui';
 import { PAPER_READING_FEED } from '../utils/rss';
+import SearchShortcut from '../components/SearchShortcut.astro';
 
 interface Props {
   title: string;
@@ -67,12 +68,16 @@ const primaryNavLinks = [
 ] as const;
 
 const footerNavLinks = [
+  { href: '/about/', key: 'nav.about' },
   { href: '/now/', key: 'nav.now' },
   { href: '/lab/', key: 'nav.lab' },
 ] as const;
 
 const footerExploreLinks = [
+  { href: '/library/', key: 'nav.library' },
   { href: '/learn/', key: 'nav.learn' },
+  { href: '/glossary/', key: 'nav.glossary' },
+  { href: '/lab/ai/', key: 'nav.aiLab' },
   { href: '/blog/', key: 'nav.blog' },
   { href: '/paper-reading/', key: 'nav.paperReading' },
   { href: '/projects/', key: 'nav.projects' },
@@ -214,6 +219,7 @@ const footerExploreLinks = [
         </div>
       </div>
     </nav>
+    <SearchShortcut />
     <main id="main" class="main-content">
       <slot />
     </main>
@@ -257,6 +263,8 @@ const footerExploreLinks = [
     <script is:inline src="/js/theme.js" defer></script>
     <script is:inline>
       (() => {
+        // Search history contains user-entered text. Never load the tracker on that page.
+        if (/^\/(?:en\/)?search\/?$/.test(location.pathname)) return;
         let loaded = false;
         const loadAnalytics = () => {
           if (loaded) return;
@@ -265,15 +273,16 @@ const footerExploreLinks = [
           window.gtag = function gtag(){ window.dataLayer.push(arguments); };
           window.gtag('js', new Date());
           const debugMode = new URLSearchParams(window.location.search).get('analytics_debug') === '1';
-          if (debugMode) {
-            window.gtag('config', 'G-FKETRDJWMH', { debug_mode: true });
-          } else {
-            window.gtag('config', 'G-FKETRDJWMH');
-          }
+          window.gtag('config', 'G-FKETRDJWMH', {
+            page_location: location.origin + location.pathname,
+            page_referrer: document.referrer.split(/[?#]/)[0],
+            ...(debugMode ? {debug_mode: true} : {}),
+          });
           const script = document.createElement('script');
           script.async = true;
           script.src = 'https://www.googletagmanager.com/gtag/js?id=G-FKETRDJWMH';
           document.head.appendChild(script);
+          window.dispatchEvent(new Event('blossom:analytics-ready'));
         };
         const loadOnIntent = () => loadAnalytics();
         window.addEventListener('pointerdown', loadOnIntent, { once: true, passive: true });

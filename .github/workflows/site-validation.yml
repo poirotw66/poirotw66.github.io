@@ -113,6 +113,11 @@ jobs:
       - name: Search URL state
         run: npm run test:search-state:browser
 
+      - name: Reading library and AI Lab
+        run: |
+          npm run test:library:browser
+          npm run test:lab:browser
+
       - name: Analytics browser behavior
         run: npm run test:analytics:browser
 

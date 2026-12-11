@@ -4,6 +4,8 @@ displayTitle: "pstack 怎麼用？六個 AI 開發任務範例"
 mobileLead: "先用 /poteto-mode 說清楚目標和驗收方式。例如新增 --json 時，檢查 JSON 能否解析，再確認原本的文字輸出逐位元組相同。"
 description: "依 pstack 官方指南，說明 poteto-mode、模型設定與常用 skills，提供修 bug、加功能、重構、調查、審查與設計範例，並區分 Cursor、Claude Code 和 Codex 的使用邊界。"
 pubDate: 2026-11-06
+reviewedDate: 2026-11-06
+reviewPolicy: tool
 updatedDate: 2026-12-02
 revisionSummary: "調整兩張比較表的手機版排版，方便逐項查找技能與執行環境。"
 revisionAnchors:

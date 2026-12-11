@@ -155,6 +155,43 @@ try {
     await waitForResults(page, 0);
     assert.equal(new URL(page.url()).searchParams.has('page'), false, 'oversized page must clamp to actual result count');
     assert.equal(await page.$eval('#site-search-empty', (element) => element.hidden), false);
+
+    await page.goto(`${base}${prefix}/learn/`, { waitUntil: 'load' });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load' }),
+      page.keyboard.down('Control').then(async () => {
+        await page.keyboard.press('k');
+        await page.keyboard.up('Control');
+      }),
+    ]);
+    assert.equal(new URL(page.url()).pathname, `${prefix}/search/`);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'site-search-input');
+    await setQuery(page, 'ADR-001');
+    await waitForResults(page, 1);
+    assert.equal(await page.$eval('#site-search-results a', a => a.pathname), `${prefix}/blog/157-rag-rule-first-routing/`);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.$eval('#search-history-items button', button => button.textContent), 'ADR-001');
+    await page.click('#clear-search-history');
+    assert.equal(await page.$eval('#recent-searches', element => element.hidden), true);
+    await setQuery(page, 'RAG');
+    await waitForResults(page, 12);
+    assert.ok(await page.$('#site-search-results a mark'));
+    assert.ok(await page.$('#site-search-results a[href$="/learn/#enterprise-rag"]'));
+    assert.ok(await page.$$eval('#site-search-results .result-heading', headings => headings.length >= 3));
+    assert.ok(await page.$('#site-search-suggestions option'));
+    await page.evaluate(() => {
+      window.missingMetrics = [];
+      document.addEventListener('blossom:metric', e => {
+        if (e.detail.event === 'search_no_results') window.missingMetrics.push(e.detail);
+      });
+    });
+    // Hyphenated words are tokenized and can legitimately match English papers.
+    const absent = 'missing' + crypto.randomUUID().replaceAll('-', '');
+    await setQuery(page, absent + 'a');
+    await setQuery(page, absent + 'b');
+    await waitForResults(page, 0);
+    await page.waitForFunction(() => window.missingMetrics.length > 0, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => window.missingMetrics), [{ event: 'search_no_results' }]);
     await page.close();
 
     const retry = await createPage();

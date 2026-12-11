@@ -1,0 +1,96 @@
+---
+import { getEntry } from 'astro:content';
+import { connectionsFor, type PageKind } from '../../data/projectConnections';
+import type { Lang } from '../../i18n/ui';
+
+interface Props {
+  kind: PageKind;
+  slug: string;
+  lang: Lang;
+  body?: string;
+}
+
+const { kind, slug, lang, body } = Astro.props;
+const isProject = kind === 'projects';
+const labels = lang === 'en'
+  ? {
+      reading: 'Explore the engineering questions',
+      projects: 'Compare with a working project',
+      blog: 'Engineering note', paperReading: 'Paper reading',
+      'case-design': 'Architecture', 'case-evaluation': 'Evaluation', 'case-failures': 'Failures and fixes',
+      project: 'Project',
+    }
+  : {
+      reading: '帶著工程問題延伸閱讀',
+      projects: '對照實作案例',
+      blog: '工程筆記', paperReading: '論文精讀',
+      'case-design': '架構設計', 'case-evaluation': '評測方式', 'case-failures': '失敗與修正',
+      project: '專案',
+    };
+const links = await Promise.all(connectionsFor(kind, slug, lang, body).map(async (link) => {
+  const { collection, id } = link;
+  const entry = await getEntry(collection, id);
+  if (!entry) throw new Error(`Missing related ${collection} entry: ${id}`);
+  return {
+    href: link.href,
+    label: collection === 'projects' ? labels[link.section ?? 'project'] : labels[collection],
+    title: entry.data.title,
+    question: link.question,
+  };
+}));
+---
+
+{links.length > 0 && (
+  <nav class="connections" aria-labelledby="project-connections">
+    <h2 id="project-connections">{isProject ? labels.reading : labels.projects}</h2>
+    {links.map(({ href, label, title, question }) => (
+      <a href={href} data-project-connection>
+        <span class="kind">{label}</span>
+        <span>
+          <strong>{title}</strong>
+          <span class="question">{question}</span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </a>
+    ))}
+  </nav>
+)}
+
+<style>
+  .connections {
+    margin-block: 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--surface-card);
+  }
+  .connections h2#project-connections {
+    margin: 0 0 .625rem;
+    font: 700 1.25rem/1.45 var(--font-heading);
+  }
+  .connections h2#project-connections::before { content: none; }
+  .connections a {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .875rem;
+    padding-block: 1rem;
+    border-top: 1px solid var(--border);
+    text-decoration: none;
+    color: var(--text);
+    line-height: 1.65;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .connections a:last-child { padding-bottom: 0; }
+  .kind, .arrow { color: var(--accent); font-weight: 600; }
+  .kind { font-size: .875rem; }
+  .question { display: block; margin-top: .25rem; color: var(--text-muted); line-height: 1.75; }
+  .connections a:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
+  @media (max-width: 45rem) {
+    .connections { padding: 1rem; }
+    .connections a { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem; }
+    .arrow { grid-area: 1 / 2; }
+    .kind + span { grid-column: 1 / -1; }
+  }
+</style>

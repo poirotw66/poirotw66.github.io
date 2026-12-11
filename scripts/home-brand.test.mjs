@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getTrustMetrics, projectResults } from '../src/data/projectEvidence.ts';
 import { HOME_CASE_STUDY_SLUGS, HOME_FEATURED_BLOG_SLUGS, HOME_READER_PICKS, homeCaseStudyDetails } from '../src/data/homeBrand.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,7 +44,15 @@ test('engineering curation keeps the platform trilogy and reader picks resolve i
 
 test('hero opens reading and the showcase preserves its three proof signals', () => {
   const source = readRepo('src', 'components', 'pages', 'HomePageContent.astro');
-  for (const value of ["'98.0%'", "'19'", "'5+'"]) assert.match(source, new RegExp(`value: ${value.replace(/[+.]/g, '\\$&')}`));
+  assert.match(source, /getTrustMetrics\(lang\)/);
+  for (const lang of ['zh', 'en']) {
+    const metrics = getTrustMetrics(lang);
+    assert.deepEqual(metrics.map(item => item.value), ['98.0%', '19', '5+']);
+    for (const item of metrics) {
+      assert.ok(homeCaseStudyDetails[lang][item.projectSlug].result.includes(item.value));
+    }
+    assert.ok(homeCaseStudyDetails[lang]['agentic-rag'].result.includes(projectResults.latency.value));
+  }
   assert.match(source, /href="#updates" class="btn btn-primary"/);
   assert.match(source, /href="#start-here"/);
   assert.match(source, /home-author-note/);

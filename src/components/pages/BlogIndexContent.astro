@@ -96,6 +96,7 @@ const laneOptions = BLOG_LANE_IDS.map((laneId) => ({
       <div class="page-header-inner">
         <h1>{hubCopy.title}</h1>
         <SectionIntro lead={hubCopy.lead} />
+        {!isArchivePage && <a class="section-cta" href={toLocalizedPath('/blog/decisions/', lang)}>{isEn ? 'Engineering decision records →' : '工程決策紀錄 →'}</a>}
       </div>
     </header>
 

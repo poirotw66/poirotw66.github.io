@@ -1,0 +1,73 @@
+---
+import type { Lang } from '../../i18n/ui';
+import { projectResults } from '../../data/projectEvidence';
+
+interface Props { lang: Lang; title: string }
+const { lang, title } = Astro.props;
+const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
+const { accuracy, latency } = projectResults;
+const stages = [
+  {
+    phase: 'v18 → v19',
+    name: t('檢查引用與拒答', 'Checking citations and refusals'),
+    note: t('這兩版用模型評分。修補部分題型後，仍有過度澄清與分流不穩的情形。後續改用人工與規則評分，兩種分數不宜直接比較。', 'Model grading exposed citation and refusal problems. After targeted fixes, unnecessary clarification and inconsistent routing remained. Later human and rule scores use a different rubric.'),
+  },
+  {
+    phase: 'v21 → v22',
+    name: t('固定題庫的加權準確率', 'Weighted accuracy on a fixed set'),
+    value: '97.5% → ' + accuracy.value,
+    note: t('補齊權限邊界題後，作者用固定 100 題評分。剩餘四題的答案仍不夠完整。原始報告未公開，題庫限於特定企業的 IT 與流程。', 'After correcting permission edge cases, the author scored 100 fixed questions. Four answers were incomplete. The private benchmark covers one organization’s IT and process questions.'),
+    quality: true,
+  },
+  {
+    phase: 'v23 → Rule-first',
+    name: t('另測平均查詢延遲', 'Mean latency in a separate test'),
+    value: '3.630s → ' + latency.value,
+    note: t('高信心 FAQ 跳過模型意圖分析，平均省下 1.024 秒。這次量測在開發環境逐題執行，沒有隔離冷啟動或正式環境的並行負載。', 'Skipping model-based intent analysis for high-confidence FAQs saved 1.024 seconds on average. This per-query development test did not isolate cold starts or production concurrency.'),
+  },
+];
+---
+
+<section aria-labelledby="case-timeline">
+  <h2 id="case-timeline">{title}</h2>
+  {stages.map(({ phase, name, value, note, quality }) => (
+    <details open={quality}>
+      <summary>
+        <small>{phase}</small>
+        {name}
+        {value && <strong>{value}</strong>}
+      </summary>
+      <p>{note}</p>
+      {quality && (
+        <figure>
+          <div class="distribution" aria-hidden="true"></div>
+          <figcaption>{t('96 題完全正確 · 4 題部分正確 · 0 題錯誤或不安全', '96 correct · 4 partially correct · 0 incorrect or unsafe')}</figcaption>
+        </figure>
+      )}
+    </details>
+  ))}
+  <a href="#case-evaluation">{t('查看兩階段評測方法', 'Review both evaluation methods')} ↓</a>
+</section>
+
+<style>
+  details {
+    border-inline-start: 2px solid var(--border);
+    margin-inline-start: .45rem;
+    padding-inline-start: 1.4rem;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  summary { padding: .65rem 0; cursor: pointer; font-weight: 600; }
+  small { color: var(--accent); font: 600 .85rem/1.6 var(--font-mono); margin-right: .7rem; }
+  strong { display: block; font: 700 clamp(1.1rem, 4vw, 1.45rem)/1.6 var(--font-heading); }
+  details[open] { border-color: var(--accent); }
+  p { margin: 0; padding-bottom: .9rem; }
+  details figure { margin: 0; padding-bottom: .8rem; }
+  .distribution {
+    height: .8rem;
+    border-radius: .4rem;
+    background: linear-gradient(to right, var(--accent) 96%, var(--gold) 96%);
+  }
+  figcaption { padding-top: .45rem; color: var(--text-muted); font-size: .9rem; }
+  a { display: inline-flex; align-items: center; min-height: 44px; }
+</style>

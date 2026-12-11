@@ -46,30 +46,6 @@ image: "/projects/ocr-automation/title_image.webp"
 2. **YOLO Stage 1** — 偵測收據區域（`yolov7_detect.py`）。
 3. **切割與再校正** — 必要時以 `crop_image_from_label.py` 再切出區塊。
 4. **OCR** — PaddleOCR（det + rec）取得全文，依 `hospital_key.txt` 判斷醫院類別。
-
-## Context（情境）
-
-醫療收據需與財務、理賠或內部系統串接，但各醫院版型與欄位格式不一，人工鍵入耗時且易錯。情境需要從掃描件或照片產出**統一、機器可讀**的結構化資料，供下游 API 直接使用。
-
-## Challenge（痛點）
-
-- 台灣各大醫院收據版型與欄位位置差異大，單一規則無法涵蓋。
-- 掃描品質（歪斜、陰影、低解析度）影響 OCR 辨識率。
-- 部分收據含表格（費用明細），需區塊偵測後再解析欄位。
-
-## Solution（架構＋做法）
-
-本專案做**端對端收據正規化**：不論掃描品質或醫院版型差異，都能輸出統一的結構化 JSON。做法是依「是否含表格」自動切換兩階段 YOLO 偵測與醫院專屬欄位解析，並搭配 UVDoc 展平、歪斜／陰影校正與 PaddleOCR，降低影像品質造成的誤差。
-
-- 支援**台大、長庚、彰基、榮總、奇美**等 5 所以上常見醫院，以客製化正則與欄位抽取程式辨識。
-- 輸出欄位含 `nhi`、`admissionDate`、`dischargeDate`、`receivedAmount`、`items`（費用明細）等，可對接既有 API。
-
-### 處理管線
-
-1. **影像前處理** — 判斷正反向、UVDoc 展平、陰影與噪聲抑制（`ocr_methods.py`、`correct_skew_eliminate_shadows.py`、`UVDoc/`）。
-2. **YOLO Stage 1** — 偵測收據區域（`yolov7_detect.py`）。
-3. **切割與再校正** — 必要時以 `crop_image_from_label.py` 再切出區塊。
-4. **OCR** — PaddleOCR（det + rec）取得全文，依 `hospital_key.txt` 判斷醫院類別。
 5. **表格偵測** — 若有表格則啟用 YOLO Stage 2 偵測表格區塊。
 6. **醫院管線** — 進入對應 `HospitalPipeline`（`hospital_pipeline.py`），依醫院做欄位正則化與表格補強（`receipt_uni/info/*.py`、`receipt_uni/config/regex_*.txt`）。
 7. **輸出** — `convert_df_to_api_format.py` 轉成標準 JSON，由 `generate_json_result` 輸出。

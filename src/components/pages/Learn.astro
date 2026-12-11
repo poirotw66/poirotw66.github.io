@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import { projectResults } from '../../data/projectEvidence';
 import { toLocalizedPath } from '../../i18n/utils';
 import type { Lang } from '../../i18n/ui';
 
@@ -16,7 +17,7 @@ const paths = [
       ['/blog/64-ai-agent-guide/', t('從 Agent 架構看一次任務如何執行', 'Trace a task through an agent architecture')],
       ['/blog/34-model-context-protocol-mcp/', t('用 MCP 描述工具與輸入', 'Describe tools and inputs with MCP')],
       ['/paper-reading/83-agents-are-systems-not-models-agentic-evaluation/', t('分辨模型與整套系統對評測的影響', 'Separate model effects from system effects in evaluation')],
-      ['/projects/agentic-ai-platform/', t('看 LINE Chatbot 如何分派到 19 個子流程', 'See how a LINE chatbot routes work to 19 subflows')],
+      ['/projects/agentic-ai-platform/', t(`看 LINE Chatbot 如何分派到 ${projectResults.subflows.value} 個子流程`, `See how a LINE chatbot routes work to ${projectResults.subflows.value} subflows`)],
     ],
   },
   {

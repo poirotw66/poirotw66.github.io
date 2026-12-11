@@ -18,6 +18,8 @@ import { baseSlug } from '../../utils/contentLocale';
 import { hasMathContent } from '../../utils/mathContent';
 import { hasHuahuaCallout } from '../../utils/huahuaCallout';
 import EngineeringCaseStudy from '../EngineeringCaseStudy.astro';
+import ProjectExplorer from '../projects/ProjectExplorer.astro';
+import ProjectConnections from '../article/ProjectConnections.astro';
 import {
   ENGINEERING_CASE_STUDY_SLUGS,
   engineeringCaseStudies,
@@ -46,11 +48,15 @@ const engineeringCaseStudy = isEngineeringCaseStudy(slug)
   ? engineeringCaseStudies[lang][slug]
   : null;
 const caseDeepDiveTitle = lang === 'en' ? 'Technical implementation notes' : '技術實作細節';
+const explorerTitle = lang === 'en' ? 'Explore the workflow' : '互動流程示範';
+const timelineTitle = lang === 'en' ? 'Evaluation timeline' : '評測演進時間軸';
 const caseDeepDiveLead = lang === 'en'
   ? 'Detailed workflows, implementation decisions, diagrams, and project artifacts.'
   : '接續案例摘要，深入查看工作流、實作決策、架構圖與專案產出。';
 const engineeringTocHeadings: MarkdownHeading[] = engineeringCaseStudy
   ? [
+      { depth: 2, slug: 'case-explorer', text: explorerTitle },
+      ...(slug === 'agentic-rag' ? [{ depth: 2, slug: 'case-timeline', text: timelineTitle }] : []),
       { depth: 2, slug: 'case-context', text: lang === 'en' ? 'Problem & constraints' : '問題與限制' },
       { depth: 2, slug: 'case-design', text: lang === 'en' ? 'Architecture & decisions' : '架構與技術決策' },
       { depth: 2, slug: 'case-role', text: lang === 'en' ? 'My contribution' : '我的具體責任' },
@@ -211,6 +217,7 @@ const coverNumber = slug.match(/^\d+/)?.[0].padStart(3, '0') ?? '000';
           </figure>
         </div>
         {!engineeringCaseStudy && <ArticleBrief slot="summary" lang={lang} tldr={tldrItems} audience={audienceItems} />}
+        {isEngineeringCaseStudy(slug) && <ProjectExplorer lang={lang} slug={slug} title={explorerTitle} timelineTitle={timelineTitle} />}
         {engineeringCaseStudy && <EngineeringCaseStudy lang={lang} study={engineeringCaseStudy} />}
         {engineeringCaseStudy && (
           <header id="technical-implementation-notes" class="case-deep-dive">
@@ -220,6 +227,7 @@ const coverNumber = slug.match(/^\d+/)?.[0].padStart(3, '0') ?? '000';
           </header>
         )}
         <Content />
+        <ProjectConnections lang={lang} kind="projects" slug={slug} body={entry.body} />
         {entry.data.metrics && entry.data.metrics.length > 0 && (
           <div slot="footer" class="proj-metrics mt-section">
             {entry.data.metrics.map((m) => (

@@ -123,6 +123,27 @@ try {
       assert.ok(steps.at(-1).startsWith(prefix + '/projects/'), route);
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route);
+
+    const projects = prefix + '/projects/';
+    await page.goto(base + projects + '?topic=rag', { waitUntil: 'load' });
+    assert.equal(await page.$eval('[data-filter="rag"]', el => el.getAttribute('aria-pressed')), 'true');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), projects);
+    const shown = await page.$$eval('[data-topics]', cards => cards.filter(card => card.offsetHeight).map(card => card.dataset.topics));
+    assert.ok(shown.length && shown.every(tags => tags.split(' ').includes('rag')));
+    await page.click('[data-filter="all"]');
+    assert.equal(await page.$$eval('#recent [data-topics]', cards => cards.filter(card => card.offsetHeight).length), 2);
+    await page.goto(base + prefix + '/blog/decisions/', { waitUntil: 'load' });
+    assert.ok(await page.$$eval('.decisions li', items => items.length >= 4));
+    for (const slug of ['agentic-rag', 'agentic-ai-platform', 'ocr-automation']) {
+      await page.goto(base + projects + slug + '/', { waitUntil: 'load' });
+      const scenarios = await page.$$('.scenarios input');
+      assert.ok(scenarios.length >= 2, slug);
+      for (const choice of scenarios) {
+        await choice.click();
+        const visible = await page.$$eval('.scenarios .trace', traces => traces.filter(trace => trace.offsetHeight).map(trace => trace.id));
+        assert.deepEqual(visible, [await choice.evaluate(input => input.getAttribute('aria-controls'))], slug);
+      }
+    }
   }
   await page.setViewport({ width: 390, height: 844 });
   for (const route of [

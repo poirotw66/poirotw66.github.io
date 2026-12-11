@@ -1,3 +1,4 @@
+import { projectResults } from './projectEvidence.ts';
 import type { Lang } from '../i18n/ui';
 
 export const ENGINEERING_CASE_STUDY_SLUGS = [
@@ -89,9 +90,9 @@ export const engineeringCaseStudies: Record<
       ],
       evaluationMethod: '評測分為兩階段獨立驗證：(1) 品質收斂以 v22 固定 100 題 benchmark 進行人工與規則混合評分，逐題記錄完全正確、部分正確、錯誤、例外與邊界；(2) 查詢延遲由後續 rule-first direct workflow 獨立量測，驗證 deterministic 快速路徑對延遲的改善。兩階段口徑分開記錄，不混為單次實測。',
       metrics: [
-        { value: '98.0%', label: '加權準確率', note: 'v22 固定 100 題 benchmark，作者評測' },
+        { value: projectResults.accuracy.value, label: '加權準確率', note: 'v22 固定 100 題 benchmark，作者評測' },
         { value: '96 / 100', label: '完全正確', note: '其餘 4 題為部分正確，0 題錯誤或不安全' },
-        { value: '2.606s', label: '平均延遲', note: '後續 rule-first 評測，相較 v23 減少 1.024s' },
+        { value: projectResults.latency.value, label: '平均延遲', note: '後續 rule-first 評測，相較 v23 減少 1.024s' },
         { value: '0', label: '例外／逾時', note: '100 題 direct workflow 執行結果' },
       ],
       failures: [
@@ -138,7 +139,7 @@ export const engineeringCaseStudies: Record<
       ],
       evaluationMethod: '使用多家醫院真實版型進行端對端驗收，逐欄核對健保別、就診日期、醫院科別、總金額與費用明細是否能穩定映射到統一 schema；低解析度與特殊折痕版型保留人工覆核邊界。',
       metrics: [
-        { value: '5+', label: '醫院格式正規化', note: '台大、長庚、彰基、榮總、奇美等' },
+        { value: projectResults.formats.value, label: '醫院格式正規化', note: '台大、長庚、彰基、榮總、奇美等' },
         { value: '6', label: '處理階段', note: '從影像校正到 JSON contract' },
         { value: '1', label: '統一 API Schema', note: '供下游財務與醫療 API 直接使用' },
       ],
@@ -155,11 +156,11 @@ export const engineeringCaseStudies: Record<
     },
     'agentic-ai-platform': {
       eyebrow: 'ENGINEERING CASE STUDY · AGENT PLATFORM',
-      summary: '用單一 LINE 入口承接多種 AI 任務，再以語意路由與模組化工作流分派到 19 個可獨立維護的子流程。',
+      summary: `用單一 LINE 入口承接多種 AI 任務，再以語意路由與模組化工作流分派到 ${projectResults.subflows.value} 個可獨立維護的子流程。`,
       problem: 'RAG、事實查證、新聞、圖像和網頁任務若全部塞在同一 Bot 流程，會快速形成高耦合、難觀測、難測試的巨大工作流。',
       constraints: [
         '使用者只看到一個 LINE 對話入口，系統必須自行判斷任務類型。',
-        '19 個子流程使用不同 API、資料源與回傳格式，不能互相拖累。',
+        `${projectResults.subflows.value} 個子流程使用不同 API、資料源與回傳格式，不能互相拖累。`,
         '新能力需要能獨立新增、替換與停用，不改動 LINE 主流程。',
         '所有結果最終都要符合 LINE 訊息限制與一致的回覆格式。',
       ],
@@ -167,7 +168,7 @@ export const engineeringCaseStudies: Record<
         { step: '01', title: '對話入口', detail: 'LINE Webhook · message context' },
         { step: '02', title: '意圖路由', detail: 'Gemini intent analysis · task contract' },
         { step: '03', title: '主工作流', detail: 'n8n orchestration · error boundary · dispatch' },
-        { step: '04', title: '19 個能力模組', detail: 'RAG · FACT · NEWS · IMAGE · WEB · data tools' },
+        { step: '04', title: `${projectResults.subflows.value} 個能力模組`, detail: 'RAG · FACT · NEWS · IMAGE · WEB · data tools' },
         { step: '05', title: '回覆正規化', detail: 'result adapter · message formatting · LINE Reply API' },
       ],
       decisions: [
@@ -178,14 +179,14 @@ export const engineeringCaseStudies: Record<
       ],
       responsibilities: [
         '設計主流程、意圖分類、子流程 dispatch 與統一回覆 contract。',
-        '整合 RAG、事實查證、新聞、圖片、爬蟲與資料查詢等 19 個模組。',
+        `整合 RAG、事實查證、新聞、圖片、爬蟲與資料查詢等 ${projectResults.subflows.value} 個模組。`,
         '處理 LINE Webhook、訊息格式、API token 與各服務錯誤邊界。',
-        '整理可公開匯入的 n8n workflow 與分層教學文件。',
+        '整理 n8n 工作流架構圖與分層教學文件。',
       ],
       evaluationMethod: '以能力矩陣逐項驗證路由是否進入正確子流程，並檢查每個模組在成功、空結果與外部 API 失敗時，都能回到符合 LINE 限制的統一回覆契約。',
       metrics: [
         { value: '1', label: '主要入口主流程', note: '集中處理 webhook、路由與回覆' },
-        { value: '19', label: '模組化子流程', note: '獨立開發、替換與維護' },
+        { value: projectResults.subflows.value, label: '模組化子流程', note: '獨立開發、替換與維護' },
         { value: '5+', label: '能力類別', note: '涵蓋 RAG、查證、新聞、圖像、網頁等' },
       ],
       failures: [
@@ -194,14 +195,12 @@ export const engineeringCaseStudies: Record<
         { symptom: '不同模組各自回傳文字、圖片或錯誤，LINE 端處理分支持續膨脹。', correction: '加入 result adapter 與統一回覆 contract。', lesson: '工具可以異質，但平台邊界必須一致。' },
       ],
       links: [
-        { label: 'GitHub Repository', href: 'https://github.com/poirotw66/n8n_workflow', kind: 'repository', external: true },
-        { label: '公開工作流文件', href: 'https://poirotw66.github.io/n8n_workflow/', kind: 'documentation', external: true },
         { label: '金融生成式 AI 平台工程', href: '/blog/38-financial-genai-platform-engineering/', kind: 'article' },
         { label: 'Enterprise Agentic AI 架構', href: '/blog/39-enterprise-agentic-ai-governance/', kind: 'article' },
         { label: 'iThome 臺灣雲端大會 2026', href: 'https://cloudsummit.ithome.com.tw/2026/session/4597', kind: 'speaking', external: true },
         { label: 'iThome AI Enterprise Summit 2026', href: 'https://aienterprise.ithome.com.tw/2026/speaker/2228', kind: 'speaking', external: true },
       ],
-      disclosure: '工作流與架構文件已在 GitHub 公開（poirotw66/n8n_workflow）；本專案展示模組化架構與分流能力，正式企業級環境需另行補足權限控管、密鑰管理、稽核軌跡與 SLO 監控。',
+      disclosure: '工作流程式庫未公開。本頁以架構圖與示例說明模組分工。正式企業級環境需另行補足權限控管、密鑰管理、稽核軌跡與 SLO 監控。',
     },
   },
   en: {
@@ -236,9 +235,9 @@ export const engineeringCaseStudies: Record<
       ],
       evaluationMethod: 'Evaluation is conducted in two separate phases: (1) Quality convergence benchmarked on v22 fixed 100-query set with hybrid human and rule scoring, tracking fully correct, partial correct, and safety boundaries; (2) Query latency evaluated in a subsequent rule-first direct workflow run to verify the latency reduction of deterministic fast-paths. Environments and criteria are recorded separately.',
       metrics: [
-        { value: '98.0%', label: 'Weighted accuracy', note: 'v22 fixed 100-query benchmark, author-reported' },
+        { value: projectResults.accuracy.value, label: 'Weighted accuracy', note: 'v22 fixed 100-query benchmark, author-reported' },
         { value: '96 / 100', label: 'Fully correct', note: 'Remaining 4 partial; 0 errors or unsafe responses' },
-        { value: '2.606s', label: 'Average latency', note: 'Subsequent rule-first run; -1.024s vs v23' },
+        { value: projectResults.latency.value, label: 'Average latency', note: 'Subsequent rule-first run; -1.024s vs v23' },
         { value: '0', label: 'Exceptions / timeouts', note: '100-query direct workflow execution' },
       ],
       failures: [
@@ -285,7 +284,7 @@ export const engineeringCaseStudies: Record<
       ],
       evaluationMethod: 'End-to-end acceptance uses real layouts from multiple hospitals. Verification covers insurance type, dates, hospital, department, totals, and line items mapped into one schema, retaining manual review for low-resolution and atypical scans.',
       metrics: [
-        { value: '5+', label: 'Hospital formats normalized', note: 'NTU, Chang Gung, CCH, VGHTPE, Chi Mei' },
+        { value: projectResults.formats.value, label: 'Hospital formats normalized', note: 'NTU, Chang Gung, CCH, VGHTPE, Chi Mei' },
         { value: '6', label: 'Processing stages', note: 'From image input to JSON contract' },
         { value: '1', label: 'Unified API Schema', note: 'Directly consumable by downstream APIs' },
       ],
@@ -302,7 +301,7 @@ export const engineeringCaseStudies: Record<
     },
     'agentic-ai-platform': {
       eyebrow: 'ENGINEERING CASE STUDY · AGENT PLATFORM',
-      summary: 'One LINE entry point routes varied AI tasks through semantic intent analysis into 19 independently maintainable workflows.',
+      summary: `One LINE entry point routes varied AI tasks through semantic intent analysis into ${projectResults.subflows.value} independently maintainable workflows.`,
       problem: 'Putting RAG, fact checking, news, image, and web tasks into one bot flow quickly creates a tightly coupled system that is difficult to observe, test, and extend.',
       constraints: [
         'Users see one LINE conversation and expect the system to infer the task.',
@@ -314,7 +313,7 @@ export const engineeringCaseStudies: Record<
         { step: '01', title: 'Conversation entry', detail: 'LINE Webhook · message context' },
         { step: '02', title: 'Intent routing', detail: 'Gemini intent analysis · task contract' },
         { step: '03', title: 'Main workflow', detail: 'n8n orchestration · error boundary · dispatch' },
-        { step: '04', title: '19 capability modules', detail: 'RAG · FACT · NEWS · IMAGE · WEB · data tools' },
+        { step: '04', title: `${projectResults.subflows.value} capability modules`, detail: 'RAG · FACT · NEWS · IMAGE · WEB · data tools' },
         { step: '05', title: 'Response normalization', detail: 'result adapter · message formatting · LINE Reply API' },
       ],
       decisions: [
@@ -325,14 +324,14 @@ export const engineeringCaseStudies: Record<
       ],
       responsibilities: [
         'Designed the main flow, intent categories, subflow dispatch, and response contract.',
-        'Integrated 19 modules across RAG, verification, news, images, crawling, and data queries.',
+        `Integrated ${projectResults.subflows.value} modules across RAG, verification, news, images, crawling, and data queries.`,
         'Handled LINE webhooks, message formats, API tokens, and service error boundaries.',
-        'Published importable n8n workflows and layered technical documentation.',
+        'Documented the n8n workflows with diagrams and a layered implementation guide.',
       ],
       evaluationMethod: 'A capability matrix checks that prompts route to the correct subflow and that success, empty-result, and external-API failure paths all return through the same LINE response contract.',
       metrics: [
         { value: '1', label: 'Primary entry flow', note: 'Owns webhook, routing, and response segmentation' },
-        { value: '19', label: 'Modular subflows', note: 'Separately maintainable and replaceable' },
+        { value: projectResults.subflows.value, label: 'Modular subflows', note: 'Separately maintainable and replaceable' },
         { value: '5+', label: 'Capability groups', note: 'RAG, verification, news, image, web, and more' },
       ],
       failures: [
@@ -341,14 +340,12 @@ export const engineeringCaseStudies: Record<
         { symptom: 'Modules returned incompatible text, image, and error shapes, growing LINE-side branching.', correction: 'Introduced a result adapter and unified response contract.', lesson: 'Tools can be heterogeneous, but the platform boundary must be consistent.' },
       ],
       links: [
-        { label: 'GitHub Repository', href: 'https://github.com/poirotw66/n8n_workflow', kind: 'repository', external: true },
-        { label: 'Public workflow documentation', href: 'https://poirotw66.github.io/n8n_workflow/', kind: 'documentation', external: true },
         { label: 'Financial GenAI platform engineering', href: '/blog/38-financial-genai-platform-engineering/', kind: 'article' },
         { label: 'Enterprise Agentic AI architecture', href: '/blog/39-enterprise-agentic-ai-governance/', kind: 'article' },
         { label: 'iThome Cloud Summit Taiwan 2026', href: 'https://cloudsummit.ithome.com.tw/2026/session/4597', kind: 'speaking', external: true },
         { label: 'iThome AI Enterprise Summit 2026', href: 'https://aienterprise.ithome.com.tw/2026/speaker/2228', kind: 'speaking', external: true },
       ],
-      disclosure: 'The repository publishes importable workflows (poirotw66/n8n_workflow). Production enterprise environments still require dedicated authorization, secret management, audit, and SLO controls.',
+      disclosure: 'The workflow repository is private. The diagrams illustrate routing and module boundaries. Production enterprise environments still require dedicated authorization, secret management, audit, and SLO controls.',
     },
   },
 };

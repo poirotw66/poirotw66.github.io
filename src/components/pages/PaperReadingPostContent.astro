@@ -3,6 +3,7 @@ import type { Lang } from '../../i18n/ui';
 import Layout from '../../layouts/Layout.astro';
 import { render, type CollectionEntry, getCollection } from 'astro:content';
 import PaperInfoCard from '../PaperInfoCard.astro';
+import ProjectConnections from '../article/ProjectConnections.astro';
 import ArticlePageLayout from '../article/ArticlePageLayout.astro';
 import ArticleChapterPicker from '../article/ArticleChapterPicker.astro';
 import ArticleBrief from '../article/ArticleBrief.astro';
@@ -204,6 +205,7 @@ const topics = entry.data.topics.flatMap((topicId) => {
         </div>
         <ArticleBrief slot="summary" lang={lang} tldr={tldrItems} audience={audienceItems} compactMobile />
         <Content />
+        <ProjectConnections kind="paperReading" slug={slug} lang={lang} body={body} />
         {(pathEntries.length > 1 || seriesEntries.length > 1) && (
           <div slot="footer">
             {readingPath && pathEntries.length > 1 && (

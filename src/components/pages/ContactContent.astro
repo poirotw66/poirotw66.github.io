@@ -1,5 +1,6 @@
 ---
 import type { Lang } from '../../i18n/ui';
+import { projectResults } from '../../data/projectEvidence';
 import { toLocalizedPath } from '../../i18n/utils';
 import Layout from '../../layouts/Layout.astro';
 import CtaBlock from '../CtaBlock.astro';
@@ -92,13 +93,13 @@ const experience = isEn
   ? [
       {
         title: 'Enterprise Knowledge QA & Agentic RAG Pipeline',
-        description: 'Designed LangGraph state machines, rule-first deterministic routing, hybrid retrieval (BM25 + ChromaDB + RRF), and answer evaluation loops, converging to 98.0% weighted accuracy on a fixed 100-query benchmark.',
+        description: `Designed LangGraph state machines, rule-first routing, hybrid retrieval (BM25 + ChromaDB + RRF), and answer evaluation loops. I measured ${projectResults.accuracy.value} weighted accuracy on a fixed 100-query benchmark.`,
         href: toLocalizedPath('/projects/agentic-rag/', lang),
         linkLabel: 'View Agentic RAG case study →',
       },
       {
         title: 'Medical Receipt End-to-End OCR & Normalization Pipeline',
-        description: 'Built medical receipt OCR pipelines combining UVDoc rectification, YOLOv7 two-stage layout/table detection, PaddleOCR, and HospitalPipeline adapters to normalize 5+ hospital formats into unified JSON contracts.',
+        description: `Built medical receipt OCR pipelines combining UVDoc rectification, YOLOv7 two-stage layout/table detection, PaddleOCR, and HospitalPipeline adapters to normalize ${projectResults.formats.value} hospital formats into unified JSON contracts.`,
         href: toLocalizedPath('/projects/ocr-automation/', lang),
         linkLabel: 'View OCR API project →',
       },
@@ -112,13 +113,13 @@ const experience = isEn
   : [
       {
         title: '企業知識問答與 Agentic RAG 管線',
-        description: '設計 LangGraph 狀態機、Rule-first 確定性路由、BM25 + ChromaDB 混合檢索與答案自我評估迴圈，建立 100 題 benchmark 達成 98.0% 加權準確率收斂。',
+        description: `設計 LangGraph 狀態機、Rule-first 路由、BM25 + ChromaDB 混合檢索與答案自我評估迴圈。我用固定 100 題測得 ${projectResults.accuracy.value} 加權準確率。`,
         href: toLocalizedPath('/projects/agentic-rag/', lang),
         linkLabel: '查看 Agentic RAG 案例 →',
       },
       {
         title: '醫療收據端對端 OCR 與結構化管線',
-        description: '主導醫療收據 OCR 系統：結合 UVDoc 影像校正、YOLOv7 兩階段版面與表格偵測、PaddleOCR 與 HospitalPipeline，將 5 所以上醫院收據正規化為統一 JSON contract。',
+        description: `主導醫療收據 OCR 系統，結合 UVDoc 影像校正、YOLOv7 兩階段版面與表格偵測、PaddleOCR 與 HospitalPipeline，將 ${projectResults.formats.value} 家醫院的收據轉成一致的 JSON 格式。`,
         href: toLocalizedPath('/projects/ocr-automation/', lang),
         linkLabel: '查看收據 OCR API 專案 →',
       },
@@ -254,11 +255,11 @@ const topics = isEn
 const speakerKit = isEn
   ? {
       shortBio: 'Justin is an AI Platform and Agentic AI Engineer focused on turning frontier AI into operable, measurable, and reliable enterprise systems. He brings hands-on delivery experience across agent state machines, enterprise RAG, Model Context Protocol (MCP) tooling, automated evaluation, and platform governance.',
-      longBio: 'Justin is an AI Platform and Agentic AI Engineer who authors the Bloss0m technical publication. His engineering focus spans document intelligence, hybrid retrieval, agent state machine orchestration, automated evaluation, and enterprise platform governance. He has designed and delivered end-to-end medical receipt OCR normalization pipelines, controlled LangGraph Agentic RAG systems (achieving 98.0% weighted accuracy), and modular agent routing platforms. In technical sessions and architecture exchanges, Justin emphasizes honest trade-offs, real-world failure patterns, and verifiable engineering evidence, helping engineering teams and leadership transition frontier models into robust, operable, and observable production systems.',
+      longBio: `Justin is an AI Platform and Agentic AI Engineer who authors the Bloss0m technical publication. His engineering focus spans document intelligence, hybrid retrieval, agent state machine orchestration, automated evaluation, and enterprise platform governance. He has designed and delivered end-to-end medical receipt OCR normalization pipelines, controlled LangGraph Agentic RAG systems, and modular agent routing platforms. On his fixed 100-query benchmark he measured ${projectResults.accuracy.value} weighted accuracy for Agentic RAG. In technical sessions and architecture exchanges, Justin emphasizes honest trade-offs, real-world failure patterns, and verifiable engineering evidence, helping engineering teams and leadership transition frontier models into robust, operable, and observable production systems.`,
     }
   : {
       shortBio: 'Justin 是 AI Platform 與 Agentic AI 工程師，專注於將前沿 AI 技術轉化為可運行、可量測且具備安全邊界的企業級系統。在 Agent 狀態機、Enterprise RAG、MCP 工具治理與評測回歸具備第一線交付經驗。',
-      longBio: 'Justin 是 AI Platform 與 Agentic AI 工程師，經營技術研究出版站點 Bloss0m。他的工程實踐涵蓋文件智能、混合檢索、Agent 協作狀態機、評測框架與金融級平台治理。他主導過醫療收據 OCR 結構化管線、基於 LangGraph 的受控 Agentic RAG 系統（加權準確率 98.0%），並持續探討從 PoC 到 Agentic Operating System 的平台工程路徑。在分享中，他重視架構取捨、真實失敗案例與可驗證的工程證據，協助團隊建立可維運、可觀測的 AI 系統。',
+      longBio: `Justin 是 AI Platform 與 Agentic AI 工程師，經營技術研究出版站點 Bloss0m。他的工程實踐涵蓋文件智能、混合檢索、Agent 協作狀態機、評測框架與金融級平台治理。他主導過醫療收據 OCR 結構化管線、基於 LangGraph 的受控 Agentic RAG 系統（以自建固定 100 題測得加權準確率 ${projectResults.accuracy.value}），並持續探討從 PoC 到 Agentic Operating System 的平台工程路徑。在分享中，他重視架構取捨、真實失敗案例與可驗證的工程證據，協助團隊建立可維運、可觀測的 AI 系統。`,
     };
 
 const editorialMethod = isEn

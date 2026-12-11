@@ -5,6 +5,7 @@ import { getCollection } from 'astro:content';
 import { sortByPubDate } from '../../utils/sort';
 import { toLocalizedPath } from '../../i18n/utils';
 import SectionHeading from '../SectionHeading.astro';
+import { getTrustMetrics } from '../../data/projectEvidence';
 import HomeTrustBar from '../HomeTrustBar.astro';
 import HomeCaseStudy from '../HomeCaseStudy.astro';
 import HomeRagExplorer from '../HomeRagExplorer.astro';
@@ -34,17 +35,10 @@ const projects = HOME_CASE_STUDY_SLUGS.flatMap((slug) => {
 });
 const [featuredProject, ...secondaryProjects] = projects;
 
-const trustItems = isEn
-  ? [
-      { value: '98.0%', label: 'weighted RAG accuracy', detail: 'Fixed 100-query benchmark', href: toLocalizedPath('/projects/agentic-rag/#case-evaluation', lang) },
-      { value: '19', label: 'modular agent subflows', detail: 'Inspectable system design', href: toLocalizedPath('/projects/agentic-ai-platform/#case-design', lang) },
-      { value: '5+', label: 'hospital formats normalized', detail: 'Built against real documents', href: toLocalizedPath('/projects/ocr-automation/#case-context', lang) },
-    ]
-  : [
-      { value: '98.0%', label: 'RAG 加權準確率', detail: '固定 100 題 benchmark', href: toLocalizedPath('/projects/agentic-rag/#case-evaluation', lang) },
-      { value: '19', label: '個模組化 Agent 子流程', detail: '可查驗的系統設計', href: toLocalizedPath('/projects/agentic-ai-platform/#case-design', lang) },
-      { value: '5+', label: '種醫院格式正規化', detail: '以真實文件完成實作', href: toLocalizedPath('/projects/ocr-automation/#case-context', lang) },
-    ];
+const trustItems = getTrustMetrics(lang).map(({ value, label, detail, projectSlug, anchor }) => ({
+  value, label, detail,
+  href: toLocalizedPath(`/projects/${projectSlug}/${anchor}`, lang),
+}));
 
 const copy = isEn
   ? {
@@ -55,7 +49,7 @@ const copy = isEn
       tagline: 'I’m Justin. I build AI platforms and write about agents, RAG, and the decisions behind working systems.',
       primaryCta: 'Start reading',
       secondaryCta: 'New here? →',
-      trustLabel: 'Public engineering evidence. Open the source behind each signal.',
+      trustLabel: 'Explore the measurements and designs behind these systems.',
       showcaseTitle: 'Flagship system: a measurable Agentic RAG pipeline',
       showcaseLink: 'View all implementations',
     }
@@ -67,7 +61,7 @@ const copy = isEn
       tagline: '我是 Justin，AI Platform 與 Agentic AI 工程師。這裡記錄我對 Agent、RAG 與 AI 系統的研究、實作與判斷。',
       primaryCta: '開始閱讀',
       secondaryCta: '第一次來，從這裡讀 →',
-      trustLabel: '公開工程證據｜每一項都有實作或評測可以查驗',
+      trustLabel: '工程成果與評測方式',
       showcaseTitle: '旗艦系統：可量測的 Agentic RAG 管線',
       showcaseLink: '看全部實作',
     };

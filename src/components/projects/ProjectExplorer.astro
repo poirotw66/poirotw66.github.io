@@ -1,0 +1,127 @@
+---
+import type { EngineeringCaseStudySlug } from '../../data/engineeringCaseStudies';
+import type { Lang } from '../../i18n/ui';
+import { projectResults } from '../../data/projectEvidence';
+import { examples } from './examples';
+import EvaluationTimeline from './EvaluationTimeline.astro';
+
+interface Props {
+  lang: Lang;
+  slug: EngineeringCaseStudySlug;
+  title: string;
+  timelineTitle: string;
+}
+
+const { lang, slug, title, timelineTitle } = Astro.props;
+const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
+const { prompt, cases } = examples(slug, lang);
+const activeStep = slug === 'agentic-rag' ? 0 : 1;
+---
+
+<section class="explorer" aria-labelledby="case-explorer">
+  <h2 id="case-explorer">{title}</h2>
+  <p>{t('選擇情境，再展開各步驟查看判斷依據。以下使用模擬資料，沒有連接實際服務。', 'Choose a scenario and expand the steps to inspect each decision. These examples use simulated data and make no service calls.')}</p>
+  <fieldset>
+    <legend>{prompt}</legend>
+    <div class="scenarios">
+      {cases.map(({ label, input, steps, modules, result }, index) => (
+        <>
+          <label>
+            <input type="radio" name="workflow" checked={index === 0} value={index} aria-controls={`trace-${index}`} />
+            {label}
+          </label>
+          <div class="trace" id={`trace-${index}`} role="group" aria-label={label}>
+            <div class="endpoint">
+              <small>{t('輸入', 'Input')}</small>
+              <strong>{input}</strong>
+            </div>
+            {steps.map(([name, note], i) => (
+              <details open={i === Math.min(activeStep, steps.length - 1)}>
+                <summary><span>{String(i + 1).padStart(2, '0')}</span>{name}</summary>
+                <p>{note}</p>
+                {modules && i === 1 && (
+                  <div class="inventory">
+                    <small>{t('這組包含的子流程', 'Subflows in this group')} · {modules.length}/{projectResults.subflows.value}</small>
+                    <div>{modules.map(module => <span>{module}</span>)}</div>
+                  </div>
+                )}
+              </details>
+            ))}
+            <div class="endpoint">
+              <small>{t('輸出示意', 'Example output')}</small>
+              <div class:list={{json: slug === 'ocr-automation' && index === 0}}>{result}</div>
+            </div>
+          </div>
+        </>
+      ))}
+    </div>
+  </fieldset>
+</section>
+{slug === 'agentic-rag' && <EvaluationTimeline lang={lang} title={timelineTitle} />}
+
+<style>
+  .explorer h2 { margin-top: 1rem; }
+  fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 1.5rem 0;
+    border: 0;
+    color: var(--text);
+    font-size: 1rem;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+  legend { padding: 0; font-weight: 700; margin-bottom: .8rem; }
+  .scenarios, .inventory div { display: flex; flex-wrap: wrap; gap: .5rem; }
+  label {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .3rem .75rem;
+    border-radius: 1.5rem;
+    border: 1px solid var(--border);
+    background: var(--surface-card);
+    cursor: pointer;
+  }
+  input { margin: 0; accent-color: var(--accent); }
+  label:hover, label:has(:checked) {
+    border-color: var(--accent);
+    background: var(--control-active-bg);
+  }
+  label:focus-within, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .trace {
+    flex-basis: 100%;
+    min-width: 0;
+    margin-top: .5rem;
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
+  @supports selector(label:has(:checked)) {
+    .trace { order: 1; }
+    label:has(:not(:checked)) + .trace { display: none; }
+  }
+  .endpoint { padding: 1rem; background: var(--surface); border-radius: 1rem 1rem 0 0; }
+  .endpoint:last-child { border-radius: 0 0 1rem 1rem; }
+  small, summary span { font: 600 .8rem/1.6 var(--font-mono); color: var(--accent); }
+  small { display: block; margin-bottom: .35rem; }
+  details { margin: 0 .9rem; }
+  details + details { border-top: 1px solid var(--border); }
+  summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .7rem;
+    padding: .75rem 0;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; color: var(--accent); }
+  details[open] summary::after { content: '−'; }
+  details p, .inventory { margin: 0 0 1rem 1.8rem; }
+  .inventory span { background: var(--surface); padding: .15rem .55rem; border-radius: .35rem; font-size: .875rem; }
+  .json { white-space: pre-wrap; font: .9rem/1.65 var(--font-mono); }
+</style>

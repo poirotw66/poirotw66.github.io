@@ -102,8 +102,8 @@ export const PROJECT_EVIDENCES: readonly ProjectEvidenceItem[] = [
       zh: '架構拓撲與模組數量指標，不代表正式環境流量、可用性 SLA 或單一模組品質保證；無維運連線率公開記錄',
       en: 'Architectural topology and modularity metric; does not represent production traffic, uptime SLA, or single-module accuracy',
     },
-    sourceStatus: 'public-artifact',
-    publicSourceHref: 'https://github.com/poirotw66/n8n_workflow',
+    sourceStatus: 'author-reported',
+    publicSourceHref: null,
     detailAnchor: '#case-design',
   },
   {
@@ -146,34 +146,34 @@ export function getEvidencesByProject(
   return PROJECT_EVIDENCES.filter((item) => item.projectSlug === projectSlug);
 }
 
+export function requiredProjectEvidence(id: string): ProjectEvidenceItem {
+  const evidence = getProjectEvidence(id);
+  if (!evidence) throw new Error(`Unknown project evidence: ${id}`);
+  return evidence;
+}
+
+export const projectResults = {
+  accuracy: requiredProjectEvidence('rag-v22-weighted-accuracy'),
+  latency: requiredProjectEvidence('rag-rule-first-latency'),
+  subflows: requiredProjectEvidence('line-modular-subflows'),
+  formats: requiredProjectEvidence('ocr-normalized-formats'),
+};
+
 export function getTrustMetrics(lang: Lang) {
-  const isEn = lang === 'en';
+  const { accuracy, subflows, formats } = projectResults;
   return [
-    {
-      value: '98.0%',
-      label: isEn ? 'weighted RAG accuracy' : 'RAG 加權準確率',
-      detail: isEn ? 'Fixed 100-query benchmark' : '固定 100 題 benchmark',
-      evidenceId: 'rag-v22-weighted-accuracy',
-      projectSlug: 'agentic-rag',
-      anchor: '#case-evaluation',
-    },
-    {
-      value: '19',
-      label: isEn ? 'modular agent subflows' : '個模組化 Agent 子流程',
-      detail: isEn ? 'Inspectable system design' : '可查驗的系統設計',
-      evidenceId: 'line-modular-subflows',
-      projectSlug: 'agentic-ai-platform',
-      anchor: '#case-design',
-    },
-    {
-      value: '5+',
-      label: isEn ? 'hospital formats normalized' : '種醫院格式正規化',
-      detail: isEn ? 'Built against real documents' : '以真實文件完成實作',
-      evidenceId: 'ocr-normalized-formats',
-      projectSlug: 'ocr-automation',
-      anchor: '#case-context',
-    },
-  ] as const;
+    { item: accuracy, detail: { zh: '固定 100 題，作者評測', en: '100 queries, author evaluation' } },
+    { item: subflows, detail: { zh: '依作者的工作流架構圖', en: 'Author’s workflow diagram' } },
+    { item: formats, detail: { zh: '公開收據處理程式庫', en: 'Public receipt processing code' } },
+  ].filter(({ item }) => item.sourceStatus !== 'pending-verification')
+    .map(({ item, detail }) => ({
+      value: item.value,
+      label: item.label[lang],
+      detail: detail[lang],
+      evidenceId: item.id,
+      projectSlug: item.projectSlug,
+      anchor: item.detailAnchor,
+    }));
 }
 
 export function formatSourceStatusBadge(status: SourceStatus, lang: Lang): string {

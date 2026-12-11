@@ -1,4 +1,5 @@
 import type { Lang } from '../i18n/ui';
+import { projectResults } from '../data/projectEvidence.ts';
 
 type LocalizedText = Record<Lang, string>;
 
@@ -66,8 +67,8 @@ export const TOPIC_CLUSTERS: readonly TopicCluster[] = [
       slug: 'agentic-ai-platform',
       title: { zh: 'Agentic AI Platform 實戰案例', en: 'Agentic AI Platform Case Study' },
       description: {
-        zh: 'LINE Chatbot 與 n8n 工作流平台：主流程智能路由至 19 個子流程。',
-        en: 'A LINE chatbot and n8n workflow platform routing one main flow across 19 subflows.',
+        zh: `LINE Chatbot 透過 n8n 將任務分派到 ${projectResults.subflows.value} 個子流程。`,
+        en: `A LINE chatbot uses n8n to route tasks to ${projectResults.subflows.value} subflows.`,
       },
     },
   },
@@ -92,8 +93,8 @@ export const TOPIC_CLUSTERS: readonly TopicCluster[] = [
       slug: 'agentic-rag',
       title: { zh: 'Agentic RAG 企業知識助理案例', en: 'Agentic RAG Enterprise Knowledge Assistant' },
       description: {
-        zh: '以加權準確率 98%、平均延遲 2.6 秒驗證檢索與代理協作。',
-        en: 'A retrieval and agent collaboration case validated at 98% weighted accuracy and 2.6s average latency.',
+        zh: `作者以固定 100 題測得加權準確率 ${projectResults.accuracy.value}。後續另測 rule-first 平均延遲 ${projectResults.latency.value}。`,
+        en: `The author measured ${projectResults.accuracy.value} weighted accuracy on 100 fixed queries. A separate rule-first run averaged ${projectResults.latency.value}.`,
       },
     },
   },
@@ -124,8 +125,8 @@ export const TOPIC_CLUSTERS: readonly TopicCluster[] = [
         en: 'Agentic AI Platform Case Study',
       },
       description: {
-        zh: '以一條主流程協調 19 條子流程，串接知識、工具與營運治理。',
-        en: 'One main flow coordinating 19 subflows across knowledge, tools, and operational governance.',
+        zh: `以一條主流程協調 ${projectResults.subflows.value} 條子流程，串接知識、工具與營運治理。`,
+        en: `One main flow coordinating ${projectResults.subflows.value} subflows across knowledge, tools, and operational governance.`,
       },
     },
   },

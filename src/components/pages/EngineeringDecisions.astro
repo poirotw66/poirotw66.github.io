@@ -1,0 +1,55 @@
+---
+import { getCollection } from 'astro:content';
+import type { Lang } from '../../i18n/ui';
+import Layout from '../../layouts/Layout.astro';
+import { toLocalizedPath } from '../../i18n/utils';
+import { blogSlug, resolveBlogPostsForLang } from '../../utils/blogLocale';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const en = lang === 'en';
+const title = en ? 'Engineering decisions' : '工程決策紀錄';
+const description = en
+  ? 'One decision per note. Follow the alternatives, the cost of the choice and the evidence that could change it.'
+  : '每篇只談一個決定。從當時有哪些選擇、做法付出什麼代價，讀到下次該用什麼證據重新判斷。';
+const records = resolveBlogPostsForLang(await getCollection('blog'), lang)
+  .flatMap(post => post.data.decisionNumber ? [{ post, number: post.data.decisionNumber }] : [])
+  .sort((a, b) => a.number - b.number);
+if (new Set(records.map(record => record.number)).size !== records.length) throw new Error('Duplicate ADR number');
+---
+<Layout lang={lang} title={title + ' | Bloss0m'} description={description}>
+  <div class="decisions">
+    <a href={toLocalizedPath('/blog/', lang)}>← {en ? 'Blog' : '部落格'}</a>
+    <h1>{title}</h1>
+    <p>{description}</p>
+    <ol>
+      {records.map(({ post, number }) => (
+        <li>
+          <a href={toLocalizedPath('/blog/' + blogSlug(post) + '/', lang)}>
+            <small>ADR-{String(number).padStart(3, '0')}</small>
+            <div><h2>{post.data.title}</h2><p>{post.data.mobileLead}</p></div>
+            <span aria-hidden="true">→</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+    <a href={toLocalizedPath('/projects/', lang)}>{en ? 'Explore the projects' : '查看工程實作'} →</a>
+  </div>
+</Layout>
+<style>
+  .decisions { max-width: 58rem; padding: clamp(1.25rem, 5vw, 4rem) 1rem; margin: auto; }
+  .decisions > a { color: var(--accent); text-underline-offset: .2em; }
+  h1 { margin: 1.5rem 0 .75rem; font: 700 clamp(2rem, 5vw, 3.25rem)/1.2 var(--font-heading); }
+  p { line-height: 1.8; margin: .4rem 0 0; color: var(--text-muted); }
+  ol { margin: 2rem 0; padding: 0; list-style: none; border-bottom: 1px solid var(--border); }
+  li a { border-top: 1px solid var(--border); display: grid; gap: .6rem; padding: 1.5rem 0; color: var(--text); text-decoration: none; }
+  small, span { color: var(--accent); font: 600 .9rem/1.8 var(--font-mono); }
+  span { grid-column: 2; grid-row: 1; justify-self: end; }
+  li div { grid-column: 1 / -1; }
+  h2 { font: 600 clamp(1.2rem, 3vw, 1.5rem)/1.45 var(--font-heading); margin: 0; text-wrap: balance; }
+  a:is(:hover,:focus-visible) h2 { text-decoration: underline; text-underline-offset: .2em; }
+  @media(min-width: 44rem) {
+    li a { grid-template-columns: 6rem 1fr 2rem; gap: 1.5rem; align-items: baseline; }
+    li div, span { grid-column: auto; grid-row: auto; }
+  }
+</style>

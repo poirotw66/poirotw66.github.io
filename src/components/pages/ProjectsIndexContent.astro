@@ -1,230 +1,303 @@
 ---
-import { getSizedPublicImage } from '../../utils/editorialCover';
-import type { Lang } from '../../i18n/ui';
-import Layout from '../../layouts/Layout.astro';
 import { Image } from 'astro:assets';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import HubHero from '../HubHero.astro';
+import type { Lang } from '../../i18n/ui';
 import { toLocalizedPath } from '../../i18n/utils';
+import Layout from '../../layouts/Layout.astro';
+import { getSizedPublicImage } from '../../utils/editorialCover';
 import { resolveEntriesForLang, baseSlug } from '../../utils/contentLocale';
-import {
-  HOME_CASE_STUDY_SLUGS,
-  homeCaseStudyDetails,
-  type HomeCaseStudySlug,
-} from '../../data/homeBrand';
+import { HOME_CASE_STUDY_SLUGS, homeCaseStudyDetails, type HomeCaseStudySlug } from '../../data/homeBrand';
+import { formatSourceStatusBadge, getEvidencesByProject } from '../../data/projectEvidence';
 
-interface Props {
-  lang: Lang;
-}
-
-type ProjectEntry = CollectionEntry<'projects'>;
-
+interface Props { lang: Lang }
+type Project = CollectionEntry<'projects'>;
 const { lang } = Astro.props;
-const isEn = lang === 'en';
-const allProjects = resolveEntriesForLang(await getCollection('projects'), lang)
-  .filter((entry) => entry.data.tier !== 'lab');
-const projectBySlug = new Map(allProjects.map((entry) => [baseSlug(entry), entry]));
-const selectProjects = (slugs: readonly string[]) =>
-  slugs.flatMap((slug) => {
-    const entry = projectBySlug.get(slug);
-    return entry ? [entry] : [];
-  });
-
-const flagshipProjects = selectProjects(HOME_CASE_STUDY_SLUGS);
-const prototypeSlugs = [
-  'portfolio-opening-bell-agent',
-  'realtime-voice-ai-project',
-  'bloom-render',
-  'ppt2preview',
-] as const;
-const prototypeProjects = selectProjects(prototypeSlugs);
-const claimed = new Set<string>([...HOME_CASE_STUDY_SLUGS, ...prototypeSlugs]);
-const toolProjects = allProjects
-  .filter((entry) => !claimed.has(baseSlug(entry)))
-  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
-const publicRepoCount = allProjects.filter((entry) => Boolean(entry.data.repoUrl)).length;
-
-const copy = isEn
-  ? {
-      kicker: 'SYSTEMS / PROTOTYPES / TOOLS',
-      title: 'Engineering work you can inspect',
-      lead: 'A structured record of AI systems I have designed, implemented, evaluated, and documented, from enterprise RAG and agent orchestration to document intelligence.',
-      flagshipKicker: 'FLAGSHIP SYSTEMS',
-      flagshipTitle: 'Three systems that show how I engineer AI',
-      flagshipLead: 'Each case exposes the problem, architecture decision, my role, and a measurable result.',
-      prototypeKicker: 'RESEARCH PROTOTYPES',
-      prototypeTitle: 'Ideas tested as working systems',
-      prototypeLead: 'Focused builds used to test emerging interfaces, workflows, and product directions.',
-      toolsKicker: 'ENGINEERING TOOLS',
-      toolsTitle: 'Reusable utilities and production helpers',
-      toolsLead: 'Smaller tools that turn document, media, and knowledge workflows into repeatable pipelines.',
-      problem: 'Problem',
-      solution: 'System',
-      role: 'My role',
-      result: 'Evidence',
-      caseStudy: 'Open case study',
-      repository: 'Repository',
-      project: 'Open project',
-    }
-  : {
-      kicker: 'SYSTEMS / PROTOTYPES / TOOLS',
-      title: '可以打開查驗的工程實作',
-      lead: '依照系統、研究原型與工程工具分層，呈現我如何設計、實作、評測並公開記錄 AI 系統。',
-      flagshipKicker: 'FLAGSHIP SYSTEMS',
-      flagshipTitle: '三個最能代表工程能力的系統',
-      flagshipLead: '每個案例都公開問題、架構選擇、我的角色與可量測成果。',
-      prototypeKicker: 'RESEARCH PROTOTYPES',
-      prototypeTitle: '把前沿想法做成可運行原型',
-      prototypeLead: '用實際系統驗證新介面、工作流與產品方向，而不只停在概念。',
-      toolsKicker: 'ENGINEERING TOOLS',
-      toolsTitle: '可重複使用的工程工具',
-      toolsLead: '把文件、媒體與知識處理流程整理成可以重複執行的工具。',
-      problem: '問題',
-      solution: '系統',
-      role: '我的角色',
-      result: '證據',
-      caseStudy: '查看完整案例',
-      repository: 'Repository',
-      project: '開啟專案',
-    };
-
-const projectHref = (entry: ProjectEntry) =>
-  toLocalizedPath(`/projects/${baseSlug(entry)}/`, lang);
+const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
+const all = resolveEntriesForLang(await getCollection('projects'), lang)
+  .filter(entry => entry.data.tier !== 'lab');
+const bySlug = new Map(all.map(entry => [baseSlug(entry), entry]));
+const select = (slugs: readonly string[]) => slugs.flatMap(slug => bySlug.get(slug) ?? []);
+const recent = select(['teams-agent', 'teams-backoffice']);
+const flagship = select(HOME_CASE_STUDY_SLUGS);
+const prototypes = select(['portfolio-opening-bell-agent', 'realtime-voice-ai-project', 'bloom-render', 'ppt2preview']);
+const featured = new Set([...recent, ...flagship, ...prototypes]);
+const tools = all.filter(entry => !featured.has(entry)).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const groups = [
+  { id: 'recent', title: t('近期投入', 'Current work'), entries: recent },
+  { id: 'systems', title: t('代表案例', 'Selected systems'), entries: flagship },
+  { id: 'prototypes', title: t('研究原型', 'Research prototypes'), entries: prototypes },
+  { id: 'tools', title: t('工程工具', 'Engineering tools'), entries: tools },
+].filter(group => group.entries.length);
+const filters = {
+  all: t('全部', 'All'),
+  agent: 'AI Agent',
+  rag: 'RAG',
+  documents: t('文件智能', 'Document AI'),
+  media: t('影音與創作', 'Media'),
+  tools: t('工程工具', 'Tools'),
+};
+type Topic = Exclude<keyof typeof filters, 'all'>;
+const projectTags: Record<string, { topics: Topic[]; stack: string; demo?: string }> = {
+  'teams-agent': { topics: ['agent', 'rag'], stack: 'Python · LangGraph · Microsoft Teams' },
+  'teams-backoffice': { topics: ['rag', 'tools'], stack: 'React · Python · Knowledge Portal' },
+  'agentic-rag': { topics: ['agent', 'rag'], stack: 'LangGraph · RAG · BM25' },
+  'agentic-ai-platform': { topics: ['agent', 'rag'], stack: 'n8n · Gemini · LINE Messaging API' },
+  'ocr-automation': { topics: ['documents'], stack: 'YOLOv7 · PaddleOCR · UVDoc' },
+  'portfolio-opening-bell-agent': { topics: ['agent'], stack: 'React · Express · Gemini', demo: 'https://portfolio-opening-bell-agent.onrender.com/' },
+  'realtime-voice-ai-project': { topics: ['agent', 'media'], stack: 'Realtime API · Gemini Live · MCP' },
+  'bloom-render': { topics: ['media'], stack: 'Gemini API · React' },
+  'ppt2preview': { topics: ['documents', 'media'], stack: 'Gemini · TTS · FastAPI' },
+  'pdf-to-markdown-converter': { topics: ['documents', 'rag', 'tools'], stack: 'PyMuPDF · Gemini Vision · FastAPI' },
+  pdf2ppt: { topics: ['documents', 'tools'], stack: 'PaddleOCR · OpenCV · Python' },
+  text2podcast: { topics: ['media', 'tools'], stack: 'OpenAI · Google TTS · FastAPI' },
+};
+const tagsFor = (entry: Project) => projectTags[baseSlug(entry)] ?? {
+  topics: ['tools'], stack: entry.data.subtitle, demo: undefined,
+};
+const shortcuts = [
+  ['#case-design', t('架構', 'Architecture')],
+  ['#case-evaluation', t('評測', 'Evaluation')],
+  ['#case-failures', t('失敗與修正', 'Failures & fixes')],
+];
+const intro = t('從最早的 Agentic RAG 到近期的 Teams 開發，這裡記錄我如何設計、測試與修正 AI 系統。', 'From my first Agentic RAG project to recent work in Teams, these projects show how I design, test and revise AI systems.');
+const title = t('工程實作', 'Engineering projects');
 ---
 
-<Layout
-  title={isEn ? 'Engineering Projects | Bloss0m' : '工程實作 | Bloss0m'}
-  description={isEn
-    ? 'Inspectable AI engineering systems, research prototypes, and reusable tools by Justin.'
-    : 'Justin 的 AI 系統、研究原型與工程工具，包含 Agentic RAG、Agent Platform 與 OCR。'}
-  lang={lang}
->
-  <div class="content-region projects-hub">
-    <HubHero
-      kicker={copy.kicker}
-      title={copy.title}
-      lead={copy.lead}
-      stats={[
-        { value: flagshipProjects.length, label: isEn ? 'flagship systems' : '個旗艦系統' },
-        { value: publicRepoCount, label: isEn ? 'public repositories' : '個公開程式庫' },
-        { value: allProjects.length, label: isEn ? 'documented builds' : '項公開實作' },
-      ]}
-    />
-
-    <section class="hub-section projects-flagship">
-      <div class="hub-section-head">
-        <div>
-          <p class="section-kicker">{copy.flagshipKicker}</p>
-          <h2>{copy.flagshipTitle}</h2>
-        </div>
-        <p>{copy.flagshipLead}</p>
+<Layout title={title + ' | Bloss0m'} description={intro} lang={lang}>
+  <div class="content-region projects-hub" data-portfolio>
+    <header class="portfolio-intro">
+      <div>
+        <p class="section-kicker">JUSTIN / {t('專案集', 'PORTFOLIO')}</p>
+        <h1>{title}</h1>
+        <p class="portfolio-lead">{intro}</p>
       </div>
-      <div class="project-evidence-grid">
-        {flagshipProjects.map((entry) => {
-          const slug = baseSlug(entry) as HomeCaseStudySlug;
-          const detail = homeCaseStudyDetails[lang][slug];
-          return (
-            <article class="project-evidence-card">
-              <div class="project-evidence-media">
-                {entry.data.image ? (
-                  <Image
-                    src={getSizedPublicImage(entry.data.image, 'card')}
-                    alt=""
-                    width="560"
-                    height="350"
-                    format="webp"
-                    quality={76}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <span aria-hidden="true">AI / SYSTEM</span>
+      <nav aria-label={t('延伸閱讀', 'Further reading')}>
+        <a class="section-cta" href={toLocalizedPath('/blog/decisions/', lang)}>{t('工程決策紀錄', 'Decision records')} →</a>
+        <a class="section-cta" href={toLocalizedPath('/learn/', lang)}>{t('知識地圖', 'Learning paths')} →</a>
+      </nav>
+    </header>
+
+    <div class="portfolio-filters" hidden>
+      <div class="filter-options" role="group" aria-label={t('依技術領域篩選', 'Filter by subject')}>
+        {Object.entries(filters).map(([key, label]) => (
+          <button type="button" data-filter={key} aria-pressed={key === 'all'}>{label}</button>
+        ))}
+      </div>
+      <output aria-live="polite" aria-atomic="true">
+        <span data-count>{all.length}</span> / {all.length} {t('項專案', 'projects')}
+      </output>
+    </div>
+    {groups.map(({ id, title: heading, entries }) => (
+      <section class="hub-section" id={id} aria-labelledby={id + '-title'} data-group>
+        <div class="group-header">
+          <h2 id={id + '-title'}>{heading}</h2>
+          {id === 'recent' && <span>{t('持續開發中', 'In development')}</span>}
+        </div>
+        <div class:list={[id === 'systems' ? 'project-evidence-grid' : 'project-archive-grid']}>
+          {entries.map((entry, index) => {
+            const slug = baseSlug(entry);
+            const href = toLocalizedPath(`/projects/${slug}/`, lang);
+            const { topics, stack, demo } = tagsFor(entry);
+            const { image, repoUrl, updatedDate, pubDate } = entry.data;
+            const date = (updatedDate ?? pubDate).toISOString().slice(0, 10);
+            const isCase = id === 'systems';
+            const detail = isCase ? homeCaseStudyDetails[lang][slug as HomeCaseStudySlug] : undefined;
+            const evidence = isCase ? getEvidencesByProject(slug as HomeCaseStudySlug) : [];
+            return (
+              <article class={isCase ? 'project-evidence-card' : 'project-archive-card'} data-topics={topics.join(' ')} aria-labelledby={slug + '-name'}>
+                {image && (
+                  <a class={isCase ? 'project-evidence-media' : 'project-cover'} href={href} aria-hidden="true" tabindex="-1">
+                    <Image src={getSizedPublicImage(image, 'card')} alt="" width="560" height="350"
+                      format="webp" quality={76} loading={id === 'recent' && index === 0 ? 'eager' : 'lazy'} decoding="async" />
+                  </a>
                 )}
-              </div>
-              <div class="project-evidence-body">
-                <p class="section-kicker">{entry.data.impact}</p>
-                <h3><a href={projectHref(entry)}>{entry.data.title}</a></h3>
-                <dl class="project-evidence-list">
-                  <div><dt>{copy.problem}</dt><dd>{detail.problem}</dd></div>
-                  <div><dt>{copy.solution}</dt><dd>{detail.solution}</dd></div>
-                  <div><dt>{copy.role}</dt><dd>{detail.role}</dd></div>
-                  <div class="project-evidence-result"><dt>{copy.result}</dt><dd>{detail.result}</dd></div>
-                </dl>
-                <div class="project-card-actions">
-                  <a class="btn btn-primary" href={projectHref(entry)}>{copy.caseStudy}</a>
-                  {entry.data.repoUrl && (
-                    <a class="btn btn-secondary" href={entry.data.repoUrl} target="_blank" rel="noopener">{copy.repository}</a>
+                <div class:list={[isCase ? 'project-evidence-body' : 'project-copy']}>
+                  <p class="project-meta">{stack}</p>
+                  <h3 id={slug + '-name'}><a href={href}>{entry.data.title}</a></h3>
+                  {detail ? (
+                    <>
+                      <dl class="project-evidence-list">
+                        <div><dt>{t('問題', 'Problem')}</dt><dd>{detail.problem}</dd></div>
+                        <div><dt>{t('做法', 'Design')}</dt><dd>{detail.solution}</dd></div>
+                        <div><dt>{t('我的角色', 'My role')}</dt><dd>{detail.role}</dd></div>
+                      </dl>
+                      <div class="case-metrics">
+                        {evidence.map(item => (
+                          <a href={href + item.detailAnchor}>
+                            <strong>{item.value}</strong>
+                            <span>{item.label[lang]}</span>
+                            <small>{item.version} · {item.kind === 'capability' && item.sourceStatus === 'author-reported'
+                              ? t('作者提供的架構圖', 'Author’s diagram')
+                              : formatSourceStatusBadge(item.sourceStatus, lang)}</small>
+                          </a>
+                        ))}
+                      </div>
+                      <div class="case-jumps">
+                        {shortcuts.map(([hash, label]) => <a href={href + hash}>{label}</a>)}
+                        {slug === 'agentic-rag' && <a href={href + '#case-timeline'}>{t('版本演進', 'Timeline')}</a>}
+                      </div>
+                    </>
+                  ) : (
+                    <p class="project-description">{entry.data.description}</p>
                   )}
+                  <div class="project-card-actions">
+                    <a class={isCase ? 'btn btn-primary' : 'section-cta'} href={href}>{isCase ? t('閱讀案例', 'Read case study') : t('查看專案', 'View project')} →</a>
+                    {isCase && <a class="section-cta" href={href + '#case-explorer'}>{t('互動導覽', 'Walkthrough')} →</a>}
+                    {demo && <a class="section-cta" href={demo}>{t('線上展示', 'Demo')} ↗</a>}
+                    {repoUrl && <a class="section-cta" href={repoUrl}>GitHub ↗</a>}
+                  </div>
+                  <p class="project-date">{updatedDate ? t('文章更新', 'Article updated') : t('文章發布', 'Published')} <time datetime={date}>{date}</time></p>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-
-    <section class="hub-section">
-      <div class="hub-section-head">
-        <div>
-          <p class="section-kicker">{copy.prototypeKicker}</p>
-          <h2>{copy.prototypeTitle}</h2>
+              </article>
+            );
+          })}
         </div>
-        <p>{copy.prototypeLead}</p>
-      </div>
-      <div class="project-archive-grid">
-        {prototypeProjects.map((entry) => (
-          <article class="project-archive-card">
-            <div class="project-archive-card-head">
-              <span>{isEn ? 'Prototype' : '研究原型'}</span>
-              <time datetime={entry.data.pubDate.toISOString()}>{entry.data.pubDate.getFullYear()}</time>
-            </div>
-            <h3><a href={projectHref(entry)}>{entry.data.title}</a></h3>
-            {entry.data.impact && <p class="project-archive-impact">{entry.data.impact}</p>}
-            <p>{entry.data.description}</p>
-            <div class="project-card-actions">
-              <a class="section-cta" href={projectHref(entry)}>{copy.project} →</a>
-              {entry.data.repoUrl && <a class="section-cta" href={entry.data.repoUrl} target="_blank" rel="noopener">GitHub ↗</a>}
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-
-    <section class="hub-section">
-      <div class="hub-section-head">
-        <div>
-          <p class="section-kicker">{copy.toolsKicker}</p>
-          <h2>{copy.toolsTitle}</h2>
-        </div>
-        <p>{copy.toolsLead}</p>
-      </div>
-      <div class="project-archive-grid project-archive-grid--compact">
-        {toolProjects.map((entry) => (
-          <article class="project-archive-card">
-            <div class="project-archive-card-head">
-              <span>{isEn ? 'Tool' : '工程工具'}</span>
-              <time datetime={entry.data.pubDate.toISOString()}>{entry.data.pubDate.getFullYear()}</time>
-            </div>
-            <h3><a href={projectHref(entry)}>{entry.data.title}</a></h3>
-            {entry.data.impact && <p class="project-archive-impact">{entry.data.impact}</p>}
-            <p>{entry.data.description}</p>
-            <div class="project-card-actions">
-              <a class="section-cta" href={projectHref(entry)}>{copy.project} →</a>
-              {entry.data.repoUrl && <a class="section-cta" href={entry.data.repoUrl} target="_blank" rel="noopener">GitHub ↗</a>}
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-
+      </section>
+    ))}
     <section class="projects-contact-strip">
       <div>
-        <p class="section-kicker">SPEAKING / TECHNICAL EXCHANGE</p>
-        <h2>{isEn ? 'Discuss the architecture behind these systems' : '交流這些系統背後的架構判斷'}</h2>
+        <p class="section-kicker">{t('技術交流', 'GET IN TOUCH')}</p>
+        <h2>{t('想聊聊這些系統的架構選擇？', 'Want to discuss a design decision?')}</h2>
       </div>
-      <a class="btn btn-primary" href={toLocalizedPath('/contact/', lang)}>
-        {isEn ? 'Speaking & contact' : '演講與聯絡'}
-      </a>
+      <a class="btn btn-primary" href={toLocalizedPath('/contact/', lang)}>{t('演講與聯絡', 'Speaking & contact')}</a>
     </section>
   </div>
 </Layout>
+
+<script>
+  const portfolio = document.querySelector<HTMLElement>('[data-portfolio]');
+  if (portfolio) {
+    const controls = portfolio.querySelector<HTMLElement>('.portfolio-filters')!;
+    const buttons = Array.from(controls.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    const groups = portfolio.querySelectorAll<HTMLElement>('[data-group]');
+    const count = controls.querySelector('[data-count]')!;
+    function show(topic: string) {
+      let visible = 0;
+      for (const group of groups) {
+        const before = visible;
+        for (const card of group.querySelectorAll<HTMLElement>('[data-topics]')) {
+          card.hidden = topic !== 'all' && !card.dataset.topics?.split(' ').includes(topic);
+          if (!card.hidden) visible++;
+        }
+        group.hidden = visible === before;
+      }
+      count.textContent = String(visible);
+      buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === topic)));
+    }
+    const selected = new URL(location.href).searchParams.get('topic');
+    show(buttons.find(button => button.dataset.filter === selected)?.dataset.filter ?? 'all');
+    buttons.forEach(button => button.addEventListener('click', () => {
+      const topic = button.dataset.filter!;
+      show(topic);
+      const url = new URL(location.href);
+      if (topic === 'all') url.searchParams.delete('topic');
+      else url.searchParams.set('topic', topic);
+      history.replaceState(history.state, '', url);
+    }));
+    controls.hidden = false;
+  }
+</script>
+
+<style>
+  .projects-hub [hidden] { display: none !important; }
+  .portfolio-intro, .portfolio-filters, .group-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+  .portfolio-intro { align-items: end; padding: clamp(1rem, 4vw, 3.5rem) 0 1.5rem; }
+  .portfolio-intro nav { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+  .portfolio-intro h1 { font: 700 clamp(2.1rem, 5vw, 3.75rem)/1.1 var(--font-heading); margin: .6rem 0 .9rem; letter-spacing: -.035em; }
+  .portfolio-lead { margin: 0; max-width: 61ch; color: var(--text-muted); line-height: 1.75; text-wrap: pretty; }
+  .portfolio-filters { align-items: center; border-block: 1px solid var(--editorial-line); padding: .75rem 0; }
+  .filter-options { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .filter-options button {
+    padding: .5rem .95rem;
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .filter-options button:hover { border-color: var(--border); color: var(--text); }
+  .filter-options button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .projects-hub :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .portfolio-filters output, .project-meta, .project-date, .group-header span {
+    font: 500 .8125rem/1.6 var(--font-mono);
+    color: var(--text-muted);
+  }
+  .projects-hub .hub-section { margin-top: clamp(2rem, 4vw, 3.5rem); scroll-margin-top: 6rem; }
+  .group-header { justify-content: start; align-items: center; margin-bottom: 1rem; }
+  .group-header h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0; }
+  .group-header span, .project-meta { color: var(--accent); }
+  .group-header span { padding-inline-start: 1rem; border-inline-start: 1px solid var(--editorial-line); }
+  .projects-hub article { overflow-wrap: anywhere; }
+  .project-evidence-body .project-meta, .project-copy .project-meta { margin: 0; }
+  .project-evidence-body h3, .project-copy h3 { text-wrap: balance; line-height: 1.25; margin: .5rem 0 .8rem; }
+  .projects-hub h3 a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+  .project-evidence-media img, .project-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 8 / 5;
+    object-fit: cover;
+  }
+  .project-cover { display: block; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--editorial-line); }
+  .projects-hub .project-archive-grid { gap: 1.5rem; border: 0; }
+  .projects-hub .project-archive-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    border-bottom: 1px solid var(--editorial-line);
+    padding: 0 0 1.25rem;
+  }
+  .project-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .project-description { margin: 0 0 .75rem; color: var(--text-muted); line-height: 1.75; }
+  .project-copy .project-card-actions { margin-top: auto; }
+  .project-date { margin: .45rem 0 0; }
+  .case-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1rem;
+    background: var(--surface-card);
+    padding: 1rem;
+    border: 1px solid var(--editorial-line);
+    border-radius: var(--radius-md);
+  }
+  .case-metrics a { display: grid; align-content: start; gap: .25rem; text-decoration: none; color: var(--text); }
+  .case-metrics strong { font: 700 1.85rem/1.1 var(--font-heading); letter-spacing: -.03em; color: var(--accent); }
+  .case-metrics small { color: var(--text-muted); line-height: 1.5; }
+  .case-metrics a:hover span { text-decoration: underline; }
+  .case-jumps, .projects-hub .project-card-actions { display: flex; flex-wrap: wrap; column-gap: 1.25rem; row-gap: .25rem; align-items: center; }
+  .case-jumps { margin-top: .65rem; }
+  .case-jumps a, .projects-hub .section-cta { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: .2em; }
+  .case-jumps a { font-size: .94rem; }
+  .project-evidence-body .project-card-actions { margin-top: .75rem; }
+  @media (min-width: 901px) {
+    #recent .project-archive-card { background: var(--surface-card); border: 1px solid var(--editorial-line); border-radius: var(--radius-lg); overflow: hidden; }
+    #recent .project-cover { border: 0; border-bottom: 1px solid var(--editorial-line); border-radius: 0; }
+    #recent .project-copy { padding: .5rem 1.5rem; }
+    #recent .project-copy h3 { font-size: 1.8rem; }
+    #tools .project-archive-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .portfolio-intro, .portfolio-filters { gap: .6rem; }
+    .filter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .filter-options button { padding-inline: .35rem; border-color: var(--editorial-line); }
+    .projects-hub .project-archive-grid { grid-template-columns: minmax(0, 1fr); }
+    .projects-hub .project-evidence-card { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    .project-evidence-grid { gap: 1rem; }
+    .projects-hub .project-archive-card { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: start; gap: .85rem; }
+    .project-cover { grid-column: 2; grid-row: 1; }
+    .project-copy { display: contents; }
+    .project-copy h3 { grid-column: 1; grid-row: 1; margin: 0; font-size: 1.3rem; }
+    .project-copy > :not(h3) { grid-column: 1 / -1; margin: 0; }
+  }
+</style>

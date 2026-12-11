@@ -15,6 +15,18 @@ function writeEntry(dir, fileName, frontmatter) {
   );
 }
 
+test('decision records use the same number in both languages', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'i18n-decision-'));
+  try {
+    writeEntry(path.join(root, 'blog'), '01-demo.md', 'decisionNumber: 1');
+    writeEntry(path.join(root, 'blog', 'en'), '01-demo.md', 'decisionNumber: 2');
+    const result = validateI18nPairing({ contentDir: root });
+    assert.match(result.errors.join('\n'), /mismatched decisionNumber/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('validateI18nPairing rejects missing English counterparts', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'i18n-missing-'));
   try {

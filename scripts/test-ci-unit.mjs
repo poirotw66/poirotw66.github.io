@@ -13,6 +13,7 @@ const files = [
   'src/utils/blogIndexData.test.ts',
   'src/utils/readingTime.test.ts',
   'src/data/projectEvidence.test.ts',
+  'src/data/projectConnections.test.ts',
   'scripts/archive-pagination.test.mjs',
   'scripts/blog-lanes.test.mjs',
   'scripts/rehype-role-comparison.test.mjs',

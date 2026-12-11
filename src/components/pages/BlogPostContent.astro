@@ -8,6 +8,7 @@ import ArticlePageLayout from '../article/ArticlePageLayout.astro';
 import ArticleChapterPicker from '../article/ArticleChapterPicker.astro';
 import ArticleBrief from '../article/ArticleBrief.astro';
 import TopicClusterNav from '../article/TopicClusterNav.astro';
+import ProjectConnections from '../article/ProjectConnections.astro';
 import RelatedArticles from '../article/RelatedArticles.astro';
 import CategoryBadge from '../CategoryBadge.astro';
 import { getPostLane } from '../../utils/blogLanes';
@@ -205,8 +206,14 @@ const useWideHeader = post.data.wideHeader !== false;
           </figure>
         </div>
         <ArticleBrief slot="summary" lang={lang} tldr={tldrItems} audience={audienceItems} compactMobile mobilePreviewCount={isFocusedReading ? 3 : 2} desktopPreviewCount={isFocusedReading ? 3 : undefined} />
+        {post.data.decisionNumber && (
+          <p><a href={toLocalizedPath('/blog/decisions/', lang)}>
+            {lang === 'en' ? 'Engineering decisions' : '工程決策紀錄'} · ADR-{String(post.data.decisionNumber).padStart(3, '0')} →
+          </a></p>
+        )}
         <Content />
         <Fragment slot="footer">
+          <ProjectConnections kind="blog" slug={slug} lang={lang} body={body} />
           <TopicClusterNav lang={lang} currentSlug={slug} />
           <RelatedArticles lang={lang} current={post} />
           {post.data.tags && post.data.tags.length > 3 && (

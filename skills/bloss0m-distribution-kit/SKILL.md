@@ -16,6 +16,7 @@ Convert one finished article into channel-native copy while preserving its evide
 ## Workflow
 
 1. Extract the article's central engineering decision, two supporting facts, one limitation, intended reader, and next action.
+   For Blog, start from the decision and check the mobile answer against the body. For Paper Reading, pair the finding with the evaluation setting and limitation. For Projects, point to a demonstrated artifact and distinguish prototype from deployed behavior. Reuse the verified route, version and evidence from the writing handoff when available and confirm them against the saved pair.
 2. Create a Traditional Chinese package first, then localize it into independent English copy.
 3. Produce only the channels the user requests. If none are named, provide:
    - one LinkedIn post per language;

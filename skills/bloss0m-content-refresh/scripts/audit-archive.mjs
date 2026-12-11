@@ -26,6 +26,7 @@ function parse(file) {
   const links = [...markdownLinks, ...autolinks];
   return {
     title: scalar('title'),
+    questionWithoutLead: /[?？]/u.test(scalar('displayTitle').trim() || scalar('title')) && !scalar('mobileLead').trim(),
     pubDate: scalar('pubDate'),
     updatedDate: scalar('updatedDate'),
     category: scalar('category'),
@@ -121,7 +122,12 @@ const rows = documents.map(({ collection, locale, name, file }) => {
 })
   .sort((a, b) => b.repositoryPriority - a.repositoryPriority || a.file.localeCompare(b.file));
 
+const mobileLeadCandidates = rows
+  .filter((row) => row.collection === 'blog' && row.questionWithoutLead)
+  .map((row) => row.file);
 const report = {
+  mobileLeadCandidates,
+  inboundIsolatedFiles: dist ? rows.filter((row) => row.inboundReadingLinks === 0).map((row) => row.file) : null,
   generatedAt: new Date().toISOString(),
   postCount: rows.length,
   coverage: { collections, locales, unit: 'language file', links: dist ? 'Markdown + metadata sources; built main-content article link graph; navigation/hub entrances reported separately' : 'Markdown outgoing links + metadata sources; inbound coverage unavailable without --dist=dist' },
@@ -141,6 +147,8 @@ if (format === 'json') {
   console.log(JSON.stringify(report, null, 2));
 } else {
   console.log(`Bloss0m archive: ${report.postCount} language files across Blog, Paper Reading, and Projects (zh/en)`);
+  console.log('Question headings without mobile answers (review only): ' + mobileLeadCandidates.length);
+  for (const file of mobileLeadCandidates) console.log('  ' + file);
   console.log(`Missing language counterparts: ${report.missingPairCount}`);
   console.log(`Outgoing reading-link candidates: ${report.isolatedCount}`);
   console.log(`Missing-source candidates: ${report.missingSourceCount}`);

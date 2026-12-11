@@ -2,7 +2,9 @@
 
 Daily runs save research outside the website at:
 
-`/Users/cfh00896102/.codex/automations/bloss0m-daily-frontier-watch/candidate-inbox/`
+`~/.codex/automations/bloss0m-daily-frontier-watch/candidate-inbox/`
+
+Resolve `~` with Python `Path.home()`. Write staging JSON as UTF-8. On Windows use `python` if that is the Python 3 launcher.
 
 Use `python3 skills/bloss0m-frontier-watch/scripts/candidate-inbox.py validate INPUT.json`, then `preview`, then `save`. INPUT.json must itself be a unique staging file under this inbox (for example `.input-<uuid>.json`, exclusively created); remove only that run's own staging file after success. The helper atomically creates `runs/<runId>.json` with exclusive creation, never replaces files and never writes to the website. It requires Python's standard library only. Do not call `feedback` during research. `--test-root` is exclusively for synthetic data in the OS temp directory, not a production location override.
 

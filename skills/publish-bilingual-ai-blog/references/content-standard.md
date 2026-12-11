@@ -35,6 +35,12 @@ image: "/blog/<number>-<slug>/title_image.webp"
 ---
 ```
 
+### Phone opening and navigation
+
+- Keep the search title in `title`. Use optional `displayTitle` when a long heading obscures the decision on a phone. Keep scope, attribution and version intact. Each language may need a different length.
+- For a question heading, answer in one or two plain-text sentences in `mobileLead`. Include the condition that changes the answer. A declarative heading can stand alone. Compare the visible title and answer across languages and avoid copying the description or first paragraph. Keep the body understandable on desktop where the lead is hidden.
+- Read the H2 outline alone. Make the section that resolves the question easy to find. For hands-on guides, give a starting condition, action, observable success check and likely failure near the relevant step. Distinguish documented behavior from a test you ran.
+
 Valid categories are `Enterprise AI`, `AI Engineering`, `Cloud & Platform`, `Industry Pulse`, `Creator Tools`, `Startup`, and `Practice Notes`.
 
 - Valid topic clusters are `ai-agent`, `enterprise-rag`, and `ai-platform-governance`.

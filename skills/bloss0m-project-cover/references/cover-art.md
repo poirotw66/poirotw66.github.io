@@ -56,5 +56,5 @@ Art direction: deep navy or warm technical gray background, copper and muted sag
 - No unverified component, result, interface, or metric appears.
 - No Huahua or mascot appears.
 - Real screenshots remain materially faithful.
-- The artifact remains legible at a 480 × 300 crop.
+- Check the 480 × 300 card and the narrowest actual mobile card side by side. Use the site's current object-fit and object-position. Confirm the detail supporting the artifact claim survives cropping in both languages. Reframe if clipped. Identify any untested viewport in the handoff.
 - The local WebP exists before frontmatter references it.

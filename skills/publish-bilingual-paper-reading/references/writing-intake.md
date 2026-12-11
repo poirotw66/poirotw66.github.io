@@ -11,7 +11,7 @@ Record in working notes, not as an article section:
 - one intended reader and the author's question/angle;
 - what is already verified, pending source checks, and any classification mismatch.
 
-For the local Frontier Watch inbox, read only the named run under `/Users/cfh00896102/.codex/automations/bloss0m-daily-frontier-watch/candidate-inbox/runs/` and resolve the exact stable ID/aliases. Do not edit a run, manufacture feedback, silently import it into a ledger, or treat its score as current source verification. A user saying “all three look interesting” selects subjects; it does not prove evidence readiness or grant publication access. A request to audit or fix skills pauses article writing even if a previous message expressed interest in writing.
+For the local Frontier Watch inbox, read only the named run under `~/.codex/automations/bloss0m-daily-frontier-watch/candidate-inbox/runs/` and resolve the exact stable ID/aliases. Do not edit a run, manufacture feedback, silently import it into a ledger, or treat its score as current source verification. A user saying “all three look interesting” selects subjects; it does not prove evidence readiness or grant publication access. A request to audit or fix skills pauses article writing even if a previous message expressed interest in writing.
 
 ## Decide readiness before creating article files
 

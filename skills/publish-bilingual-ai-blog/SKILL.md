@@ -65,6 +65,7 @@ Workers report only `filesModified`, `localChecks` (commands and outcomes), `blo
 
 ### 5. Write or repair the article
 
+- Review the visible heading, optional `displayTitle`, `mobileLead` and H2 outline in both languages using the phone opening guidance in `content-standard.md`. Treat question detection and duplicate text warnings as prompts for editorial judgment.
 - Follow frontmatter and rendering rules in `content-standard.md`; adapt the prose structure to the question. Preserve source-reported results, illustrative examples and actual independent testing as distinct evidence scopes.
 - Require `tldr` and `audience` for both languages. Keep each list concise and aligned in meaning.
 - Make the opening self-contained: state the subject, the real engineering question, and the article's conclusion or scope.

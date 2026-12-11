@@ -40,6 +40,9 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      - name: Frontier Watch inbox tests
+        run: python -B skills/bloss0m-frontier-watch/scripts/test-candidate-inbox.py
+
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -69,6 +72,9 @@ jobs:
 
       - name: Unit tests
         run: npm run test:unit
+
+      - name: Frontier Watch inbox tests
+        run: python -B skills/bloss0m-frontier-watch/scripts/test-candidate-inbox.py
 
       - name: Restore image derivative cache
         uses: actions/cache@v6

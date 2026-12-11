@@ -71,5 +71,27 @@ test('counts metadata sources and rendered reading links separately from navigat
   assert.equal(find('ocr').inboundReadingLinks, 2);
   assert.equal(report.clusterMetadataGapCount, 0);
   assert.equal(report.inboundIsolatedCount, 1);
+  assert.deepEqual(report.inboundIsolatedFiles, [path.join('src', 'content', 'blog', '01-core.md')]);
   assert.equal(report.missingRenderedCount, 0);
+});
+
+test('mobile review uses visible Blog headings without changing priority', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lead-review-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const [file, extra] of [
+    ['blog/a.md', 'displayTitle: 如何使用？'],
+    ['blog/en/a.md', 'displayTitle: How?\nmobileLead: Read the guide.'],
+    ['projects/b.md', 'displayTitle: Why?'],
+  ]) {
+    const target = path.join(root, 'src/content', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '---\ntitle: Guide\n' + extra + '\n---\nBody');
+  }
+  const result = spawnSync(process.execPath, [script, '--format=json'], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.mobileLeadCandidates, [path.join('src', 'content', 'blog', 'a.md')]);
+  assert.equal(report.inboundIsolatedFiles, null);
+  const blog = report.priorities.filter((row) => row.collection === 'blog');
+  assert.equal(blog[0].repositoryPriority, blog[1].repositoryPriority);
 });

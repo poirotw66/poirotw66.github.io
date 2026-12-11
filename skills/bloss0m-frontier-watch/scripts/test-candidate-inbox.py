@@ -5,6 +5,8 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -49,7 +51,7 @@ class InboxTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_cross_domain_unchecked_lead_is_retained(self):
-        p = self.store.save(run());d = json.loads(p.read_text())
+        p = self.store.save(run());d = json.loads(p.read_text(encoding='utf-8'))
         self.assertEqual(len(d['presentedIds']), 1)
         self.assertEqual(d['candidates'][0]['claims'][0]['verification'], 'unchecked')
         self.assertEqual(d['candidates'][0]['stage'], 'lead')
@@ -62,7 +64,7 @@ class InboxTests(unittest.TestCase):
     def test_verified_cross_domain_formal_needs_no_series_bonus(self):
         c = verify(candidate()); c['claims'][0]['verification'] = 'primary-inspected'
         p = self.store.save(run(candidates=[c]))
-        self.assertEqual(json.loads(p.read_text())['candidates'][0]['score']['total'], 28)
+        self.assertEqual(json.loads(p.read_text(encoding='utf-8'))['candidates'][0]['score']['total'], 28)
         c['score']['seriesValue'] = 5
         with self.assertRaises(ValueError):m.validate_run(run(candidates=[c]))
 
@@ -94,7 +96,7 @@ class InboxTests(unittest.TestCase):
 
     def test_three_card_limit_and_mechanism_fatigue(self):
         cs = [candidate(f'https://example.com/{n}', 'same-mechanism') for n in range(4)]
-        p = self.store.save(run(candidates=cs));self.assertEqual(len(json.loads(p.read_text())['presentedIds']), 3)
+        p = self.store.save(run(candidates=cs));self.assertEqual(len(json.loads(p.read_text(encoding='utf-8'))['presentedIds']), 3)
         r = self.store.prepare(run('next', [candidate('https://example.com/new', 'same-mechanism'), candidate('https://example.com/other', 'different-mechanism')]))
         self.assertEqual(r['presentedIds'], ['url:https://example.com/other'])
         self.assertIn('previous three', r['suppressed'][0]['reason'])
@@ -105,11 +107,34 @@ class InboxTests(unittest.TestCase):
         r = self.store.prepare(run('after-seven', when='2026-11-06T00:00:00Z'))
         self.assertEqual(len(r['presentedIds']), 1)
 
-    def test_duplicate_identity_symlink_and_fabricated_feedback_rejected(self):
+    def test_duplicate_identity_and_fabricated_feedback_rejected(self):
         with self.assertRaisesRegex(ValueError, 'duplicate stableId'):
             m.validate_run(run(candidates=[candidate('https://example.com/a#x'), candidate('https://example.com/a?utm_source=b')]))
         with self.assertRaises(ValueError):self.store.feedback({'schemaVersion':1})
-        bad = self.root / 'link';bad.symlink_to(self.site)
+
+    def test_unicode_cli_round_trip(self):
+        record = run()
+        title = "論文閱讀 🌸"
+        record["candidates"][0]["title"] = title
+        source = self.root / "input.json"
+        source.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8-sig")
+        for action in ("validate", "preview", "save"):
+            result = subprocess.run(
+                [sys.executable, "-B", m.__file__, action, str(source), "--test-root", str(self.store.root)],
+                capture_output=True, encoding="utf-8", errors="replace")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            if action == "preview":
+                self.assertEqual(json.loads(result.stdout)["candidates"][0]["title"], title)
+        self.assertEqual(self.store.records("runs")[0]["candidates"][0]["title"], title)
+
+    def test_symlink_rejected(self):
+        bad = self.root / 'link'
+        try:
+            bad.symlink_to(self.site, target_is_directory=True)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Windows symlink creation privilege unavailable")
+            raise
         with self.assertRaisesRegex(ValueError, 'symlink'):m.Store(bad, test=True)
         self.assertEqual(list(self.site.iterdir()), [self.dirty])
 

@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = process.cwd();
+let markdownModule;
+try { markdownModule = createRequire(path.join(root, 'package.json')).resolve('@astrojs/markdown-remark'); }
+catch { markdownModule = createRequire(import.meta.url).resolve('@astrojs/markdown-remark'); }
+const { parseFrontmatter } = await import(pathToFileURL(markdownModule).href);
 const zhDir = path.join(root, 'src/content/blog');
 const enDir = path.join(zhDir, 'en');
 const fallbackCategories = [
@@ -110,14 +115,9 @@ function resolveBasename(input, names) {
 
 function parseDocument(file) {
   const raw = fs.readFileSync(file, 'utf8');
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-  if (!match) throw new Error(`${file}: missing or malformed YAML frontmatter.`);
-  const [, frontmatter, body] = match;
-  const scalar = (key) => {
-    const value = frontmatter.match(new RegExp(`^${key}:\\s*["']?([^\\n"']*)["']?\\s*$`, 'm'));
-    return value?.[1]?.trim();
-  };
-  const hasField = (key) => new RegExp(`^${key}:`, 'm').test(frontmatter);
+  const { frontmatter, content: body } = parseFrontmatter(raw);
+  const scalar = (key) => frontmatter[key] == null ? undefined : String(frontmatter[key]).trim();
+  const hasField = (key) => Object.hasOwn(frontmatter, key);
   return { frontmatter, body, scalar, hasField };
 }
 
@@ -152,6 +152,19 @@ function auditDocument(file, locale, mode) {
   for (const field of requiredFields) {
     if (!doc.hasField(field)) errors.push(`missing frontmatter field "${field}"`);
   }
+
+  for (const field of ['displayTitle', 'mobileLead']) {
+    if (doc.hasField(field) && (typeof doc.frontmatter[field] !== 'string' || !doc.scalar(field))) {
+      (strict ? errors : warnings).push(field + ' must contain visible text when supplied');
+    }
+  }
+  const heading = doc.scalar('displayTitle') || doc.scalar('title') || '';
+  const lead = doc.scalar('mobileLead');
+  if (/[?？]/u.test(heading) && !lead) warnings.push('consider a mobileLead answering the visible question');
+  const normalize = (text) => text?.replace(/\s+/gu, ' ').trim();
+  const opening = visibleBody.trim().split(/\r?\n\s*\r?\n/u)[0];
+  if (lead && [heading, doc.scalar('title'), doc.scalar('description'), opening].some(
+    (text) => normalize(text) === normalize(lead))) warnings.push('mobileLead repeats the heading, description or opening');
 
   const category = doc.scalar('category');
   if (category && !validCategories.has(category)) {
@@ -267,8 +280,19 @@ for (const input of requested) {
     continue;
   }
 
-  const zh = auditDocument(zhFile, 'zh', options.mode);
-  const en = auditDocument(enFile, 'en', options.mode);
+  let zh, en;
+  try {
+    zh = auditDocument(zhFile, 'zh', options.mode);
+    en = auditDocument(enFile, 'en', options.mode);
+  } catch (error) {
+    report.globalErrors.push(basename + ': ' + error.message);
+    report.errorCount += 1;
+    continue;
+  }
+  if (Boolean(zh.doc.scalar('mobileLead')) !== Boolean(en.doc.scalar('mobileLead'))) {
+    const missing = zh.doc.scalar('mobileLead') ? en : zh;
+    missing.warnings.push('mobileLead only present in the other language. Check equivalent first-screen coverage');
+  }
   report.postCount += 1;
   for (const [locale, result] of [['zh', zh], ['en', en]]) {
     report.items.push({

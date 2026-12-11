@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
@@ -168,7 +169,7 @@ class Store:
         rows = []
         for p in sorted(target.glob('*.json')):
             require(not p.is_symlink(), 'refusing symlink record')
-            rows.append(json.loads(p.read_text()))
+            rows.append(json.loads(p.read_text(encoding='utf-8-sig')))
         return rows
 
     def append(self, folder, key, data):
@@ -242,7 +243,8 @@ def main():
     p.add_argument('input', type=Path)
     p.add_argument('--test-root', type=Path, help='synthetic dry runs only; must be inside OS temp')
     args = p.parse_args()
-    data = json.loads(args.input.read_text())
+    sys.stdout.reconfigure(encoding="utf-8")
+    data = json.loads(args.input.read_text(encoding='utf-8-sig'))
     store = Store(args.test_root or DEFAULT_ROOT, test=args.test_root is not None)
     if args.action == 'validate':
         result = validate_run(data)

@@ -86,7 +86,13 @@ If feedback quotes absent text, identify which revision it refers to before trea
 
 ## 5. Validate, update Radar, and hand off
 
-For direct work, run the figure audit with the justified minimum, then:
+Choose checks according to the requested outcome.
+
+- New publication candidates use the new figure standard above and the commands below. Keep `--new` for the canonical venue/status and cover checks.
+- Repair or localization of an existing reading uses `audit-paper-pair.mjs --strict <basename>` without `--new`, the archive figure minimum of one with the documented exceptions above, and strict comprehension plus semantic review. Preserve existing evidence. Validate changed content with the build and check editorial state if touched.
+- Audit only runs the applicable scoped checks and reports gaps without rewriting files, generating assets, building the site or updating ledgers. For an incomplete pair, identify the missing counterpart and review available evidence. Do not claim publication readiness.
+
+For a new pair, run the scoped figure audit, then:
 
 ```bash
 node skills/publish-bilingual-paper-reading/scripts/audit-paper-pair.mjs --strict --new <basename>

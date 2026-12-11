@@ -19,6 +19,8 @@ import { hasMathContent } from '../../utils/mathContent';
 import { hasHuahuaCallout } from '../../utils/huahuaCallout';
 import EngineeringCaseStudy from '../EngineeringCaseStudy.astro';
 import ProjectExplorer from '../projects/ProjectExplorer.astro';
+import CaseReplay from '../projects/CaseReplay.astro';
+import { hasReplay } from '../../utils/caseReplay';
 import ProjectConnections from '../article/ProjectConnections.astro';
 import {
   ENGINEERING_CASE_STUDY_SLUGS,
@@ -53,8 +55,14 @@ const timelineTitle = lang === 'en' ? 'Evaluation timeline' : '評測演進時�
 const caseDeepDiveLead = lang === 'en'
   ? 'Detailed workflows, implementation decisions, diagrams, and project artifacts.'
   : '接續案例摘要，深入查看工作流、實作決策、架構圖與專案產出。';
+const replayHeadings: MarkdownHeading[] = hasReplay(slug) ? [
+  { depth: 2, slug: 'case-replay', text: lang === 'en' ? 'Architecture and test replay' : '互動架構與驗收' },
+  { depth: 2, slug: 'case-tradeoffs', text: lang === 'en' ? 'Trade-offs and failure analysis' : '選型與失敗分析' },
+  { depth: 2, slug: 'case-timeline', text: slug === 'agentic-rag' ? timelineTitle : lang === 'en' ? 'Project milestones' : '專案演進' },
+] : [];
 const engineeringTocHeadings: MarkdownHeading[] = engineeringCaseStudy
   ? [
+      ...replayHeadings.filter(heading => heading.slug !== 'case-timeline'),
       { depth: 2, slug: 'case-explorer', text: explorerTitle },
       ...(slug === 'agentic-rag' ? [{ depth: 2, slug: 'case-timeline', text: timelineTitle }] : []),
       { depth: 2, slug: 'case-context', text: lang === 'en' ? 'Problem & constraints' : '問題與限制' },
@@ -66,7 +74,7 @@ const engineeringTocHeadings: MarkdownHeading[] = engineeringCaseStudy
       { depth: 2, slug: 'technical-implementation-notes', text: caseDeepDiveTitle },
       ...tocHeadings,
     ]
-  : tocHeadings;
+  : [...replayHeadings, ...tocHeadings];
 const site = Astro.site ?? new URL('https://www.bloss0m.com');
 const canonicalUrl = new URL(toLocalizedPath(`/projects/${slug}/`, lang), site).toString();
 const articleImage = entry.data.image
@@ -217,6 +225,7 @@ const coverNumber = slug.match(/^\d+/)?.[0].padStart(3, '0') ?? '000';
           </figure>
         </div>
         {!engineeringCaseStudy && <ArticleBrief slot="summary" lang={lang} tldr={tldrItems} audience={audienceItems} />}
+        {hasReplay(slug) && <CaseReplay lang={lang} project={slug} />}
         {isEngineeringCaseStudy(slug) && <ProjectExplorer lang={lang} slug={slug} title={explorerTitle} timelineTitle={timelineTitle} />}
         {engineeringCaseStudy && <EngineeringCaseStudy lang={lang} study={engineeringCaseStudy} />}
         {engineeringCaseStudy && (

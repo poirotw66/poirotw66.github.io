@@ -108,6 +108,8 @@ For junior engineers navigating the AI landscape:
 1.  **Time on Task**: True excellence comes from time spent actively creating and problem-solving, not just viewing generated outputs.
 2.  **Iterative Prompting for Learning**: Use tools like Claude Code to generate prototypes, then ask: **"Claude Code, teach me the top three architectural concepts and trade-offs you used to build this."** Turn the AI into an elite technical tutor.
 
+After the explanation, can you apply the method to a new problem on your own? The [AI Cosmos programming study](/en/blog/150-ai-cosmos-performance-and-learning/) assessed test scores and mastery of the target algorithm separately.
+
 ### The New High-Order Skill for Engineers
 With entry barriers lowered, an 18-year-old duo can build impressive codebases and startups. As syntax barriers dissolve, the most valuable skill shifts upward:
 

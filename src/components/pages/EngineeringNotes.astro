@@ -1,0 +1,53 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { notes } from '../../data/engineeringNotes';
+import { toLocalizedPath, type Lang } from '../../i18n/utils';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = (zh:string,en:string) => lang==='zh'?zh:en;
+const local = (path:string) => toLocalizedPath(path,lang);
+const title = t('工程開發日誌','Engineering notes');
+const intro = t('從一個小問題出發，記下一個能重做的測試。','One small engineering question and a test you can repeat.');
+---
+<Layout lang={lang} title={title+' | Bloss0m'} description={intro}>
+  <div class="journal">
+    <header>
+      <p class="section-kicker">BLOSS0M / FIELD NOTES</p>
+      <h1>{title}</h1>
+      <p>{intro}</p>
+      <nav aria-label={title}>
+        {notes.map(note=><a href={'#'+note.id}>{note.topic} ↓</a>)}
+      </nav>
+    </header>
+    {notes.map(note=>
+      <article id={note.id}>
+        <aside><strong>{note.topic}</strong><time datetime={note.date}>{note.date}</time></aside>
+        <div>
+          <h2><a href={'#'+note.id}>{note[lang][0]}</a></h2>
+          {note[lang].slice(1).map(text=><p>{text}</p>)}
+          <footer>
+            <a href={local('/blog/'+note.article+'/')}>{t('工程決策','Decision record')} →</a>
+            <a href={local('/projects/'+note.project+'/')}>{t('專案','Project')} →</a>
+            <a href={local('/graph/#'+note.term)}>{t('知識圖譜','Topic graph')} →</a>
+          </footer>
+        </div>
+      </article>)}
+  </div>
+</Layout>
+<style>
+.journal{max-width:59rem;margin:auto;padding:clamp(1.5rem,5vw,4rem) 1.2rem}
+h1{font:700 clamp(2rem,5vw,3.25rem)/1.2 var(--font-heading);margin:1rem 0}
+h2{font:650 clamp(1.4rem,3vw,1.9rem)/1.4 var(--font-heading);margin:0}
+p{line-height:1.85;font-size:1.05rem}
+nav,article footer,aside{display:flex;flex-wrap:wrap;gap:0 1rem}
+a{color:var(--accent);text-underline-offset:.22em}
+nav a,footer a{display:inline-flex;align-items:center;min-height:44px}
+h2 a{color:inherit;text-decoration:none}
+h2 a:hover{text-decoration:underline}
+article{display:grid;gap:1rem;border-top:1px solid var(--border);padding:2.2rem 0;scroll-margin-top:5rem}
+article:target{border-color:var(--accent)}
+aside{color:var(--text-muted);line-height:1.8}
+time{font: .85rem/2 var(--font-mono)}
+nav{margin-bottom:1rem}
+@media(min-width:48rem){article{grid-template-columns:11rem 1fr}aside{display:block}time{display:block}}
+</style>

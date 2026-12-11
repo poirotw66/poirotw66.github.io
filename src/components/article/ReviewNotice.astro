@@ -1,0 +1,24 @@
+---
+import { getEntry, type CollectionEntry } from 'astro:content';
+import type { Lang } from '../../i18n/ui';
+import { reviewItem } from '../../utils/reviewPolicy.mjs';
+interface Props {lang:Lang;slug:string;post:CollectionEntry<'blog'>}
+const {lang,slug,post}=Astro.props;
+const source=lang==='en'?await getEntry('blog',slug):post;
+const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+const review=reviewItem('blog',source?.data??post.data,slug,today);
+const en=lang==='en';
+const caution=review.policy==='pricing'
+  ? (en?'Confirm current rates and billing units before estimating costs.':'估算費用前，請核對目前費率和計費單位。')
+  : review.policy==='architecture'
+    ? (en?'Check whether the design assumptions still apply to your environment.':'採用前，請確認文中的架構假設仍符合目前環境。')
+    : (en?'Check the current version and official instructions before following these steps.':'操作前，請核對目前版本與官方文件。');
+---
+{review.due && <aside role="note" data-review-due={review.due} hidden={review.state!=='due'}>
+  <strong>{en?'Review due':'已到複查日'} · <time datetime={review.due}>{review.due}</time></strong>
+  <p>{caution} {!review.reviewed && (en?'No separate source check is recorded.':'尚無獨立查核紀錄。')}</p>
+</aside>}
+<script>
+  const notice=document.querySelector<HTMLElement>('[data-review-due]');
+  if(notice) notice.hidden=notice.dataset.reviewDue!>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+</script>

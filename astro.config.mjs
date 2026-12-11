@@ -86,19 +86,10 @@ export default defineConfig({
   },
   vite: {
     build: {
-      // CSS 程式碼分割
+      // Keep dependencies of optional interactive pages off the article path.
       cssCodeSplit: true,
       // 資源內聯限制（小於 4KB 的資源會被內聯）
       assetsInlineLimit: 4096,
-      rollupOptions: {
-        output: {
-          manualChunks: (id) => {
-            if (id.includes('node_modules')) {
-              return 'vendor';
-            }
-          },
-        },
-      },
     },
   },
 });

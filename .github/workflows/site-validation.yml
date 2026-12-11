@@ -45,7 +45,7 @@ jobs:
 
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -117,6 +117,32 @@ jobs:
         run: |
           npm run test:library:browser
           npm run test:lab:browser
+          node scripts/check-case-replay.mjs
+
+      - name: Check paired content, structured data and article entrances
+        run: node scripts/site-health.mjs "$RUNNER_TEMP/site-health"
+
+      - name: Restore last main screenshots
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/reader-views/baseline
+          key: reader-views-v1-${{ github.sha }}
+          restore-keys: reader-views-v1-
+
+      - name: Check accessibility and compare desktop and mobile screenshots
+        run: node scripts/check-reader-views.mjs
+
+      - name: Preserve screenshots and comparison masks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reader-views
+          path: |
+            .cache/reader-views/current
+            .cache/reader-views/changes
+            .cache/reader-views/results.json
+          include-hidden-files: true
+          retention-days: 14
 
       - name: Analytics browser behavior
         run: npm run test:analytics:browser
@@ -157,6 +183,19 @@ jobs:
               exit 1
             }
           done
+
+      - name: Prepare validated screenshots for the next comparison
+        if: inputs.upload-pages-artifact
+        run: |
+          mkdir -p .cache/reader-views/baseline
+          cp .cache/reader-views/current/*.png .cache/reader-views/baseline/
+
+      - name: Save validated main screenshots
+        if: inputs.upload-pages-artifact
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/reader-views/baseline
+          key: reader-views-v1-${{ github.sha }}
 
       - name: Write release manifest
         if: inputs.upload-pages-artifact

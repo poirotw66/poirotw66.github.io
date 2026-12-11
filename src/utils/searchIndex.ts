@@ -5,6 +5,8 @@ import { sortByPubDate } from './sort';
 import { blogSlug, resolveBlogPostsForLang } from './blogLocale';
 import { baseSlug, resolveEntriesForLang } from './contentLocale';
 import { glossary } from '../data/glossary';
+import { advancedLabs } from '../data/advancedLabs';
+import { notes } from '../data/engineeringNotes';
 
 export interface SearchItem {
   type: 'blog' | 'paperReading' | 'projects' | 'paths' | 'decisions' | 'glossary' | 'pages';
@@ -60,6 +62,12 @@ export async function getSearchItems(lang: Lang): Promise<SearchItem[]> {
     type, title, description, tags, category: '', date: '', url: toLocalizedPath(url, lang),
   });
   const destinations = [
+    page('paths','/graph/',t('AI 工程知識圖譜','AI engineering topic graph'),t('從相鄰概念探索論文、實驗與專案。','Find related concepts, papers, experiments and projects.'),['Knowledge graph']),
+    page('pages','/journey/',t('技術成長歷程','Engineering journey'),t('追蹤專案的演進。','Trace the evolution of the projects.')),
+    page('pages','/notes/',t('工程開發日誌','Engineering notes'),t('從一個小問題出發，記下一個能重做的測試。','One question and a repeatable test.')),
+    ...notes.map(note => page('pages','/notes/#'+note.id,note[lang][0],note.topic,['Notes',note.topic])),
+    ...advancedLabs(isEn).map(({id,name,hint})=>page('pages','/lab/ai/#'+id,name,hint)),
+    page('pages','/talks/',t('技術分享與簡報','Talks & presentations'),t('從示範案例讀回工程決策。','Trace a demo back to its design decisions.'),['Slides']),
     page('paths', '/learn/', t('AI 工程知識地圖', 'AI engineering learning paths'), t('從實作問題走到論文與工程案例。', 'Follow an engineering question from paper to working project.'), ['Learn']),
     page('paths', '/learn/#ai-agent', 'AI Agent', t('工具、MCP、評測與任務分派。', 'Tools, MCP, evaluation and task routing.')),
     page('paths', '/learn/#enterprise-rag', 'Enterprise RAG', t('檢索、失敗歸因與評測。', 'Retrieval, failure attribution and evaluation.')),

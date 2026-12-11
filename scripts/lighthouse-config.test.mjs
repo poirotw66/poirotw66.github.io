@@ -15,8 +15,13 @@ function assertionsFor(config, url) {
 
 for (const [name, config] of [['mobile', mobile], ['PR', pr]]) {
   test(`${name} audit routes have exactly one budget and retain quality assertions`, () => {
+    for (const path of ['lab/ai','library','glossary','about','graph','journey','notes','talks']) {
+      assert.ok(config.ci.collect.url.includes('http://localhost/'+path+'/'));
+    }
+    assert.equal(assertionsFor(config,'http://localhost/library/')['categories:seo'],undefined);
     for (const url of config.ci.collect.url) {
       const assertions = assertionsFor(config, url);
+      assert.equal(assertions['categories:performance'][1].minScore, 0.95);
       assert.equal(assertions['categories:accessibility'][1].minScore, 1);
       assert.equal(assertions['largest-contentful-paint'][1].maxNumericValue, 3000);
     }

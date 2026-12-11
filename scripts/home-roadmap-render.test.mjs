@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist');
 
 const VIEWPORTS = [
+  { name: 'narrow', width: 320, height: 720 },
   { name: 'mobile', width: 390, height: 844 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1280, height: 844 },
@@ -293,6 +294,19 @@ test('homepage updates render without overflow across viewport, locale, and them
         );
 
         const label = `${locale.path} ${viewport.name} ${theme}`;
+        const routes = await page.evaluate(() => ({
+          sections: [...document.querySelectorAll('main .home-scroll-anchor')].map(section => section.id),
+          current: [...document.querySelectorAll('.home-current-work')].map(a => a.pathname),
+          timeline: [...document.querySelectorAll('.home-journey a')].map(a => a.getAttribute('href')),
+          papers: [...document.querySelectorAll('.home-recent-papers a')].map(a => a.pathname),
+          labs: [...document.querySelectorAll('.home-lab-links a')].map(a => a.getAttribute('href')),
+        }));
+        assert.deepEqual(routes.sections, ['hero', 'showcase', 'journey', 'ai-lab', 'updates', 'start-here', 'playable', 'cta'], label);
+        assert.deepEqual(routes.current, ['teams-agent','teams-backoffice'].map(slug => locale.path + 'projects/' + slug + '/'), label);
+        assert.deepEqual(routes.timeline, ['documents','retrieval','dialogue','publishing','platform'].map(id => locale.path + 'journey/#' + id), label);
+        assert.deepEqual(routes.labs, ['#hybrid','#workflow',''].map(id => locale.path + 'lab/ai/' + id), label);
+        assert.equal(routes.papers.length, 2, label);
+        assert.ok(routes.papers.every(path => path.startsWith(locale.path + 'paper-reading/')), label);
         const accessibility = await page.evaluate(() => {
           const luminance = (color) => {
             const channels = color.match(/[\d.]+/g).slice(0, 3).map(Number).map((value) => {
@@ -350,6 +364,26 @@ test('homepage updates render without overflow across viewport, locale, and them
           return document.activeElement === link;
         });
         assert.equal(activeIsTitle, true, `${label}: title link must accept keyboard focus`);
+        await page.goto(baseUrl + routes.timeline[2], { waitUntil: 'domcontentloaded' });
+        await page.evaluate(nextTheme => {
+          document.documentElement.dataset.theme = nextTheme;
+          document.querySelectorAll('.history summary').forEach(summary => summary.click());
+        }, theme);
+        const journey = await page.evaluate(() => ({
+          anchor: document.querySelector('li:target')?.id,
+          links: [...document.querySelectorAll('.history li')].map(row => [...row.querySelectorAll('a')].map(a => ({
+            path: a.getAttribute('href'), title: a.textContent.trim(), visible: a.getBoundingClientRect().height > 0,
+          }))),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }));
+        assert.equal(journey.anchor, 'dialogue', label);
+        assert.equal(journey.links.length, routes.timeline.length, label);
+        for (const links of journey.links) {
+          assert.equal(links.length, 6, label);
+          assert.ok(links.every(link => link.title && link.visible), label);
+          assert.equal(links.filter(link => link.path.startsWith(locale.path)).length, 5, label);
+        }
+        assert.ok(journey.overflow <= 1, label);
       }
     }
   }

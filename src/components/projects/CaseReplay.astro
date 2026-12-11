@@ -1,0 +1,255 @@
+---
+import { toLocalizedPath, type Lang } from '../../i18n/utils';
+import { replay, runChecks, type ReplayProject, type Outcome } from '../../utils/caseReplay';
+import { replayCopy } from './replayCopy';
+
+interface Props { project: ReplayProject; lang: Lang }
+const { project, lang } = Astro.props;
+const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
+const { nodes, compare, failure, milestones, lab } = replayCopy(project, lang);
+const rag = project === 'agentic-rag';
+const agent = project === 'teams-agent';
+const records = runChecks(project);
+const question = {
+  where: t('申請要寄到哪裡？', 'Where do I email my application?'),
+  form: t('申請表在哪裡？', 'Where is the application form?'),
+  vague: t('在哪裡？', 'Where?'),
+  unknown: t('我的申請進度如何？', 'What is my application status?'),
+};
+const scenario = {
+  clarify: t('缺少主詞', 'Missing subject'),
+  verified: t('舊問法找到新表單', 'Old wording finds the form'),
+  index: t('舊問法命中舊索引', 'Stale hit for old wording'),
+  history: t('對話沿用舊答案', 'Old reply in chat history'),
+  job: t('發布工作拿錯版本', 'Wrong revision published'),
+  confirm: t('查無依據', 'Missing evidence'),
+  cancelled: t('取消轉單', 'Handoff declined'),
+  created: t('同意轉單', 'Handoff confirmed'),
+};
+const outcome: Record<Outcome, string> = {
+  clarify: t('先問「你想找哪份文件？」這一輪不做檢索。', 'Ask “Which document do you want?” Skip retrieval for this turn.'),
+  verified: t('回答與新版 FAQ 一致。', 'The answer agrees with the revised FAQ.'),
+  index: t('發布正確，檢索讀回舊版。先查索引更新。', 'The release is correct, but retrieval returned v1. Check the index.'),
+  history: t('引用正確，回答卻還在說寄信。用新對話再問一次。', 'The citation is current but the answer still says email. Retry in a new thread.'),
+  job: t('版本在發布時就落後了。先檢查背景工作的輸入。', 'The revision is already stale at publication. Check the worker input.'),
+  confirm: t('沒有可引用的進度資料。要轉交服務台嗎？', 'No source covers your application status. Would you like a help desk ticket?'),
+  cancelled: t('收到取消回覆，保留原對話。', 'Handoff cancelled. Keep the existing thread.'),
+  created: t('收到明確同意，建立一張模擬工單。', 'Explicit confirmation received. Create one simulated ticket.'),
+};
+const reply = (answer: ReturnType<typeof replay>['answer']) => answer === 'email'
+  ? t('請寄信申請', 'Apply by email')
+  : answer === 'online' ? t('請填線上表單', 'Use the online form') : '—';
+const next = agent ? 'teams-backoffice' : 'teams-agent';
+const nextLabel = agent ? t('到後台核對發布版本', 'Inspect the release in Backoffice') : t('到 Teams Agent 看對話', 'See the conversation in Teams Agent');
+const decision = rag ? '157-rag-rule-first-routing' : '160-teams-knowledge-publishing';
+---
+
+<section class="replay" aria-labelledby="case-replay">
+  <h2 id="case-replay">{t('互動架構與驗收', 'Architecture and test replay')}</h2>
+  <p>{t('假設申請方式從寄信（v1）改為線上填表（v2）。選一個節點查看責任，再切換測試情境。', 'Applications move from email (v1) to an online form (v2). Select a component to inspect its role, then try a test case.')}</p>
+  <fieldset class="map">
+    <legend>{t('資料流向', 'Data flow')}</legend>
+    {nodes.map(([title, note], i) => (
+      <>
+        <label>
+          <input type="radio" name="stage" checked={i === 0} aria-controls={'stage-' + i} aria-describedby={'stage-' + i} />
+          <span>{title}</span>
+        </label>
+        <div id={'stage-' + i}>{note}</div>
+      </>
+    ))}
+  </fieldset>
+  <div class="bench" data-replay-bench>
+    <div class="toolbar">
+      <label for="replay-select">{t('測試情境', 'Test case')}</label>
+      <select id="replay-select">
+        {records.map(({ input, expected }) => (
+          <option value={input.request === 'form' ? 'form' : expected}>
+            {input.request === 'form' ? t('換成新問法重試', 'Retry with new wording') : scenario[expected]}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      {records.map(({ input, actual }, i) => (
+        <div class="screen" data-result={actual.outcome} hidden={i > 0}>
+          {rag ? (
+            <>
+              <small>{t('查詢追蹤', 'Query trace')}</small>
+              <strong>{question[input.request]}</strong>
+              <div class="trace">{actual.route} → {actual.citation ? 'FAQ ' + actual.citation : t('補問', 'follow-up')}</div>
+            </>
+          ) : agent ? (
+            <>
+              <div class="bubble">{question[input.request]}</div>
+              <small>Teams Agent · {actual.citation ? 'FAQ ' + actual.citation : t('無來源', 'No source')}</small>
+              {!actual.citation && input.consent !== 'pending' && <div>{outcome.confirm}</div>}
+              {!actual.citation && input.consent !== 'pending' && <div class="bubble">{input.consent === 'yes' ? t('好，請幫我建單。', 'Yes, please create a ticket.') : t('先不用了。', 'No, thanks.')}</div>}
+            </>
+          ) : (
+            <>
+              <small>{t('知識入口 · 發布紀錄', 'Knowledge portal · Release log')}</small>
+              <strong>{t('草稿', 'Draft')} v2 → {t('發布', 'Release')} {actual.published}</strong>
+              <div>{question[input.request]}</div>
+              <div class="trace">{t('引用', 'Citation')} · FAQ {actual.citation}</div>
+            </>
+          )}
+          {actual.answer && <div>{reply(actual.answer)}</div>}
+          <p>{outcome[actual.outcome]}</p>
+          {actual.outcome === 'confirm' && (
+            <div class="responses">
+              <button type="button" data-answer="cancelled">{t('先不用了', 'No, thanks')}</button>
+              <button type="button" data-answer="created">{t('確認模擬建單', 'Confirm simulated ticket')}</button>
+            </div>
+          )}
+          {agent && <small>{t('模擬工單', 'Simulated tickets')} · {actual.tickets}</small>}
+          <a href={toLocalizedPath('/projects/' + next + '/', lang) + (input.request === 'form' ? '?replay=form' : input.fault !== 'none' ? '?replay=' + input.fault : '') + '#case-replay'}>
+            {nextLabel} →
+          </a>
+        </div>
+      ))}
+    </div>
+  </div>
+  <p class="scope">{t('這是用虛構資料重製的介面。三頁共用一個簡化模型，以固定規則模擬查詢，不會連到私有服務或真的建單。', 'This reconstructed interface uses fictional data. All three pages share a simplified rules-based simulation. No private services or real tickets are involved.')}</p>
+  <details class="report">
+    <summary>{t('本站建置測試紀錄', 'Site build test records')} · {records.length}/{records.length}</summary>
+    <p>{t('建置時逐筆執行網頁示例。下方依序顯示模擬故障、轉單同意狀態、預期判斷與實際判斷。', 'Each site build runs these demo fixtures. Rows show fault, handoff consent, expected decision and observed decision.')}</p>
+    {records.map(({ input, actual, expected }) => (
+      <div>
+        <strong>{question[input.request]}</strong>
+        <div>{input.fault} · {input.consent} → {expected} = {actual.outcome}</div>
+      </div>
+    ))}
+    <a href="https://github.com/poirotw66/poirotw66.github.io/blob/main/src/utils/caseReplay.ts">{t('查看測試資料與判斷規則', 'Inspect fixtures and rules')} ↗</a>
+  </details>
+
+  <h2 id="case-tradeoffs">{t('選型與失敗分析', 'Trade-offs and failure analysis')}</h2>
+  {compare.map(([from, to, why]) => (
+    <div class="choice">
+      <div>{from} → <strong>{to}</strong></div>
+      <div>{why}</div>
+    </div>
+  ))}
+  <p>{failure}</p>
+  <div class="links">
+    <a href={toLocalizedPath('/blog/' + decision + '/', lang)}>{t('讀工程決策', 'Read the decision')} →</a>
+    <a href={toLocalizedPath('/lab/ai/', lang) + '#' + lab}>{t('到 AI Lab 動手實驗', 'Try it in AI Lab')} →</a>
+    {!rag && <a href={toLocalizedPath('/projects/agentic-rag/', lang) + '#case-replay'}>{t('追查檢索路徑', 'Inspect retrieval')} →</a>}
+  </div>
+  {milestones.length > 0 && (
+    <>
+      <h2 id="case-timeline">{t('專案演進', 'Project milestones')}</h2>
+      <p class="scope">{t('依程式庫提交紀錄整理，包含早期共用程式碼。月份代表開發時間，未列正式上線日期。', 'Development months from repository history, including earlier shared code. Deployment dates are outside this timeline.')}</p>
+      {milestones.map(([month, title]) => <div class="milestone"><time datetime={month}>{month}</time>{title}</div>)}
+    </>
+  )}
+</section>
+
+<script>
+  const bench = document.querySelector<HTMLElement>('[data-replay-bench]');
+  if (bench) {
+    const select = bench.querySelector('select')!;
+    const screens = bench.querySelectorAll<HTMLElement>('[data-result]');
+    const update = () => screens.forEach((screen, i) => { screen.hidden = i !== select.selectedIndex; });
+    const preset = new URL(location.href).searchParams.get('replay');
+    if (preset && Array.from(select.options).some(option => option.value === preset)) select.value = preset;
+    const change = () => {
+      update();
+      const url = new URL(location.href);
+      if (select.selectedIndex === 0) url.searchParams.delete('replay');
+      else url.searchParams.set('replay', select.value);
+      history.replaceState(history.state, '', url);
+    };
+    select.addEventListener('change', change);
+    for (const button of bench.querySelectorAll<HTMLButtonElement>('[data-answer]')) {
+      button.addEventListener('click', () => {
+        select.value = button.dataset.answer!;
+        change();
+        select.focus({ preventScroll: true });
+      });
+    }
+    update();
+  }
+</script>
+
+<style>
+  .replay { overflow-wrap: anywhere; font-size: 1rem; line-height: 1.75; }
+  .map {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+    padding: 0;
+    min-width: 0;
+    border: none;
+  }
+  .map legend, .toolbar label { font-weight: 700; margin-bottom: .5rem; }
+  .map label {
+    flex: 1 1 0;
+    display: flex;
+    position: relative;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.35;
+    min-height: 48px;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    cursor: pointer;
+  }
+  .map label:not(:first-of-type) { margin-left: 1.5rem; }
+  .map label:not(:first-of-type)::before {
+    content: "→";
+    color: var(--text-muted);
+    position: absolute;
+    right: 100%;
+    width: 1.5rem;
+  }
+  .map label:has(:checked) { background: var(--control-active-bg); border-color: var(--accent); font-weight: 700; }
+  .map input { position: absolute; opacity: 0; }
+  .map label:focus-within, .replay :is(select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .map div { flex-basis: 100%; order: 1; padding: .8rem 0 0; }
+  .map label:has(input:not(:checked)) + div, .screen[hidden] { display: none; }
+  .bench { border: 1px solid var(--border); border-radius: 1rem; background: var(--surface-card); }
+  .toolbar, .milestone, .links, .responses { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+  .toolbar { border-bottom: 1px solid var(--border); padding: .75rem 1rem; justify-content: space-between; }
+  .toolbar label { margin: 0; }
+  .toolbar select, .responses button {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: .5rem;
+    padding: .35rem;
+    font: inherit;
+    cursor: pointer;
+  }
+  .responses button:hover, .responses button:focus-visible { border-color: var(--accent); }
+  .screen { padding: 1rem; }
+  .screen small, .trace, .milestone time { color: var(--accent); display: block; font: 600 .875rem/1.8 var(--font-mono); }
+  .screen p { margin: .5rem 0; }
+  .bubble {
+    width: fit-content;
+    padding: .5rem .8rem;
+    margin: 0 0 .65rem auto;
+    background: var(--control-active-bg);
+    border-radius: .8rem .8rem 0 .8rem;
+  }
+  .replay .scope { color: var(--text-muted); font-size: .94rem; margin: .7rem 0; }
+  .report summary { cursor: pointer; padding: .7rem 0; font-weight: 700; }
+  .report > div, .choice, .milestone { border-top: 1px solid var(--border); padding: .8rem 0; }
+  .choice > div + div { color: var(--text-muted); margin-top: .3rem; }
+  @media (max-width: 650px) {
+    .map { flex-direction: column; }
+    .map label { flex: auto; }
+    .map label:not(:first-of-type) { margin: 1.5rem 0 0; }
+    .map label:not(:first-of-type)::before { content: "↓"; right: auto; bottom: 100%; height: 1.5rem; }
+    .map div { flex-basis: auto; }
+  }
+  @media (scripting: none) {
+    .toolbar, .responses { display: none; }
+    .screen[hidden] { display: block; border-top: 1px solid var(--border); }
+  }
+</style>

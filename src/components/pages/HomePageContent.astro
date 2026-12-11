@@ -11,6 +11,7 @@ import HomeCaseStudy from '../HomeCaseStudy.astro';
 import HomeRagExplorer from '../HomeRagExplorer.astro';
 import HomeLatestUpdates from '../HomeLatestUpdates.astro';
 import HomeReadingPicks from '../HomeReadingPicks.astro';
+import HomeJourney from '../HomeJourney.astro';
 import FollowWriting from '../FollowWriting.astro';
 import HomePlayableNow from '../HomePlayableNow.astro';
 import { resolveBlogPostsForLang } from '../../utils/blogLocale';
@@ -27,6 +28,7 @@ const { lang } = Astro.props;
 const isEn = lang === 'en';
 const allBlogPosts = sortByPubDate(resolveBlogPostsForLang(await getCollection('blog'), lang));
 const latestWriting = allBlogPosts.slice(0, 3);
+const latestPapers = sortByPubDate(resolveEntriesForLang(await getCollection('paperReading'), lang)).slice(0, 2);
 const allProjectEntries = resolveEntriesForLang(await getCollection('projects'), lang);
 const projectBySlug = new Map(allProjectEntries.map((entry) => [baseSlug(entry), entry]));
 const projects = HOME_CASE_STUDY_SLUGS.flatMap((slug) => {
@@ -43,26 +45,26 @@ const trustItems = getTrustMetrics(lang).map(({ value, label, detail, projectSlu
 const copy = isEn
   ? {
       title: 'Bloss0m | Justin’s AI Engineering Notes',
-      description: 'AI engineering notes by Justin: reading research, building Agent and RAG systems, and documenting the decisions along the way.',
-      eyebrow: 'Justin’s AI engineering notes',
-      titleLines: ['Read the research.', 'Share what I build.'],
-      tagline: 'I’m Justin. I build AI platforms and write about agents, RAG, and the decisions behind working systems.',
-      primaryCta: 'Start reading',
-      secondaryCta: 'New here? →',
+      description: 'Justin’s engineering portfolio and notes on AI agents, retrieval and enterprise knowledge systems. Explore projects, experiments and research.',
+      eyebrow: 'Justin / AI engineer',
+      titleLines: ['Building AI systems', 'that work in practice.'],
+      tagline: 'I build agents for enterprise knowledge and IT support. I write about the decisions behind retrieval, evaluation and the conversations that follow.',
+      primaryCta: 'Explore projects',
+      secondaryCta: 'Latest writing →',
       trustLabel: 'Explore the measurements and designs behind these systems.',
-      showcaseTitle: 'Flagship system: a measurable Agentic RAG pipeline',
+      showcaseTitle: 'Three systems I’ve built',
       showcaseLink: 'View all implementations',
     }
   : {
       title: 'Bloss0m｜Justin 的 AI 工程筆記',
-      description: 'Justin 的個人技術部落格：讀 AI 研究、做 Agent 與 RAG 系統，寫下實作過程中的觀察與架構取捨。',
-      eyebrow: 'Justin 的 AI 工程筆記',
-      titleLines: ['把研究讀懂，', '把實作寫下來。'],
-      tagline: '我是 Justin，AI Platform 與 Agentic AI 工程師。這裡記錄我對 Agent、RAG 與 AI 系統的研究、實作與判斷。',
-      primaryCta: '開始閱讀',
-      secondaryCta: '第一次來，從這裡讀 →',
+      description: 'Justin 的 AI 工程作品與筆記。從文件辨識、RAG 到 Teams 知識助理，分享架構取捨、評測方法與論文實驗。',
+      eyebrow: 'Justin / AI 工程師',
+      titleLines: ['讓 AI 助理讀懂文件，', '也聽懂人怎麼問。'],
+      tagline: '我做企業知識系統與 IT 支援助理。在這裡，我記錄如何設計 AI Agent、測試 RAG，以及從一次答錯追查到原始文件的過程。',
+      primaryCta: '看工程案例',
+      secondaryCta: '讀最新文章 →',
       trustLabel: '工程成果與評測方式',
-      showcaseTitle: '旗艦系統：可量測的 Agentic RAG 管線',
+      showcaseTitle: '三個代表作，三道工程難題',
       showcaseLink: '看全部實作',
     };
 
@@ -70,31 +72,39 @@ const copy = isEn
 
 <Layout title={copy.title} description={copy.description} lang={lang} bodyClass="page-home">
   <>
-    <section id="hero" class="home-hero home-hero--reading section-reveal home-scroll-anchor">
+    <section id="hero" class="home-hero section-reveal home-scroll-anchor">
         <div class="home-hero-copy">
           <p class="hero-eyebrow">{copy.eyebrow}</p>
           <h1 class="hero-title">{copy.titleLines.map((line) => <span>{line}</span>)}</h1>
           <p class="hero-tagline">{copy.tagline}</p>
           <div class="hero-actions">
-            <a href="#updates" class="btn btn-primary">{copy.primaryCta}</a>
-            <a href="#start-here" class="hero-secondary-link">{copy.secondaryCta}</a>
+            <a href="#showcase" class="btn btn-primary">{copy.primaryCta}</a>
+            <a href="#updates" class="hero-secondary-link">{copy.secondaryCta}</a>
+            <a href="#start-here" class="hero-secondary-link">{isEn ? 'New here?' : '第一次來？'}</a>
           </div>
         </div>
 
         <aside class="home-author-note" aria-labelledby="home-author-title">
-          <img src="/brand/bloom-mark-128.webp" alt={isEn ? 'Huahua, the Bloss0m calico cat' : 'Bloss0m 的三花貓花花'} width="64" height="64" decoding="async" />
-          <h2 id="home-author-title">{isEn ? 'Behind the notes' : '筆記背後的我'}</h2>
-          <p>{isEn ? 'Document intelligence, retrieval, and agent platforms, with research tied to implementation.' : '從文件智能、檢索到 Agent 平台，記錄研究與實作之間的選擇。'}</p>
+          <h2 id="home-author-title">
+            <img src="/brand/bloom-mark-128.webp" alt="" width="44" height="44" decoding="async" />
+            {isEn ? 'Currently building' : '近期開發中'}
+          </h2>
+          <a class="home-current-work" href={toLocalizedPath('/projects/teams-agent/', lang)}>
+            <strong>Teams Agent ↗</strong>
+            {isEn ? 'How does an IT assistant pick up a request after asking a follow-up?' : '補問一句後，IT 助理如何接回原本的需求？'}
+          </a>
+          <a class="home-current-work" href={toLocalizedPath('/projects/teams-backoffice/', lang)}>
+            <strong>Teams Backoffice ↗</strong>
+            {isEn ? 'How can an editor tell if the next answer cites the new FAQ?' : '編輯 FAQ 後，如何確認下一次回答引用的是新版？'}
+          </a>
           <div class="home-author-links">
             <a href={toLocalizedPath('/about/', lang)}>{isEn ? 'About Justin ↗' : '認識 Justin ↗'}</a>
-            <a href={toLocalizedPath('/now/', lang)}>{isEn ? 'Current work →' : '最近在研究什麼 →'}</a>
+            <a href={toLocalizedPath('/now/', lang)}>{isEn ? 'Research' : '研究近況'}</a>
+            <a href="https://github.com/poirotw66">GitHub ↗</a>
+            <a href={toLocalizedPath('/contact/', lang)}>{isEn ? 'Contact' : '聯絡我'}</a>
           </div>
         </aside>
     </section>
-
-    <HomeLatestUpdates posts={latestWriting} lang={lang} />
-
-    <HomeReadingPicks posts={allBlogPosts} lang={lang} />
 
     <section id="showcase" class="section-reveal home-scroll-anchor home-editorial-section">
       <SectionHeading title={copy.showcaseTitle} />
@@ -127,6 +137,21 @@ const copy = isEn
         <a href={toLocalizedPath('/projects/', lang)} class="btn btn-secondary">{copy.showcaseLink}</a>
       </p>
     </section>
+
+    <HomeJourney lang={lang} />
+
+    <section id="ai-lab" class="section-reveal home-scroll-anchor home-editorial-section home-lab">
+      <SectionHeading kicker="AI LAB" title={isEn ? 'Try an experiment' : '動手做一次實驗'} />
+      <div class="home-lab-links">
+        <a href={toLocalizedPath('/lab/ai/#hybrid', lang)}>{isEn ? 'Tune keyword and vector weights' : '調整關鍵字與向量搜尋的權重'} ↗</a>
+        <a href={toLocalizedPath('/lab/ai/#workflow', lang)}>{isEn ? 'Step through an agent workflow' : '逐步執行 Agent 工作流'} ↗</a>
+        <a href={toLocalizedPath('/lab/ai/', lang)}>{isEn ? 'All AI experiments' : '全部 AI 實驗'} →</a>
+      </div>
+    </section>
+
+    <HomeLatestUpdates posts={latestWriting} papers={latestPapers} lang={lang} />
+
+    <HomeReadingPicks posts={allBlogPosts} lang={lang} />
 
     <HomePlayableNow lang={lang} />
 

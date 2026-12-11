@@ -35,11 +35,11 @@ const catalog = Object.fromEntries((await Promise.all((['blog', 'projects', 'pap
         <noscript>{t('請啟用 JavaScript 來保存閱讀紀錄。', 'Enable JavaScript to use your library.')}</noscript>
         <div class="filters" role="group" aria-label={t('篩選閱讀紀錄', 'Filter reading history')}>
           {filters.map(([id, label]) => (
-            <button type="button" data-shelf={id} aria-pressed={id === 'recent'}>{label} <small></small></button>
+            <button type="button" data-shelf={id} aria-pressed={id === 'recent'}>{label} <small>0</small></button>
           ))}
         </div>
         <p role="status" data-message></p>
-        <div data-empty hidden>
+        <div data-empty data-pending>
           <h2>{t('這份清單目前是空的', 'Nothing here yet')}</h2>
           <p>{t('打開文章即可留下紀錄。點選「稍後閱讀」收藏，讀完再按「標記已讀」。', 'Visit an article to add it to your history. Choose Read later to save it or Mark as read to finish.')}</p>
           <a href={toLocalizedPath('/blog/', lang)}>{t('瀏覽部落格', 'Browse articles')} →</a>
@@ -93,6 +93,8 @@ const catalog = Object.fromEntries((await Promise.all((['blog', 'projects', 'pap
   p:empty { margin: 0; }
   .shelves { margin: 2rem 0; display: grid; align-items: start; gap: 2rem; }
   aside, [data-empty] { background: var(--surface-card); border: 1px solid var(--border); border-radius: 1rem; padding: 1.25rem; }
+  [data-pending] { visibility:hidden; }
+  @media (scripting:none) { [data-pending] { display:none; } }
   aside p { font-size: .94rem; }
   .path, details { padding-top: 1rem; border-top: 1px solid var(--border); margin-top: 1rem; }
   .actions, .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }

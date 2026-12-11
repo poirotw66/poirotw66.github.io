@@ -27,6 +27,7 @@ const tools = { retrieval: t('檢索', 'Retrieval'), routing: t('路由', 'Routi
           <p>{term[lang]}</p>
           <p class="example">{t(term.exampleZh,term.exampleEn)}</p>
           <div class="resources">
+            <a href={path('/graph/#'+term.id)}>{t('相鄰概念','Related concepts')} →</a>
             <a href={path('/blog/' + term.blog + '/')}>{t('工程筆記','Note')}</a>
             <a href={path('/paper-reading/' + term.paper + '/')}>{t('論文精讀','Paper')}</a>
             <a href={path('/projects/' + term.project + '/')}>{t('相關專案','Project')}</a>

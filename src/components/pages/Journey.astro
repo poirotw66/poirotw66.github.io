@@ -1,0 +1,89 @@
+---
+import { getCollection } from 'astro:content';
+import type { Lang } from '../../i18n/ui';
+import { toLocalizedPath } from '../../i18n/utils';
+import { journey, journeySource } from '../../data/engineeringJourney';
+import Layout from '../../layouts/Layout.astro';
+import { baseSlug, resolveEntriesForLang } from '../../utils/contentLocale';
+import { blogSlug, resolveBlogPostsForLang } from '../../utils/blogLocale';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const en = lang === 'en';
+const t = (zh: string, english: string) => en ? english : zh;
+const url = (path: string) => toLocalizedPath(path, lang);
+const title = t('我的工程歷程', 'My engineering journey');
+const intro = t('從收據上一個金額，到 Teams 助理引用的一頁 PDF，我一直想知道，怎麼把結果追回原始證據？',
+  'From an amount on a receipt to a PDF page cited in Teams, one question keeps coming up. How do I trace a result back to the evidence?');
+const articles = new Map(resolveBlogPostsForLang(await getCollection('blog'), lang).map(post => [blogSlug(post), post.data.title]));
+const papers = new Map(resolveEntriesForLang(await getCollection('paperReading'), lang).map(post => [baseSlug(post), post.data.title]));
+const projects = new Map(resolveEntriesForLang(await getCollection('projects'), lang).map(post => [baseSlug(post), post.data.title]));
+---
+<Layout title={title + ' | Bloss0m'} description={intro} lang={lang}>
+  <article class="history">
+    <header>
+      <small>JUSTIN / ENGINEERING</small>
+      <h1>{title}</h1>
+      <p>{intro}</p>
+      <p class="meta">{t('日期取自專案的 Git 變更紀錄，代表其中一次開發進展。私有專案的 GitHub 連結指向公開案例。論文與實驗供延伸閱讀。', 'Dates mark individual changes in Git history. For private projects, GitHub links open the published case notes. Papers and experiments are further reading.')}</p>
+    </header>
+    <ol>
+      {journey.map(item => (
+        <li id={item.id}>
+          <div class="milestone">
+            {item.date ? <time datetime={item.date}>{item.date}</time> : <small>{t('持續探索', 'Ongoing')}</small>}
+            <strong>{item.title}</strong>
+          </div>
+          <div>
+            <h2>{item.heading[lang]}</h2>
+            <p>{item.story[lang]}</p>
+            <div class="sources">
+              <a href={url('/projects/' + item.project + '/')}>{projects.get(item.project)} →</a>
+              <a href={journeySource(item, lang)}>{item.repo ? t('GitHub 原始碼', 'GitHub repository') : t('GitHub 案例存檔', 'GitHub case notes')} ↗</a>
+            </div>
+            <details>
+              <summary>{t('延伸閱讀與實驗', 'Further reading and experiments')}</summary>
+              <a href={url('/blog/' + item.decision + '/')}><small>{t('決策', 'Decision')}</small>{articles.get(item.decision)}</a>
+              <a href={url('/blog/' + item.article + '/')}><small>{t('文章', 'Article')}</small>{articles.get(item.article)}</a>
+              <a href={url('/paper-reading/' + item.paper + '/')}><small>{t('論文', 'Paper')}</small>{papers.get(item.paper)}</a>
+              <a href={url('/lab/ai/#' + item.lab)}><small>AI Lab</small>{item.exercise[lang]} →</a>
+            </details>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <footer>
+      <a href={url('/notes/')}>{t('工程日誌', 'Engineering notes')} →</a>
+      <a href={url('/graph/')}>{t('知識圖譜', 'Knowledge graph')} →</a>
+      <a href={url('/contact/')}>{t('與我聯絡', 'Contact me')} →</a>
+    </footer>
+  </article>
+</Layout>
+<style>
+  .history { width: min(64rem, 100% - 2 * var(--page-gutter)); margin: clamp(2rem, 5vw, 4rem) auto; overflow-wrap: anywhere; }
+  header { max-width: 42rem; }
+  small, time { font: 600 .85rem/1.5 var(--font-mono); color: var(--accent); }
+  h1, h2, strong { font-family: var(--font-heading); line-height: 1.3; text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); margin: .5rem 0 1rem; letter-spacing: -.025em; }
+  h2 { font-size: clamp(1.4rem, 2vw, 1.8rem); margin: 0; }
+  p { font-size: 1.0625rem; line-height: 1.8; margin: 1rem 0; }
+  .meta { color: var(--text-muted); font-size: 1rem; }
+  ol { list-style: none; margin: 3rem 0 0 .45rem; padding: 0; }
+  li { position: relative; display: grid; grid-template-columns: 23% 1fr; gap: 1.5rem; padding: 0 0 3rem clamp(1.2rem, 3vw, 2.5rem); border-left: 1px solid var(--border); scroll-margin-top: 6rem; }
+  li:last-child { border-color: transparent; }
+  li::before { content: ''; position: absolute; top: .28rem; left: -.45rem; width: .85rem; height: .85rem; border: 2px solid var(--accent); border-radius: 50%; background: var(--bg); box-sizing: border-box; }
+  li:last-child::before { background: var(--accent); }
+  strong { display: block; margin-top: .45rem; font-size: 1.2rem; }
+  .sources, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1.4rem; }
+  a, summary { padding: .65rem 0; line-height: 1.55; color: var(--accent); text-underline-offset: .2em; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  details { border-block: 1px solid var(--border); margin: .75rem 0 0; }
+  summary { cursor: pointer; font-weight: 600; color: var(--text); }
+  details a { display: grid; grid-template-columns: 6rem minmax(0,1fr); border-top: 1px solid var(--border); }
+  @media (max-width: 720px) {
+    li { grid-template-columns: minmax(0,1fr); gap: .75rem; }
+    .milestone { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; }
+    strong { margin: 0; }
+    details a { grid-template-columns: minmax(0,1fr); gap: .35rem; }
+  }
+</style>

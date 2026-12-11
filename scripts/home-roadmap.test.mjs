@@ -45,7 +45,7 @@ test('homepage and scroll tracking use the same section order', () => {
   const sectionIdsMatch = script.match(/SECTION_IDS\s*=\s*\[([^\]]+)\]/);
   assert.ok(sectionIdsMatch, 'home-scroll-hash.js should declare SECTION_IDS');
   const ids = [...sectionIdsMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ['hero', 'updates', 'start-here', 'showcase', 'playable', 'cta']);
+  assert.deepEqual(ids, ['hero', 'showcase', 'journey', 'ai-lab', 'updates', 'start-here', 'playable', 'cta']);
   assert.match(page, /HomePlayableNow/);
   assert.match(page, /<HomeReadingPicks/);
   assert.match(page, /<FollowWriting/);

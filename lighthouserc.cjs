@@ -11,7 +11,7 @@ module.exports = {
     },
     assert: {
       assertions: {
-        'categories:performance': ['error', { minScore: 0.9, aggregationMethod: 'median-run' }],
+        'categories:performance': ['error', { minScore: 0.95, aggregationMethod: 'median-run' }],
         'categories:accessibility': ['error', { minScore: 1, aggregationMethod: 'median-run' }],
         'first-contentful-paint': ['error', { maxNumericValue: 1800, aggregationMethod: 'median-run' }],
         'largest-contentful-paint': ['error', { maxNumericValue: 2500, aggregationMethod: 'median-run' }],

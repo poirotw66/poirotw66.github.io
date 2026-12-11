@@ -1,0 +1,92 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { glossary } from '../../data/glossary';
+import { neighbors, labs } from '../../data/topicGraph';
+import { advancedLabs } from '../../data/advancedLabs';
+import { getSearchItems } from '../../utils/searchIndex';
+import { toLocalizedPath, type Lang } from '../../i18n/utils';
+interface Props { lang: Lang }
+const {lang} = Astro.props;
+const local = (url:string)=>toLocalizedPath(url,lang);
+const t = (zh:string,en:string)=>lang==='zh'?zh:en;
+const title=t('AI 工程知識圖譜','AI engineering topic graph');
+const intro=t('選一個主題，沿著連線切換概念。下方的五個步驟帶你從定義走到實作。','Pick a topic and follow a connection. The five steps below take you from a definition to a working example.');
+const names = new Map((await getSearchItems(lang)).map(item=>[item.url,item.title]));
+const labNames = new Map(advancedLabs(lang==='en').map(item=>[String(item.id),item.name]));
+const topics = [glossary.find(g=>g.id==='rag')!, ...glossary.filter(g=>g.id!=='rag')];
+---
+<Layout lang={lang} title={title+' | Bloss0m'} description={intro}>
+  <div class="atlas">
+    <a href={local('/learn/')}>← {t('學習路徑','Learning paths')}</a>
+    <h1>{title}</h1>
+    <p>{intro}</p>
+    <label>{t('探索主題','Explore a topic')}
+      <select data-topic>{topics.map(term=><option value={term.id}>{term.name}</option>)}</select>
+    </label>
+    <div class="topics">
+      {topics.map(term=>{
+        const lab=labs[term.id]??term.lab;
+        const path=[
+          [t('定義','Term'),'/glossary/#'+term.id,term.name],
+          [t('文章','Guide'),'/blog/'+term.blog+'/'],
+          [t('論文','Paper'),'/paper-reading/'+term.paper+'/'],
+          [t('實驗','Lab'),'/lab/ai/#'+lab,labNames.get(lab)],
+          [t('專案','Project'),'/projects/'+term.project+'/'],
+        ];
+        return <section tabindex="-1" id={term.id} aria-labelledby={'title-'+term.id}>
+          <div class="network">
+            <div class="center"><h2 id={'title-'+term.id}>{term.name}</h2><p>{term[lang]}</p></div>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 50 C50 50 45 16 100 16 M0 50 H100 M0 50 C50 50 45 84 100 84" vector-effect="non-scaling-stroke" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </svg>
+            <nav aria-label={t('相鄰主題','Connected topics')}>
+              {neighbors[term.id].map(id=><a href={'#'+id}>{glossary.find(g=>g.id===id)!.name} →</a>)}
+            </nav>
+          </div>
+          <p class="example">{t(term.exampleZh,term.exampleEn)}</p>
+          <h3>{t('建議學習順序','Suggested reading order')}</h3>
+          <ol>{path.map(([label,url,name],i)=><li>
+            <a href={local(url!)}><span>0{i+1} · {label}</span>{name??names.get(local(url!))??term.name}</a>
+          </li>)}</ol>
+        </section>
+      })}
+    </div>
+  </div>
+</Layout>
+<script>
+  const picker = document.querySelector<HTMLSelectElement>('[data-topic]')!;
+  function sync(focus=false) {
+    const key = location.hash.slice(1);
+    picker.value = [...picker.options].some(option=>option.value===key)?key:'rag';
+    if(focus) document.getElementById(picker.value)?.focus();
+  }
+  picker.addEventListener('change',()=>{ location.hash=picker.value; });
+  window.addEventListener('hashchange',()=>sync(true));
+  sync();
+</script>
+<style>
+.atlas{max-width:58rem;margin:auto;padding:clamp(1.2rem,4vw,3rem) 1.2rem 4rem}
+h1{font:700 clamp(2rem,5vw,3.25rem)/1.18 var(--font-heading);margin:1rem 0}
+p{font-size:1rem;line-height:1.75}
+label{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;margin:1.5rem 0}
+select{font:inherit;max-width:100%;min-height:44px;background:var(--surface-card);color:var(--text);border:1px solid var(--border);border-radius:.5rem;padding:.4rem}
+section{padding:0;margin:2rem 0;display:none;scroll-margin-top:6rem}
+section:target,.topics:not(:has(:target)) section:first-child{display:block}
+.network{display:grid;align-items:center;grid-template-columns:47% 18% 35%}
+.center,nav a{border:1px solid var(--border);background:var(--surface-card);border-radius:.8rem;padding:1rem}
+.center{border-color:var(--accent);padding:clamp(1rem,3vw,2rem)}
+.center p,h2{margin:0}
+h2{font:650 clamp(1.4rem,3vw,2rem)/1.25 var(--font-heading);margin-bottom:.6rem}
+nav{display:grid;gap:.6rem;grid-template-rows:repeat(3,1fr)}
+svg{width:100%;height:100%;color:var(--accent)}
+a{color:var(--accent);text-underline-offset:.2em}
+nav a,li a{display:flex;align-items:center;text-decoration:none;min-height:48px}
+nav a:hover,li a:hover{text-decoration:underline}
+.example{margin:1.6rem 0 2rem;padding-inline-start:1rem;border-inline-start:2px solid var(--accent)}
+ol{margin:0;list-style:none;padding:0}
+li{border-top:1px solid var(--border)}
+li a{padding:.75rem 0;line-height:1.6;gap:.3rem 1rem}
+li span{flex:0 0 8rem;color:var(--text-muted);font: .87rem/1.6 var(--font-mono)}
+@media(max-width:42rem){svg{display:none}.network{display:block}nav{margin-top:.8rem}nav a{padding:.65rem 1rem}li a,li span{display:block}}
+@media(scripting:none){label{display:none}.topics section{display:block;margin-bottom:3rem}}
+</style>

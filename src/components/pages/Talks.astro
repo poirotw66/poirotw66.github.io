@@ -1,0 +1,107 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { toLocalizedPath, type Lang } from '../../i18n/utils';
+interface Props { lang:Lang }
+const {lang}=Astro.props;
+const t=(zh:string,en:string)=>lang==='zh'?zh:en;
+const local=(url:string)=>toLocalizedPath(url,lang);
+const title=t('技術分享與簡報','Talks & presentations');
+const intro=t('用三個小示範討論工程取捨。先猜結果，再打開解說，最後到專案裡逐步驗證。','Three short walkthroughs. Predict the outcome, reveal the reasoning and check it in the project.');
+const catalog=import.meta.glob<{talks:{id:string,slug:string}[]}>('../../data/talks.ts',{eager:true});
+const decks=Object.values(catalog)[0]?.talks;
+const items=[
+  ['OCR','159-ocr-field-normalization','ocr-automation',
+    t('兩個 500，哪個才是實收？','Which 500 is the amount paid?'),
+    t('把唯一一筆明細拆成 300 和 200，總額維持 500。若實收變成 300，先檢查什麼？','Split a single charge into 300 and 200, keeping 500 as the total. What would you inspect if the API returned 300?'),
+    t('先比對裁切區域，再讀辨識文字。若數字都正確，檢查欄位映射有沒有把第一行明細當成實收。','Compare the crops, then read the recognized text. If the digits are correct, check whether the first line item was mapped to the paid amount.')],
+  ['RAG','157-rag-rule-first-routing','agentic-rag',
+    t('改一句話，還能走 FAQ 嗎？','Can this question still take the FAQ shortcut?'),
+    t('把「如何申請帳號」改成「外部人員能申請帳號嗎」。關鍵字沒變，還能直接回答嗎？','Change “How do I apply?” to “Can contractors apply?” Can a keyword match justify the same answer?'),
+    t('申請資格可能依身分而異。先檢查規則是否涵蓋外部人員，再決定是否需要補問，並記錄實際分支。','Eligibility can depend on role. Check the scope of the rule before deciding whether to clarify, and log the branch taken.')],
+  ['LINE','158-agent-workflow-router','agentic-ai-platform',
+    t('一則 LINE 訊息的旅程','A LINE message in transit'),
+    t('意圖分流正確，子流程卻傳回空字串。使用者看見什麼？','The router chose the correct workflow, but it returned an empty string. What reaches the user?'),
+    t('檢查共用轉接器對空結果的處理，再從訊息端驗收。工作執行成功只證明流程跑完。','Inspect the shared adapter’s empty-result handling, then verify the actual message. A completed run only tells us that execution ended.')],
+];
+---
+<Layout lang={lang} title={title+' | Bloss0m'} description={intro}>
+<div class="talks">
+  <p class="section-kicker">BLOSS0M / DEMOS</p><h1>{title}</h1><p>{intro}</p>
+  <button type="button" data-present hidden>{t('開始三題簡報','Present all three examples')} →</button>
+  <dialog aria-label={title}>
+    <div class="controls">
+      <output aria-live="polite"></output>
+      <form method="dialog"><button>{t('結束簡報','Close')}</button></form>
+    </div>
+    <div data-slide aria-live="polite"></div>
+    <div class="controls">
+      <button type="button" data-back>← {t('上一題','Previous')}</button>
+      <button type="button" data-next>{t('下一題','Next')} →</button>
+    </div>
+  </dialog>
+  {items.map(([tag,slug,project,question,prompt,answer],index)=>{
+    const deck=decks?.find(entry=>entry.slug===slug);
+    return <article id={tag.toLowerCase()}>
+      <span class="section-kicker">0{index+1} / {tag}</span>
+      <h2>{question}</h2><p>{prompt}</p>
+      <details><summary>{t('看解說','Reveal explanation')}</summary><p>{answer}</p></details>
+      <div class="links">
+        {deck&&<a href={local('/slides/'+deck.id+'/')}>{t('播放簡報','Play slides')} →</a>}
+        <a href={local('/projects/'+project+'/#case-explorer')}>{t('操作示範','Run demo')} →</a>
+        <a href={local('/blog/'+slug+'/')}>{t('閱讀決策','Read decision')} →</a>
+      </div>
+    </article>
+  })}
+</div>
+</Layout>
+<script>
+  const start=document.querySelector<HTMLButtonElement>('[data-present]')!;
+  const deck=document.querySelector<HTMLDialogElement>('.talks dialog')!;
+  const slides=[...document.querySelectorAll<HTMLElement>('.talks > article')];
+  const back=deck.querySelector<HTMLButtonElement>('[data-back]')!;
+  const next=deck.querySelector<HTMLButtonElement>('[data-next]')!;
+  let current=0;
+  function show(index:number) {
+    if(index<0||index>=slides.length) return;
+    current=index;
+    const slide=slides[index].cloneNode(true) as HTMLElement;
+    slide.removeAttribute('id');
+    slide.querySelector('details')!.open=false;
+    deck.querySelector('[data-slide]')!.replaceChildren(slide);
+    deck.querySelector('output')!.value=(index+1)+' / '+slides.length;
+    back.disabled=index===0;
+    next.disabled=index===slides.length-1;
+    slide.querySelector('summary')!.focus({preventScroll:true});
+    deck.scrollTop=0;
+  }
+  if(typeof deck.showModal==='function') start.hidden=false;
+  start.onclick=()=>{deck.showModal();show(0);};
+  next.onclick=()=>show(current+1);
+  back.onclick=()=>show(current-1);
+  deck.addEventListener('keydown',event=>{
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+      event.preventDefault();
+      show(current+(event.key==='ArrowRight'?1:-1));
+    }
+  });
+</script>
+<style>
+.talks{max-width:48rem;padding:clamp(1.5rem,5vw,4rem) 1.2rem;margin:auto}
+h1{font:700 clamp(2rem,5vw,3.25rem)/1.2 var(--font-heading)}
+p{line-height:1.8}
+button{font:inherit;min-height:44px;border:1px solid var(--border);border-radius:.6rem;padding:.6rem .9rem;color:var(--text);background:var(--surface-card);cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+[data-present]{margin-bottom:1rem;color:var(--accent)}
+dialog{width:min(60rem,96vw);max-height:94dvh;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:1rem;padding:clamp(.85rem,3vw,2.5rem)}
+dialog::backdrop{background:#090d19bf}
+dialog article{border:none;padding:1rem 0}
+dialog h2{font-size:clamp(1.4rem,3vw,2.4rem)}
+dialog p{font-size:clamp(1rem,2vw,1.35rem)}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+article{padding:2rem 0;border-top:1px solid var(--border);scroll-margin-top:5rem}
+h2{margin:.5rem 0}
+details{border-radius:.6rem;padding:.2rem 1rem;background:var(--surface-card);border:1px solid var(--border)}
+summary{cursor:pointer;line-height:1.6;padding:.6rem 0}
+.links{display:flex;flex-wrap:wrap;gap:0 1.2rem;margin-top:.7rem}
+a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+</style>

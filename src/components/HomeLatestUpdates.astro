@@ -3,16 +3,18 @@ import type { CollectionEntry } from 'astro:content';
 import type { Lang } from '../i18n/ui';
 import { toLocalizedPath } from '../i18n/utils';
 import { blogSlug } from '../utils/blogLocale';
+import { baseSlug } from '../utils/contentLocale';
 import { getBlogCoverMeta } from '../utils/editorialCover';
 import SectionHeading from './SectionHeading.astro';
 import EditorialCover from './EditorialCover.astro';
 
 interface Props {
   posts: CollectionEntry<'blog'>[];
+  papers: CollectionEntry<'paperReading'>[];
   lang: Lang;
 }
 
-const { posts, lang } = Astro.props;
+const { posts, papers, lang } = Astro.props;
 const isEn = lang === 'en';
 const formatDate = (value: string | Date) =>
   new Intl.DateTimeFormat(isEn ? 'en-US' : 'zh-TW', {
@@ -64,8 +66,18 @@ const sectionTitle = isEn ? 'Latest writing' : '最新文章';
     <a class="home-all-writing-link" href={toLocalizedPath('/blog/', lang)}>
       {isEn ? 'Browse all writing ↗' : '瀏覽全部文章 ↗'}
     </a>
+    <a class="home-all-writing-link" href={toLocalizedPath('/notes/', lang)}>{isEn ? 'Engineering notes' : '工程開發日誌'} ↗</a>
     <a class="home-all-writing-link" href={toLocalizedPath('/feed.xml', lang)} type="application/rss+xml">
       {isEn ? 'Follow via RSS →' : '用 RSS 追蹤更新 →'}
     </a>
+  </div>
+  <div class="home-recent-papers">
+    <h3>{isEn ? 'Recent paper readings' : '最新論文精讀'}</h3>
+    {papers.map(paper => (
+      <a href={toLocalizedPath('/paper-reading/' + baseSlug(paper) + '/', lang)}>
+        <time datetime={paper.data.pubDate.toISOString().slice(0,10)}>{formatDate(paper.data.pubDate)}</time>
+        {paper.data.title}
+      </a>
+    ))}
   </div>
 </section>

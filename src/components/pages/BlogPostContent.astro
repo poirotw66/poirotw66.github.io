@@ -1,4 +1,5 @@
 ---
+import ReviewNotice from '../article/ReviewNotice.astro';
 import type { Lang } from '../../i18n/ui';
 import Layout from '../../layouts/Layout.astro';
 import { render, type CollectionEntry } from 'astro:content';
@@ -218,6 +219,7 @@ const useWideHeader = post.data.wideHeader !== false;
             {lang === 'en' ? 'Engineering decisions' : '工程決策紀錄'} · ADR-{String(post.data.decisionNumber).padStart(3, '0')} →
           </a></p>
         )}
+        <ReviewNotice post={post} lang={lang} slug={slug} />
         <Content />
         <Fragment slot="footer">
           <ProjectConnections kind="blog" slug={slug} lang={lang} body={body} />

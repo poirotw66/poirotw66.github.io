@@ -277,7 +277,7 @@
   gap: clamp(2rem, 4vw, 4.5rem);
   align-items: center;
   padding-top: clamp(2rem, 4vw, 4.5rem);
-  margin-bottom: clamp(3rem, 6vw, 5.5rem);
+  margin-bottom: 0;
 }
 
 .page-home .home-hero-grid {
@@ -934,33 +934,93 @@
   text-decoration: underline;
 }
 
-/* Reading-first homepage: compact introduction, with publishing before projects. */
-.page-home .home-hero.home-hero--reading {
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.75fr);
-  align-items: start;
-  padding-block: clamp(1.75rem, 4vw, 3.5rem);
-  margin-bottom: 0;
-}
+/* Current work, engineering timeline and reading paths */
 .page-home .home-author-note {
   min-width: 0;
   padding-left: clamp(1.5rem, 3vw, 2.5rem);
   border-left: 1px solid var(--border);
 }
-.page-home .home-author-note img { display: block; margin-bottom: 1rem; }
-.page-home .home-author-note h2 { margin: 0; font-size: 1.125rem; line-height: 1.5; }
-.page-home .home-author-note p { margin: 0.75rem 0; color: var(--text-muted); font-size: 1rem; line-height: 1.8; }
-.page-home .home-author-links { display: flex; flex-wrap: wrap; column-gap: 1rem; }
-.page-home .home-author-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 0.875rem; text-underline-offset: 0.2em; }
-.page-home .home-author-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.page-home .home-hero--reading + #updates { margin-top: 1.5rem; }
-.page-home #showcase #trust { margin-block: 0 2rem; }
-@media (max-width: 900px) {
-  .page-home .home-hero.home-hero--reading { grid-template-columns: 1fr; gap: 1.25rem; }
-  .page-home .home-author-note { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 1rem; padding: 1.25rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
-  .page-home .home-author-note img { grid-row: span 3; width: 48px; height: 48px; margin: 0; }
-  .page-home .home-author-note p { margin-block: 0.5rem; }
-  .page-home .home-author-links { grid-column: 2; }
+
+.page-home .home-author-note h2 {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin: 0 0 .5rem;
+  font-size: 1.125rem;
 }
+
+.page-home .home-current-work {
+  display: block;
+  padding-block: .8rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  line-height: 1.7;
+}
+
+.page-home :is(.home-current-work, .home-journey) strong {
+  display: block;
+  color: var(--text);
+  font: 700 1.125rem/1.45 var(--font-heading);
+  margin-bottom: .25rem;
+}
+
+.page-home .home-author-links { display: flex; flex-wrap: wrap; column-gap: 1.2rem; margin-top: .5rem; }
+.page-home .home-author-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 0.9375rem; text-underline-offset: 0.2em; }
+.page-home :is(.home-author-note, .hero-actions, .home-journey, .home-lab-links, .home-recent-papers) a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.page-home #showcase #trust { margin-block: 0 2rem; }
+.page-home #showcase { margin-top: clamp(2.5rem, 5vw, 4rem); }
+[data-theme="dark"] .page-home .rag-decision :is(code,a) { color: var(--text); }
+
+.page-home .home-journey {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  margin: 2.25rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.page-home .home-journey li { position: relative; border-top: 1px solid var(--border); }
+.page-home .home-journey li::before {
+  content: '';
+  position: absolute;
+  top: -.4rem;
+  width: .75rem;
+  height: .75rem;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  box-sizing: border-box;
+}
+.page-home .home-journey li:last-child::before { background: var(--accent); }
+.page-home .home-journey a {
+  display: block;
+  padding: 1.2rem 1rem .5rem 0;
+  line-height: 1.7;
+  text-decoration: none;
+  color: var(--text-muted);
+}
+.page-home .home-journey small { display: block; margin-bottom: .5rem; color: var(--accent); font: 600 .875rem/1.4 var(--font-mono); }
+.page-home :is(.home-current-work, .home-journey a):hover strong { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.page-home .home-lab-links { display: flex; flex-wrap: wrap; gap: 0 2.5rem; border-block: 1px solid var(--border); }
+.page-home .home-lab-links a, .page-home .home-recent-papers a { display: block; padding-block: 1rem; color: var(--accent); line-height: 1.7; text-underline-offset: .25em; }
+.page-home .home-recent-papers { margin-top: 2rem; }
+.page-home .home-recent-papers h3 { font: 700 1.35rem/1.4 var(--font-heading); margin: 0 0 .75rem; }
+.page-home .home-recent-papers a { display: grid; grid-template-columns: 10rem 1fr; border-top: 1px solid var(--border); text-decoration: none; }
+.page-home .home-recent-papers a:hover { text-decoration: underline; }
+.page-home .home-recent-papers time { color: var(--text-muted); }
+
+@media (max-width: 1000px) {
+  .page-home .home-author-note { padding: 1.25rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
+  .page-home .home-journey { grid-template-columns: 1fr; margin-left: .4rem; }
+  .page-home .home-journey li { border-top: none; border-left: 1px solid var(--border); }
+  .page-home .home-journey li:last-child { border-color: transparent; }
+  .page-home .home-journey li::before { top: .2rem; left: -.4rem; }
+  .page-home .home-journey a { padding: 0 0 1.25rem 1.25rem; }
+  .page-home .home-journey small { margin-bottom: .15rem; }
+  .page-home .home-recent-papers a { grid-template-columns: 1fr; gap: .25rem; }
+  .page-home .home-lab-links { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
 
 /* H05 Focus */
 .page-home .home-problem-head {
@@ -1164,15 +1224,17 @@
 
   .page-home .home-hero {
     padding-top: 1rem;
-    margin-bottom: 3rem;
     gap: 2rem;
   }
 
   .page-home .hero-title,
   .page-home .hero-title:lang(en) {
-    font-size: clamp(2.1rem, 9.5vw, 2.75rem);
+    font-size: clamp(1.72rem, 8.55vw, 2.75rem);
     line-height: 1.12;
   }
+
+  .page-home .hero-actions { gap: .5rem .9rem; }
+  .page-home .hero-actions .btn { width: 100%; justify-content: center; }
 
   .page-home .hero-metrics {
     grid-template-columns: 1fr;

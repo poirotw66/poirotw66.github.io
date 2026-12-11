@@ -55,7 +55,9 @@ document.addEventListener('blossom:metric', event => {
     try { sessionStorage.setItem(pendingKey, location.pathname); } catch { /* Optional telemetry. */ }
   } else if (name === 'reading_saved' || name === 'reading_resumed') {
     track(name);
-  } else if (name === 'lab_experiment' && ['retrieval', 'routing', 'evaluation', 'cost'].includes(tool)) {
+  } else if (name === 'lab_experiment' && [
+    'retrieval', 'routing', 'evaluation', 'cost', 'vector', 'hybrid', 'reranker', 'context', 'workflow', 'hallucination',
+  ].includes(tool)) {
     track(name, { tool });
   }
 });

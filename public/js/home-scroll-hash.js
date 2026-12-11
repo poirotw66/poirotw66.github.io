@@ -2,7 +2,7 @@
  * Homepage only: update location hash while scrolling; highlight active section and jump nav.
  */
 (function () {
-  var SECTION_IDS = ['hero', 'updates', 'start-here', 'showcase', 'playable', 'cta'];
+  var SECTION_IDS = ['hero', 'showcase', 'journey', 'ai-lab', 'updates', 'start-here', 'playable', 'cta'];
 
   function isHomePath() {
     var path = window.location.pathname.replace(/\/$/, '') || '/';

@@ -101,6 +101,8 @@ The organizers say 4.0 removed eight tasks, fixed nineteen, and changed resource
 
 Evaluations also evolve: the organizers list verifier improvements as future work. Public tasks may be vulnerable to contamination or optimization for the scoring mechanism; one leaderboard score cannot rule out those risks. The [tasks and source code](https://github.com/harbor-framework/terminal-bench) are open for inspection, but public access does not mean every row has been independently reproduced.
 
+For example, the [Grok 4.5 evaluation notes](/en/blog/47-spacexai-grok-4-5/) cite Terminal Bench 2.1. Comparing that score with the Grok 4.7 row above changes both the model and the benchmark version, so the gap cannot be attributed to the model alone.
+
 ## Turn the leaderboard into your own evaluation
 
 1. **Shortlist candidates.** Record the source, snapshot date, benchmark version, model, agent, reasoning setting, and score. Keep results from different sources separate.

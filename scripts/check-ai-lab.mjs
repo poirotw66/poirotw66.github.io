@@ -73,9 +73,48 @@ try {
     assert.equal((await rows('cost')).length, 0);
     await replace('cached', '50');
     assert.equal((await rows('cost')).length, 9);
+    const firstDoc = id => page.$eval('#' + id + ' .hit .metric span', element => element.textContent.split(' · ')[1]);
+    assert.equal(await firstDoc('vector'), 'B');
+    await press('#vector [name=x]', 'Home');
+    await press('#vector [name=y]', 'Home');
+    assert.equal(await page.$$eval('#vector .hit', hits => hits.length), 0);
+    await press('#vector [data-coordinates="10,1"]', 'Enter');
+    assert.equal(await firstDoc('vector'), 'C');
+    assert.equal(await firstDoc('hybrid'), 'B');
+    await press('#hybrid [name=words]', 'End');
+    assert.equal(await firstDoc('hybrid'), 'A');
+    assert.equal(await firstDoc('reranker'), 'B');
+    await press('#reranker [name=pool]', 'Home');
+    assert.equal(await firstDoc('reranker'), 'A');
+    assert.equal((await rows('context'))[1], '128 / 1024');
+    await page.select('#context [name=priority]', 'history');
+    assert.equal((await rows('context'))[1], '1024 / 1024');
+    await press('#context [name=capacity]', 'Home');
+    await press('#context [name=reserve]', 'End');
+    assert.deepEqual(await rows('context'), []);
+    const active = () => page.$eval('#workflow [aria-current=step]', step => step.textContent);
+    for (let i = 0; i < 3; i++) await press('#workflow [data-move="1"]', 'Enter');
+    assert.equal((await rows('workflow'))[0], '4 / 4');
+    assert.doesNotMatch(await active(), /DEMO-01/);
+    await page.select('#workflow [name=reply]', 'yes');
+    assert.match(await active(), /DEMO-01/);
+    await page.select('#workflow [name=scenario]', 'unclear');
+    assert.equal((await rows('workflow'))[0], '1 / 2');
+    assert.ok(await page.$eval('#workflow [name=reply]', input => input.disabled));
+    await press('#workflow [type=reset]', 'Enter');
+    await page.waitForFunction(() => document.querySelector('#workflow .metric strong').textContent === '1 / 4');
+    assert.equal((await rows('hallucination'))[0], '33.33%');
+    await page.select('#hallucination [name=answer]', '1');
+    assert.equal((await rows('hallucination'))[0], '100%');
+    await press('#hallucination [value=A]', 'Space');
+    assert.equal((await rows('hallucination'))[0], '50%');
+    assert.equal(await page.$$eval('.ai-lab section', sections => sections.filter(section =>
+      section.querySelector('details') && section.querySelector('a[href*="/projects/"]') &&
+      section.querySelector('a[href*="/blog/"]')).length), 10);
     assert.ok(await fits(), route);
     assert.deepEqual(await page.evaluate(() => window.labActions),
-      ['retrieval', 'routing', 'evaluation', 'cost'].map(tool => ({ event: 'lab_experiment', tool })));
+      ['retrieval', 'routing', 'evaluation', 'cost', 'vector', 'hybrid', 'reranker', 'context', 'workflow', 'hallucination']
+        .map(tool => ({ event: 'lab_experiment', tool })));
   }
   assert.deepEqual(errors, []);
   console.log('AI lab: bilingual keyboard controls, local metrics, invalid data, reset and 320px layouts passed.');

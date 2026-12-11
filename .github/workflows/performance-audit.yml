@@ -15,7 +15,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -34,6 +34,18 @@ jobs:
       - name: Build
         id: build
         run: npm run build:site
+
+      - name: Weekly content review and structured data
+        run: |
+          node scripts/site-health.mjs "$RUNNER_TEMP/site-health"
+          cat "$RUNNER_TEMP/site-health/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve content review
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-site-health
+          path: ${{ runner.temp }}/site-health
+          retention-days: 30
 
       - name: Run desktop Lighthouse matrix
         id: desktop

@@ -73,7 +73,9 @@ function render() {
       filter.querySelector('small')!.textContent = String(shelves[filter.dataset.shelf!].length);
     }
     list.replaceChildren(...shelves[shelf].map(row));
-    root.querySelector<HTMLElement>('[data-empty]')!.hidden = Boolean(shelves[shelf].length);
+    const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    empty.hidden = Boolean(shelves[shelf].length);
+    empty.removeAttribute('data-pending');
     message.textContent = '';
     document.dispatchEvent(new Event('library:change'));
   } catch {

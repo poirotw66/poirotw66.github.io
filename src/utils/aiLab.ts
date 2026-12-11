@@ -124,3 +124,85 @@ export function cost(input: number, output: number, cached: number, requests: nu
   const change = (prices.input - prices.cached) * cached * input / 1e6 * requests * days;
   return { perRequest, daily, monthly: daily * days, saved: change };
 }
+
+type Vector = readonly [number, number];
+
+export function cosine([x, y]: Vector, [a, b]: Vector) {
+  const denominator = Math.hypot(x, y) * Math.hypot(a, b);
+  return denominator ? Math.min(1, Math.max(-1, (x * a + y * b) / denominator)) : null;
+}
+
+// Both languages use the same illustrative coordinates and version markers.
+export const titles = [
+  { id: 'A', zh: 'VPN 登入', en: 'VPN login', xy: [9, 2], current: false },
+  { id: 'B', zh: '遠端連線與身分驗證', en: 'Remote access and authentication', xy: [5, 9], current: true },
+  { id: 'C', zh: '重設密碼', en: 'Reset password', xy: [10, 0], current: true },
+  { id: 'D', zh: '檢查網路狀態', en: 'Check network status', xy: [1, 8], current: true },
+] as const;
+
+export const searches = [
+  { zh: 'VPN 登入', en: 'VPN login', xy: [5, 9] },
+  { zh: '忘記密碼', en: 'Forgot password', xy: [10, 1] },
+  { zh: '網路斷線', en: 'Network offline', xy: [1, 10] },
+] as const;
+
+export function hybrid(en: boolean, preset: number, wordWeight: number, vector?: Vector) {
+  const lang = en ? 'en' : 'zh';
+  const query = searches[preset];
+  const xy = vector ?? query.xy;
+  if (xy[0] === 0 && xy[1] === 0) return [];
+  return titles.map(doc => {
+    const lexical = dice(terms(query[lang]), terms(doc[lang]));
+    const similarity = cosine(xy, doc.xy)!;
+    return { ...doc, lexical, similarity, score: wordWeight * lexical + (1 - wordWeight) * similarity };
+  }).sort((a, b) => b.score - a.score);
+}
+
+export function rerank(en: boolean, preset: number, count: number, current: boolean, weight: number) {
+  return hybrid(en, preset, .7).slice(0, count).map((doc, i) => ({
+    ...doc, rank: i + 1, adjusted: (1 - weight) * doc.score + weight * Number(current === doc.current),
+  })).sort((a, b) => b.adjusted - a.adjusted);
+}
+
+export function allocateContext(capacity: number, reserve: number, history: number, evidence: number, historyFirst: boolean) {
+  const fixed = 128;
+  const available = capacity - reserve - fixed;
+  if (available < 0) return null;
+  const keptHistory = Math.min(history, historyFirst ? available : Math.max(0, available - evidence));
+  const keptEvidence = Math.min(evidence, available - keptHistory);
+  const used = keptHistory + keptEvidence;
+  return { fixed, keptHistory, keptEvidence, dropped: history + evidence - used, free: available - used };
+}
+
+export function workflow(scenario: string, reply: string) {
+  if (scenario === 'unclear') return ['receive', 'clarify'] as const;
+  if (scenario === 'match') return ['receive', 'search', 'cite'] as const;
+  const outcome = reply === 'yes' ? 'ticket' : reply === 'no' ? 'stop' : 'wait';
+  return ['receive', 'search', 'ask', outcome] as const;
+}
+
+export function claimExamples(en: boolean) {
+  const t = (zh: string, eng: string) => en ? eng : zh;
+  const evidence = [
+    { id: 'A', field: 'channel', value: 'form', text: t('新版申請一律使用服務表單。', 'All new requests go through the service form.') },
+    { id: 'B', field: 'attachment', value: 'device', text: t('請在申請時提供裝置編號。', 'Include the device ID with the request.') },
+  ];
+  const form = { field: 'channel', value: 'form', text: t('請用表單申請。', 'Use the form.') };
+  const email = { field: 'channel', value: 'email', text: t('請寄信申請。', 'Send a request by email.') };
+  const device = { field: 'attachment', value: 'device', text: t('請提供裝置編號。', 'Provide the device ID.') };
+  const time = { field: 'deadline', value: 'oneDay', text: t('一天內就會完成。', 'It will be ready in a day.') };
+  return { evidence, answers: [
+    { label: t('舊管道與時限承諾', 'Old channel and a promise'), claims: [email, device, time] },
+    { label: t('依新版文件回答', 'Updated instructions'), claims: [form, device] },
+    { label: t('新版流程加上時限', 'Updated steps with a deadline'), claims: [form, device, time] },
+  ] };
+}
+
+export function verifyClaims(en: boolean, answer: number, citations: string[]) {
+  const { evidence, answers } = claimExamples(en);
+  return answers[answer].claims.map(claim => {
+    const source = evidence.find(entry => entry.field === claim.field && citations.includes(entry.id));
+    const status = !source ? 'missing' : source.value === claim.value ? 'supported' : 'contradicted';
+    return { text: claim.text, source: source?.id, status } as const;
+  });
+}

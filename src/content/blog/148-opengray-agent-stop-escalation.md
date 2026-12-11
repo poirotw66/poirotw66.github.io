@@ -12,6 +12,9 @@ audience:
   - "設計工具型 Agent 控制迴圈與評測的工程師"
   - "需要判讀任務分數、失敗處理與升級策略的 AI 系統開發者"
 category: "AI Engineering"
+cluster: "ai-agent"
+clusterRole: "support"
+clusterOrder: 57
 tags: ["AI Agent", "Evaluation", "Harness Engineering"]
 kind: "article"
 showToc: true
@@ -85,3 +88,5 @@ OpenGray 的主要評分還有一個刻意保留的界線：在可行控制題�
 作者的 [Zenodo 封存](https://doi.org/10.5281/zenodo.23681336)提供研究軟體與保存的結果分析資料，但 README 明列原評估 prompts、凍結的評估原始碼快照、完整 trajectories 與原始 fluence 不在包內，臨床紀錄也不公開。公開結果能讓人更仔細檢查統計口徑，不能因此宣稱原實驗已可完整重現。
 
 本文聚焦的保留評估涵蓋特定頭頸資料、兩種構造矛盾，以及 Terra 與 Ministral 兩個語言模型，沒有測量臨床安全率。對工程團隊而言，下一個實際問題是：你現在的評測裡，有沒有一組「必須停止」和一組「其實做得到、不該亂停」的任務？在[一般 Agent 控制迴圈](/blog/64-ai-agent-guide/)之外，把這兩組的動作與產物分開驗收，才有機會知道你的高分是否包含了該有的停止能力。
+
+若要把「該停下來」落實到每次工具呼叫，可對照 [StepGuard 的逐步檢查](/paper-reading/102-stepguard-step-level-agent-guardrails/)。

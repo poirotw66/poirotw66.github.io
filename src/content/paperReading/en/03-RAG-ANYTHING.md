@@ -176,6 +176,8 @@ In implementation, store `document_id`, page, bounding box/raw path, parser vers
 2. **Evidence:** The dual-graph system leads overall on the authors' long-document benchmarks, but Table 4 attributes more of the gain to graph construction than reranking and not every domain improves.
 3. **Boundary:** The added complexity is justified only when valuable questions depend on cells, panels, axes, or cross-page relations and the team can monitor parsing, alignment, abstention, and cost.
 
+Start with [GravityOCR](/en/blog/147-gravityocr-self-speculative-decoding/) to ask how long it takes to read a scanned page. Then compare [VikingRAG](/en/paper-reading/48-vikingrag-structured-document-retrieval/) to decide which section relationships to preserve.
+
 ## Next step and Primary Sources
 
 If your corpus truly has figure/table-dependent questions, label a first 100-question slice: answer page, modality (text/table/figure/equation), whether a spatial relation is needed, and whether the correct outcome is abstention. Run chunk and dual-graph systems against those slices together. Only that establishes whether Figure 2’s long-document advantage transfers to your own documents.

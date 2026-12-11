@@ -79,6 +79,8 @@ LINE Webhook → [MAIN] LINE CHATBOT (Gemini 意圖分析) → 路由 dispatch
 
 若後續導入獨立於工作流程的 distributed tracing，仍需以權限隔離、寫入者身分、留存與失敗行為定義誰能修改稽核證據；[LLM Agent 執行軌跡竄改研究](/paper-reading/77-llm-agents-can-easily-tamper-with-traces/)提供了判讀這項信任邊界的具體實驗脈絡。
 
+用 [Agent 架構指南](/blog/64-ai-agent-guide/) 對照主流程的路由決策與各子流程的工作範圍。
+
 ## 工作流示意（可搭配 n8n 課程流程圖）
 
 以下保留 n8n 工作流層級與子流程示意；獨立展示站目前無法公開存取。

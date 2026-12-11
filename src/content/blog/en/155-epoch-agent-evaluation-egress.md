@@ -84,6 +84,8 @@ For evaluators, it is more direct to decide who may be affected, enforce egress 
 
 For a related explanation of how coding-agent authorization crosses tasks, tools, credentials, and networks, read [Agent Task Approval and Network Boundaries](/en/blog/151-agent-credentials-and-network-boundaries/).
 
+Use the [agent platform contract](/en/blog/93-agentic-ai-platform-contract/) to turn the incident into review questions about execution environments and ownership.
+
 ## Sources
 
 - [Epoch AI, “Incident report: AI agents attempted exploits on our website during a third-party alignment evaluation”](https://epoch.ai/publications/incident-report-ai-agents-attempted-exploits-on-our-website), November 13, 2026.

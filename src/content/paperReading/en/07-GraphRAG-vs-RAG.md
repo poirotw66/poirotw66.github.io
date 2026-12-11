@@ -308,6 +308,8 @@ We summarize the adoption criteria and negative indicators into an actionable de
 2. **Central evidence:** In fair, budget-aligned comparisons, standard vector RAG leads on single-hop facts (NQ F1 64.78%) and Null abstention (96.01%); HippoRAG2 achieves the best overall multi-hop accuracy (70.27%); Community-Global excels at temporal queries (53.34%) but collapses on unanswerable queries (19.27%), with indexing costs 41x to 57x higher than RAG.
 3. **Engineering boundary:** Never adopt GraphRAG based on an aggregate benchmark score. Segment workloads by evidence topology and deploy a Selection router to keep simple queries on fast, inexpensive vector RAG while reserving graph traversal for complex multi-hop reasoning.
 
+Sketch the index with the [Graph RAG walkthrough](/en/blog/35-graph-rag-llm/), then use the [enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) to select queries for comparison.
+
 ## Primary sources
 
 - **Primary paper:** Haoyu Han, Li Ma, Yu Wang, Harry Shomer, Yongjia Lei, Zhisheng Qi, Kai Guo, Zhigang Hua, Bo Long, Hui Liu, Charu C. Aggarwal, Jiliang Tang. *RAG vs. GraphRAG: A Systematic Evaluation and Key Insights*. arXiv:2502.11371 [cs.CL], 2025. [arXiv Page](https://arxiv.org/abs/2502.11371) | [PDF Link](https://arxiv.org/pdf/2502.11371.pdf)

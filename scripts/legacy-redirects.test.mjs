@@ -24,8 +24,8 @@ test('pairs each Chinese redirect with an English twin', () => {
 });
 
 test('maps Chinese tag archives onto ASCII slugs', () => {
-  const redirects = redirectsFromTagMap({ 論文閱讀: 'paper-reading', rag: 'rag' });
-  assert.equal(redirects['/blog/tag/論文閱讀/'], '/blog/tag/paper-reading/');
+  const redirects = redirectsFromTagMap({ 檢索增強生成: 'rag', rag: 'rag' });
+  assert.equal(redirects['/blog/tag/檢索增強生成/'], '/blog/tag/rag/');
   assert.equal(redirects['/blog/tag/rag/'], undefined);
 });
 
@@ -56,8 +56,11 @@ test('keeps known blog and paper moves', () => {
 test('production redirect table covers tags, mixed-case papers, and both languages', () => {
   const redirects = buildLegacyRedirects({ tagSlugMap: TAG_SLUG_MAP, paperFilenames });
 
-  assert.equal(redirects['/blog/tag/論文閱讀/'], '/blog/tag/paper-reading/');
-  assert.equal(redirects['/en/blog/tag/論文閱讀/'], '/en/blog/tag/paper-reading/');
+  for (const prefix of ['', '/en']) {
+    for (const label of ['論文閱讀', 'paper-reading']) {
+      assert.equal(redirects[`${prefix}/blog/tag/${label}/`], `${prefix}/paper-reading/`);
+    }
+  }
   assert.equal(redirects['/paper-reading/04-RAG-MCP/'], '/paper-reading/04-rag-mcp/');
   assert.equal(redirects['/en/paper-reading/04-RAG-MCP/'], '/en/paper-reading/04-rag-mcp/');
   assert.equal(

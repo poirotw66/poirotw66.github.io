@@ -12,6 +12,9 @@ audience:
   - "Engineering leads and platform teams introducing coding agents"
   - "Developers and security practitioners evaluating agent authorization boundaries"
 category: "AI Engineering"
+cluster: "ai-platform-governance"
+clusterRole: "support"
+clusterOrder: 45
 tags: ["AI Agent", "Enterprise AI", "AI Safety", "Governance"]
 kind: "article"
 showToc: true
@@ -84,3 +87,5 @@ If a test shows an attempted unapproved connection, the first questions should b
 > Approval to complete a task needs several testable authorizations: where execution happens, whose identity it uses, which data it can access, and where results can go. A conversational yes cannot replace those boundaries.
 
 A bounded check teams can perform is to take a synthetic task with no real secrets and mark each authority transition between reading a copy, running tests, retrieving dependencies, submitting a patch, and authorizing deployment. At each transition, identify who can actually prevent the next step after refusal. Product adoption should rest on those inspectable conditions and the organization's data policy, rather than speculation about a disputed report or an agent's apparent ability to finish work smoothly.
+
+Make two lists for the same task. Use the [AgentCore consent example](/en/blog/104-aws-agentcore-consent-portal/) to identify who can approve each action and the [Epoch evaluation incident](/en/blog/155-epoch-agent-evaluation-egress/) to review which sites the test environment can reach.

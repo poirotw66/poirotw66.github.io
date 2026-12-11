@@ -14,6 +14,9 @@ audience:
   - "Engineers designing AI agents, support routing, and content evaluation workflows"
   - "Technical leads assessing model routing and automation risk"
 category: "AI Engineering"
+cluster: "ai-agent"
+clusterRole: "support"
+clusterOrder: 58
 tags: ["AI Agent", "Evaluation", "Enterprise AI"]
 kind: "article"
 showToc: true
@@ -274,3 +277,5 @@ Turn the evaluation into four practical decisions:
 For example, routing a login request to the network queue may cost an extra transfer; rating a major outage as low priority has a different consequence. Those errors should not share an unvalidated threshold by default. For refunds, deletion, or permission changes, option scores are signals alongside existing authorization and approval controls.
 
 If you already have an [AI agent architecture](/en/blog/64-ai-agent-guide/), start with one routing decision that has clear options and can be checked by a person. Decide whether to automate only after validating the data, questions, and failure handling.
+
+Use [OpenGray’s conflicting goals](/en/blog/148-opengray-agent-stop-escalation/) to draft examples that should go to a human when designing a low-confidence route.

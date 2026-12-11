@@ -92,3 +92,5 @@ Panoptik 吸引人的地方，是把創作意圖、時間位置、工具結果�
 > `propose` 和 `stage` 是名字。只有真正把待接受內容和現有作品分開儲存，並在接受後才寫入，才構成修改前的控制權。
 
 若要以這個專案理解可檢查的 AI 創作工具，可以先比較同一個操作的文件承諾、store 寫入與預覽呈現，而不急著把可用的 demo 當成可控性證據。程式授權也有分層：README 與根目錄授權將 web app 列為 AGPL-3.0，engine 與 schema 則按 README 為 MIT；engine 有獨立 MIT 檔案。引用這個設計不需要重用官方畫面；若後續要採用程式或素材，仍應依實際元件和素材確認權利範圍。[README 授權](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/README.md#license)、[根授權](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/LICENSE)、[engine MIT](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/packages/engine/LICENSE)
+
+先看 [MCP 如何描述工具](/blog/34-model-context-protocol-mcp/)，再用 [Agent 授權邊界](/blog/151-agent-credentials-and-network-boundaries/) 檢查哪一步真的取得寫入權限。

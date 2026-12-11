@@ -43,13 +43,32 @@ export function withLocalizedPairs(redirects) {
   return out;
 }
 
-/** Old Chinese (or otherwise non-canonical) tag archive URLs. */
+// Preserve both spellings of retired archives, in one hop.
+const retiredTags = new Map([
+  ['/blog/02-bloom-render/', 'ai-photo-editing portrait-photo travel-photo virtual-try-on id-photo'],
+  ['/blog/03-line-sticker-quick-launch/', 'line-stickers'],
+  ['/blog/05-labor-market-impacts-of-ai/', 'labor-market economics-research automation-risk employment'],
+  ['/blog/06-reasoning-cot-controllability/', 'cot-monitoring chain-of-thought'],
+  ['/blog/08-efficient-paper-reading-three-pass/', 'research-methods graduate-student academic-writing literature-review'],
+  ['/blog/12-the-founders-playbook/', 'startup founders-playbook'],
+  ['/blog/tag/rag/', 'retrieval retrieval-system hybrid-retrieval vector-database multi-hop-reasoning'],
+  ['/blog/tag/machine-learning/', 'deep-learning continual-learning explainable-ai'],
+  ['/blog/tag/ai-agent/', 'long-term-memory tool-selection reasoning-model llm-function-calling workflow'],
+  ['/blog/tag/productivity/', 'time-management'],
+  ['/blog/tag/data-engineering/', 'metadata'],
+  ['/blog/tag/harness-engineering/', 'prompt-bloat'],
+  ['/paper-reading/', 'paper-deep-dive paper-reading'],
+  ['/paper-reading/01-alexnet-paper-reading-part-1/', 'convolutional-neural-network'],
+].flatMap(([target, tags]) => tags.split(' ').map(tag => [tag, target])));
+
 export function redirectsFromTagMap(tagSlugMap) {
   const redirects = {};
   for (const [label, slug] of Object.entries(tagSlugMap)) {
     const from = `/blog/tag/${label}/`;
     const to = `/blog/tag/${slug}/`;
-    if (from !== to) redirects[from] = to;
+    const target = retiredTags.get(slug) ?? to;
+    if (from !== target) redirects[from] = target;
+    if (to !== target) redirects[to] = target;
   }
   return redirects;
 }

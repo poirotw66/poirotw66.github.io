@@ -213,6 +213,8 @@ For simultaneous changes, the [routing guide](https://github.com/cursor/plugins/
 
 For a first run, choose a small problem you already need to solve today. Describe the goal, a pass-or-fail completion check, and the evidence you want, then give it to `poteto-mode`. After delivery, compare the checks actually run with the remaining limitations to decide whether this workflow suits that task. For more on how agent tools, state, and evaluation fit together, continue with the [AI Agent engineering guide](/en/blog/64-ai-agent-guide/).
 
+To customize the workflow, compare [skills, subagents, commands and hooks](/en/blog/29-agent-era-skills-subagents-commands-hooks/) before moving a step to a separate agent.
+
 ## Sources and reading version
 
 - [pstack help guide](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md): the official entry point and skill map, maintained by poteto; operational documentation rather than an effectiveness evaluation.

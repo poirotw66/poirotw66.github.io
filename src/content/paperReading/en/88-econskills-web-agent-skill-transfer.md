@@ -175,6 +175,8 @@ Do not apply EconSkills SOPs directly to authenticated workflows, transactions w
 2. **Transfer and retrieval are different problems.** MATCH1 improves success when the correct skill is known; RETR5 ties BASE overall across 360 tasks and performs worse on tasks without direct coverage.
 3. **Reaching a page does not prove that the evidence is right.** Recheck units, periods, series, vintages, and sources; a useful skill needs a way to recognize a mismatch and exit.
 
+Compare the [agent skill ecosystem](/en/paper-reading/52-after-party-agent-skill-ecosystem/) with [version-specific plugin migration](/en/paper-reading/75-agent-skills-version-specific-plugin-migration/) to distinguish finding a skill from using the right version.
+
 ## Primary sources
 
 - Quan, Y. and Liu, Z. (2026). [EconSkills: Studying Skill Transfer and Retrieval for Web Agents on Live Economic Data](https://arxiv.org/abs/2609.19523), arXiv:2609.19523v1. Main anchors: Sections 3–4.4 and 7; Tables 1–6; Figures 1–6; Appendices A–D.

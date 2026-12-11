@@ -78,6 +78,8 @@ Tracing a user prompt such as "How do I deploy this documentation?":
 
 If independent tracing is later introduced outside the workflow, permissions, writer identity, retention, and failure behavior must still define who can alter the audit evidence. The [study of LLM agents tampering with their own traces](/en/paper-reading/77-llm-agents-can-easily-tamper-with-traces/) provides concrete experiments for assessing that trust boundary.
 
+Use the [agent architecture guide](/en/blog/64-ai-agent-guide/) to compare routing decisions with the responsibilities of each subflow.
+
 ## Workflow Diagram (Can be paired with n8n course flowchart)
 
 The workflow and subflow diagrams remain below; the separate showcase site is not currently publicly accessible.

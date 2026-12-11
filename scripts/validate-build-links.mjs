@@ -89,8 +89,16 @@ export function validateBuildLinks(distDir = DEFAULT_DIST) {
   for (const htmlFile of htmlFiles) {
     const content = getHtmlContent(htmlFile);
 
-    // Skip Astro-generated redirect stub files (they have meta refresh and only exist to redirect legacy URLs)
-    if (content.includes('<meta http-equiv="refresh"')) {
+    const refresh = content.match(/<meta\s+http-equiv=["']refresh["']\s+content=["']\d+;\s*url=([^"']+)["']/i);
+    if (refresh) {
+      const href = refresh[1];
+      const target = resolveInternalPath(distDir, href.split(/[?#]/)[0]);
+      if (!target || /<meta\s+http-equiv=["']refresh["']/i.test(getHtmlContent(target))) {
+        issues.push({
+          source: path.relative(distDir, htmlFile), href, type: 'broken-redirect',
+          message: target ? 'Redirect chain or loop' : 'Redirect destination missing',
+        });
+      }
       continue;
     }
 

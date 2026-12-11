@@ -78,3 +78,5 @@ GravityOCR 把這兩件事拆開：block diffusion 負責提出一段候選，�
 官方已釋出[模型與模型卡](https://huggingface.co/trillionlabs/GravityOCR)，但一般 Transformers AR 載入不會自動得到論文的 self-speculative 加速；後者需要[作者 repository 的 SGLang v0.5.12 patch 或指定增量快取路徑](https://github.com/trillion-labs/GravityOCR)。公開 repository 提供推論、服務與評測，並不包含訓練和 RL 程式。[官方範圍說明](https://github.com/trillion-labs/GravityOCR/blob/main/AGENTS.md)值得一併閱讀。
 
 若要判斷它是否適合自己的文件，下一步應先固定一組文件、品質標準與計時邊界，分別比較 crop 延遲和整頁吞吐，再決定是否值得做模型實驗。英文速度結果不能直接當作中文掃描 PDF、其他 GPU 或更高併發的保證。對開頭的問題，答案因此很具體：GravityOCR 加快了經過驗證的文字生成；整頁是否接近這個倍數，取決於你的時間到底花在哪裡。
+
+先用 [醫療文件 OCR 案例](/projects/ocr-automation/) 列出逐頁計時的步驟，再看 [RAG-Anything](/paper-reading/03-rag-anything/) 如何把表格與圖片接回檢索流程。

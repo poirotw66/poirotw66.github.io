@@ -128,6 +128,8 @@ Figure 9，§5：自然語言與 ABC 的原型介面；截圖明示使用 local 
 >
 > 「保留原旋律」是一個可檢查的要求；「保留音樂意圖」還需要音樂家判斷。兩者之間的距離，正是後續使用者研究要補上的證據。
 
+換成 [Panoptik 的影片編輯](/blog/149-panoptik-reviewable-agent-video-editing/)，同樣可以問哪些片段必須保留。再看 [Hy-Nomas](/paper-reading/106-hy-nomas-interactive-world-generation/) 如何處理跨時間的場景連續性。
+
 ## 一手來源
 
 - [完整論文 v1：方法、兩張表與九張圖](https://arxiv.org/html/2609.34994v1)

@@ -281,6 +281,8 @@ This mapping is an implementation checklist derived from the paper’s safety di
 
 The primary sources for this article are the [arXiv abstract](https://arxiv.org/abs/2609.19526), [arXiv HTML v1](https://arxiv.org/html/2609.19526v1), [arXiv PDF v1](https://arxiv.org/pdf/2609.19526v1), and the [original figures and captions](https://arxiv.org/html/2609.19526v1). All numbers, figures, and limitations are fixed to v1; this article does not claim an independent rerun.
 
+Compare [SoL-Pi](/en/paper-reading/92-sol-pi-auto-research-harness/) with [model and harness pairing experiments](/en/paper-reading/90-finding-right-fit-model-harness-evaluation/) to ask whether a candidate change still helps after a model swap.
+
 ## Sources and figure index
 
 - [arXiv abstract](https://arxiv.org/abs/2609.19526)

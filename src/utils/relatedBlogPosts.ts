@@ -2,6 +2,12 @@ import type { CollectionEntry } from 'astro:content';
 import { blogSlug } from './blogLocale';
 import { getTopicClusterById, getTopicClusterForSlug } from './topicClusters';
 
+// Broad tags such as Evaluation span unrelated domains. Keep curated lists
+// short when there are fewer relevant notes than the usual card count.
+const curatedReading = new Map<string, string[]>([
+  ['147-gravityocr-self-speculative-decoding', ['23-pixelrag', '65-enterprise-rag-guide']],
+]);
+
 function normalizedTags(post: CollectionEntry<'blog'>): Set<string> {
   return new Set((post.data.tags ?? []).map((tag) => tag.trim().toLowerCase()));
 }
@@ -34,6 +40,11 @@ export function getRelatedBlogPosts(
   limit = 3,
 ): CollectionEntry<'blog'>[] {
   const currentSlug = blogSlug(current);
+  const picks = curatedReading.get(currentSlug);
+  if (picks) {
+    const bySlug = new Map(posts.map(post => [blogSlug(post), post]));
+    return picks.flatMap(slug => bySlug.get(slug) ?? []).slice(0, limit);
+  }
   return posts
     .filter((candidate) => blogSlug(candidate) !== currentSlug)
     .map((candidate) => ({

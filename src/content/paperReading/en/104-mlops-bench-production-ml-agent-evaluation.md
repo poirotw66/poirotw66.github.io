@@ -170,6 +170,8 @@ Use the scores as a baseline or risk signal while retaining the repository, task
 2. **Finding:** On 187 tasks from 29 held-out repositories, Codex (GPT-5.5) passed 31.2% of tasks completely and 68.7% of individual tests. A high test pass rate still falls short of whole-task completion.
 3. **Boundary:** This evaluates synthesized production-style tasks on 31 public repositories. It is not evidence of commercial deployment performance or proof that agents can safely publish changes autonomously.
 
+Compare a single issue in [SWE-bench](/en/paper-reading/26-swe-bench-github-issue-evaluation/) with [system-level agent evaluation](/en/paper-reading/83-agents-are-systems-not-models-agentic-evaluation/). What evidence separates a passing test from a completed job?
+
 ## Primary sources
 
 - Tran, Quoc Co, Hitesh Laxmichand Patel, Diwakar Mahajan, Kshitij Bakliwal, Avi Sil, and Katrin Kirchhoff. [“MLOps-Bench: Benchmarking AI Agents on Production ML Engineering in Real Repositories.”](https://arxiv.org/abs/2610.23506) arXiv:2610.23506v1, October 16, 2026. [PDF](https://arxiv.org/pdf/2610.23506v1) · [HTML](https://arxiv.org/html/2610.23506).

@@ -308,6 +308,8 @@ Table 2 呈現 MultiHop-RAG 測試集中四種細粒度查詢類型的準確率�
 2. **核心證據：** 在公平受控測試下，傳統向量 RAG 在單跳事實（NQ F1 64.78%）與防幻覺拒答（Null 96.01%）上強烈領先；HippoRAG2 在多跳綜合表現最佳（70.27%）；Community-Global 雖擅長宏觀時間線（53.34%），但拒答率暴跌至 19.27%，且建圖成本高達 RAG 的 41 至 57 倍。
 3. **工程邊界：** 拒絕以平均分數作為技術選型標準。應依據問題的「證據拓撲」導入 Selection 路由機制，將局部事實保留給輕快廉價的向量 RAG，僅在多跳關聯或全局概括時動態啟動圖引導檢索。
 
+先用 [Graph RAG 的實作介紹](/blog/35-graph-rag-llm/) 畫出圖索引，再用 [企業 RAG 指南](/blog/65-enterprise-rag-guide/) 挑選值得比較的查詢。
+
 ## Primary sources
 
 - **原始論文：** Haoyu Han, Li Ma, Yu Wang, Harry Shomer, Yongjia Lei, Zhisheng Qi, Kai Guo, Zhigang Hua, Bo Long, Hui Liu, Charu C. Aggarwal, Jiliang Tang. *RAG vs. GraphRAG: A Systematic Evaluation and Key Insights*. arXiv:2502.11371 [cs.CL], 2025. [arXiv:2502.11371 頁面](https://arxiv.org/abs/2502.11371) | [PDF 下載](https://arxiv.org/pdf/2502.11371.pdf)

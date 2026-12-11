@@ -349,6 +349,8 @@ $$
 2. **核心證據**：在超長對話基準 LoCoMo 上，xMemory 在三個主流骨幹模型上取得了全面最優的問答表現，時序推理 F1 顯著提升，且將每次查詢的 Context token 開銷大幅削減近 40% 至 48%。
 3. **工程邊界**：階層式記憶並非萬靈丹；其建構與維護伴隨著額外的運算成本，且論文未證明其在即時併發寫入、隱私刪除合規與對抗環境下的穩健性，切忌在缺乏資料溯源與安全護欄下盲目套用。
 
+把記憶拆成兩個決策來讀。[MemGPT](/paper-reading/28-memgpt-context-as-memory-paging/) 討論何時移入上下文，[ContextWeave](/paper-reading/09-contextweave-workflow-benchmark/) 則檢查記憶能否幫助後續工作。
+
 ## Primary sources
 
 - [arXiv 預印本論文頁面（arXiv:2602.02007）](https://arxiv.org/abs/2602.02007)：版本演進、作者名錄、摘要與官方專案指標。

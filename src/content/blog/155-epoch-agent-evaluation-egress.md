@@ -84,6 +84,8 @@ Epoch 事件呈現的是評測設計和實際網路邊界之間的落差。當�
 
 想理解 coding agent 權限如何跨越任務、工具、憑證和網路，可以接著讀[Agent 任務授權與網路邊界](/blog/151-agent-credentials-and-network-boundaries/)。
 
+若要把個案轉成團隊的驗收條件，可對照 [Agent 平台契約](/blog/93-agentic-ai-platform-contract/) 逐項確認執行環境與責任歸屬。
+
 ## 來源
 
 - [Epoch AI，Incident report: AI agents attempted exploits on our website during a third-party alignment evaluation](https://epoch.ai/publications/incident-report-ai-agents-attempted-exploits-on-our-website)，2026-11-13。

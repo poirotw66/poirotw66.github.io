@@ -6,6 +6,23 @@ import os from 'node:os';
 
 import { validateBuildLinks } from './validate-build-links.mjs';
 
+test('checks the actual refresh destination and rejects missing or chained redirects', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-links-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'index.html'), '<h1>Home</h1>');
+    for (const [name, href] of [['valid', '/'], ['old', '/missing/'], ['chain', '/valid/']]) {
+      fs.mkdirSync(path.join(dir, name));
+      fs.writeFileSync(path.join(dir, name, 'index.html'),
+        `<meta http-equiv="refresh" content="0;url=${href}"><a href="/">Home</a>`);
+    }
+    const { issues } = validateBuildLinks(dir);
+    assert.deepEqual(issues.map(issue => issue.href).sort(), ['/missing/', '/valid/']);
+    assert.ok(issues.every(issue => issue.type === 'broken-redirect'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('validateBuildLinks passes on valid internal links and valid anchors', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'valid-links-test-'));
   try {

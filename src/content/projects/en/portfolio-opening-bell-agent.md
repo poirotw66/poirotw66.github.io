@@ -125,3 +125,5 @@ Alternatively, you can enter a custom Gemini API Key in the "System Settings" wi
 ## Related reading
 
 - [Comprehensive Property Management System](/en/projects/property-management-system/): Compare dashboards, history, and state persistence across different kinds of business data.
+
+Compare [task routing in the LINE chatbot](/en/projects/agentic-ai-platform/) to see how another system assigns news and lookup tasks.

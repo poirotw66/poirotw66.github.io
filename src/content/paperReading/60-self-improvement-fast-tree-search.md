@@ -283,6 +283,8 @@ SIFT 適合候選很多、完整評測昂貴，而且你能固定 subset、保�
 
 本文的 primary sources 是 [arXiv abstract](https://arxiv.org/abs/2609.19526)、[arXiv HTML v1](https://arxiv.org/html/2609.19526v1)、[arXiv PDF v1](https://arxiv.org/pdf/2609.19526v1) 與其 [原始圖表與 captions](https://arxiv.org/html/2609.19526v1)。數字、圖表與限制均以 v1 為準；本文沒有宣稱已完成獨立重跑。
 
+對照 [SoL-Pi](/paper-reading/92-sol-pi-auto-research-harness/) 的研究流程與 [模型和 Harness 配對實驗](/paper-reading/90-finding-right-fit-model-harness-evaluation/)，檢查候選改動換了模型後是否仍有優勢。
+
 ## 來源與圖表索引
 
 - [arXiv abstract](https://arxiv.org/abs/2609.19526)

@@ -175,6 +175,8 @@ USCIS Task 264 則指出界線：BASE 走到 I-140 費用表，9 步成功；有
 2. **轉移和檢索是兩個問題**：MATCH1 在已知正確匹配的條件下成功率提升；RETR5 在整體 360 題僅與 BASE 持平，且未覆蓋任務更弱。
 3. **抵達頁面不等於取得可用證據**：單位、期間、序列、版本與來源必須再次驗證；技能應能判斷不適用並退出。
 
+把 [技能生態系](/paper-reading/52-after-party-agent-skill-ecosystem/) 和 [跨版本外掛遷移](/paper-reading/75-agent-skills-version-specific-plugin-migration/) 放在一起讀，區分找得到技能與用得對版本這兩個問題。
+
 ## Primary sources
 
 - Quan, Y. and Liu, Z. (2026). [EconSkills: Studying Skill Transfer and Retrieval for Web Agents on Live Economic Data](https://arxiv.org/abs/2609.19523), arXiv:2609.19523v1. Main anchors: Sections 3–4.4, 7; Tables 1–6; Figures 1–6; Appendices A–D.

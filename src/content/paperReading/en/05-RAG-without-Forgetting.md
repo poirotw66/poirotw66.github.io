@@ -305,6 +305,8 @@ Teams implementing key-memory adaptation should enforce four architectural invar
 2. **Empirical Performance:** Across 13 benchmark domains, ERM bridges semantic representation gaps (BM25 average nDCG@1 +46%, dense models +11–15%) while maintaining 150–180 ms native retrieval latency.
 3. **Deployment Guardrails:** Mutable vector indexes are acutely vulnerable to gate contamination; without multi-session validation, immutable delta logs, and snapshot-level rollback mechanisms, online feedback must not be written to production vector keys.
 
+After an index update, use the [knowledge change checks](/en/blog/143-llm-wiki-knowledge-change-validation/) to ask whether documents still support both old and new answers.
+
 ## Primary sources
 
 - **Primary Papers and Repositories:**

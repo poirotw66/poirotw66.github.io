@@ -162,6 +162,8 @@ MKA places image understanding inside a broader workflow question: can an agent 
 
 That is an engineering implication drawn from the paper's design, not a deployment rule tested by the authors. Before adoption, a team could use the public Showcase to understand the task shape, then build internal tests that reflect its own documents, charts, permissions, and review process. Repeated runs, human audits, and network isolation also need to be designed for the risks of the specific workflow. A benchmark score alone does not show that an agent is ready to own work independently.
 
+When an answer misses a figure, inspect [multimodal indexing in RAG-Anything](/en/paper-reading/03-rag-anything/), then use [Agentic RAG failure attribution](/en/paper-reading/57-agentic-rag-causal-failure-attribution/) to locate where evidence was lost.
+
 ## Primary sources and further reading
 
 - [MKA technical report PDF](https://storage.googleapis.com/deepmind-media/papers/mka_tech_paper.pdf), Google DeepMind, 2026-11-10, §§3, Tables 1–3, §4.3/Table 5, §6.

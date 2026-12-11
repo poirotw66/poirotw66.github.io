@@ -245,6 +245,8 @@ Sonnet 5 的工具呼叫次數少於 Qwen-397B-A17B，工具錯誤約為五分�
 2. **證據結果**：在這四個 AI4Science 任務中，資訊提供的 effect ranking 居首；同一配置有效重跑仍有約 54% 分數變異，提示式自我驗證只小幅增加 reference checking。
 3. **採用邊界**：上述結果是四項受控 specialist-model 工作流的作者報告，不是普遍 Agent 定律；完整 benchmark runner 尚未釋出，也沒有獨立重跑。
 
+用 [模型與 Harness 配對實驗](/paper-reading/90-finding-right-fit-model-harness-evaluation/) 辨認變因，再看 [MLOps-Bench](/paper-reading/104-mlops-bench-production-ml-agent-evaluation/) 如何界定一次完整交付。
+
 ## Primary sources
 
 - Wiedmann, Luis; Girrbach, Leander; Schmid, Cordelia; Akata, Zeynep. [“Agents are systems, not models: Rethinking agentic evaluation”](https://arxiv.org/abs/2610.01618), arXiv:2610.01618v1, submitted 2026-10-01. [Full text and Figures 1–5](https://arxiv.org/html/2610.01618v1), licensed CC BY 4.0.

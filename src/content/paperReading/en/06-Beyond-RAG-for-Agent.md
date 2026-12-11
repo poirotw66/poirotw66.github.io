@@ -349,6 +349,8 @@ Teams implementing xMemory principles should adopt four core engineering guardra
 2. **Core evidence:** Across long-horizon dialogues on LoCoMo, xMemory achieves top performance across three diverse backbones, notably boosting temporal reasoning F1 while cutting per-query context tokens by 39% to 48%.
 3. **Engineering boundary:** Hierarchical memory introduces substantial construction overhead and lacks validation in concurrent real-time write, GDPR deletion, or adversarial contexts; never deploy without data provenance and defensive guardrails.
 
+Read [MemGPT](/en/paper-reading/28-memgpt-context-as-memory-paging/) for when to bring memories into context and [ContextWeave](/en/paper-reading/09-contextweave-workflow-benchmark/) for how to test their effect on later work.
+
 ## Primary sources
 
 - [arXiv Preprint Record (arXiv:2602.02007)](https://arxiv.org/abs/2602.02007): Version history, author roster, abstract, and project links.

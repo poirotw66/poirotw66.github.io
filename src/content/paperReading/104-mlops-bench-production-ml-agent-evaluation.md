@@ -170,6 +170,8 @@ Figure 2 顯示生命週期各階段表現不同；作者報告 monitoring／obs
 2. **實驗發現：** 在 29 個 held-out repository 的 187 題中，Codex（GPT-5.5）有 31.2% 任務完整通過率、68.7% 個別測試通過率；高測試通過比例仍與完整任務完成有落差。
 3. **適用邊界：** 這是 31 個公開 repo 上的合成 production-style 任務評估，不能直接當成商業系統部署成效或自動上線安全證明。
 
+從 [SWE-bench](/paper-reading/26-swe-bench-github-issue-evaluation/) 的單一 issue 讀到 [Agent 系統評測](/paper-reading/83-agents-are-systems-not-models-agentic-evaluation/)，比較測試通過和整項工作完成各需要哪些證據。
+
 ## Primary sources
 
 - Tran, Quoc Co, Hitesh Laxmichand Patel, Diwakar Mahajan, Kshitij Bakliwal, Avi Sil, and Katrin Kirchhoff. [“MLOps-Bench: Benchmarking AI Agents on Production ML Engineering in Real Repositories.”](https://arxiv.org/abs/2610.23506) arXiv:2610.23506v1, October 16, 2026. [PDF](https://arxiv.org/pdf/2610.23506v1) · [HTML](https://arxiv.org/html/2610.23506).

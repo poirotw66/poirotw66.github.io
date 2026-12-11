@@ -209,6 +209,8 @@ Codex 的 [OpenAI 官方 skill 文件](https://learn.chatgpt.com/docs/build-skil
 
 第一次使用，挑一個今天本來就要處理的小問題，寫出目標、可判定的完成標準與想看的證據，再交給 `poteto-mode`。交付後，對照真正跑過的檢查與留下的限制，決定這類任務是否值得保留這套流程。若想進一步理解 Agent 的工具、狀態與評估如何配合，可接著閱讀 [AI Agent 工程指南](/blog/64-ai-agent-guide/)。
 
+若要自行調整分工，先用 [Skills、Subagents、Commands 與 Hooks 的比較](/blog/29-agent-era-skills-subagents-commands-hooks/) 判斷哪一步適合交給獨立的 Agent。
+
 ## 來源與閱讀版本
 
 - [pstack 使用指南](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md)：官方技能入口與情境對照；由 poteto 維護，屬操作文件，不是效果評測。

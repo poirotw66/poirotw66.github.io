@@ -126,3 +126,5 @@ image: "/projects/protfolio-agnet/screenshot-profile.webp"
 ## 延伸閱讀
 
 - [綜合物業管理系統](/projects/property-management-system/)：比較不同業務資料的儀表板、歷史紀錄與狀態保存方式。
+
+比較 [LINE Chatbot 的任務路由](/projects/agentic-ai-platform/)，看看另一個系統如何分派新聞與查詢工作。

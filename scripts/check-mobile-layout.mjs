@@ -108,6 +108,22 @@ async function checkArticleChapterPicker(page, route) {
 }
 
 try {
+  for (const prefix of ['', '/en']) {
+    const route = prefix + '/learn/';
+    await page.setViewport({ width: 320, height: 568 });
+    const response = await page.goto(base + route, { waitUntil: 'load' });
+    assert.equal(response.status(), 200, route);
+    const paths = await page.$$eval('#paths a', links => links.map(link =>
+      Array.from(document.querySelectorAll(link.hash + ' ol a'), step => step.pathname)));
+    assert.equal(paths.length, 4);
+    for (const steps of paths) {
+      assert.equal(steps.length, 4);
+      assert.ok(steps.every(path => path.startsWith('/en/') === Boolean(prefix)), route);
+      assert.ok(steps.some(path => path.startsWith(prefix + '/paper-reading/')), route);
+      assert.ok(steps.at(-1).startsWith(prefix + '/projects/'), route);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route);
+  }
   await page.setViewport({ width: 390, height: 844 });
   for (const route of [
     '/blog/',

@@ -181,6 +181,8 @@ Figure 5 顯示 80 steps 訓練期間 safe–unsafe accuracy gap 及 macro-F1 �
 2. **證據**：在特定 AgentDojo/AgentDyn 固定 backbone 測試中，ASR 平均由 23.15% 降到 5.25%（相對降幅 77.3%），utility 平均少 2.8 點；AgentHarm 的完成率大幅下降，runtime latency 也不可忽略。
 3. **採用邊界**：合成標籤、benchmark 威脅範圍、誤擋／漏攔、逐步推論成本和外層 policy 責任都需要在實際工具環境重新測量。模型 guard 不等於形式保證。
 
+對照 [Coding Agent 權限](/blog/151-agent-credentials-and-network-boundaries/) 與 [OpenGray 的停止條件](/blog/148-opengray-agent-stop-escalation/)，分開記錄工具能否執行，以及任務是否應該繼續。
+
 ## Primary sources
 
 - Zheng, Zhijie, Yu Li, Chen Qian, Yuqian Fu, Yanwei Fu, Lu Sheng, Jing Shao, and Dongrui Liu. [“StepGuard: Learning Step-Level Guardrails with Scalable Supervision and Safety–Utility Balancing,” arXiv:2608.24777v1](https://arxiv.org/html/2608.24777v1), submitted 25 August 2026. See §§3–10, Figures 1–5, Tables 1–6, and Appendices A–H. The arXiv landing page identifies the v1 license as CC BY 4.0.

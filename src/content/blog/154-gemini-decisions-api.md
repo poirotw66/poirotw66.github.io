@@ -14,6 +14,9 @@ audience:
   - "設計 AI Agent、客服分流與內容評估流程的工程師"
   - "評估模型路由與自動化風險的技術負責人"
 category: "AI Engineering"
+cluster: "ai-agent"
+clusterRole: "support"
+clusterOrder: 58
 tags: ["AI Agent", "Evaluation", "Enterprise AI"]
 kind: "article"
 showToc: true
@@ -274,3 +277,5 @@ API 安全過濾可能回傳 HTTP 400，而非答案；網路錯誤、逾時及�
 例如，錯把「無法登入」分到網路佇列可能只是增加一次轉派；錯把重大中斷評為低優先級，代價就不同。這兩種錯誤不應共用一個未經驗證的門檻。對退款、刪除或權限變更等動作，選項分數只是參考訊號，還需要既有的授權和審批控制。
 
 如果你的系統已經有 [AI Agent 架構](/blog/64-ai-agent-guide/)，可以先挑一個有明確選項、容易人工驗證的路由節點試驗。當資料、題目和錯誤處理都經過驗證後，再決定是否把結果用於自動執行。
+
+若要設計低信心分流規則，可對照 [OpenGray 的矛盾目標測試](/blog/148-opengray-agent-stop-escalation/)，列出應交給人判斷的輸入。

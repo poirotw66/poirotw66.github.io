@@ -12,6 +12,9 @@ audience:
   - "導入 coding agent 的工程主管與平台團隊"
   - "需要判斷 Agent 授權邊界的開發者與安全人員"
 category: "AI Engineering"
+cluster: "ai-platform-governance"
+clusterRole: "support"
+clusterOrder: 45
 tags: ["AI Agent", "Enterprise AI", "AI 安全", "Governance"]
 kind: "article"
 showToc: true
@@ -84,3 +87,5 @@ Bloss0m 的設計建議是，把低風險且範圍固定的動作交給可重複
 > 「我同意你完成這個任務」需要被轉成幾個可驗證的授權：在哪裡執行、用誰的身分、接觸哪些資料，以及結果能往哪裡送。聊天裡的一個「可以」不能代替這些邊界。
 
 對要導入 coding agent 的團隊，現在就能做的一個有界檢查，是拿一個沒有真實秘密的合成任務，逐步標出「讀取副本、執行測試、取得依賴、提交 patch、授權部署」之間每次權限轉換，並確認拒絕時誰能實際阻止下一步。是否採用某個產品，應建立在這些可檢查條件與自己的資料政策上，而不是建立在對爭議報導的推測，或只因 Agent 看起來能順利完成工作。
+
+把同一份任務拆成兩張清單。[AgentCore 授權案例](/blog/104-aws-agentcore-consent-portal/) 可用來整理誰能同意哪些操作，[Epoch 評測事件](/blog/155-epoch-agent-evaluation-egress/) 則提醒你逐一核對測試環境能連到哪些網站。

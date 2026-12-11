@@ -245,6 +245,8 @@ To turn the idea into a team experiment, choose a task with an acceptable refere
 2. **Evidence:** Across these four AI-for-science tasks, Information ranks first by measured effect; valid repeat attempts still show about 54% same-configuration score variance, and prompted self-verification barely increases reference checking.
 3. **Adoption boundary:** These are author-reported findings from four controlled specialist-model workflows, not universal agent laws. The full benchmark runner is not yet released, and no independent rerun was found.
 
+Identify variables in [model and harness comparisons](/en/paper-reading/90-finding-right-fit-model-harness-evaluation/), then see what counts as a complete delivery in [MLOps-Bench](/en/paper-reading/104-mlops-bench-production-ml-agent-evaluation/).
+
 ## Primary sources
 
 - Wiedmann, Luis; Girrbach, Leander; Schmid, Cordelia; Akata, Zeynep. [“Agents are systems, not models: Rethinking agentic evaluation”](https://arxiv.org/abs/2610.01618), arXiv:2610.01618v1, submitted October 1, 2026. [Full text and Figures 1–5](https://arxiv.org/html/2610.01618v1), licensed CC BY 4.0.

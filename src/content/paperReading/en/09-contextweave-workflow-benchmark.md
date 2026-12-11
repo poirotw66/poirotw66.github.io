@@ -275,6 +275,8 @@ For teams implementing enterprise agent memory, we recommend structuring evaluat
 2. **Core evidence**: Across 568 core workflow tasks, memory components elevated Workspace Scores from 68.08 to 78.20, but the strongest component introduced a 7.39% memory-induced failure rate; reduced exploration can easily disguise a failure to verify ground truth.
 3. **Engineering boundary**: Headline benchmark gains never justify unrestricted memory recall; production systems require strict provenance tracking, staleness detection, error-rate gating, and mandatory ground-truth verification before action execution.
 
+To investigate an irrelevant memory, trace what gets selected at each layer of [xMemory retrieval](/en/paper-reading/06-beyond-rag-for-agent/).
+
 ## Primary sources
 
 - [ContextWeave arXiv preprint](https://arxiv.org/abs/2608.04830): Metadata, author list, and formal abstract.

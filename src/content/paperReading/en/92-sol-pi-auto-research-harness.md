@@ -202,6 +202,8 @@ For a product that needs safe, accurate, or reliable completion, do not use one 
 2. **Four mechanisms address different data paths:** Fusing actions, compacting context under an economic rule, keeping large outputs retrievable, and verifying log summaries all need end-to-end capability and cost checks.
 3. **Every number has a boundary:** Token traffic, dollar cost, and scores on EdgeBench and the additional benchmarks are author-reported. The 40-task final split, two model backends, one run per swarm setup, and untested multi-round recursion bound adoption claims.
 
+See how [SIFT](/en/paper-reading/60-self-improvement-fast-tree-search/) selects patches, then use the [harness design study](/en/paper-reading/91-harness-design-coding-agents/) to ask which component accounts for the gain.
+
 ## Primary sources
 
 - Liu, Haozhe, et al. [SoL-Pi: Recursively Scaling Auto-Research Loops for Efficient Agent Harness](https://arxiv.org/abs/2609.20519), arXiv:2609.20519v1, 17 September 2026. Key anchors: Sections 1–3 and 5.1; Figures 1–8; Tables 1–4.

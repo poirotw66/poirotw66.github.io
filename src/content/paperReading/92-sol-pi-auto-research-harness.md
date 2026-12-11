@@ -202,6 +202,8 @@ Context compact 的經濟 gate 應以部署使用的 prompt cache read/write 價
 2. **四種機制處理不同資料流**：合併動作、按經濟條件壓縮 context、保留大型輸出的可回取原文、以及驗證日誌摘要，都要以 end-to-end 能力和成本評估。
 3. **數字有範圍**：EdgeBench 和其他基準的 token traffic、美元成本、分數皆為作者報告；有限的 40 題最終評估、兩個模型 backend、每種 swarm 組態一次執行，以及未證明的多輪遞迴效益，構成採用前的邊界。
 
+先看 [SIFT](/paper-reading/60-self-improvement-fast-tree-search/) 如何篩選修改，再用 [Harness 設計研究](/paper-reading/91-harness-design-coding-agents/) 追問最後的增益來自哪個元件。
+
 ## Primary sources
 
 - Liu, Haozhe, et al. [SoL-Pi: Recursively Scaling Auto-Research Loops for Efficient Agent Harness](https://arxiv.org/abs/2609.20519), arXiv:2609.20519v1, 17 September 2026. Key anchors: Sections 1–3 and 5.1; Figures 1–8; Tables 1–4.

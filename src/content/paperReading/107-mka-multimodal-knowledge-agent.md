@@ -162,6 +162,8 @@ MKA 把「看懂圖片」放進一個更接近工作流程的問題：Agent 能�
 
 但這是由論文設計推導出的工程建議，而非作者直接驗證的部署準則。實務採用前，可先用公開 Showcase 了解任務形狀，再建立符合自身文件、圖表、權限與審查要求的內部測試；重複執行、人工抽查與網路隔離也應依工作風險另外設計。不要把一個 benchmark 分數當成 Agent 已可獨立承接工作的證明。
 
+若答案漏掉圖表證據，先看 [RAG-Anything](/paper-reading/03-rag-anything/) 如何索引圖文，再用 [Agentic RAG 失敗歸因](/paper-reading/57-agentic-rag-causal-failure-attribution/) 追查證據在哪一步消失。
+
 ## 主要來源與延伸閱讀
 
 - [MKA 技術報告 PDF](https://storage.googleapis.com/deepmind-media/papers/mka_tech_paper.pdf)，Google DeepMind，2026-11-10，§3、Table 1–3、§4.3/Table 5、§6。

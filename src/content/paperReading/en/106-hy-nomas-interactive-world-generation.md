@@ -186,6 +186,8 @@ As of October 29, 2026, the [official repository](https://github.com/Tencent-Hun
 
 The model and benchmark were not rerun for this article; experimental conclusions remain bounded by the paper’s settings. Deployment requires Linux, compatible NVIDIA/CUDA resources and matching checkpoints. The interactive demo's PE is a separately served component; the single-GPU video-inference claim does not cover the full PE service. Code and weights are labeled Apache-2.0, while third-party components retain their terms.
 
+Compare [local score edits](/en/paper-reading/105-persistent-symbolic-music-editing/) with [GameLogicBench](/en/paper-reading/84-gamelogicbench-deterministic-gameplay-evaluation/). Which continuity requirements could become repeatable tests?
+
 ## Primary sources
 
 - [Full arXiv v1 report](https://arxiv.org/html/2610.36729v1): data and mechanism in Sections 2–6; human evaluation in Section 7; memory and world-state boundaries in Section 9.

@@ -128,6 +128,8 @@ For exact transposition alone, the authors themselves prefer a deterministic sym
 >
 > Preserving the melody is a checkable requirement. Preserving musical intent also needs musicians' judgment. The gap between them is precisely what later user studies must investigate.
 
+Ask which clips must survive an edit in [Panoptik](/en/blog/149-panoptik-reviewable-agent-video-editing/), then compare how [Hy-Nomas](/en/paper-reading/106-hy-nomas-interactive-world-generation/) maintains continuity across time.
+
 ## Primary sources
 
 - [Full paper v1: method, two tables, and nine figures](https://arxiv.org/html/2609.34994v1)

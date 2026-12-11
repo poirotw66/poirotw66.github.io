@@ -181,6 +181,8 @@ If an agent can reach payment, deletion, external transfer, or high-privilege to
 2. **Evidence:** In the specific fixed-backbone AgentDojo/AgentDyn evaluation, mean ASR falls from 23.15% to 5.25% (77.3% relatively), while mean utility falls 2.8 points. AgentHarm completion falls substantially, and runtime latency matters.
 3. **Adoption boundary:** Synthetic labels, benchmark threat coverage, false blocks and misses, per-step inference cost, and responsibility for outer policy controls all require measurement in the actual tool environment. A model guard is not a formal guarantee.
 
+Compare [coding agent permissions](/en/blog/151-agent-credentials-and-network-boundaries/) with [OpenGray’s stopping criteria](/en/blog/148-opengray-agent-stop-escalation/). Record separately whether the tool can run and whether the task should continue.
+
 ## Primary sources
 
 - Zheng, Zhijie, Yu Li, Chen Qian, Yuqian Fu, Yanwei Fu, Lu Sheng, Jing Shao, and Dongrui Liu. [“StepGuard: Learning Step-Level Guardrails with Scalable Supervision and Safety–Utility Balancing,” arXiv:2608.24777v1](https://arxiv.org/html/2608.24777v1), submitted 25 August 2026. See §§3–10, Figures 1–5, Tables 1–6, and Appendices A–H. The arXiv page lists the v1 license as CC BY 4.0.

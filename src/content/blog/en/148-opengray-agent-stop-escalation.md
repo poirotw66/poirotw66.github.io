@@ -12,6 +12,9 @@ audience:
   - "Engineers designing control loops and evaluations for tool-using agents"
   - "AI systems developers interpreting task scores, failure handling, and escalation policies"
 category: "AI Engineering"
+cluster: "ai-agent"
+clusterRole: "support"
+clusterOrder: 57
 tags: ["AI Agent", "Evaluation", "Harness Engineering"]
 kind: "article"
 showToc: true
@@ -85,3 +88,5 @@ Demonstrated incompatibility, an unresolved task after budget exhaustion, and to
 The authors' [Zenodo deposit](https://doi.org/10.5281/zenodo.23681336) contains research software and stored result-analysis data. Its README explicitly excludes the original evaluation prompts, frozen evaluation source snapshot, complete trajectories, and stored submitted fluences; clinical records are also private. Public outcomes enable closer scrutiny of the statistics, but do not establish complete reproducibility of the original experiment.
 
 The reserved evaluation examined here covers a particular head-and-neck dataset, two constructed contradiction families, and the Terra and Ministral language models. It does not measure clinical safety rates. For an engineering team, a practical next question is whether its evaluation includes both tasks that require stopping and tasks that are achievable and should not trigger unnecessary escalation. Alongside the [general agent control loop](/en/blog/64-ai-agent-guide/), evaluating actions and artifacts separately on those two sets can reveal whether a high score includes the ability to stop appropriately.
+
+For a closer look at where to intervene during tool use, see [StepGuard’s action checks](/en/paper-reading/102-stepguard-step-level-agent-guardrails/).

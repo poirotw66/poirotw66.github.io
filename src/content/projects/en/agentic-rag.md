@@ -494,6 +494,8 @@ Getting one question right doesn't mean the system is good. A 100-question bench
 
 For those measurements to become authoritative acceptance state, a system must still define who may commit a pass, when evidence becomes stale, and how repairs are revalidated. The [SpecHarness paper reading](/en/paper-reading/76-specifications-not-agents-sign-off/) offers an obligation, evidence, and commit framework for that boundary.
 
+Use the [enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) to identify which retrieval and evaluation stages each metric covers in this case.
+
 ### 4. Enterprise FAQs Need Security Routing
 Some questions aren't unanswerable — they shouldn't be answered. Placing security refusals before retrieval reduces the probability of accidental information leakage.
 

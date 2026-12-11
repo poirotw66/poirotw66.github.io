@@ -186,6 +186,8 @@ PE 的評測也必須保留指標差異。[Figure 21、Section 7.5](https://arxi
 
 本文未重跑模型或 benchmark；實驗結論的適用範圍仍以論文設定為準。部署需 Linux、相容 NVIDIA／CUDA 環境與相應 checkpoints；互動 web demo 的 PE 是另行服務，單 GPU 影片推論說明不涵蓋整套 PE 服務。程式與權重標示 Apache-2.0，第三方元件各有條款。
 
+比較 [樂譜局部編輯](/paper-reading/105-persistent-symbolic-music-editing/) 與 [GameLogicBench](/paper-reading/84-gamelogicbench-deterministic-gameplay-evaluation/)，思考哪些連續性條件可以寫成可重複執行的測試。
+
 ## 主要來源
 
 - [Hy-Nomas arXiv v1 全文](https://arxiv.org/html/2610.36729v1)：資料與機制見 Sections 2–6；人工比較見 Section 7；記憶與世界狀態邊界見 Section 9。

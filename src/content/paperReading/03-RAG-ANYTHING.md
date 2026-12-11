@@ -172,6 +172,8 @@ Appendix A.5 則正好限制了樂觀解讀。第一類 failure 是 **text-centr
 2. **證據精髓**：雙圖在作者的長文件多模態 benchmark 有整體優勢，但 Table 4 顯示 graph construction 的貢獻大於 reranker，且不是所有 domain 都贏。
 3. **採用邊界**：只有當高價值問題真的依賴 cell、panel、axis 或跨頁關係，且團隊能監控 parser、alignment、拒答與成本時，複雜度才可能值得。
 
+把一頁掃描文件交給 [GravityOCR](/blog/147-gravityocr-self-speculative-decoding/) 時，先問文字要花多久才能讀出來。再對照 [VikingRAG](/paper-reading/48-vikingrag-structured-document-retrieval/)，檢查哪些章節關係值得保留。
+
 ## 下一步與 Primary Sources
 
 若你的 corpus 真有圖表依賴題，先抽樣標註 100 題：答案在哪一頁、屬於 text/table/figure/equation、是否需要空間關係、以及沒有證據時應否拒答。以這些 slice 同時跑 chunk baseline 和雙圖 PoC，才能知道 Figure 2 的長文件優勢是否移轉到你自己的文件。

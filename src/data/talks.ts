@@ -7,7 +7,8 @@ export type Talk = DeckMetadata & { id: string };
 const files = import.meta.glob<DeckMetadata>('../../slides/*/metadata.ts', {
   eager: true, import: 'default',
 });
-const modules = import.meta.glob('../../slides/*/index.tsx');
+// Check file pairing without importing the player and its CSS into content pages.
+const modules = import.meta.glob('../../slides/*/index.tsx', { query: '?raw' });
 const slugs = new Set<string>();
 
 export const talks: Talk[] = Object.entries(files).map(([file, data]) => {

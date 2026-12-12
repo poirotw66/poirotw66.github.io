@@ -1,7 +1,7 @@
 import { glossary } from './glossary.ts';
 type Id = typeof glossary[number]['id'];
 // Three deliberate comparisons per topic, ordered for the next reading step.
-export const neighbors:Record<Id,[Id,Id,Id]> = {
+export const neighbors = {
   agent:['routing','tool-use','memory'],
   'agentic-rag':['rag','agent','evaluation'],
   attention:['token','context-window','embedding'],
@@ -22,7 +22,7 @@ export const neighbors:Record<Id,[Id,Id,Id]> = {
   routing:['agent','agentic-rag','harness'],
   token:['context-window','attention','chunking'],
   'tool-use':['mcp','routing','agent'],
-};
+} as const satisfies Record<Id,readonly [Id,Id,Id]>;
 export const labs:Partial<Record<Id,string>> = {
   agent:'workflow', 'agentic-rag':'workflow', attention:'context', bm25:'hybrid',
   'context-engineering':'context', 'context-window':'context', embedding:'vector',

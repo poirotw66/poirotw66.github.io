@@ -322,7 +322,7 @@
   background-image: radial-gradient(var(--border) 0.8px, transparent 1px);
   background-size: 1.35cqw 1.35cqw;
 }
-.network svg {
+:where(.talk) .network svg {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -331,20 +331,20 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
-.network .wire {
+:where(.talk) .network .wire {
   stroke: var(--border);
 }
-.network .signal,
-.network .pulse {
+:where(.talk) .network .signal,
+:where(.talk) .network .pulse {
   stroke: var(--accent);
 }
-.network .pulse {
+:where(.talk) .network .pulse {
   stroke-width: 5;
   stroke-dasharray: 0.055 1;
   filter: drop-shadow(0 0 6px var(--accent));
   opacity: 0;
 }
-.network span {
+:where(.talk) .network span {
   position: absolute;
   top: 50%;
   left: 13%;
@@ -357,26 +357,26 @@
   white-space: nowrap;
   color: var(--soft);
 }
-.network .node {
+:where(.talk) .network .node {
   left: 50%;
 }
-.network .destination {
+:where(.talk) .network .destination {
   left: 87%;
 }
-.network .lit,
-.network .origin,
-.network .destination {
+:where(.talk) .network .lit,
+:where(.talk) .network .origin,
+:where(.talk) .network .destination {
   color: var(--accent);
   border-color: var(--accent);
   box-shadow: 0 0 1.5em var(--wash);
 }
-.network:not(.merge) svg {
+:where(.talk) .network:not(.merge) svg {
   width: 150%;
 }
-.network:not(.merge) {
+:where(.talk) .network:not(.merge) {
   overflow: hidden;
 }
-.network:not(.merge) .node {
+:where(.talk) .network:not(.merge) .node {
   left: 76%;
 }
 .talk .flow,
@@ -494,18 +494,18 @@
   .talk .bar {
     animation: grow 1s 0.15s backwards;
   }
-  .network .signal {
+  :where(.talk) .network .signal {
     stroke-dasharray: 1;
     animation: draw 0.86s backwards;
   }
-  .network .pulse {
+  :where(.talk) .network .pulse {
     animation: travel 1.25s linear both;
   }
-  .network .lit,
-  .network .destination {
+  :where(.talk) .network .lit,
+  :where(.talk) .network .destination {
     animation: ignite 0.48s 0.48s backwards;
   }
-  .network .destination {
+  :where(.talk) .network .destination {
     animation-delay: 0.94s;
   }
   .talk .delivered {

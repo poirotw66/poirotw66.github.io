@@ -1,3 +1,4 @@
+import { graphCases } from '../src/data/graphCases.ts';
 import { auditRegistry } from './audit-registry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,4 +45,14 @@ test('registry audit detects missing locale, anchor, and mismatched deck pages',
   assert.deepEqual(report.errors.flatMap(item=>item.issues).sort(),[
     'missing anchor','missing localized resource','slide metadata or indexing','slide position'
   ]);
+});
+
+test('each graph exercise explains its three actual connections in both languages',()=>{
+  for(const [id,peers] of Object.entries(neighbors)) {
+    const {title,question,answer,connections}=graphCases[id];
+    assert.deepEqual(Object.keys(connections).sort(),[...peers].sort());
+    for(const item of [title,question,answer,...Object.values(connections)]) {
+      assert.ok(item.zh.trim() && item.en.trim() && item.zh!==item.en,id);
+    }
+  }
 });

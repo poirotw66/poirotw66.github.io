@@ -58,6 +58,35 @@ try {
       await capture(page,(route.slice(1).replaceAll('/','-')||'home-')+width+'-'+theme+'.png');
     }
     if(path==='graph/'){
+      // A slide stylesheet once stretched the connector to 150% of the viewport.
+      // Check every branch, including long names near the desktop breakpoint.
+      for (const width of [320, 768, 1140]) {
+        await page.setViewport({width,height:860});
+        const problems=await page.evaluate(async()=>{
+          const picker=document.querySelector('[data-topic]');
+          const errors=[];
+          for (const {value} of picker.options) {
+            location.hash=value;
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            const active=document.getElementById(value);
+            const bounds=active.getBoundingClientRect();
+            const links=[...active.querySelectorAll('nav a')];
+            const details=active.querySelector('details');
+            details.open=true;
+            if(!bounds.width || document.documentElement.scrollWidth>innerWidth+1 ||
+              !details.querySelector('p')?.innerText.trim() || links.length!==3 ||
+              links.some(link=>{
+                const rect=link.getBoundingClientRect();
+                return !link.querySelector('span')?.innerText.trim() || rect.width<1 ||
+                  rect.right>bounds.right+1 || rect.left<bounds.left-1;
+              })) errors.push(value);
+            details.open=false;
+          }
+          return errors;
+        });
+        assert.deepEqual(problems,[],route+' at '+width);
+      }
+      await page.setViewport({width:320,height:860});
       await page.select('[data-topic]','embedding');
       await page.waitForSelector('#embedding',{visible:true});
       assert.equal(await page.$$eval('#embedding li a',a=>a.length),5);

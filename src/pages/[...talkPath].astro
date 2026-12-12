@@ -1,0 +1,32 @@
+---
+import { talks } from '../data/talks';
+import { toLocalizedPath } from '../i18n/utils';
+export function getStaticPaths(){
+  return (['zh','en'] as const).flatMap(lang=>talks.map(talk=>({
+    params:{talkPath:(lang==='en'?'en/':'')+'slides/'+talk.id}, props:{talk,lang}
+  })));
+}
+const {talk,lang}=Astro.props;
+const article=toLocalizedPath('/blog/'+talk.slug+'/',lang);
+---
+<!doctype html>
+<html lang={lang==='en'?'en':'zh-Hant'}>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{talk[lang]} · Bloss0m</title>
+  <style is:global>
+    body{margin:0}
+    @font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2);font-display:swap}
+    @font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2);font-display:swap}
+    @font-face{font-family:'JetBrains Mono';src:url(/fonts/jetbrains-mono-latin.woff2);font-display:swap}
+  </style>
+</head>
+<body>
+  <div id="talk-root" data-deck={talk.id} data-article={article} data-lang={lang}>
+    <a href={article}>{talk[lang]}</a>
+    <noscript>{lang==='en'?'Enable JavaScript to play.':'請開啟 JavaScript 播放簡報。'}</noscript>
+  </div>
+  <script>import '../../slides/player';</script>
+</body>
+</html>

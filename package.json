@@ -8,6 +8,9 @@
   "scripts": {
     "predev": "npm run generate:covers && npm run generate:body-images",
     "dev": "astro dev",
+    "slides:dev": "open-slide dev",
+    "test:slides": "node scripts/check-talks.mjs",
+    "slides:build": "open-slide build --out-dir .cache/open-slide",
     "check:tags": "node --experimental-strip-types scripts/validate-tags.mjs",
     "check:types": "astro check",
     "check:content": "node scripts/validate-content.mjs",
@@ -130,8 +133,13 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@lhci/cli": "^0.15.1",
+    "@open-slide/core": "^2.6.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "lightningcss": "^1.32.0",
     "puppeteer-core": "^24.43.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "remark-parse": "^11.0.0",
     "sharp": "^0.35.4",
     "terser": "^5.36.0",

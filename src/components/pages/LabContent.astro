@@ -12,6 +12,7 @@ import {
   labZoneLabel,
 } from '../../utils/labZone';
 import HubHero from '../HubHero.astro';
+import { talks } from '../../data/talks';
 import SectionHeading from '../SectionHeading.astro';
 import LabProjectList from '../LabProjectList.astro';
 import StickerCard from '../StickerCard.astro';
@@ -67,6 +68,19 @@ const stickers = sortByPubDate(resolveEntriesForLang(await getCollection('sticke
         <p>{isEn ? 'Retrieve documents, route support requests, check rankings and compare token costs in your browser.' : '在瀏覽器裡試試文件檢索、Agent 路由、排名評測與 Token 成本比較。'}</p>
       </div>
       <a class="btn btn-primary" href={toLocalizedPath('/lab/ai/', lang)}>{isEn ? 'Try ten experiments' : '動手做十個實驗'} →</a>
+    </section>
+
+    <section class="projects-contact-strip" aria-labelledby="talks-title">
+      <div>
+        <p class="section-kicker">BLOSS0M INTERACTIVE</p>
+        <h2 id="talks-title">{isEn ? 'Interactive slides' : '互動簡報'}</h2>
+        <p>{isEn ? 'Change a receipt, route a question or follow a message through n8n.' : '拆開收據金額、改寫提問，或跟著訊息走過 n8n 工作流。'}</p>
+      </div>
+      <div>
+        {talks.map(talk => <p><a href={toLocalizedPath('/slides/' + talk.id + '/',lang)}>
+          {talk.id.toUpperCase()} · {talk[lang]} →
+        </a></p>)}
+      </div>
     </section>
 
     <section class="lab-featured-direction projects-contact-strip" aria-labelledby="clubhouse-lab-title">

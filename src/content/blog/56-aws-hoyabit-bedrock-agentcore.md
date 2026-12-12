@@ -4,8 +4,8 @@ description: "整理 AWS × HoyaBit 議程：企業 Agentic AI 四大痛點、Am
 pubDate: 2026-07-16
 updatedDate: 2026-08-29
 tldr:
-  - "整理 AWS × HoyaBit 議程：企業 Agentic AI 四大痛點、Amazon Bedrock AgentCore（Runtime／Memory／Gateway／治理）技術棧，以及台灣金管會合規交易所如何把語音交易 Agent 與企業大腦平台推上正式環境"
-  - "AWS × HoyaBit — From POC Pain Points to Production Agent Platforms on Bedrock AgentCore"
+  - "從 AgentCore Runtime 的執行環境、Memory 的記憶到 Gateway 的工具串接，逐層檢查治理需求。"
+  - "對照 HoyaBit 的語音交易助理與企業知識平台，了解兩種場景上線時的取捨。"
 audience:
   - "企業 AI／平台工程師與技術主管"
   - "需要可落地架構、治理與風險取捨的決策者"

@@ -39,6 +39,9 @@ jobs:
         run: |
           node scripts/site-health.mjs "$RUNNER_TEMP/site-health"
           cat "$RUNNER_TEMP/site-health/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Inspect all rendered routes at four viewport widths
+        run: LAYOUT_REPORT="$RUNNER_TEMP/site-health" npm run test:layout:full
+
       - name: Preserve content review
         if: always()
         uses: actions/upload-artifact@v7

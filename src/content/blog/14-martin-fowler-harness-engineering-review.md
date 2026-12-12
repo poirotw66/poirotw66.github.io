@@ -216,4 +216,4 @@ Fowler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界
 
 原文出處：
 **Martin Fowler（2026）. Harness engineering for coding agent users.**
-網址：<https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html>
+網址：[martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)

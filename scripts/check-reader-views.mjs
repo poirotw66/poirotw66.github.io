@@ -28,7 +28,7 @@ try {
   });
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.evaluateOnNewDocument(()=>{try{localStorage.clear()}catch{}});
-  const routes=['','projects/','projects/teams-agent/','projects/teams-backoffice/','projects/agentic-rag/','blog/','blog/decisions/','blog/77-kimi-k3-enterprise-deployment-cost/','paper-reading/','learn/','library/','glossary/','about/','lab/ai/','notes/','graph/','journey/','talks/','search/'];
+  const routes=['','projects/','projects/teams-agent/','projects/teams-backoffice/','projects/agentic-rag/','blog/','blog/decisions/','blog/77-kimi-k3-enterprise-deployment-cost/','paper-reading/','paper-reading/series/claim-safe-closed-loop-evaluation/','blog/160-teams-knowledge-publishing/','learn/','library/','glossary/','about/','lab/ai/','notes/','graph/','journey/','talks/','search/'];
   for(const prefix of ['/','/en/']) for(const path of routes){
     const route=prefix+path;
 

@@ -56,6 +56,8 @@
     "test:blog-index": "node --test --experimental-strip-types src/utils/blogIndexData.test.ts scripts/archive-pagination.test.mjs",
     "test:blog-lanes": "node --test scripts/blog-lanes.test.mjs",
     "test:role-comparison": "node --test scripts/rehype-role-comparison.test.mjs",
+    "test:layout": "node scripts/check-site-layout.mjs",
+    "test:layout:full": "node scripts/check-site-layout.mjs --full",
     "test:mobile-layout": "node --experimental-strip-types scripts/check-mobile-layout.mjs",
     "test:reading-quality": "node --test scripts/validate-reading-quality.test.mjs",
     "test:paper-comprehension": "node --test skills/publish-bilingual-paper-reading/scripts/audit-paper-comprehension.test.mjs",

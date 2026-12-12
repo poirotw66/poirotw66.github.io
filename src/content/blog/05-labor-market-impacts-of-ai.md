@@ -314,7 +314,7 @@ Current Population Survey 很適合這種分析，因為失業受訪者會回報
 
 原文連結：
 **Massenkoff, M. & McCrory, P. (2026). Labor market impacts of AI: A new measure and early evidence.**
-網址：<https://www.anthropic.com/research/labor-market-impacts>
+網址：[www.anthropic.com](https://www.anthropic.com/research/labor-market-impacts)
 
 ## 接著讀什麼
 

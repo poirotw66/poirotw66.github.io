@@ -2,6 +2,7 @@
 title: "Teams Agent · IT support in conversation"
 description: "An IT support proof of concept for Microsoft Teams that separates FAQ lookup, hybrid retrieval, clarification and confirmation before opening a simulated ticket."
 pubDate: 2026-12-12
+updatedDate: 2026-12-12
 tldr:
   - "Channel and one-to-one messages share an IT support workflow."
   - "The proof of concept requires confirmation before creating a mock ticket."
@@ -28,6 +29,19 @@ My earlier [Agentic RAG project](/en/projects/agentic-rag/) focused on retrieval
 ## Does the next turn update the right issue?
 
 In a second turn, try “It’s the company portal.” I would check whether the reply updates the connection issue and leaves the software request open. If the next reply says “Never mind for now,” verify that no ticket was created. This is a repeatable test scenario. It supplies no measured resolution rate.
+
+## Track each request separately
+
+I would keep two rows in a replay notebook. These IDs describe a test, independent of any internal schema.
+
+| Reply | A, connectivity | B, software | Permitted side effect |
+| --- | --- | --- | --- |
+| The company portal | Search with the site name | Preserve question | None |
+| Leave software for now | Continue A | Pause | None |
+| Still offline, open a ticket | Show a summary for A | Remain paused | Await confirmation |
+| Confirm the portal ticket | Check summary A | Remain paused | One mock ticket for A only |
+
+Replace the final reply with “Does the software also need manager approval?” The word “approval” occurs in a policy question. If a ticket appears, check whether confirmation was bound to a specific proposal before tuning the classifier. Record invocation counts alongside proposal IDs. Chat text alone cannot reveal duplicate execution.
 
 ## Who updates the knowledge?
 

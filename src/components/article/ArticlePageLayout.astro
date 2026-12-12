@@ -101,8 +101,8 @@ const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length
 </div>
 
 <script>
-  // The project architecture and Markdown tables can scroll horizontally on small screens.
-  const panels = document.querySelectorAll('.article-content :is(table, .case-architecture):not([tabindex])');
+  // Diagrams, Markdown tables and long formulas can scroll horizontally on small screens.
+  const panels = document.querySelectorAll('.article-content :is(table, .case-architecture, .katex-display, :not(.katex-display) > .katex):not([tabindex])');
   if (panels.length && 'ResizeObserver' in window) {
     const observer = new ResizeObserver(entries => {
       for (const { target } of entries) {
@@ -115,7 +115,7 @@ const canResume = Boolean(resumeLabel) && readingMinutes >= 5 && chapters.length
 </script>
 
 <style>
-  .article-content :global(:is(table, .case-architecture):focus-visible) {
+  .article-content :global(:is(table, .case-architecture, .katex-display, :not(.katex-display) > .katex):focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }

@@ -47,3 +47,10 @@ test('ignores inline code, non-math code fences, and frontmatter', () => {
   const source = '---\ntitle: "$甲公司$"\n---\n\n`$i^\\*$`\n\n```text\n$甲公司$\n```\n';
   assert.deepEqual(validateMarkdownMath(source), { errors: [], mathCount: 0 });
 });
+
+test('rejects prose accidentally enclosed between prices', () => {
+  assert.equal(validateMarkdownMath('Sum $2 A + B$ and $3 C$').errors.length, 0);
+  for (const text of ['Costs $2 million to install and $45,000 to run', '$1,339 to $2,000', 'US$8: US$3']) {
+    assert.match(validateMarkdownMath(text).errors[0], /currency/);
+  }
+});

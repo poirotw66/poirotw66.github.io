@@ -172,7 +172,7 @@ The paper reports average steps and API cost so we can see whether an agent trad
 | OpenHands | GLM-5 | 36.5% | 114.2 | $0.24 |
 | OpenHands | Qwen3.5 | 36.5% | 141.2 | $0.78 |
 
-The 41.2% is the highest result for OpenHands + GPT-5.2 under this protocol, not “GPT-5.2's general SWE ability.” GLM-5 is also notable: at 36.5%, its average cost is $0.24, about one-twentieth of Claude Sonnet 4.6's $4.77. That is an API-cost efficiency signal inside the benchmark, not a guarantee of enterprise total cost.
+The 41.2% is the highest result for OpenHands + GPT-5.2 under this protocol, not “GPT-5.2's general SWE ability.” GLM-5 is also notable: at 36.5%, its average cost is \$0.24, about one-twentieth of Claude Sonnet 4.6's \$4.77. That is an API-cost efficiency signal inside the benchmark, not a guarantee of enterprise total cost.
 
 ### Language slices: no model dominates every language
 

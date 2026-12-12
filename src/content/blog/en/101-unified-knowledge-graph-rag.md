@@ -121,7 +121,7 @@ AWS used 100 questions each from MuSiQue and 2WikiMultihopQA, both deliberately 
 Read the table this way:
 
 1. `hybrid` leads MuSiQue and `mix` leads 2Wiki, but the gaps are only 0.032 and 0.026. They are not a permanent championship; AWS advises treating differences below roughly 0.05 as noise.
-2. `local` costs $5.23 per 1,000 queries with a 6.5-second median; `hybrid` costs $42.29 with a 19.8-second median. That is about eight times the cost and three times the latency for roughly 0.12 and 0.05 F1 gaps across the two datasets. It may be reasonable for low-volume, accuracy-first work, but 100,000 monthly queries is a different financial decision.
+2. `local` costs \$5.23 per 1,000 queries with a 6.5-second median; `hybrid` costs \$42.29 with a 19.8-second median. That is about eight times the cost and three times the latency for roughly 0.12 and 0.05 F1 gaps across the two datasets. It may be reasonable for low-volume, accuracy-first work, but 100,000 monthly queries is a different financial decision.
 3. `global` performs worst on these extractive multi-hop benchmarks. That does not mean it cannot answer global questions: its context contains a few longer community summaries that can omit exact values. AWS separately used a 28-question UltraDomain thematic set with an LLM judge: `global` beat plain vector search 64% of the time, compared with 82% for `local` and 93% for `mix`. This is not universal evidence; the judge and generator share a model family.
 4. The cost column covers query cost, not all infrastructure, embedding, graph-extraction, or indexing costs. On one corpus AWS observed community summarization at roughly 7.6% of the ingestion bill, while entity/relationship extraction—which both methods require—remained the dominant cost.
 

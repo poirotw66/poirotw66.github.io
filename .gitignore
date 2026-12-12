@@ -39,3 +39,4 @@ raw/
 .claude/
 .agents/
 skills-lock.json
+.cache/site-health/

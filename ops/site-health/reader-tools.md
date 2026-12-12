@@ -46,3 +46,13 @@ node scripts/check-reader-views.mjs "$env:TEMP/bloss0m-views"
 畫面檢查使用桌面暖色與 320px 深色兩種配置。CI 的 `reader-views` 產物包含當次畫面和 `results.json`。找不到基準時記為 new。從上次通過檢查的 main 快取取得基準後，若單一色彩通道差距超過 32 且變動面積超過 0.5%，會附上舊圖和差異遮罩供人工審閱。版面溢位與指定的 axe 違規會讓檢查失敗。視覺差異預設只提醒，避免正常的文章更新被判為錯誤。
 
 本機要重現比對時，將先前產生的 `current` 圖片放到同一輸出目錄的 `baseline` 資料夾再執行。需要嚴格驗證時設定 `STRICT_SCREENSHOTS=1`，任何缺少基準或超過門檻的畫面都會導致失敗。
+
+## 閱讀版面與內容複查
+
+建置後執行 `npm run test:layout`，檢查所有輸出 HTML 的 KaTeX 樣式引用，並用 Chrome 抽測首頁、圖譜、文章、論文與專案。找不到 Chrome 時可指定 `CHROME_PATH`。
+
+全站檢查依序執行 `node scripts/site-health.mjs` 和 `npm run test:layout:full`。每週工作流程會將同一組報告放在 weekly-site-health，下載後開啟 layout.html。報告連結指向正式站，測量使用本次建置的 dist。預設本機輸出在 `.cache/site-health/`。
+
+- 版面使用 320、390、768、1280 像素，略過重新導向。檢查內文溢出、日期與閱讀時間重疊、章節按鈕遮擋。公式和表格可在區塊內橫向捲動。
+- 中文正文少於 700 個非空白字元或英文少於 1,800 個會列入複查。先確認讀者能否跟著案例完成一項判斷，再決定是否補寫。標題相近只供編輯比較。
+- 圖片細節、文字的正確性和觸控手感仍需人工抽查。互動簡報用 `npm run test:slides` 另測。

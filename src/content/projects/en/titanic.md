@@ -1,12 +1,11 @@
 ---
 title: "Titanic — Machine Learning from Disaster"
-description: "Kaggle Titanic survival prediction complete implementation: research, progressive feature engineering, and CatBoost & RF ensembling. Public LB 0.81578, the upper bound of the legitimate solution range."
+description: "Kaggle Titanic survival prediction complete implementation: research, progressive feature engineering, and CatBoost & RF ensembling. Public LB 0.81578."
 pubDate: 2026-07-06
-updatedDate: 2026-11-16
+updatedDate: 2026-12-12
 tldr:
   - "Kaggle Titanic survival prediction complete implementation: research, progressive feature engineering, and CatBoost & RF ensembling"
-  - "Public LB 0"
-  - "81578, the upper bound of the legitimate solution range"
+  - "Public LB 0.81578"
   - "Kaggle · CatBoost · Feature Engineering · StratifiedKFold"
 audience:
   - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
@@ -18,11 +17,11 @@ metrics:
   - "Public LB 0.81578"
   - "pandas · CatBoost · sklearn"
   - "891 train / 418 test"
-impact: "Three pipelines tie; Step 5 feature recipe alone adds +3% LB"
+impact: "Three pipelines tie on the public leaderboard despite different predictions"
 image: "/blog/37-kaggle-titanic-survival-prediction/title_image.webp"
 ---
 
-[Kaggle Titanic](https://www.kaggle.com/competitions/titanic) is a classic practice for introductory tabular classification: predicting survival based on passenger features. This project went through a complete ML mini-cycle of **research → progressive implementation → submission → wrap-up**, ultimately achieving a **Public LB of 0.81578** (approximately 341 / 418 correct), landing at the practical upper bound of legitimate solutions.
+[Kaggle Titanic](https://www.kaggle.com/competitions/titanic) is a classic practice for introductory tabular classification: predicting survival based on passenger features. This project went through a complete ML mini-cycle of **research → progressive implementation → submission → wrap-up**, ultimately achieving a **Public LB of 0.81578**.
 
 For the complete methodology and step-by-step lessons, please see the blog post: **[Kaggle Titanic: From 0.74 to 0.816, Feature Engineering is More Important than Hyperparameter Tuning](/en/blog/37-kaggle-titanic-survival-prediction/)**.
 
@@ -57,7 +56,7 @@ data/train.csv, test.csv
 | `submission_step7b.csv` | Strict Geeky porting + RF | 0.836 | **0.81578** |
 | `submission_step_blend.csv` | Average of two probabilities | 0.833 | **0.81578** |
 
-**Public demonstration primarily focuses on Step 5**; the blend is an ensemble experiment (it changed 6 hard labels compared to Step 5, but the score remained the same—correct and incorrect changes offset each other).
+**Public demonstration primarily focuses on Step 5**; the blend is an ensemble experiment (it changed 6 hard labels compared to Step 5, but the score remained the same and individual outcomes remain unknown).
 
 ### Quick Start
 
@@ -73,15 +72,27 @@ python train.py --step 7b    # RF strict porting
 ## Impact
 
 - **Public LB 0.81578**, an improvement of about 5 percentage points over the gender baseline (~0.765).
-- The mature feature recipe of Step 5 alone raised the LB from ~0.782 to 0.816 (**+3.3%**).
-- Three independent pipelines achieved **the same score** on the public leaderboard, verifying that "when the recipe is right, switching the model has a low marginal benefit."
+- The mature feature recipe of Step 5 alone raised the LB from ~0.782 to 0.816 (about 3.4 percentage points).
+- Three independent pipelines achieved **the same score** on the public leaderboard. This tie cannot establish model equivalence.
 
 ## Key Lessons
 
 1. **Feature Engineering > Tuning** — A mature FE recipe immediately widens the gap; Optuna is prone to overfitting the folds on small data.
 2. **High CV ≠ High LB** — The sample split of 891 vs 418 often decouples OOF from the leaderboard.
 3. **Strict Reproduction** — Whether scaler/encoder are fitted separately can result in a ~7% difference in CV.
-4. **Knowing When to Stop** — 0.81578 is practically the ceiling for honest solutions.
+4. **Knowing When to Stop** — I stopped at 0.81578 and would compare further changes on fixed folds.
+
+## How to investigate six changed predictions
+
+Join the submissions on PassengerId, check uniqueness and coverage, then count disagreements. Imagine passenger A flips from zero to one and B from one to zero. The predicted survivor count stays constant. Without labels, both changes could be right or both wrong. The public score cannot identify individual outcomes.
+
+| Effect | Hold fixed | Comparison |
+| --- | --- | --- |
+| Step 5 features | Model, folds and seed | Remove one group at a time and record paired accuracy differences by fold |
+| Ensemble | Out-of-fold predictions and threshold | Inspect rows flipped by blending |
+| Traveling companions | Features and model | Repeat with travel groups kept together |
+
+This is a proposed ablation. If the gain concentrates in one fold, inspect its passenger mix before accepting the extra model complexity.
 
 ## Further Reading
 

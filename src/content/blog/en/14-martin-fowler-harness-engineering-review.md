@@ -216,4 +216,4 @@ Fowler converges Harness Engineering from a buzzword into: **A control system co
 
 Original Source:
 **Martin Fowler (2026). Harness engineering for coding agent users.**
-URL: <https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html>
+URL: [martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)

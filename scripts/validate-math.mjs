@@ -14,7 +14,8 @@ const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 export function validateMarkdownMath(source, file = '<memory>') {
   const frontmatter = source.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/)?.[0] ?? '';
   const lineOffset = (frontmatter.match(/\n/g) ?? []).length;
-  const tree = parser.parse(source.slice(frontmatter.length));
+  const body = source.slice(frontmatter.length);
+  const tree = parser.parse(body);
   const errors = [];
   let mathCount = 0;
 
@@ -27,6 +28,11 @@ export function validateMarkdownMath(source, file = '<memory>') {
           strict: 'error',
           throwOnError: true,
         });
+        // A second currency marker can silently close an inline formula.
+        if (node.type === 'inlineMath' && /^\d/.test(body.slice(node.position.end.offset)) &&
+            /^\d[\d,.]*[\s:;]+[a-z]{2,}/i.test(node.value)) {
+          errors.push(file + ':' + (node.position.start.line + lineOffset) + ': Escape currency dollar signs in prose');
+        }
       } catch (error) {
         const line = node.position.start.line + lineOffset;
         errors.push(`${file}:${line}: ${error.message.replace(/\s+/g, ' ')}`);

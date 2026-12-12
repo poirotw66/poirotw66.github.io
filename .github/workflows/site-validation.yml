@@ -162,6 +162,9 @@ jobs:
         if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
         run: npm run test:analytics:browser
 
+      - name: Check rendered formula styles and narrow article layouts
+        run: npm run test:layout
+
       - name: Mobile reading and discovery layout
         run: npm run test:mobile-layout
 

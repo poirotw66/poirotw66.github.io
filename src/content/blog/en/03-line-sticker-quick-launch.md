@@ -161,7 +161,7 @@ Generated images:
 |------|--------|
 | ![02_gemini_sprite](/blog/03-line-sticker-quick-launch/02_gemini_sprite.webp) | ![03_gemini_sprite_rmbg](/blog/03-line-sticker-quick-launch/03_gemini_sprite_rmbg.webp) |
 
-> The complete Gemini conversation process can be found at: <https://gemini.google.com/share/088a5cfae0b8>
+> The complete Gemini conversation process can be found at: [Gemini conversation](https://gemini.google.com/share/088a5cfae0b8)
 
 ### Step 5: Use Tools to Handle Resizing, Naming, and Packaging (The True Core of Unorthodox Methods)
 

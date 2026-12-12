@@ -2,7 +2,8 @@
 title: "How to Use Zellij: Shortcuts, Clipboard, and Sessions"
 description: "A current-default reference for Zellij Pane, Tab, Resize, Scroll, Session, clipboard, and mouse operations, including the impact of custom keybindings."
 pubDate: 2026-06-05
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+revisionSummary: "Added a worked example. Practice detaching during a frontend debugging session"
 tldr:
   - "Use Ctrl+p/t/n/s/o to enter Pane, Tab, Resize, Scroll, and Session modes, then press a single action key"
   - "Mouse selection copies by default; configure copy_command when the terminal does not support OSC 52"
@@ -85,6 +86,20 @@ To leave temporarily while keeping processes running:
 `advanced_mouse_actions` currently defaults to `true`. It allows dragging tiled pane borders and using `Ctrl` + scroll wheel to resize the focused pane. Ordinary scrolling cooperates with `scroll_mode_sync` to enter and leave Scroll mode.
 
 Mouse behavior also depends on Zellij, the terminal emulator, and any remote connection. When clicking, selection, or scrolling behaves differently, check `mouse_mode`, `advanced_mouse_actions`, `copy_on_select`, and whether the host terminal intercepts the keys.
+
+## Practice detaching during a frontend debugging session
+
+Imagine tracking a mobile layout bug. Start `npm run dev` in the first pane and note the URL it prints. Split to the right, check the working directory with `pwd` and run `git status --short`. If both panes echo your input, stop and check for synchronized input before typing another command.
+
+Leave the server running. Detach using the shortcut above, run `zellij list-sessions` in the outer shell and use `zellij attach` when there is just one session. Check names first if there are several. Reload the original URL and look for a corresponding request in the left pane if the server logs requests. Old terminal output can survive a process exit.
+
+| Symptom | First check |
+| --- | --- |
+| A different project appears on the right | Verify the session, tab and working directory |
+| The page fails and the shell prompt is back | Scroll up for the last process error |
+| The editor intercepts a shortcut | Try a plain shell and compare the mode bar with your bindings |
+
+Finally stop the server in its own pane. Practicing both operations gives you a concrete way to distinguish leaving a workspace from terminating its work.
 
 ## Next reading and official sources
 

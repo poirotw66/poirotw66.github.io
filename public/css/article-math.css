@@ -20,3 +20,11 @@
 .article-body p:has(.katex-display) {
   overflow-x: auto;
 }
+
+.article-body :not(.katex-display) > .katex {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: .25em;
+}

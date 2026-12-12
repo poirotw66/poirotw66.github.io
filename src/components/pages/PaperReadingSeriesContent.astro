@@ -4,7 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import PageHeader from '../PageHeader.astro';
 import CtaLinkedIn from '../CtaLinkedIn.astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import PaperReadingListItem from '../PaperReadingListItem.astro';
+import { baseSlug } from '../../utils/contentLocale';
 import { toLocalizedPath } from '../../i18n/utils';
 import { resolveEntriesForLang } from '../../utils/contentLocale';
 import { isSeriesPageIndexable } from '../../utils/seo';
@@ -26,6 +26,32 @@ const seriesEntries = entries
 
 const seriesTitle = seriesEntries[0]?.data.series?.title ?? seriesId;
 const subtitle = lang === 'en' ? `Series · ${seriesEntries.length} posts` : `系列 · ${seriesEntries.length} 篇`;
+const t = (zh: string, en: string) => lang === 'en' ? en : zh;
+const first = seriesEntries[0]!;
+const href = (entry: PaperEntry) => toLocalizedPath('/paper-reading/' + baseSlug(entry) + '/', lang);
+const topics = new Set(seriesEntries.flatMap(e => e.data.topics));
+const tags = new Set(seriesEntries.flatMap(e => e.data.tags ?? []));
+const related = entries.filter(e => e.data.series?.id !== seriesId)
+  .map(entry => ({
+    entry,
+    shared: entry.data.topics.filter(topic => topics.has(topic)).length,
+    matches: (entry.data.tags ?? []).filter(tag => tags.has(tag)).length,
+  }))
+  .filter(({shared}) => shared > 0)
+  .sort((a,b) => b.shared - a.shared || b.matches - a.matches || b.entry.data.pubDate.getTime() - a.entry.data.pubDate.getTime())
+  .slice(0, 2);
+
+const exercises: Record<string, [string,string,string]> = {
+  'retrieval-rag': ['/slides/rag/', '改變問句，比較直接回答和檢索的路徑', 'Change a query and compare direct answers with retrieval'],
+  'agent-evaluation-observability': ['/lab/ai/#routing', '用兩種問法測試路由邊界', 'Probe the routing boundary with two phrasings'],
+  'agent-memory-adaptation': ['/slides/teams/', '隔離歷史訊息對回答的影響', 'Isolate the effect of conversation history'],
+  'agent-safety-governance': ['/projects/teams-agent/', '檢查哪些動作需要使用者確認', 'Identify actions that need confirmation'],
+  'tool-use-coding-agents': ['/slides/line/', '追蹤工具執行與回覆交付的分工', 'Trace tool execution and message delivery'],
+  'computer-vision-foundations': ['/slides/ocr/', '區分定位錯誤和辨識錯誤', 'Separate localization and recognition errors'],
+  'generative-media-interaction': ['/projects/ppt2preview/', '核對旁白與投影片的時間軸', 'Check narration against slide timing'],
+  'sequence-modeling-foundations': ['/lab/ai/#context', '比較不同輸入脈絡提供的線索', 'Compare evidence in different input contexts'],
+};
+const exercise = exercises[first.data.topics[0]!];
 const site = Astro.site ?? new URL('https://www.bloss0m.com');
 const canonicalUrl = new URL(toLocalizedPath(`/paper-reading/series/${seriesId}/`, lang), site).toString();
 // Freshest entry doubles as the series' dateModified, which scripts/finalize-sitemap.mjs
@@ -37,8 +63,8 @@ const seriesModified = seriesEntries.reduce<Date | undefined>((newest, entry) =>
 ---
 
 <Layout
-  title={`${seriesTitle} | ${lang === 'en' ? 'Paper Reading' : '論文精讀'} | Bloss0m`}
-  description={lang === 'en' ? `Paper Reading series: ${seriesTitle}` : `論文精讀系列：${seriesTitle}`}
+  title={`${seriesEntries.length === 1 ? first.data.title : seriesTitle} | ${lang === 'en' ? 'Paper Reading' : '論文精讀'} | Bloss0m`}
+  description={first.data.description}
   canonicalURL={new URL(toLocalizedPath(`/paper-reading/series/${seriesId}/`, lang), site)}
   lang={lang}
   noindex={!isSeriesPageIndexable(seriesEntries.length)}
@@ -61,18 +87,34 @@ const seriesModified = seriesEntries.reduce<Date | undefined>((newest, entry) =>
       </a>
     </p>
 
-    <section class="section-spacer">
-      {seriesEntries.length === 0 ? (
-        <p class="article-meta">{lang === 'en' ? 'No posts in this series.' : '此系列目前尚無文章。'}</p>
-      ) : (
-        <ul class="blog-list">
-          {seriesEntries.map((entry: PaperEntry) => (
-            <PaperReadingListItem entry={entry} lang={lang} />
-          ))}
-        </ul>
-      )}
+    <section class="guide">
+      <h2>{seriesEntries.length === 1 ? t('從這篇開始','Start here') : t('依序精讀','Read in order')}</h2>
+      {seriesEntries.map((entry, i) => (
+        <article>
+          <h3><a href={href(entry)}>{seriesEntries.length > 1 && (i + 1) + '. '}{entry.data.title}</a></h3>
+          <p>{entry.data.description}</p>
+          {entry.data.tldr?.length && <ul>{entry.data.tldr.slice(0,2).map(point => <li>{point}</li>)}</ul>}
+          <a href={href(entry)}>{t('閱讀完整分析','Read full analysis')} →</a>
+        </article>
+      ))}
+      {related.length > 0 && <h2>{t('同主題對照閱讀','Compare related studies')}</h2>}
+      {related.map(({entry}) => (
+        <article>
+          <h3><a href={href(entry)}>{entry.data.title}</a></h3>
+          <p>{entry.data.tldr?.[0] ?? entry.data.description}</p>
+        </article>
+      ))}
+      {exercise && <p><strong>{t('延伸練習','Practice')} · </strong><a href={toLocalizedPath(exercise[0], lang)}>{t(exercise[1],exercise[2])} →</a></p>}
     </section>
 
     <CtaLinkedIn lang={lang} />
   </div>
 </Layout>
+
+<style>
+  .guide { max-width: 46rem; line-height: 1.8; overflow-wrap: anywhere; }
+  .guide article { padding: 1rem 0; border-bottom: 1px solid var(--border); }
+  .guide h2 { margin: 2rem 0 0; }
+  .guide h3 { margin: 0; line-height: 1.45; }
+  .guide li + li { margin-top: .65rem; }
+</style>

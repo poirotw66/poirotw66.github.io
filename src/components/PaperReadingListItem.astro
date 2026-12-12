@@ -67,7 +67,7 @@ const searchText = [
     </a>
   )}
   <div class="blog-list-body">
-    <h3 class="blog-list-title"><a href={href}>{entry.data.title}</a></h3>
+    <h3 class="blog-list-title" style="overflow-wrap:anywhere"><a href={href}>{entry.data.title}</a></h3>
     <div class="paper-list-labels">
       {entry.data.difficulty && <span class={`difficulty difficulty-${entry.data.difficulty}`}>{difficultyLabel}</span>}
       {readingPath && <span class="reading-path-chip">{readingPath.title[lang]}</span>}

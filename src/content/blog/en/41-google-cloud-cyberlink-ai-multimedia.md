@@ -2,7 +2,8 @@
 title: "Google Cloud × CyberLink: Product Decisions for Generative Multimedia AI"
 description: "A source-checked reading of CyberLink's multimedia AI work: what the Google Cloud case study supports and what product teams still need to validate."
 pubDate: 2026-07-09
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+revisionSummary: "Added a worked example. What does one usable cut cost?"
 tldr:
   - "The official case study describes Gemini- and Imagen-assisted video editing and image style transfer, but it does not disclose CyberLink's complete internal agent architecture"
   - "The product challenge is to make understanding, generation, rendering, and quality review independently measurable—not to connect the most models"
@@ -70,6 +71,20 @@ A customer story answers whether the approach can work. Adoption requires eviden
 2. Track success rate, completion time, inference cost, and minutes of human correction together.
 3. Version model and prompt changes so quality drift remains traceable.
 4. Preserve editable output and human override instead of making generation an irreversible last step.
+
+## What does one usable cut cost?
+
+Try a fictional cooking video. Preserve adding water, stirring and turning off the heat, keep the closing logo intact and deliver a portrait cut. Have two reviewers mark the three source intervals independently, then reconcile them before generation. This exercise uses no internal CyberLink data.
+
+| Check | Measurement | Evidence on rejection |
+| --- | --- | --- |
+| Coverage | Recognizable steps in sequence divided by three | Missing source interval |
+| Fidelity | Inspect landscape and portrait end cards separately | Distorted or cropped logo frame |
+| Human effort | Active editing minutes from preview to acceptance | Reasons for recuts, subtitle edits and retries |
+
+Suppose four renders cost two units each and two pass. Generation cost per usable cut is eight divided by two, or four units. Record subtitle repair time separately. With zero passes, report the spend and zero deliveries.
+
+If landscape passes and only the portrait logo is clipped, hold the script and edit points fixed while changing the crop. When the source selection omitted the final step, cropping cannot restore the missing footage.
 
 ## Next reading and source
 

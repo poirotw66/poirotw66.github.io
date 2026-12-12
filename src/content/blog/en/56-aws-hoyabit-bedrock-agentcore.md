@@ -4,8 +4,8 @@ description: "A summary of the AWS × HoyaBit session: the four major pain point
 pubDate: 2026-07-16
 updatedDate: 2026-08-29
 tldr:
-  - "A summary of the AWS × HoyaBit session: the four major pain points of Enterprise Agentic AI, the Amazon Bedrock AgentCore (Runtime/Memory/Gateway/Governance) technology stack,…"
-  - "AWS × HoyaBit — From POC Pain Points to Production Agent Platforms on Bedrock AgentCore"
+  - "Use AgentCore Runtime to run the agent, Memory to retain context and Gateway to connect tools. Review governance across all three."
+  - "Compare the decisions behind HoyaBit’s voice trading assistant and its internal knowledge platform."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
   - "Decision-makers who need deployable architecture, governance, and risk trade-offs"

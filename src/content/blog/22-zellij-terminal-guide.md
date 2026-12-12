@@ -2,7 +2,8 @@
 title: "Zellij 怎麼用：快捷鍵、複製貼上與 Session 操作"
 description: "依 Zellij 現行預設鍵位整理 Pane、Tab、Resize、Scroll、Session、複製貼上與滑鼠操作，並說明自訂設定造成的差異。"
 pubDate: 2026-06-05
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+revisionSummary: "補上實作案例「用一次前端除錯練習離開與接回」。"
 tldr:
   - "先用 Ctrl+p／t／n／s／o 進入 Pane、Tab、Resize、Scroll 與 Session 模式，再按單鍵執行動作"
   - "預設滑鼠選取會自動複製；若終端機不支援 OSC 52，可在 config.kdl 設定 copy_command"
@@ -85,6 +86,20 @@ copy_on_select true
 目前的 `advanced_mouse_actions` 預設為 `true`，可拖曳 tiled Pane 的邊界調整大小，也可用 `Ctrl` + 滾輪縮放焦點 Pane。直接滾動會配合 `scroll_mode_sync` 進出 Scroll 模式。
 
 滑鼠功能同時受 Zellij、終端機模擬器與遠端連線影響。若點擊、選取或滾輪行為不一致，依序檢查 `mouse_mode`、`advanced_mouse_actions`、`copy_on_select`，以及 host terminal 是否攔截組合鍵。
+
+## 用一次前端除錯練習離開與接回
+
+假設你正在查手機版跑版，左邊需要開發伺服器，右邊要跑測試。我會先在 Zellij 的第一個 pane 執行 `npm run dev`，記下實際網址。再往右分割，在新 pane 執行 `pwd` 確認目錄，接著跑 `git status --short`。如果兩邊都冒出同樣的輸入，先停手，檢查是否開啟同步輸入。
+
+現在先不要結束伺服器。用上表的 Detach 離開，在外層 shell 跑 `zellij list-sessions`，再用 `zellij attach` 接回唯一的工作階段。有多個時先核對名稱。重新整理剛才的網址，再看左側是否出現對應的請求紀錄。這個檢查比「畫面還在」可靠，因為畫面可能只留下上一次的輸出。
+
+| 接回後的現象 | 我會先做的事 |
+| --- | --- |
+| 右邊變成另一個專案 | 核對 session 名稱、分頁和工作目錄 |
+| 網頁打不開，左邊已有提示符號 | 往回捲看程序退出前的錯誤 |
+| 快捷鍵被編輯器吃掉 | 切到空白 shell，對照模式列和目前的鍵位設定 |
+
+最後才在伺服器所在的 pane 結束程序。把「離開畫面」和「停止工作」各做一次，下一次遠端連線中斷時，就知道該先查哪裡。
 
 ## 延伸閱讀與官方來源
 

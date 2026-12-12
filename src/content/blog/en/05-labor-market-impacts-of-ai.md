@@ -314,7 +314,7 @@ If you care about positioning your career in the AI era, rather than being spook
 
 Original Link:
 **Massenkoff, M. & McCrory, P. (2026). Labor market impacts of AI: A new measure and early evidence.**
-URL: <https://www.anthropic.com/research/labor-market-impacts>
+URL: [www.anthropic.com](https://www.anthropic.com/research/labor-market-impacts)
 
 ## What to read next
 

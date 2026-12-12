@@ -90,6 +90,11 @@ try {
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
           path + i,
         );
+        if (id === 'teams') {
+          await click(1);
+          await page.waitForSelector('.network .node:nth-of-type(3).lit');
+          assert.match(await value('.network .destination'), i === 3 ? /通過|Pass/ : /填表|Form/);
+        }
         if (id === 'ocr') {
           await click([0, 1, 2, 2][i]);
           if (i === 0) assert.ok(await page.$('.scan'));

@@ -2,7 +2,7 @@
 title: "Text2Podcast"
 description: "Automatically generate professional podcast audio from text content. Uses AI to convert text into a two-speaker dialogue script, combined with Google Cloud TTS for natural voice synthesis. Supports multiple length modes and real-time progress tracking."
 pubDate: 2025-02-20
-updatedDate: 2026-10-23
+updatedDate: 2026-12-12
 tldr:
   - "Automatically generate professional podcast audio from text content"
   - "Uses AI to convert text into a two-speaker dialogue script, combined with Google Cloud TTS for natural voice synthesis"
@@ -75,6 +75,14 @@ Select TTS voices for Speaker 1 and Speaker 2. You can preview the voices, reset
 ## Use Cases
 
 Suitable for quickly converting long articles, speeches, notes, or scripts into listenable podcasts. Use cases include knowledge-based programs, audiobook previews, internal training, or content repurposing, allowing you to generate two-person conversational audio without having to record it yourself.
+
+## How much audio changes when one number changes?
+
+Use a fictional pilot with 120 invitations, 30 replies and 24 people willing to return. The host asks “Will eighty percent come back?” The guest explains that the figure measures intent among respondents. Play audio alone and ask a listener for the denominator. If they say all invitees, rewrite the host line as “Of the thirty respondents, how many would return?”
+
+Correct 24 to 21. Editing only the guest’s number leaves the host saying eighty percent. Mark both dependent turns and compare speaker identity, pauses and the transition into the next segment. If the turns last 12 and 18 seconds, one retry produces 30 seconds of audio. That estimates work. Billing depends on the voice provider’s pricing unit.
+
+For a segmented retry design I would retain script revision, voice and duration per turn. Allow one local retry before reviewing the written number. This is an acceptance proposal. The same material in [PPT2Preview](/en/projects/ppt2preview/) also needs visual synchronization.
 
 ## Related reading
 

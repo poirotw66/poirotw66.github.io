@@ -72,7 +72,7 @@ async function checkArticleChapterPicker(page, route) {
     window.scrollTo({ top: heading.getBoundingClientRect().top + window.scrollY - offset, behavior: 'instant' });
   }, current);
   await page.waitForSelector(button, { visible: true });
-  const header = await page.$eval('.nav-inner', (nav) => Array.from(nav.querySelectorAll('.nav-logo, .article-chapter-picker-button, .theme-btn, .lang-switcher a, .nav-menu-toggle'))
+  const header = await page.$eval('.nav-inner', (nav) => Array.from(nav.querySelectorAll('.nav-logo img, .article-chapter-picker-button, .theme-btn, .lang-switcher a, .nav-menu-toggle'))
     .map((control) => {
       const { left, right, width } = control.getBoundingClientRect();
       return { left, right, width };

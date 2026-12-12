@@ -2,7 +2,8 @@
 title: "NotebookLM Short Video Summaries: Verify the Source Boundary First"
 description: "NotebookLM can turn source material into roughly one-minute vertical summaries; this article separates observed features from undocumented implementation assumptions."
 pubDate: 2026-07-01
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+revisionSummary: "Added a worked example. Cut the same source twice"
 tldr:
   - "NotebookLM short video summaries are useful previews, but they do not replace checking the underlying evidence."
   - "Google has not published the complete generation pipeline, so vector chunking, specific TTS systems, and animation stages should not be presented as confirmed architecture."
@@ -68,6 +69,19 @@ This does not guarantee correctness, but it makes errors easier to detect.
 NotebookLM's value is not proof that short video teaches better than text. It is another entry point into a source collection. In a formal workflow, treat the video as a derivative artifact and retain the original sources, generation prompt, and human review record.
 
 For a broader reading workflow, continue with the [three-pass approach to reading papers](/en/blog/08-efficient-paper-reading-three-pass/). For the underlying Google media models, see [Nano Banana 2 Lite and Gemini Omni Flash](/en/blog/32-gemini-omni-flash-nano-banana-2-lite/).
+
+## Cut the same source twice
+
+Consider a fictional source. “In a May pilot in Taipei, 120 people were invited. Of 30 respondents, 24 said they would use it again. Return visits were never tracked.” Ask for an executive opening line, then repeat with instructions to preserve time, location, denominator and missing measurements. I wrote these two possible narrations by hand to set the acceptance criteria before generation.
+
+| Narration | Editorial decision |
+| --- | --- |
+| Eight in ten users came back | Reject. Intent became behavior and the population expanded |
+| In the May Taipei pilot, 24 of 30 respondents would use it again | Usable if the frame adds “120 invited, return visits untracked” |
+
+Both 24 divided by 30 and 24 divided by 120 are computable. The latter only measures the share of invitees who explicitly expressed interest. The other 90 remain unknown. If the brief asks how many actually returned, drop the percentage and say that visits were never tracked.
+
+Watch again with sound muted. A chart labeled “retention” can mislead anyone sharing a screenshot even when the narration says “would return.” Log the timecode of that chart so the next edit targets the faulty frame.
 
 ## Sources
 

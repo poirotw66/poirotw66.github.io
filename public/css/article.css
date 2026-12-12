@@ -1377,3 +1377,26 @@ html:has(.article-layout--with-toc) {
 .page-article .article-content img {
   box-shadow: 0 20px 55px color-mix(in srgb, var(--text) 12%, transparent);
 }
+
+.article-layout :is(.article-content, .article-summary, .article-brief, .article-brief > *) {
+  min-width: 0;
+}
+.article-body :is(p, li, a, h2, h3, h4, summary, blockquote),
+.article-brief, .topic-next, .related-reading, .topic-articles {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .article-layout :is(.topic-next, .related-reading a) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .article-layout :is(.topic-next, .related-reading a) .editorial-cover {
+    display: none;
+  }
+  .article-facts.article-facts--compact {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .article-facts--compact :is(.article-fact-topic, .article-fact-updated, .article-fact-version) {
+    flex-basis: 100%;
+  }
+}

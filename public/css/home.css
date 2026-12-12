@@ -1326,3 +1326,10 @@
     transform: none;
   }
 }
+
+@media (max-width: 480px) {
+  .page-home .home-secondary-case-list .home-case-study--compact {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+}

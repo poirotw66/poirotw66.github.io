@@ -113,7 +113,25 @@ const label = useTranslations(lang)('article.chapters');
     }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 360px) {
+    :global(.nav .nav-inner:has(.article-chapter-picker:not([hidden]))) {
+      width: 100%;
+      max-width: 100%;
+      margin-inline: 0;
+      padding-inline: .5rem;
+      gap: .25rem;
+    }
+
+    :global(.nav .nav-inner:has(.article-chapter-picker:not([hidden])) > .nav-logo) {
+      min-width: 1.75rem;
+    }
+
+    .article-chapter-picker-button {
+      padding-inline: .35rem;
+    }
+  }
+
+  @media (max-width: 480px) {
     :global(.nav:not(.nav-is-open) .nav-inner:has(.article-chapter-picker:not([hidden])) > .nav-logo > span) {
       display: none;
     }

@@ -18,7 +18,9 @@ image: "/blog/46-openai-introducing-gpt-live/title_image.webp"
 
 OpenAI 在 2026 年 7 月 8 日發表 GPT-Live，並以它驅動新版 ChatGPT Voice。真正值得工程團隊注意的不是「更像真人」這個形容詞，而是兩個系統邊界：第一，語音模型用全雙工架構持續處理輸入與輸出；第二，需要搜尋或較深推理的工作可以委派給另一個 frontier model。這使即時互動與耗時工作不必被綁成同一個同步步驟。
 
-但這篇文章也要先釐清一項容易造成實作錯誤的事：**GPT-Live 的 ChatGPT 產品名稱，不等於 OpenAI API 型號目錄中的 Realtime model ID**。截至 2026 年 8 月 9 日，官方 [GPT-Live 發布頁](https://openai.com/index/introducing-gpt-live/) 描述了 ChatGPT Voice 與 API 音訊的更新；官方 [API model catalog](https://developers.openai.com/api/docs/models) 則列出 GPT-Realtime 系列，沒有可供工程師直接照抄的 `gpt-live-1` 型號。
+**GPT-Live 是 ChatGPT 的產品名稱。** 串接 API 前，還得查清楚 Realtime 模型的識別碼。
+
+截至 2026 年 8 月 9 日，官方 [GPT-Live 發布頁](https://openai.com/index/introducing-gpt-live/) 描述了 ChatGPT Voice 與 API 音訊的更新。官方 [API model catalog](https://developers.openai.com/api/docs/models) 列出的是 GPT-Realtime 系列，查不到 `gpt-live-1`。
 
 > **花花的判斷**
 >

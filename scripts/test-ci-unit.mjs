@@ -16,6 +16,7 @@ const files = [
   'scripts/validate-blog-format.test.mjs',
   'src/utils/blogIndexData.test.ts',
   'src/utils/readingTime.test.ts',
+  'src/utils/mathContent.test.ts',
   'src/utils/readingLibrary.test.ts',
   'src/utils/aiLab.test.ts',
   'src/data/projectEvidence.test.ts',

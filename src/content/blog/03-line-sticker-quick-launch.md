@@ -161,7 +161,7 @@ showToc: true
 |------|--------|
 | ![02_gemini_sprite](/blog/03-line-sticker-quick-launch/02_gemini_sprite.webp) | ![03_gemini_sprite_rmbg](/blog/03-line-sticker-quick-launch/03_gemini_sprite_rmbg.webp) |
 
-> 完整 Gemini 對話過程可參考：<https://gemini.google.com/share/088a5cfae0b8>
+> 完整 Gemini 對話過程可參考：[Gemini 對話紀錄](https://gemini.google.com/share/088a5cfae0b8)
 
 ### Step 5：用工具處理尺寸、命名與打包（邪修的真核心）
 

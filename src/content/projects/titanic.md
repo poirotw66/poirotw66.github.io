@@ -1,13 +1,13 @@
 ---
 title: "Titanic：Kaggle 生存預測與特徵工程"
-description: "Kaggle 鐵達尼號生存預測完整實作：研究、漸進式特徵工程、CatBoost 與 RF 集成。Public LB 0.81578，合法解法區間上緣。"
+description: "Kaggle 鐵達尼號生存預測完整實作：研究、漸進式特徵工程、CatBoost 與 RF 集成。Public LB 0.81578。"
 pubDate: 2026-07-06
-updatedDate: 2026-11-16
+updatedDate: 2026-12-12
 tldr:
   - "Kaggle 鐵達尼號生存預測完整實作：研究、漸進式特徵工程、CatBoost 與 RF 集成"
-  - "Public LB 0.81578，合法解法區間上緣"
+  - "Public LB 0.81578"
   - "Kaggle · CatBoost · Feature Engineering · StratifiedKFold"
-  - "三條 pipeline 同分；Step 5 特徵配方單獨 +3% LB"
+  - "三條 pipeline 公開分數相同，預測有差異"
 audience:
   - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
   - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
@@ -18,12 +18,12 @@ metrics:
   - "Public LB 0.81578"
   - "pandas · CatBoost · sklearn"
   - "891 train / 418 test"
-impact: "三條 pipeline 同分；Step 5 特徵配方單獨 +3% LB"
+impact: "三條 pipeline 公開分數相同，預測有差異"
 image: "/blog/37-kaggle-titanic-survival-prediction/title_image.webp"
 ---
 
 
-[Kaggle Titanic](https://www.kaggle.com/competitions/titanic) 是入門表格分類的經典練習：依乘客特徵預測是否生還。本專案走完 **研究 → 漸進實作 → 提交 → 收尾** 的完整 ML 小循環，最終 **Public LB 0.81578**（約 341 / 418 正確），落在合法解法的實務上緣。
+[Kaggle Titanic](https://www.kaggle.com/competitions/titanic) 是入門表格分類的經典練習：依乘客特徵預測是否生還。本專案走完 **研究 → 漸進實作 → 提交 → 收尾** 的完整 ML 小循環，最終 **Public LB 0.81578**。
 
 完整方法論與逐步教訓請見部落格文章：**[Kaggle Titanic：從 0.74 到 0.816，特徵工程比調參重要](/blog/37-kaggle-titanic-survival-prediction/)**。
 
@@ -58,7 +58,7 @@ data/train.csv, test.csv
 | `submission_step7b.csv` | Geeky 嚴格移植 + RF | 0.836 | **0.81578** |
 | `submission_step_blend.csv` | 兩路機率平均 | 0.833 | **0.81578** |
 
-**對外展示以 Step 5 為主**；blend 為集成實驗（較 Step 5 改動 6 筆硬標籤，分數不變——對錯抵銷）。
+**對外展示以 Step 5 為主**；blend 為集成實驗（較 Step 5 改動 6 筆硬標籤，分數不變，個別對錯未知）。
 
 ### 快速開始
 
@@ -74,15 +74,27 @@ python train.py --step 7b    # RF 嚴格移植
 ## Impact（量化成效）
 
 - **Public LB 0.81578**，較性別 baseline（~0.765）提升約 5 個百分點。
-- Step 5 成熟特徵配方單獨將 LB 從 ~0.782 拉到 0.816（**+3.3%**）。
-- 三條獨立 pipeline 在 public 上 **同分**，驗證了「配方對了，模型換皮邊際效益低」。
+- Step 5 成熟特徵配方單獨將 LB 從 ~0.782 拉到 0.816（約增加 3.4 個百分點）。
+- 三條獨立 pipeline 在 public 上 **同分**，無法據此判定模型等效。
 
 ## 關鍵教訓
 
 1. **特徵工程 > 調參** — 成熟 FE 配方一次拉開差距；Optuna 在小資料上易過擬合 fold。
 2. **CV 高 ≠ LB 高** — 891 vs 418 的樣本切分讓 OOF 常與 leaderboard 脫鉤。
 3. **嚴格 reproduce** — scaler/encoder 是否分開 fit，可差 ~7% CV。
-4. **知道何時停** — 0.81578 已是誠實解法的實務天花板。
+4. **知道何時停** — 本次以 0.81578 收尾，後續改用固定切分比較。
+
+## 六筆預測改變，要怎麼重查？
+
+先用 PassengerId 對齊兩份提交，確認沒有重複或缺漏，再計算標籤不同的列數。例如示意乘客 A 從 0 改成 1、B 從 1 改成 0，兩份檔案預測生還的總人數完全相同。缺少真值時，兩筆都可能改對，也可能都改錯。公開分數無法指出是哪幾位乘客。
+
+| 想隔離的影響 | 固定項目 | 比較方式 |
+| --- | --- | --- |
+| Step 5 特徵 | 模型、切分、種子 | 逐組移除特徵，記每折正確率差 |
+| 集成 | 相同的折外預測與門檻 | 比較單模型與混合後翻轉的列 |
+| 同行者資訊 | 特徵與模型 | 另以同行群組切分，觀察落差 |
+
+這是後續消融設計。若提升集中在單一折，我會先檢查該折的乘客組成，再決定是否值得保留更複雜的模型。
 
 ## 延伸閱讀
 

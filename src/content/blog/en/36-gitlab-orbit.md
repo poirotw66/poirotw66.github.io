@@ -2,7 +2,8 @@
 title: "GitLab Orbit: Querying Code and SDLC Relationships for AI Agents"
 description: "GitLab Orbit builds a queryable graph from code and software-lifecycle data; this article clarifies Remote, Local, MCP, and the current Beta and Experiment boundaries."
 pubDate: 2026-07-02
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+revisionSummary: "Added a worked example. Why would the two paths disagree on a caller?"
 tldr:
   - "Orbit Remote combines code and SDLC data across GitLab projects, while Orbit Local indexes a working tree into local DuckDB; they are not one deployment mode with interchangeable databases."
   - "Remote uses GitLab's graph query format, while Local supports read-only SQL; Local MCP remains an Experiment and should not be treated as a production-grade dependency by default."
@@ -79,6 +80,20 @@ Once connected, an agent can discover tools such as `index`, `get_graph_schema`,
 The best early Orbit pilots are tasks whose answers can be verified in GitLab but are expensive to assemble manually, such as incident triage, change-impact analysis, and large-repository navigation. Workflows requiring a strong SLA, complete cross-branch coverage, or a stable long-term API should first verify that the current release and deployment option meet those requirements.
 
 For the broader tool-selection and control-loop model, read the [AI Agent practical guide](/en/blog/64-ai-agent-guide/). For protocol boundaries, continue with [MCP architecture and security](/en/blog/34-model-context-protocol-mcp/).
+
+## Why would the two paths disagree on a caller?
+
+Pick a repository you maintain. Suppose checkout and a batch job call the same formatter. One commit migrates only the batch job. Record the before and after revisions, both call sites and the expected edges. Ask each system which callers still use the old formatter. These outcomes are hypothetical.
+
+| Observation | First variable to isolate |
+| --- | --- |
+| Local returns checkout while remote still includes the job | Check for uncommitted edits and identify the remote revision |
+| Both miss checkout | Read the call site for aliases or wrappers |
+| Remote cannot see the project | Check the project scope available to the current account |
+
+Save the actual queries and raw responses before asking an assistant to summarize. Interfaces can differ, so normalize each result into path, symbol and edge direction. Comparing counts would hide a missed caller paired with an unrelated namesake.
+
+Add a negative control by giving an unrelated module a function with the same name. It should stay outside the payment dependency set. If a result establishes only a text match, keep it as a lead for inspection. Deleting the old formatter on that evidence would be premature.
 
 ## Primary sources
 

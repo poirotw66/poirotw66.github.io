@@ -2,7 +2,7 @@
 title: "PPT2Preview"
 description: "Automatically convert slides and Markdown outlines into professional videos with AI voiceovers. Supports PDF/PPTX upload, Gemini script generation, multi-voice TTS, and one-click synthesis and download."
 pubDate: 2025-02-15
-updatedDate: 2026-10-23
+updatedDate: 2026-12-12
 tldr:
   - "Automatically convert slides and Markdown outlines into professional videos with AI voiceovers"
   - "Supports PDF/PPTX upload, Gemini script generation, multi-voice TTS, and one-click synthesis and download"
@@ -89,6 +89,20 @@ On the settings page, users can preview and select from 30 TTS voices. The proje
 ## Application Scenarios
 
 Suitable for scenarios that require quickly converting presentation or tutorial slides into videos with voiceovers: online courses, product introductions, internal training, or remote sharing. It produces videos of consistent quality without the need for manual recording.
+
+## Correct narration can still land on the wrong slide
+
+Reuse the fictional survey from [Text2Podcast](/en/projects/text2podcast/). Slide one shows 120 invitations. Slide two shows 30 respondents and 24 willing to return. Slide three introduces follow-up plans. Pause on “twenty-four” and check that the denominator remains visible.
+
+| Slide | Original interval | After three extra seconds on slide two |
+| --- | --- | --- |
+| 1 | 0–8 s | 0–8 s |
+| 2 | 8–20 s | 8–23 s |
+| 3 | 20–30 s | 23–33 s |
+
+This hand calculation assumes no transition time. Switching at second 20 would make a survey result look like a future target. Listen to the second clip alone, then inspect frames at seconds 20, 22 and 23 to distinguish truncated speech from a stale transition.
+
+For a partial regeneration design I would synthesize only the edited page, recalculate subsequent offsets and render the full video. Budget one voice retry and one render for the test. If alignment still fails, keep the clips and timeline for diagnosis before spending more on synthesis.
 
 ## Related reading
 

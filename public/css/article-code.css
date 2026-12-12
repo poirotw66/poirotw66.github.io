@@ -119,6 +119,12 @@
 }
 
 .article-body :not(pre) > code {
+  /* Keep borders and padding inside the line, even when a token wraps. */
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
   padding: 0.15rem 0.4rem;
   font-size: 0.88em;
   background: var(--surface);

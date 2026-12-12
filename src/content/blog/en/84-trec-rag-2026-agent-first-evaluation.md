@@ -2,7 +2,8 @@
 title: "TREC RAG 2026: Why RAG Evaluation Is Adding Agents"
 description: "Use TREC RAG 2026 to explain how RAG evaluation moved from document QA to agent-in-the-loop. This article covers direction and task design, not enterprise harness implementation."
 pubDate: 2026-08-09
-updatedDate: 2026-08-28
+updatedDate: 2026-12-12
+revisionSummary: "Added a worked example. One bad answer, three repair paths"
 tldr:
   - "TREC RAG 2026 separates Retrieval from Retrieval-Augmented Generation as complementary tasks."
   - "RAGDoll connects relevance, nuggets, citation support, and metrics into an observable evaluation workflow."
@@ -71,6 +72,20 @@ Before the deep dive, read the [Enterprise RAG guide](/en/blog/65-enterprise-rag
 > **Huahua's engineering note**
 >
 > A benchmark can provide shared questions and comparable artifacts, but it cannot decide your organization’s data permissions, SLOs, or acceptable cost. Those still require validation on your own data and traffic.
+
+## One bad answer, three repair paths
+
+An employee asks whether probationary staff can request training funds and whose approval they need. In a fictional current policy, A paragraph 2 allows requests and paragraph 5 requires manager approval. An obsolete memo B excludes probationary staff. Map each required claim to a passage and construct three traces. This is an internal exercise with its own scoring rules.
+
+| Passages | Answer and citation | First investigation |
+| --- | --- | --- |
+| B only | Ineligible, cites B | Version filtering and visibility of A |
+| A2 and A5 | Eligible with manager approval, both citing A2 | Approval lacks support. Inspect citation mapping |
+| A2 and A5 | Eligible, cites A2 | Supported sentence, missing second answer |
+
+Answer text alone can give the second row full credit. Counting supported sentences alone can do the same for the third. Record supported sentences over all answer sentences alongside required claims addressed over two. Row three scores 1/1 and 1/2 respectively.
+
+Supply A2 and A5 directly on the next run. If row one improves, investigate search. If row two still cites the wrong passage, carry stable passage IDs to the output and check whether reranking shifted the citation numbers. Each change now has a specific counterexample to replay.
 
 ## Sources
 

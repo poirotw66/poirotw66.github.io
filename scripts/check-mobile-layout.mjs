@@ -276,8 +276,28 @@ try {
       assert.deepEqual(result.sections, ['paper-library', 'research-topics', 'reading-paths']);
       assert.ok(result.searchTop < 844, `${route} search falls below the first viewport`);
       assert.equal(result.paperThumbnails, true, `${route} uses full-size list covers`);
+      assert.ok(await page.$eval('#paper-reading-list .blog-list-thumb-img', image =>
+        image.getBoundingClientRect().width >= 96), `${route} thumbnail is too small for its grid column`);
       assert.ok(result.pathTargets.length > 0, `${route} has reading-path links`);
       for (const target of result.pathTargets) assert.ok(target.width >= 24 && target.height >= 24, `${route} reading-path target too small: ${JSON.stringify(target)}`);
+      const firstTitle = await page.$eval('#paper-reading-list .blog-list-title', (title) => {
+        const { top, bottom, height } = title.getBoundingClientRect();
+        return height > 0 && top >= 0 && bottom <= innerHeight;
+      });
+      assert.ok(firstTitle, `${route} first paper title falls outside the first viewport`);
+      const toggle = '#paper-filter-toggle';
+      const filters = '#paper-reading-filters';
+      await page.waitForSelector(filters, { hidden: true });
+      await page.click(toggle);
+      await page.waitForSelector(filters, { visible: true });
+      await page.select('#filter-difficulty', 'advanced');
+      await page.click(toggle);
+      await page.waitForSelector(filters, { hidden: true });
+      assert.match(await page.$eval(toggle, button => button.innerText), /1/);
+      await page.click(toggle);
+      await page.click('#filter-reset');
+      assert.equal(await page.$eval('#paper-filter-count', count => count.textContent), '');
+      await page.click(toggle);
       await page.type('#filter-query', 'RAGSieve');
       // Search spans the paginated archive and loads later pages asynchronously.
       // Wait for the archive fetch to finish before asserting the final results.
@@ -398,20 +418,28 @@ try {
     assert.equal(new Set(picks.map((pick) => pick.path)).size, 3, 'the AI Agent tag should offer three distinct starting points');
     assert.ok(picks.every((pick) => pick.visible && pick.minutes && pick.path.startsWith(`${prefix}/blog/`) && archiveLinks.includes(pick.path)));
 
-    await page.goto(`${base}${prefix}/blog/156-antigravity-swarm-codex-parallel-agents/`);
-    await page.evaluate(() => document.fonts.ready);
-    const answer = await page.$eval('.article-mobile-lead', (lead) => {
-      const title = document.querySelector('main h1').getBoundingClientRect();
-      const bounds = lead.getBoundingClientRect();
-      const facts = document.querySelector('.article-facts').getBoundingClientRect();
-      return {
-        text: lead.textContent.trim(),
-        inFirstScreen: bounds.height > 0 && bounds.top >= title.bottom - 1
-          && bounds.bottom <= Math.min(innerHeight, facts.top + 1),
-      };
-    });
-    assert.match(answer.text, /Codex/i);
-    assert.ok(answer.inFirstScreen, `${prefix}/blog/156 should show its whole answer directly below the mobile title`);
+    for (const slug of [
+      '156-antigravity-swarm-codex-parallel-agents',
+      '39-enterprise-agentic-ai-governance',
+      '64-ai-agent-guide',
+      '65-enterprise-rag-guide',
+    ]) {
+      const route = `${prefix}/blog/${slug}/`;
+      await page.goto(base + route);
+      await page.evaluate(() => document.fonts.ready);
+      const answer = await page.$eval('.article-mobile-lead', (lead) => {
+        const title = document.querySelector('main h1').getBoundingClientRect();
+        const bounds = lead.getBoundingClientRect();
+        const facts = document.querySelector('.article-facts').getBoundingClientRect();
+        return {
+          text: lead.textContent.trim(),
+          inFirstScreen: bounds.height > 0 && bounds.top >= title.bottom - 1
+            && bounds.bottom <= Math.min(innerHeight, facts.top + 1),
+        };
+      });
+      if (slug.startsWith('156-')) assert.match(answer.text, /Codex/i);
+      assert.ok(answer.text && answer.inFirstScreen, `${route} must show the full answer below the mobile title`);
+    }
 
     await page.goto(`${base}${prefix}/blog/152-pstack-poteto-mode-usage-guide/`);
     const revision = '.article-revision';

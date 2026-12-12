@@ -3,6 +3,7 @@ title: "Mitchell Hashimoto's Six Stages of AI Adoption: From Dropping Chatbots t
 description: "A deep dive into Hashimoto's firsthand journey: three stages of tool adoption, redoing commits for practice, off-peak and slam dunk delegation, AGENTS.md and verifiable tools, plus the current state and limitations of 'always having an Agent running'."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "A deep dive into Hashimoto's firsthand journey: three stages of tool adoption, redoing commits for practice, off-peak and slam dunk delegation, AGENTS"
   - "md and verifiable tools, plus the current state and limitations of 'always having an Agent running'"
@@ -19,7 +20,7 @@ showToc: true
 ---
 Mitchell Hashimoto (Founder of Ghostty and HashiCorp) wrote a **completely hand-written** article in February 2026, describing how he went from an AI skeptic to adopting **Harness Engineering**—and deliberately stated: in the context of AI topics, he must emphasize that "this piece is not written by AI."
 
-If you are tired of the hype, the value of this piece lies in its **pacing**: he borrows the three stages any tool adoption goes through—(1) inefficient, (2) good enough, (3) workflow-changing—and outlines six reproducible steps clearly. This article concludes Phase 1 of [Reading Map 13](/en/blog/13-harness-engineering-reading-map/), meant to be read alongside [OpenAI 11](/en/blog/11-harness-engineering/), [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/), and [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/): **Personal Workflow + Accumulable Harness Discipline**.
+If you are tired of the hype, the value of this piece lies in its **pacing**: he borrows the three stages any tool adoption goes through—(1) inefficient, (2) good enough, (3) workflow-changing—and outlines six reproducible steps clearly. This article concludes Phase 1 of [Reading Map 13](/en/blog/13-harness-engineering-reading-map/), meant to be read alongside [OpenAI 11](/en/blog/11-harness-engineering/), [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/), and [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/): **Personal Workflow + Accumulable Harness Discipline**.
 
 > His definition of Harness Engineering: **The more an Agent can get it right the first time, or needs only minimal patching, the more you need fast, high-quality tools to automatically tell it when it's wrong.** If the industry already has a better term, he is willing to switch—the focus is on the behavior, not coining terms.
 
@@ -131,7 +132,7 @@ Entering the **"can't go back"** zone: even if the efficiency metrics are unclea
 **Definition (in his words)**:
 Whenever an Agent does something wrong, spend the time engineering it so it **never** does it again—he calls this **harness engineering**; if the industry adopts a better term, he'll follow.
 
-Two forms (aligned with [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s guides/sensors):
+Two forms (aligned with [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s guides/sensors):
 
 ### A. Better Implicit Prompting — `AGENTS.md`
 
@@ -145,7 +146,7 @@ This belongs to the same family as [OpenAI 11](/en/blog/11-harness-engineering/)
 Scripts: taking screenshots, running **filtered tests**, and other reproducible checks.
 And **inform the tool's existence** in AGENTS.md, otherwise the Agent won't use it.
 
-**Differences from Organizational-Level Harness**: OpenAI talks about millions of lines and custom linters; Fowler talks about sensor coverage; Hashimoto talks about **small, explicit steps you can take daily on your own**.
+**Differences from Organizational-Level Harness**: OpenAI talks about millions of lines and custom linters; Böckeler talks about sensor coverage; Hashimoto talks about **small, explicit steps you can take daily on your own**.
 
 ## Step 6: There is Always an Agent Running
 
@@ -185,7 +186,7 @@ He also leaves room to "feel this post is naive soon"—embarrassment is the pri
 | Article | Perspective | What Hashimoto Supplements |
 |------|------|------------------|
 | OpenAI 11 | Organization, million lines, GC | How an individual arrives at similar discipline |
-| Fowler 14 | Cybernetics, behavior gap | The everyday version of "Every error → sensor/guide" |
+| Böckeler 14 | Cybernetics, behavior gap | The everyday version of "Every error → sensor/guide" |
 | LangChain 15 | Component catalog | The place of AGENTS.md, bash, and scripts in the narrative |
 | **This Post** | Adoption history | Emotion, time, notifications, skill trade-offs |
 

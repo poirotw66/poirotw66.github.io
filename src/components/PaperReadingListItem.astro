@@ -191,6 +191,26 @@ const searchText = [
     font: inherit;
   }
   @media (max-width: 640px) {
+    #paper-reading-list .blog-list-item {
+      row-gap: 0;
+      overflow-wrap: anywhere;
+    }
+    #paper-reading-list .blog-list-body {
+      display: contents;
+    }
+    #paper-reading-list .blog-list-thumb {
+      grid-row: span 2;
+    }
+    #paper-reading-list .blog-list-item:not(:has(.blog-list-thumb)) .blog-list-title,
+    #paper-reading-list .blog-list-item:not(:has(.blog-list-thumb)) .paper-list-labels,
+    #paper-reading-list .meta,
+    #paper-reading-list .blog-list-desc,
+    #paper-reading-list .paper-essence {
+      grid-column: 1 / -1;
+    }
+    #paper-reading-list .blog-list-desc {
+      font-size: 1rem;
+    }
     #paper-reading-list .paper-essence dl > div {
       grid-template-columns: 1fr;
       gap: 0.15rem;

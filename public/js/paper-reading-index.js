@@ -14,6 +14,8 @@ if (list) {
     year: document.getElementById('filter-year'),
   };
   const filterControls = Object.entries(controls);
+  const filterToggle = document.getElementById('paper-filter-toggle');
+  const filterCount = document.getElementById('paper-filter-count');
   const resetEl = document.getElementById('filter-reset');
   const staticPagination = document.querySelector('#paper-library .archive-pagination');
   const languageLinks = document.querySelectorAll('.lang-switcher a');
@@ -235,6 +237,10 @@ if (list) {
   };
 
   const refreshFilters = () => {
+    if (filterCount) {
+      const count = [controls.field, controls.difficulty, controls.year].filter(control => control?.value).length;
+      filterCount.textContent = count ? (isEn ? `(${count} active)` : `（已啟用 ${count} 項）`) : '';
+    }
     const state = archive.snapshot();
     if (hasFilters() && !state.complete && (!searchAttempted || !state.failed)) loadSearch();
     apply();
@@ -287,6 +293,9 @@ if (list) {
   };
 
   moreBtn?.addEventListener('click', load);
+  filterToggle?.addEventListener('click', () => {
+    filterToggle.setAttribute('aria-expanded', String(filterToggle.getAttribute('aria-expanded') !== 'true'));
+  });
   retryBtn?.addEventListener('click', load);
   queryEl?.addEventListener('input', updateQuery);
   queryEl?.addEventListener('compositionend', updateQuery);

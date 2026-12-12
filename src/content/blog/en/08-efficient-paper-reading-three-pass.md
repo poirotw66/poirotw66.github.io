@@ -1,5 +1,6 @@
 ---
 title: "Efficient Academic Paper Reading: The Three-Pass Approach"
+mobileLead: "Spend five to ten minutes checking the question and conclusion. Read the evidence on a second pass and reconstruct the method before using it."
 description: "Turning the 'three-pass reading method' into an actionable workflow: 5–10 minutes for screening, 1 hour to grasp methods and evidence, and 'virtually re-implementing' to master details. This article integrates Keshav's three-pass method with Mu Li's practical tips, complete with a checklist and literature review guide."
 pubDate: 2026-03-18
 updatedDate: 2026-08-29

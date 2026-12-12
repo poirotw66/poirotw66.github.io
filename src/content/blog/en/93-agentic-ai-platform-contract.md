@@ -1,5 +1,6 @@
 ---
 title: "Agentic AI Platform Contract: The Control Plane You Must Wire Before Production"
+mobileLead: "Put platform capabilities, project responsibilities and release criteria on one page so teams can agree on the evidence each must provide."
 description: "A copyable Agentic platform contract: what the platform provides, what projects must wire (E·P·J·T), seven non-bypass rules, and where the IT 100-question evidence stops."
 pubDate: 2026-08-27
 updatedDate: 2026-10-16

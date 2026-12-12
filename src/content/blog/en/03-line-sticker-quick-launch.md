@@ -2,7 +2,8 @@
 title: "How to Publish LINE Stickers Without Drawing Skills"
 description: "LINE creator sticker publishing workflow: image specs, main/tab images, packaging, and how to use existing art or AI when you cannot draw."
 pubDate: 2026-03-13
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "For creators who cannot draw: a one-stop LINE sticker workflow from topic and character design through packaging and submission—focus on topic and process, not illustration skill"
   - "Key sections: launch checklist, real barriers, topic-and-tool division of labor, sizing/packaging, and review pitfalls"
@@ -164,6 +165,8 @@ Generated images:
 > The complete Gemini conversation process can be found at: [Gemini conversation](https://gemini.google.com/share/088a5cfae0b8)
 
 ### Step 5: Use Tools to Handle Resizing, Naming, and Packaging (The True Core of Unorthodox Methods)
+
+For a static set, export transparent PNGs. Check the 240 × 240 px main image and 96 × 74 px chat icon separately. Each sticker must fit within 370 × 320 px with even dimensions. Keep each file at or below 1 MB and the ZIP at or below 60 MB. The [LINE image guidelines](https://creator.line.me/en/guideline/sticker/) list the limits for each asset.
 
 When you've finished 16 (or more) images, the part that really causes breakdowns has just begun:
 

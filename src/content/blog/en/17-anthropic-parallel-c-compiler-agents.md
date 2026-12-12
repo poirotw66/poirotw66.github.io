@@ -3,6 +3,7 @@ title: "16 Parallel Claudes Building a C Compiler: Anthropic's Agent Teams and L
 description: "A deep dive into Nicholas Carlini's experiment: nearly 2,000 sessions, about $20,000 in API costs, and a 100,000-line Rust compiler capable of compiling Linux 6.9—exploring task locking, test harnesses, GCC oracle, multi-role specialization, and capability boundaries."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "A deep dive into Nicholas Carlini's experiment: nearly 2,000 sessions, about $20,000 in API costs, and a 100,000-line Rust compiler capable of compiling Linux 6"
   - "9—exploring task locking, test harnesses, GCC oracle, multi-role specialization, and capability boundaries"
@@ -149,7 +150,7 @@ Common in the late stages of projects: **Every added feature breaks an old one**
 - Implemented **CI**
 - Stricter requirements for the Agent to self-test before committing; new commits **must not** break the main branch.
 
-This shares the same language as the **computational sensors** in [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and the mechanized boundaries in [OpenAI 11](/en/blog/11-harness-engineering/): **mechanically verifiable invariants**.
+This shares the same language as the **computational sensors** in [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and the mechanized boundaries in [OpenAI 11](/en/blog/11-harness-engineering/): **mechanically verifiable invariants**.
 
 ## Core Concept 4: Design Test Outputs for Claude (Not for Human Dashboards)
 
@@ -247,7 +248,7 @@ The conclusion brings an uneasy perspective from **penetration testing**:
 - When humans are around, they can catch errors in real time; when **fully autonomous**, it's easy to assume "a green test means the job is done."
 - Programmers might deploy software they have **never personally verified**.
 
-This fills the **behaviour harness** gap in [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and completes the **E2E observation** triangle in [OpenAI 11](/en/blog/11-harness-engineering/): **the larger the scale, the less verification philosophy can rely solely on unit tests**.
+This fills the **behaviour harness** gap in [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/) and completes the **E2E observation** triangle in [OpenAI 11](/en/blog/11-harness-engineering/): **the larger the scale, the less verification philosophy can rely solely on unit tests**.
 
 ## Outlook: From "Humans Assigning Tasks" to "Humans Defining Goals"
 

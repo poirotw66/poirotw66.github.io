@@ -2,10 +2,11 @@
 title: "Kimi-K3 On-Premises Enterprise Cost: GPU, Power, and TCO"
 description: "GPU memory topologies, server budgets, 3-phase power, liquid cooling, and a five-stage TCO framework for on-premises Kimi-K3 2.8T MoE deployment. Focuses on datacenter procurement—not the 80× RTX 5090 consumer GPU cluster path."
 pubDate: 2026-07-30
-updatedDate: 2026-07-30
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
-  - "While Kimi-K3 activates only 104B parameters per token, its 2.8T total weights and dynamic state pools require over 2 TB of GPU HBM, making it impossible to reduce memory footprint solely based on active parameter count."
-  - "Hardware budget for a single production deployment ranges from NT$9M to NT$45M ($280K–$1.4M USD), with monthly electricity costs between NT$35K and NT$158K at 70% load."
+  - "At four bits each, 2.8 trillion parameters need roughly 1.4 TB for weights alone. Allow additional memory for caches and runtime overhead."
+  - "The scenarios assume NT$9M to NT$45M in hardware and average power at 70% of rated power, yielding monthly energy costs of about NT$35K to NT$158K."
   - "Enterprises should follow a 5-stage rollout framework (API validation -> traffic sampling -> rental stress testing -> vendor RFPs -> full TCO analysis) before purchasing hardware."
 audience:
   - "AI System Architects & Platform Engineering Leaders"
@@ -22,11 +23,11 @@ In July 2026, Moonshot AI released its flagship Mixture-of-Experts (MoE) model, 
 
 However, once enterprise engineering teams download the open weights, they face a stark engineering reality: **"Downloading open weights" and "running a reliable production service on-premises" are two entirely different worlds.**
 
-Infrastructure leaders frequently ask: *“Since only 104B parameters are active per token, can we run this on two standard 8-GPU servers?”* The short answer is no. Based on serving topology specifications from the [SGLang Official Repository](https://github.com/sgl-project/sglang) and [vLLM Documentation](https://github.com/vllm-project/vllm), this article provides an in-depth analysis of Kimi-K3's hardware boundaries, serving topologies, power requirements, data center prerequisites, and a realistic enterprise adoption roadmap.
+Will two eight-GPU servers work? Check the weight format on the [Kimi-K3 model card](https://huggingface.co/moonshotai/Kimi-K3), then compare memory per GPU, engine support and expected concurrency. Systems with the same GPU count can have very different headroom.
 
 > **Huahua's engineering note**
 >
-> MoE architectures drastically reduce FLOPs during forward passes, but **they do not reduce the weight footprint resident in GPU memory (HBM)**. Inactive experts must remain loaded in HBM to handle dynamic token routing without disk swapping. Memory capacity remains the uncompromising entry gate.
+> Size GPU memory for all parameters when keeping every expert on the GPU. If you offload weights to host memory, measure the resulting transfer latency.
 
 ## 1. Kimi-K3 Architecture & HBM Floor Calculation
 
@@ -58,22 +59,22 @@ From pure mathematics, model weights alone require **1.4 TB**. However, producti
 4. **KDA State Pool**: Defines the maximum simultaneous request limit (Concurrency).
 5. **MLA KV Cache Pool**: Controls long-context throughput and token generation capacity.
 
-In SGLang's official B300 deployment guidelines, setting `mem-fraction-static` between **0.82 and 0.85** is explicitly recommended. This means that even with over 2 TB of total HBM across GPUs, dynamic memory remaining for KV cache and concurrency remains tightly constrained.
+Measure free memory after loading and peak usage under the intended context length and concurrency to determine the required headroom.
 
 ## 2. Serving Engine Topologies (SGLang & vLLM)
 
-As of July 2026, SGLang and vLLM specify distinct recommended hardware topologies for Kimi-K3:
+These July 2026 hardware scenarios compare capacity and cost. Engine support varies by version, so verify the exact image before procurement.
 
 ```
                                ┌── 8× NVIDIA B300 (Single Node, 2.3 TB HBM)
                                ├── 8× NVIDIA GB300 (2 Nodes Grace Blackwell)
                                ├── 16× NVIDIA B200 (2 Nodes, 2.88 TB HBM)
 Kimi-K3 Deployment Topologies ──┼── 16× NVIDIA H200 (2 Nodes Hopper, 2.26 TB HBM)
-                               ├── 32× NVIDIA H100 (4 Nodes, 2.56 TB HBM, Tightest Headroom)
+                               ├── 32× NVIDIA H100 (4 Nodes, 2.56 TB HBM)
                                └── 8× AMD MI355X (Single Node, 2.3 TB HBM3e)
 ```
 
-### Official Topology Comparison Matrix
+### Hardware scenarios
 
 | GPU Platform | Topology | Total GPUs | System HBM | Operational Characteristics |
 | :--- | :--- | :---: | :---: | :--- |
@@ -81,10 +82,10 @@ Kimi-K3 Deployment Topologies ──┼── 16× NVIDIA H200 (2 Nodes Hopper, 
 | **NVIDIA GB300** | 2 Nodes × 4 GPUs | 8 | ~2.30 TB | Spans 2 Grace Blackwell nodes |
 | **NVIDIA B200** | 2 Nodes × 8 GPUs | 16 | ~2.88 TB | Highest HBM headroom; ideal for heavy concurrency & context |
 | **NVIDIA H200** | 2 Nodes × 8 GPUs | 16 | ~2.26 TB | Mature Hopper software stack; requires fast RDMA networking |
-| **NVIDIA H100** | 4 Nodes × 8 GPUs | 32 | ~2.56 TB | Asset reuse option; lowest post-load HBM headroom, high network load |
+| **NVIDIA H100** | 4 Nodes × 8 GPUs | 32 | ~2.56 TB | Asset reuse option; high network load |
 | **AMD MI355X** | 1 Node × 8 GPUs | 8 | ~2.30 TB | **AMD Single-Node**: 288GB HBM3e per card, built on ROCm / AITER |
 
-> **Critical Note**: SGLang documentation explicitly highlights that the 32× H100 topology has the smallest remaining HBM margin after loading weights. Meanwhile, vLLM's minimum NVIDIA baseline requires **8× GB300**, and AMD requires at least **8× MI350X/MI355X**.
+> The [vLLM recipe](https://recipes.vllm.ai/moonshotai/Kimi-K3) checked on December 12, 2026 lists at least eight GB300 GPUs or, for ROCm, eight MI355X or MI350X GPUs. These requirements apply to that recipe. Validate other configurations separately.
 
 ## 3. Server Hardware Budgets & Electricity Expenditure
 
@@ -92,7 +93,7 @@ Purchasing enterprise GPU servers is never just buying "eight standalone cards."
 
 ### 1. Hardware System Budget Estimates (NTD / USD Equivalent)
 
-The following matrix outlines System Integrator (SI) budget ranges for project planning:
+These July 2026 inputs are illustrative. No vendor quote is available to verify them. Energy costs assume NT\$3.5–5.5 per kWh and average power at 70% of rated power. Replace these inputs with supplier quotes, measured power and contracted rates. USD figures are rough conversions.
 
 | Hardware Topology | Nodes | Estimated System Budget (NTD) | Approx. USD Range | Procurement Guidance |
 | :--- | :---: | :--- | :--- | :--- |
@@ -188,10 +189,10 @@ For further reading on enterprise AI agent architecture and retrieval systems, e
 ## 7. Primary Sources & Conclusion
 
 Technical references and topology specifications:
-* [Moonshot AI Official Developer Resources](https://github.com/MoonshotAI)
-* [SGLang Kimi-K3 Topology & Memory Optimization Guide](https://github.com/sgl-project/sglang)
-* [vLLM Multi-GPU & Multi-Node Deployment Recipes](https://github.com/vllm-project/vllm)
+* [Moonshot AI Official Developer Resources](https://huggingface.co/moonshotai/Kimi-K3)
+* [SGLang](https://github.com/sgl-project/sglang)
+* [vLLM Multi-GPU & Multi-Node Deployment Recipes](https://recipes.vllm.ai/moonshotai/Kimi-K3)
 
 Kimi-K3 represents a state-of-the-art open MoE model for complex reasoning and long-context reasoning tasks in 2026. However, private deployment is an end-to-end system engineering endeavor encompassing **GPU memory topology, 3-phase electrical upgrades, liquid cooling infrastructure, InfiniBand networking, and long-term MLOps staffing**.
 
-For most enterprises, the 3-year entry TCO for a single production system ranges from **NT\$10M to NT\$50M (\$320K to \$1.6M USD)**. Never equate "open weights" with "cheap deployment." Adopting a phased approach—software before hardware, API before private infrastructure—remains the surest way to de-risk enterprise AI adoption.
+Under these assumptions, three years of hardware and energy total roughly NT\$10.23M to NT\$50.70M. Add facilities work, staffing and maintenance separately. Test representative traffic before inserting supplier quotes.

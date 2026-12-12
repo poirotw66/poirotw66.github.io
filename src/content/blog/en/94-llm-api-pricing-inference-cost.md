@@ -1,13 +1,14 @@
 ---
 title: "What LLM Inference Costs: DeepSeek-R1 Benchmarks and GPU Rental Prices"
-mobileLead: "Divide the GPU cluster’s hourly rental price by its total output tokens per hour. The DeepSeek-R1 B200 example comes to an estimated $0.29 per million output tokens."
+mobileLead: "Divide the GPU cluster’s hourly rental price by its total output tokens per hour. The DeepSeek-R1 B200 example comes to an estimated $0.33 per million output tokens."
 description: "Read public DeepSeek-R1 MLPerf logs for 8 B200 and B300 GPUs, then apply sourced GPU rental quotes while separating measured latency, arithmetic cost scenarios, and API prices."
 pubDate: 2026-09-03
-updatedDate: 2026-09-03
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "Public DeepSeek-R1 tests use 8 B200 or B300 GPUs, producing aggregate output throughput of 51,692.89 or 60,413.44 tokens/second"
   - "Both runs reach roughly 1-second P95 first-token latency, but average time per output token is about 70 milliseconds; aggregate throughput is not individual speed"
-  - "B200 benchmark throughput paired with an external USD 53.52/hour instance quote conditionally yields about USD 0.288 per million output tokens—not a measured bill"
+  - "B200 benchmark throughput paired with an external USD 61.52/hour instance quote conditionally yields about USD 0.331 per million output tokens—not a measured bill"
   - "Keep API prices, public benchmarks, and cost calculations separate; R1's 8-GPU configuration does not reveal GPT or Claude deployments"
 
 audience:
@@ -29,7 +30,7 @@ In Nebius's MLPerf Inference v6.0 submissions, **8 B200 and 8 B300 GPUs** each a
 
 There is an important distinction: **a system producing fifty or sixty thousand tokens per second does not stream your individual answer at that rate.** The same logs report average time per output token of roughly 70 milliseconds. First-token waiting, generation cadence, and aggregate throughput are different metrics.
 
-We first interpret those measurements, then compare API rates, model capacity, and GPU rental quotes. Prices are **public snapshots checked on September 3, 2026**. Measurements, official quotes, and our arithmetic are labeled separately rather than presented as providers' internal costs.
+The API examples retain their September 3, 2026 prices for reproducibility. The GPU rental table and cost estimates use rates checked on December 12, 2026. The measurements come from Nebius, while the rental prices come from other providers.
 
 ## 1. Start with measured numbers: DeepSeek-R1 on 8 GPUs
 
@@ -209,7 +210,7 @@ MTok here means one million **output** tokens. The numerator includes GPU time s
 
 ### GPU rental references: distinguish single-GPU and whole-instance rates
 
-These quotes were **checked on September 3, 2026**, all in **USD/hour**. DigitalOcean supplies Dedicated Inference; Lambda supplies on-demand Instances. Their service scopes differ, so this is not a controlled performance ranking. The 8-GPU column uses that plan's rate rather than automatically multiplying the single-GPU price by eight.
+These quotes were **checked on December 12, 2026**, all in **USD/hour**. DigitalOcean supplies Dedicated Inference; Lambda supplies on-demand Instances. Their service scopes differ, so this is not a controlled performance ranking. The 8-GPU column uses that plan's rate rather than automatically multiplying the single-GPU price by eight.
 
 | GPU / provider | Single GPU | 8-GPU total | Source |
 | --- | ---: | ---: | --- |
@@ -219,10 +220,12 @@ These quotes were **checked on September 3, 2026**, all in **USD/hour**. Digital
 | MI300X / DigitalOcean | 2.59 | 20.70 | [Pricing](https://docs.digitalocean.com/products/inference/details/pricing/) |
 | MI325X / DigitalOcean | 2.98 | 23.82 | [Pricing](https://docs.digitalocean.com/products/inference/details/pricing/) |
 | MI350X / DigitalOcean | 6.89 | Not listed | [Pricing](https://docs.digitalocean.com/products/inference/details/pricing/) |
-| H100 SXM / Lambda | 4.29 | 31.92 (8 × 3.99) | [Pricing](https://lambda.ai/instances) |
-| B200 SXM6 / Lambda | 6.99 | 53.52 (8 × 6.69) | [Pricing](https://lambda.ai/instances) |
+| H100 SXM / Lambda | 4.89 | 36.72 (8 × 4.59) | [Pricing](https://lambda.com/instances) |
+| B200 SXM6 / Lambda | 7.99 | 61.52 (8 × 7.69) | [Pricing](https://lambda.com/instances) |
 
 Lambda's 8-GPU tab quotes an hourly rate **per GPU**, multiplied here to obtain the instance total. DigitalOcean's 8x entries already quote the group. Unlisted options are not invented as purchasable plans. MI350X is also not the MI355X used in the preceding deployment reference.
+
+On September 3, the eight-GPU B200 rate was USD 6.69 per GPU-hour, or USD 53.52 for the group. On December 12 it was USD 7.69 per GPU-hour. Holding benchmark throughput constant, this changes the estimate from USD 0.288 to USD 0.331 per million output tokens.
 
 For example, keeping the listed 8-H200 plan rented for 24 hours costs **35.78 × 24 = USD 858.72**, not only when somebody asks a question. Check taxes, storage, networking, and commitment terms; Lambda explicitly excludes applicable taxes. Cheap GPU-hours need not mean cheap accepted tasks: compare capacity, interconnect, and measured throughput together, and never pair one GPU's benchmark with another GPU's rental price.
 
@@ -234,15 +237,15 @@ Instead of choosing an arbitrary 4,000 tokens/second or USD 4 per GPU-hour, use 
 
 | External-rental calculation scenario | Aggregate output throughput, tokens/second | Whole-instance USD/hour | Calculated USD per million output tokens |
 | --- | ---: | ---: | ---: |
-| Nebius B200 measurement × Lambda 8-GPU quote | 51,692.89 | 53.52 | 0.288 |
+| Nebius B200 measurement × Lambda 8-GPU quote | 51,692.89 | 61.52 | 0.331 |
 | Nebius B300 measurement × DigitalOcean 8-GPU quote | 60,413.44 | 83.10 | 0.382 |
 
-Throughput sources: [B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt), [B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt). Rental sources: [Lambda](https://lambda.ai/instances), [DigitalOcean](https://docs.digitalocean.com/products/inference/details/pricing/). The final column is our calculation, excluding charges outside the quoted plan.
+Throughput sources: [B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt), [B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt). Rental sources: [Lambda](https://lambda.com/instances), [DigitalOcean](https://docs.digitalocean.com/products/inference/details/pricing/). The final column is our calculation, excluding charges outside the quoted plan.
 
 For B200, substitute whole-instance rent directly for N × r:
 
 $$
-C_{GPU/MTok}=\frac{53.52\times10^6}{3600\times51{,}692.89}\approx0.288
+C_{GPU/MTok}=\frac{61.52\times10^6}{3600\times51{,}692.89}\approx0.331
 $$
 
 The low result depends not on a cheap individual GPU but on **the entire system continuously completing substantial output on that workload**. It cannot establish that R1 is necessarily cheaper than V4 Pro, GPT, or Claude: model quality, workloads, service scope, and billing denominators differ.
@@ -253,9 +256,9 @@ Assume the B200 scenario operates at reference throughput for only part of its b
 
 | Share of time operating at reference throughput | Calendar-average output throughput, tokens/second | Calculated USD per million output tokens |
 | --- | ---: | ---: |
-| 100% | 51,692.89 | 0.288 |
-| 50% | 25,846.445 | 0.575 |
-| 25% | 12,923.2225 | 1.150 |
+| 100% | 51,692.89 | 0.331 |
+| 50% | 25,846.445 | 0.661 |
+| 25% | 12,923.2225 | 1.322 |
 
 Write this as T = u × T_ref, where u is an effective busy-time fraction, **not GPU-dashboard SM utilization**. If T already equals output across the entire billed interval divided by that interval's seconds, idle time is included; do not divide by utilization again. Real low traffic can also change batching efficiency, while bursts and queueing need not scale linearly. This table isolates idle-time allocation rather than predicting production traffic.
 
@@ -309,7 +312,7 @@ Before choosing a service, create a record that another engineer can rerun:
 
 **The evidence supports a concrete answer: this DeepSeek-R1 test uses a group of 8 B200 or B300 GPUs, achieving 51,692.89 / 60,413.44 output tokens per second, P95 TTFT of 959.56 / 996.55 milliseconds, and mean TPOT of 71.86 / 69.31 milliseconds.** That is a verifiable hardware-and-experience reference—not a GPU count inferred from API prices. [B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt), [B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
 
-In a separate cost scenario, if a rented B200 environment sustains the same throughput, an external whole-instance quote of **USD 53.52/hour** translates to about **USD 0.288 per million output tokens**, or **USD 0.575** when operating at that rate for half the billed time. This is neither Nebius's internal cost disclosure nor a Lambda performance measurement.
+In a separate cost scenario, if a rented B200 environment sustains the same throughput, an external whole-instance quote of **USD 61.52/hour** translates to about **USD 0.331 per million output tokens**, or **USD 0.661** when operating at that rate for half the billed time. This is neither Nebius's internal cost disclosure nor a Lambda performance measurement.
 
 The useful takeaway is that **one publicly verifiable large reasoning-model serving example runs on a group of 8 high-end GPUs**. It does not mean 8 GPUs per person, a fixed 8-GPU GPT/Claude configuration, or a guaranteed count for 100 users. Procurement still requires your own workload, latency, quality, and cost-per-accepted-task evidence.
 

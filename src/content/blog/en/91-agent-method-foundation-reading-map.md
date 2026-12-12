@@ -1,5 +1,6 @@
 ---
 title: "How to Read AI Agent Papers: From CoT and WebGPT to ReAct"
+mobileLead: "Trace reasoning, action and observation through one task. Compare when each method lets a model change course after seeing a tool result."
 description: "One diagram shows how CoT and WebGPT merge into ReAct, then connects Gorilla and IPI to the rest of the agent-systems reading path."
 pubDate: 2026-08-27
 updatedDate: 2026-08-28

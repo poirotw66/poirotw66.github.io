@@ -3,6 +3,7 @@ title: "LangChain 解剖 Agent Harness：從模型能力到可交付的工作引
 description: "深讀 LangChain 長文：Harness 的正式定義、由期望行為反推的元件鏈（檔案、Bash、沙箱、記憶、Context Rot、Ralph Loop），以及模型–Harness 共訓與 Terminal Bench 的啟示。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 LangChain 長文：Harness 的正式定義、由期望行為反推的元件鏈（檔案、Bash、沙箱、記憶、Context Rot、Ralph Loop），以及模型–Harness 共訓與 Terminal Bench 的啟示"
 audience:
@@ -18,7 +19,7 @@ showToc: true
 ---
 **Agent = Model + Harness。** 若你不是模型，你就是 Harness——LangChain 的 Vivek Trivedy 用這句話開場，但重點不在標語，而在**推導方法**：從「我們希望 Agent 能做什麼」往回推，每一項能力對應 Harness 裡的一塊工程。
 
-本文對照 [Martin Fowler 的控制迴路](/blog/14-martin-fowler-harness-engineering-review/)（guides／sensors）與 [OpenAI repo 治理](/blog/11-harness-engineering/)（規模與架構），補上**框架與產品視角**的元件地圖。建議先讀 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)。
+本文對照 [Birgitta Böckeler 的控制迴路](/blog/14-martin-fowler-harness-engineering-review/)（guides／sensors）與 [OpenAI repo 治理](/blog/11-harness-engineering/)（規模與架構），補上**框架與產品視角**的元件地圖。建議先讀 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)。
 
 > **花花的一句話**
 >
@@ -60,7 +61,7 @@ LangChain 的推導模板：
 
 > **想要的行為（或想修的壞行為）→ 為此設計的 Harness**
 
-這與 Fowler 的 steering loop 一致：看見問題 → 改 guide 或 sensor（在 LangChain 語境裡常是加 tool、hook、Skill、腳本）。
+這與 Böckeler 的 steering loop 一致：看見問題 → 改 guide 或 sensor（在 LangChain 語境裡常是加 tool、hook、Skill、腳本）。
 
 ## 檔案系統：最基礎的 primitive
 
@@ -84,7 +85,7 @@ LangChain 的推導模板：
 
 Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**已是 code execution：模型可**動態發明工具**，而非被工具列表鎖死。
 
-與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 對照：Bash 輸出 + 測試 runner 是 **computational sensors** 的載體。
+與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 對照：Bash 輸出 + 測試 runner 是 **computational sensors** 的載體。
 
 ## 沙箱與環境：在哪裡跑、看見什麼
 
@@ -187,9 +188,9 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 - Agent 分析自己的 trace，修 harness 級失敗模式
 - **Just-in-time** 組裝工具與 context，而非全預配置
 
-## 與 Fowler、OpenAI、Anthropic 的對照表
+## 與 Böckeler、OpenAI、Anthropic 的對照表
 
-| 主題 | LangChain 15 | Fowler 14 | OpenAI 11 | Anthropic 10 |
+| 主題 | LangChain 15 | Böckeler 14 | OpenAI 11 | Anthropic 10 |
 |------|--------------|-----------|-----------|--------------|
 | 定義 Harness | 模型外一切 | outer harness | 知識地圖+邊界+觀測 | initializer+coding |
 | 狀態 | 檔案、git、AGENTS.md | — | docs/、AGENTS.md | progress、feature list |
@@ -207,11 +208,11 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 5. **Plan + 測試 hook** 是否定義「完成」？
 6. 是否誤以為 **更長 system prompt** 可取代以上任一項？
 
-團隊討論時，用 LangChain 的詞彙（filesystem、Ralph、Skills）對 Fowler 的詞彙（guide、sensor），可以避免「我們已經有 linter 了」其實只覆蓋了 sensor 的一小角。
+團隊討論時，用 LangChain 的詞彙（filesystem、Ralph、Skills）對 Böckeler 的詞彙（guide、sensor），可以避免「我們已經有 linter 了」其實只覆蓋了 sensor 的一小角。
 
 ## 小結
 
-LangChain 這篇文章的價值是把 Harness **零件化與推導鏈寫清楚**：每一項能力都回答「模型原生缺什麼 → Harness 補什麼」。實作時仍要回到 Fowler：**哪些是 computational、哪些是 inferential**，以及 **behaviour harness** 是否只靠 AI 測試在撐。
+LangChain 這篇文章的價值是把 Harness **零件化與推導鏈寫清楚**：每一項能力都回答「模型原生缺什麼 → Harness 補什麼」。實作時仍要回到 Böckeler：**哪些是 computational、哪些是 inferential**，以及 **behaviour harness** 是否只靠 AI 測試在撐。
 
 原文出處：
 [Vivek Trivedy：The Anatomy of an Agent Harness（LangChain）](https://blog.langchain.com/the-anatomy-of-an-agent-harness/)

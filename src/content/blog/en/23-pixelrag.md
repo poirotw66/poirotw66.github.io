@@ -1,5 +1,6 @@
 ---
 title: "What Is PixelRAG: Retrieval Over Webpage Screenshots"
+mobileLead: "When text extraction separates charts from labels, keeping the screenshot lets both retrieval and reading use the page layout."
 description: "PixelRAG shifts retrieval from plain text to webpage screenshot pixels. This post covers what it solves and where the evidence stops—not a \"screenshots beat text\" slogan."
 pubDate: 2026-06-16
 updatedDate: 2026-10-19

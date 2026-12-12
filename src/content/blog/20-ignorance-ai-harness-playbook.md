@@ -3,6 +3,7 @@ title: "Ignorance.ai Playbook：OpenAI、Stripe、OpenClaw 收斂的 Harness 實
 description: "深讀 2026 年 2 月橫向整理：工程師工作分裂為「建環境」與「管 Agent」、架構當護欄、工具即回饋、AGENTS.md 當系統紀錄，以及規劃與執行分離。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 2026 年 2 月橫向整理：工程師工作分裂為「建環境」與「管 Agent」、架構當護欄、工具即回饋、AGENTS.md 當系統紀錄，以及規劃與執行分離"
 audience:
@@ -73,7 +74,7 @@ OpenAI 團隊表述：Codex 卡住時，問的不是「再試一次 prompt」，
 - Agent 失敗 → 暴露環境缺口 → 補 harness
 - Harness 越好 → 管理摩擦越低 → 可並行更多 session
 
-對照 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/)：guides（前饋）與 sensors（回饋）要並用，不能只寫 AGENTS 不驗證。
+對照 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)：guides（前饋）與 sensors（回饋）要並用，不能只寫 AGENTS 不驗證。
 
 ## 核心概念 2：建 Harness——四個反覆出現的實踐
 
@@ -84,7 +85,7 @@ OpenAI 團隊表述：Codex 卡住時，問的不是「再試一次 prompt」，
 - 嚴格 **分層領域模型**；依賴方向與邊由 **Codex 生成的 linter + 結構測試** 機械執行。
 - 在人類流程裡「囉嗦」的規則，在 Agent 世界變 **乘數**——編一次，到處適用。
 
-**Birgitta Böckeler**（Fowler 站）：提高對 AI 產碼的信任，可能要 **縮小解空間** 而非擴大 prompt——未來可能選 **最好 harness 化** 的技術棧，而非最靈活。
+**Birgitta Böckeler**（martinfowler.com）：提高對 AI 產碼的信任，可能要 **縮小解空間** 而非擴大 prompt——未來可能選 **最好 harness 化** 的技術棧，而非最靈活。
 
 **Stripe**：
 
@@ -108,7 +109,7 @@ Brockman 建議：
 **OpenAI 進階做法（Playbook 稱最聰明點之一）**：
 
 - **Linter 錯誤訊息 = 修復指引**——違反架構時，訊息不只 flag，還 **教 Agent 怎麼改**。
-- 工具在 **工作過程中教 Agent**（Fowler 的 sensor 訊號為 LLM 設計）。
+- 工具在 **工作過程中教 Agent**（Böckeler 的 sensor 訊號為 LLM 設計）。
 
 Brockman 同場加料：**快測試 + 高品質元件介面**——讓 Agent 能在邊界內組裝，而非亂接線。
 
@@ -190,7 +191,7 @@ Playbook 誠實列出 **尚無說服力共識** 之處：
 | 文章 | Playbook 中的位置 |
 |------|-------------------|
 | [OpenAI 11](/blog/11-harness-engineering/) | 百萬行、AGENTS 當目錄、GC、分層 |
-| [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) | 約束解空間、guides/sensors |
+| [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) | 約束解空間、guides/sensors |
 | [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) | 元件地圖、Terminal Bench |
 | [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) | Harness 命名、錯誤驅動 AGENTS |
 | [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/) | 2026 戰略、build-to-delete |

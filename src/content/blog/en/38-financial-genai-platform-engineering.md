@@ -1,5 +1,6 @@
 ---
 title: "Financial GenAI Platform Engineering: Building Operational Agentic AI with Cloud-Native Architecture"
+mobileLead: "Trace one request before launch. The record should show who could access the data, which evidence supported the answer and when to decline."
 description: "An engineering path from PoC to a governed financial AI runtime, using a first-party IT knowledge case to explain MCP, Agentic RAG, evaluation boundaries, and operational trade-offs."
 pubDate: 2026-07-01
 updatedDate: 2026-10-19

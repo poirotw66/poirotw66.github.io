@@ -1,5 +1,6 @@
 ---
 title: "RAG 論文怎麼讀：從向量檢索 DPR 到 Lewis RAG"
+mobileLead: "用同一個問題比較 BM25 和 DPR 找到的段落，再看 RAG 如何根據段落生成答案，就能分開檢查檢索與生成。"
 description: "用一張圖說明 DPR 與 Lewis RAG 如何接到站上已有的檢索論文。"
 pubDate: 2026-08-27
 updatedDate: 2026-08-28

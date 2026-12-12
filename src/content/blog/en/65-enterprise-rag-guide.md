@@ -1,5 +1,6 @@
 ---
 title: "Enterprise RAG Guide: Retrieval Architecture, Evaluation, and Production Delivery"
+mobileLead: "Use a fixed set of questions to locate the failure. Missing documents, stale versions and unsupported answers each need a different fix."
 description: "A practical framework for enterprise RAG data pipelines, hybrid search, reranking, GraphRAG, agentic RAG, evaluation, access governance, failure diagnosis, and operations."
 pubDate: 2026-07-18
 updatedDate: 2026-12-02
@@ -175,6 +176,8 @@ The sustainable approach is to **establish data, permissions, baselines, and eva
 When you’re setting launch criteria for your own knowledge domain, read the [Agentic RAG enterprise knowledge assistant case study](/en/projects/agentic-rag/#14-evaluation-and-convergence-from-usable-to-freezable). Its evaluation section shows how the team froze its question set, distinguished fully and partially correct answers, and analyzed errors. Use the method to decide which question types and thresholds fit your own system.
 
 The v22 quality evaluation used 100 fixed questions covering internal IT and processes. It recorded 96 fully correct answers and four partially correct answers, giving a 98% weighted score. A later run of the rule-first direct workflow averaged about 2.6 seconds. Read each result in the context of its version, scoring rules, and test path.
+
+To see what the timing test covers, try the [FAQ routing exercise](/en/slides/rag/#3). Pick the questions you would send straight to a rule, then check [the measured trade-off](/en/blog/157-rag-rule-first-routing/). Pay particular attention to the question where changing a single verb changes the route.
 
 ## 12. Method sources<span id="10-method-sources"></span>
 

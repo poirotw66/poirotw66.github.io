@@ -1,11 +1,12 @@
 ---
-title: "Harness Engineering Explained: Martin Fowler's AI Coding Workflow"
-description: "Harness Engineering, in Martin Fowler's terms, means outer control loops around coding agents—feedforward guides plus feedback sensors—so trust is designed control, not a feeling."
+title: "Harness Engineering Explained: Birgitta Böckeler's AI Coding Workflow"
+description: "Harness Engineering, in Birgitta Böckeler's terms, means outer control loops around coding agents—feedforward guides plus feedback sensors—so trust is designed control, not a feeling."
 pubDate: 2026-05-29
-updatedDate: 2026-05-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "Harness Engineering means outer control loops around coding agents: feedforward guides plus feedback sensors"
-  - "Trust is designed control, not a feeling—Fowler's taxonomy for guides, sensors, and regulation targets"
+  - "Trust is designed control, not a feeling—Böckeler's taxonomy for guides, sensors, and regulation targets"
 audience:
   - "Enterprise AI / platform engineers and technical leads"
   - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
@@ -17,11 +18,11 @@ clusterOrder: 11
 image: "/blog/14-martin-fowler-harness-engineering-review/title_image.webp"
 showToc: true
 ---
-**Harness Engineering**, as Martin Fowler frames it for coding agents, is the **outer control loop** around the model: **feedforward guides** that steer behavior before the agent acts, and **feedback sensors** that observe results and trigger correction afterward. Trust is not a feeling—it is **designed control**.
+**Harness Engineering**, as Birgitta Böckeler frames it for coding agents, is the **outer control loop** around the model: **feedforward guides** that steer behavior before the agent acts, and **feedback sensors** that observe results and trigger correction afterward. Trust is not a feeling—it is **designed control**.
 
-This note unpacks Fowler's April 2026 Thoughtworks article [Harness Engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html): guides vs sensors, computational vs inferential checks, three regulation targets, and where behavior harnesses still fall short.
+This note unpacks Böckeler's April 2026 article on martinfowler.com [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html): guides vs sensors, computational vs inferential checks, three regulation targets, and where behavior harnesses still fall short.
 
-> **Boundaries**: The industry often broadly defines "Harness" as "everything in the Agent except the model." Fowler intentionally focuses on the **outer harness**—beyond the product's built-in system prompts, retrieval, and orchestration, this is the code, configuration, and execution logic **that you add to your own system**.
+> **Boundaries**: The industry often broadly defines "Harness" as "everything in the Agent except the model." Böckeler intentionally focuses on the **outer harness**—beyond the product's built-in system prompts, retrieval, and orchestration, this is the code, configuration, and execution logic **that you add to your own system**.
 
 > **Huahua in one sentence**
 >
@@ -33,12 +34,12 @@ This note unpacks Fowler's April 2026 Thoughtworks article [Harness Engineering]
 
 ## Background: Why Engineers Inherently Distrust AI-Generated Code
 
-LLMs are **non-deterministic**, **unaware of your context**, and **do not operate on "understanding code" in a human sense** (Fowler describes this using token thinking). Under this premise, the outer Harness must simultaneously achieve:
+LLMs are **non-deterministic**, **unaware of your context**, and **do not operate on "understanding code" in a human sense** (Böckeler describes this using token thinking). Under this premise, the outer Harness must simultaneously achieve:
 
 1. **Increase the probability of getting it right the first time**—waste fewer tokens, reduce rework.
 2. **Self-correct as much as possible before human review**—lower review toil, improve system quality.
 
-This aligns with OpenAI's "observable, verifiable, and enforceable architectural boundaries"; the difference is that Fowler provides a **taxonomy**, allowing you to audit "what controls we already have, and which categories we lack."
+This aligns with OpenAI's "observable, verifiable, and enforceable architectural boundaries"; the difference is that Böckeler provides a **taxonomy**, allowing you to audit "what controls we already have, and which categories we lack."
 
 ## Core Framework 1: Guides (Feedforward) and Sensors (Feedback)
 
@@ -52,7 +53,7 @@ A Harness simultaneously needs **prevention** and **detection for correction**:
 Typical symptom of **only feedback**: The Agent repeatedly makes the same mistakes—the linter fails every time, but it is never "taught" the rules.
 Typical symptom of **only feedforward**: AGENTS.md is very long, but adherence is never verified, turning rules into prayers.
 
-A mature approach uses both, and feedback signals are ideally **designed for LLM consumption**: for example, linter output embedding "Please fix Y according to project X conventions"—Fowler calls this a positive prompt injection, making the correction loop **machine-readable and auto-iterative**.
+A mature approach uses both, and feedback signals are ideally **designed for LLM consumption**: for example, linter output embedding "Please fix Y according to project X conventions"—Böckeler calls this a positive prompt injection, making the correction loop **machine-readable and auto-iterative**.
 
 ### Comparison Examples from the Original Text
 
@@ -74,7 +75,7 @@ A mature approach uses both, and feedback signals are ideally **designed for LLM
 - **Feedforward** can be mixed: Writing conventions in a Skill (inferential) + one-click bootstrap (computational).
 - On **feedback**: Computational is suitable to run on **every change**; inferential is suitable when tasks are clear and you are willing to accept probabilistic results to add semantic judgment.
 
-Fowler cites the intuition from **Ashby's Law of Requisite Variety**: The complexity of the controller must match that of the controlled system; for Agents, this means you cannot rely on just one type of sensor for everything.
+Böckeler cites the intuition from **Ashby's Law of Requisite Variety**: The complexity of the controller must match that of the controlled system; for Agents, this means you cannot rely on just one type of sensor for everything.
 
 ## Steering Loop: The Human's Job is to Modify the Harness
 
@@ -83,7 +84,7 @@ When the same problem **reappears repeatedly**, the engineering response should 
 - Strengthen the **guide** (so it doesn't do that again next time), or
 - Strengthen the **sensor** (so it is corrected immediately after doing it wrong), or do both.
 
-Coding Agents have also lowered the cost of "writing Harness": using Agents to generate structural tests, draft rules from observed patterns, or write how-tos through codebase archaeology—this shares the same spirit as OpenAI using Agents for "garbage collection" drift cleanup, but Fowler formulates it as a habit adoptable by **teams of any scale**.
+Coding Agents have also lowered the cost of "writing Harness": using Agents to generate structural tests, draft rules from observed patterns, or write how-tos through codebase archaeology—this shares the same spirit as OpenAI using Agents for "garbage collection" drift cleanup, but Böckeler formulates it as a habit adoptable by **teams of any scale**.
 
 ## Shift Left on Quality: Paving Sensors Across the Lifecycle
 
@@ -103,7 +104,7 @@ Inferential sensors **cannot all be piled onto PR gates**—cost and latency wil
 
 ## Three Types of Regulation: Maintainability, Architecture Fitness, Behavior
 
-Fowler uses "regulation targets" to slice Harness, preventing the term "Harness" from being too hollow.
+Böckeler uses "regulation targets" to slice Harness, preventing the term "Harness" from being too hollow.
 
 ### 1. Maintainability harness (Currently the most mature)
 
@@ -135,7 +136,7 @@ This bridges "writing elegant code" and "the system performing acceptably in pro
 - **Feedforward**: Functional specifications (from a single sentence to multi-file descriptions).
 - **Feedback**: AI-generated tests are all green, coverage is fine, someone adds mutation testing, and finally manual testing.
 
-Fowler believes that **over-trusting AI self-generated tests** is still insufficient to reduce supervision. Thoughtworks' internal **approved fixtures** pattern has shown results, but it **cannot be applied universally to all domains**—it is not a wholesale solution.
+Böckeler believes that **over-trusting AI self-generated tests** is still insufficient to reduce supervision. Thoughtworks' internal **approved fixtures** pattern has shown results, but it **cannot be applied universally to all domains**—it is not a wholesale solution.
 
 This directly fills the gap between [OpenAI 11](/en/blog/11-harness-engineering/) and [Anthropic Long-Running 10](/en/blog/10-effective-harnesses-for-long-running-agents/): the former emphasizes repo and E2E reproducibility, while the latter emphasizes feature lists and browser automation, but **a "universal solution for behavior harness"** is still awaiting industry consensus.
 
@@ -163,7 +164,7 @@ Human engineers naturally bring:
 
 Agents **do not** have an aesthetic aversion to 300-line functions, cannot distinguish if a convention is load-bearing or just a habit, and do not know what debt the business should tolerate right now.
 
-Harness attempts to make experience **explicit**, but Fowler clearly states: the goal is not to eliminate human input, but to direct input toward **intent, trade-offs, and exceptions**—consistent with the distinction between Harness vs Prompt / Context in [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
+Harness attempts to make experience **explicit**, but Böckeler clearly states: the goal is not to eliminate human input, but to direct input toward **intent, trade-offs, and exceptions**—consistent with the distinction between Harness vs Prompt / Context in [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
 
 ## Industry Dynamics (Practical signals cited in the original text)
 
@@ -179,7 +180,7 @@ These are not checklists to copy, but to illustrate: **Harness engineering is an
 
 ## How to Read Alongside OpenAI and LangChain
 
-| Dimension | OpenAI 11 | Fowler 14 | LangChain 15 |
+| Dimension | OpenAI 11 | Böckeler 14 | LangChain 15 |
 |-----------|-----------|-----------|--------------|
 | Question | How to govern a million-line agentic repo? | How to design trust and control? | What primitives make up a Harness? |
 | Keywords | AGENTS.md, layering, GC, merge culture | guides, sensors, regulation types | files, bash, sandbox, compaction |
@@ -187,7 +188,7 @@ These are not checklists to copy, but to illustrate: **Harness engineering is an
 
 ## Pending Questions to Clarify (Research and Tool Opportunities)
 
-Fowler intentionally leaves open questions for teams and tool vendors to align on:
+Böckeler intentionally leaves open questions for teams and tool vendors to align on:
 
 1. As a Harness grows, how to ensure guides and sensors **remain consistent and don't fight each other**?
 2. Sensors **never triggering**—does this mean good quality, or insufficient detection?
@@ -207,7 +208,7 @@ If you can only do one thing this week, it is recommended to do a **Harness Audi
 
 ## Summary
 
-Fowler converges Harness Engineering from a buzzword into: **A control system composed of feedforward guides and feedback sensors within the boundaries of a Coding Agent**, while using three types of regulation to highlight that **behavior verification** remains a weak point. Paired with OpenAI's scale narrative and LangChain's component map, you will get a more complete "Theory + Product + Organizational Practice" triangle.
+Böckeler converges Harness Engineering from a buzzword into: **A control system composed of feedforward guides and feedback sensors within the boundaries of a Coding Agent**, while using three types of regulation to highlight that **behavior verification** remains a weak point. Paired with OpenAI's scale narrative and LangChain's component map, you will get a more complete "Theory + Product + Organizational Practice" triangle.
 
 ## Series Guide
 
@@ -215,5 +216,5 @@ Fowler converges Harness Engineering from a buzzword into: **A control system co
 - [LangChain Harness Anatomy](/en/blog/15-langchain-agent-harness-anatomy/) · [Hashimoto's Six Phases](/en/blog/16-mitchell-hashimoto-harness-origin/)
 
 Original Source:
-**Martin Fowler (2026). Harness engineering for coding agent users.**
-URL: [martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)
+**Birgitta Böckeler (2026). Harness engineering for coding agent users.**
+URL: [martinfowler.com](https://martinfowler.com/articles/harness-engineering.html)

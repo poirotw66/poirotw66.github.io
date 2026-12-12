@@ -3,6 +3,7 @@ title: "HumanLayer：Coding Agent 的 Skill Issue——五類 Harness 設定面�
 description: "深讀 HumanLayer 長文：失敗常是配置而非模型；釐清 AGENTS.md、MCP、Skills、Sub-agents、Hooks 與 back-pressure，並回應 ETH 研究與 post-training 過擬合爭論。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 HumanLayer 長文：失敗常是配置而非模型；釐清 AGENTS.md、MCP、Skills、Sub-agents、Hooks 與 back-pressure，並回應 ETH 研究與 post-training 過擬合爭論"
 audience:
@@ -135,7 +136,7 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
 - 可 bundling 多個 md，由主 SKILL 指引何時讀取
 - 工具需以 **CLI／可執行檔** 分發；不能直接把 MCP 打包進 skill 檔內
 
-與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 前饋 guides：Skills 是 **延遲載入的 guides**。
+與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 前饋 guides：Skills 是 **延遲載入的 guides**。
 
 ## 核心概念 4：Sub-agents——為 context 隔離，不是角色扮演
 
@@ -174,7 +175,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 - **成功完全靜默**（不把 4000 行 pass log 灌進 context）
 - **失敗才冗長 stderr**；exit code 讓 harness 繼續迴圈
 
-與 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 測試 log 設計、[Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) sensors 同族。
+與 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 測試 log 設計、[Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) sensors 同族。
 
 其他用途：危險 migration 自動拒絕、Slack／PR／預覽環境整合。
 
@@ -212,7 +213,7 @@ Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似
 | hook **設計—測試—丟棄大多數** | 只留高信噪比 |
 | repo 級設定 **團隊共用** | 複利 |
 
-與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/)：**偏向出貨，而非 Harness 收藏癖**。
+與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)：**偏向出貨，而非 Harness 收藏癖**。
 
 ## 與本系列全文對照（PRD-001 終態）
 

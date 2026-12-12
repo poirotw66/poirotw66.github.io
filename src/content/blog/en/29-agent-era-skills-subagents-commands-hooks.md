@@ -1,5 +1,6 @@
 ---
 title: "Step into the Agent Era: Deconstructing the Four Core Pillars of Cursor / Claude Code / Codex"
+mobileLead: "Use skills for reusable knowledge and subagents for separate tasks. Commands start work on demand, while hooks run checks at specified events."
 description: "An in-depth analysis of the four Harness mechanisms of modern AI editors—Skills, Subagents, Commands, and Hooks. Clarify the actual configuration formats, trigger timings, and collaborative relationships of each platform, evolving from 'prompt engineering' to 'AI workflow architect'."
 pubDate: 2026-06-24
 updatedDate: 2026-06-24

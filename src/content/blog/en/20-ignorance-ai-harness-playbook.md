@@ -3,6 +3,7 @@ title: "Ignorance.ai Playbook: The Converging Harness Practices of OpenAI, Strip
 description: "An in-depth review of the February 2026 horizontal roundup: an engineer's work splitting into 'building the environment' and 'managing Agents', architecture as guardrails, tools as feedback, AGENTS.md as system records, and the separation of planning and execution."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "An in-depth review of the February 2026 horizontal roundup: an engineer's work splitting into 'building the environment' and 'managing Agents', architecture as guardrails, tools…"
   - "md as system records, and the separation of planning and execution"
@@ -74,7 +75,7 @@ It is **not** "build the harness first, then manage the Agents." Both happen **s
 - Agent fails → exposes an environment gap → patch the harness
 - The better the harness → the lower the management friction → the more parallel sessions can run
 
-Cross-referencing [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): guides (feedforward) and sensors (feedback) must be used together; you can't just write AGENTS without validation.
+Cross-referencing [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/): guides (feedforward) and sensors (feedback) must be used together; you can't just write AGENTS without validation.
 
 ## Core Concept 2: Building the Harness—Four Recurring Practices
 
@@ -85,7 +86,7 @@ Cross-referencing [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-revi
 - Strict **layered domain models**; dependency directions and edges are mechanically enforced by **Codex-generated linters + structural tests**.
 - Rules that are "nagging" in human processes become a **multiplier** in the Agent world—code it once, apply it everywhere.
 
-**Birgitta Böckeler** (Fowler's site): To increase trust in AI-generated code, we might need to **narrow the solution space** rather than expand the prompt—in the future, we may choose tech stacks that are **best suited for harnessing**, rather than the most flexible ones.
+**Birgitta Böckeler** (martinfowler.com): To increase trust in AI-generated code, we might need to **narrow the solution space** rather than expand the prompt—in the future, we may choose tech stacks that are **best suited for harnessing**, rather than the most flexible ones.
 
 **Stripe**:
 
@@ -109,7 +110,7 @@ Tools **don't just expand capabilities**—with linters, tests, and browser auto
 **OpenAI's Advanced Approach (Called one of the smartest points by Playbook)**:
 
 - **Linter error messages = fix guidelines**—when an architectural rule is violated, the message doesn't just flag it; it **teaches the Agent how to fix it**.
-- Tools **teach the Agent during the work process** (Fowler's sensor signals designed for LLMs).
+- Tools **teach the Agent during the work process** (Böckeler's sensor signals designed for LLMs).
 
 Brockman added: **Fast tests + high-quality component interfaces**—letting the Agent assemble within boundaries, rather than wiring things haphazardly.
 
@@ -191,7 +192,7 @@ The Playbook honestly lists areas where there is **no convincing consensus yet**
 | Article | Position in the Playbook |
 |------|-------------------|
 | [OpenAI 11](/en/blog/11-harness-engineering/) | Million lines, AGENTS as directory, GC, layering |
-| [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) | Constraining the solution space, guides/sensors |
+| [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/) | Constraining the solution space, guides/sensors |
 | [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/) | Component map, Terminal Bench |
 | [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/) | Harness naming, error-driven AGENTS |
 | [Schmid 18](/en/blog/18-phil-schmid-agent-harness-2026/) | 2026 Strategy, build-to-delete |

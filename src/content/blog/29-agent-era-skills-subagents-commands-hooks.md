@@ -1,5 +1,6 @@
 ---
 title: "走入 Agent 時代：拆解 Cursor / Claude Code / Codex 的四大核心基石"
+mobileLead: "重複用到的知識放進 Skill，獨立任務交給子代理。需要手動觸發時用指令，每次都要執行的檢查用 Hook。"
 description: "深度解析現代 AI 編輯器的四大 Harness 機制——Skills、Subagents、Commands 與 Hooks。釐清各平台實際設定格式、觸發時機與協作關係，從「提示詞工程」進化到「AI 工作流架構師」。"
 pubDate: 2026-06-24
 updatedDate: 2026-06-24

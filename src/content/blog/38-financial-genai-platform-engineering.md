@@ -1,5 +1,6 @@
 ---
 title: "金融業生成式 AI 平台工程：以雲端原生架構打造可營運的 Agentic AI"
+mobileLead: "金融問答上線前，先追一筆請求。誰能讀資料、答案引用哪份證據、何時應拒答，都要能從紀錄還原。"
 description: "Cloud Summit 分享整理：金融 AI 上線的三條生死線、PoC 為何卡住、Cloud Native AI Runtime 三層架構、MCP 工具治理、Hybrid Search 與 Agentic RAG，以及為何準確度是工作流屬性而非模型功能。"
 pubDate: 2026-07-01
 updatedDate: 2026-10-19

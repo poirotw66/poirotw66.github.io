@@ -1,11 +1,12 @@
 ---
-title: "Harness Engineering 解釋：Martin Fowler 的 AI 寫碼工作流"
-description: "依 Martin Fowler 的說法，Harness Engineering 是包在 coding agent 外層的控制迴路：前饋 guides 加上回饋 sensors；信任是可設計的控制，不是感覺。"
+title: "Harness Engineering 解釋：Birgitta Böckeler 的 AI 寫碼工作流"
+description: "依 Birgitta Böckeler 的說法，Harness Engineering 是包在 coding agent 外層的控制迴路：前饋 guides 加上回饋 sensors；信任是可設計的控制，不是感覺。"
 pubDate: 2026-05-29
-updatedDate: 2026-05-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "Harness Engineering 是包在 coding agent 外層的控制迴路：前饋 guides 加上回饋 sensors"
-  - "信任是可設計的控制，不是感覺——並整理 Fowler 的 guides、sensors 與 regulation 分類"
+  - "信任是可設計的控制，不是感覺——並整理 Böckeler 的 guides、sensors 與 regulation 分類"
 audience:
   - "企業 AI／平台工程師與技術主管"
   - "需要可落地架構、治理與風險取捨的決策者"
@@ -17,11 +18,11 @@ clusterOrder: 11
 image: "/blog/14-martin-fowler-harness-engineering-review/title_image.webp"
 showToc: true
 ---
-依 Martin Fowler 對 coding agent 的界定，**Harness Engineering** 就是包在模型外的**外層控制迴路**：**前饋 guides** 在 Agent 行動前引導行為，**回饋 sensors** 在行動後觀測結果並觸發修正。信任不是感覺，而是**可設計的控制**。
+依 Birgitta Böckeler 對 coding agent 的界定，**Harness Engineering** 就是包在模型外的**外層控制迴路**：**前饋 guides** 在 Agent 行動前引導行為，**回饋 sensors** 在行動後觀測結果並觸發修正。信任不是感覺，而是**可設計的控制**。
 
-這篇筆記拆解 Fowler 2026 年 4 月 Thoughtworks 文章 [Harness Engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)：guides 與 sensors、computational 與 inferential、三類 regulation，以及行為 harness 仍缺的地方。
+這篇筆記拆解 Böckeler 2026 年 4 月刊於 martinfowler.com 的文章 [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html)：guides 與 sensors、computational 與 inferential、三類 regulation，以及行為 harness 仍缺的地方。
 
-> **邊界**：業界常把「Harness」寬義成「Agent 裡除了模型以外的一切」。Fowler 刻意聚焦 **outer harness**——產品內建 system prompt、檢索、編排之外，**你為自己的系統加上的**程式碼、設定與執行邏輯。
+> **邊界**：業界常把「Harness」寬義成「Agent 裡除了模型以外的一切」。Böckeler 刻意聚焦 **outer harness**——產品內建 system prompt、檢索、編排之外，**你為自己的系統加上的**程式碼、設定與執行邏輯。
 
 > **花花的一句話**
 >
@@ -33,12 +34,12 @@ showToc: true
 
 ## 背景：為什麼工程師天然不信任 AI 產碼
 
-LLM **非決定**、**不知你的脈絡**、也**不以人類意義上的「理解程式」運作**（Fowler 用 token 思維描述）。在這種前提下，外層 Harness 要同時做到：
+LLM **非決定**、**不知你的脈絡**、也**不以人類意義上的「理解程式」運作**（Böckeler 用 token 思維描述）。在這種前提下，外層 Harness 要同時做到：
 
 1. **提高第一次就做對的機率**——少浪費 token、少返工。
 2. **在人眼審查前盡量自我修正**——降低 review toil、提升系統品質。
 
-這與 OpenAI 的「可觀測、可驗證、可強制架構邊界」同向；差別在 Fowler 提供**分類法**，讓你可以盤點「我們已經有哪些控制、缺哪一類」。
+這與 OpenAI 的「可觀測、可驗證、可強制架構邊界」同向；差別在 Böckeler 提供**分類法**，讓你可以盤點「我們已經有哪些控制、缺哪一類」。
 
 ## 核心框架一：Guides（前饋）與 Sensors（回饋）
 
@@ -52,7 +53,7 @@ Harness 同時需要**預防**與**偵測修正**：
 **只有回饋**的典型症狀：Agent 反覆犯同一類錯——每次 linter 都紅，卻沒有被「教會」規則。
 **只有前饋**的典型症狀：AGENTS.md 很長，但從不驗證 Agent 是否遵守，規則變成祈禱文。
 
-成熟做法是兩者並用，且回饋訊號最好**為 LLM 消費而設計**：例如 linter 輸出內嵌「請依專案 X 慣例修正 Y」——Fowler 稱這是一種正向的 prompt 注入，讓修正迴路**可機讀、可自動迭代**。
+成熟做法是兩者並用，且回饋訊號最好**為 LLM 消費而設計**：例如 linter 輸出內嵌「請依專案 X 慣例修正 Y」——Böckeler 稱這是一種正向的 prompt 注入，讓修正迴路**可機讀、可自動迭代**。
 
 ### 原文中的對照範例
 
@@ -74,7 +75,7 @@ Harness 同時需要**預防**與**偵測修正**：
 - **前饋**可混搭：Skill 寫慣例（推論）+ 一鍵 bootstrap（計算）。
 - **回饋**上：計算式適合**每次變更**都跑；推論式適合任務清楚、且你願意接受機率性結果時補語意判斷。
 
-Fowler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度必須匹配被控系統；對 Agent 而言，意味著不能只用一種感測器打天下。
+Böckeler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度必須匹配被控系統；對 Agent 而言，意味著不能只用一種感測器打天下。
 
 ## 轉向迴路（Steering loop）：人的工作是改 Harness
 
@@ -83,7 +84,7 @@ Fowler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度�
 - 加強 **guide**（讓它下次別再那樣做），或
 - 加強 **sensor**（讓它做錯後立刻被糾正），或兩者都做。
 
-Coding Agent 也降低了「寫 Harness」的成本：用 Agent 生成結構測試、從觀察到的模式起草規則、從 codebase 考古寫 how-to——這與 OpenAI 用 Agent 做「垃圾回收式」漂移清理是同一 spirit，但 Fowler 把它寫成**任何規模團隊**都能採用的習慣。
+Coding Agent 也降低了「寫 Harness」的成本：用 Agent 生成結構測試、從觀察到的模式起草規則、從 codebase 考古寫 how-to——這與 OpenAI 用 Agent 做「垃圾回收式」漂移清理是同一 spirit，但 Böckeler 把它寫成**任何規模團隊**都能採用的習慣。
 
 ## 品質左移：在生命週期上鋪感測器
 
@@ -103,7 +104,7 @@ Inferential 感測器**不能全部堆在 PR 門禁**——成本與延遲會拖
 
 ## 三類 Regulation：維護性、架構適配、行為
 
-Fowler 用「調節目標」切 Harness，避免「Harness」一詞過空。
+Böckeler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 
 ### 1. Maintainability harness（目前最成熟）
 
@@ -135,7 +136,7 @@ Fowler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 - **前饋**：功能規格（從一句話到多檔描述）。
 - **回饋**：AI 生成的測試全綠、覆蓋率、有人再加 mutation、最後人工測。
 
-Fowler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoughtworks 內部有 **approved fixtures** 模式見效，但**無法一體適用所有領域**——不是 wholesale 解法。
+Böckeler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoughtworks 內部有 **approved fixtures** 模式見效，但**無法一體適用所有領域**——不是 wholesale 解法。
 
 這直接補上 [OpenAI 11](/blog/11-harness-engineering/) 與 [Anthropic 長任務 10](/blog/10-effective-harnesses-for-long-running-agents/) 之間的缺口：前者強調 repo 與 E2E 可重現，後者強調 feature list 與瀏覽器自動化，但「**行為 harness 的通解**」仍待業界共識。
 
@@ -163,7 +164,7 @@ Fowler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoug
 
 Agent **沒有**對 300 行函式的審美厭惡、分不清慣例是承重牆還是習慣、也不知道業務上此刻該容忍什麼債。
 
-Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類輸入，而是把輸入導向**意圖、取捨與例外**——與 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) 中 Harness vs Prompt / Context 的區分一致。
+Harness 試圖**外顯**經驗，但 Böckeler 明確說：目標不是消滅人類輸入，而是把輸入導向**意圖、取捨與例外**——與 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) 中 Harness vs Prompt / Context 的區分一致。
 
 ## 業界動態（原文引用的實務信號）
 
@@ -179,7 +180,7 @@ Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類
 
 ## 與 OpenAI、LangChain 如何並讀
 
-| 維度 | OpenAI 11 | Fowler 14 | LangChain 15 |
+| 維度 | OpenAI 11 | Böckeler 14 | LangChain 15 |
 |------|-----------|-----------|--------------|
 | 問句 | 百萬行 agentic repo 怎麼治理？ | 如何設計信任與控制？ | Harness 由哪些 primitive 組成？ |
 | 關鍵詞 | AGENTS.md、分層、GC、merge 文化 | guides、sensors、regulation 類型 | 檔案、bash、沙箱、compaction |
@@ -187,7 +188,7 @@ Harness 試圖**外顯**經驗，但 Fowler 明確說：目標不是消滅人類
 
 ## 仍待釐清的問題（研究與工具機會）
 
-Fowler 刻意留開放問題，供團隊與工具商對齊：
+Böckeler 刻意留開放問題，供團隊與工具商對齊：
 
 1. Harness 變大後，guides 與 sensors **如何不一致、不互相打架**？
 2. 感測器**從不觸發**——代表品質好，還是偵測不足？
@@ -207,7 +208,7 @@ Fowler 刻意留開放問題，供團隊與工具商對齊：
 
 ## 小結
 
-Fowler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界內，用前饋引導與回饋感測器組成的控制系統**，並用三類 regulation 標出**行為驗證**仍是弱點。與 OpenAI 的規模敘事、LangChain 的元件地圖搭配，你會得到較完整的「理論 + 產品 + 組織實戰」三角。
+Böckeler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界內，用前饋引導與回饋感測器組成的控制系統**，並用三類 regulation 標出**行為驗證**仍是弱點。與 OpenAI 的規模敘事、LangChain 的元件地圖搭配，你會得到較完整的「理論 + 產品 + 組織實戰」三角。
 
 ## 系列導讀
 
@@ -215,5 +216,5 @@ Fowler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界
 - [LangChain Harness 解剖](/blog/15-langchain-agent-harness-anatomy/) · [Hashimoto 六階段](/blog/16-mitchell-hashimoto-harness-origin/)
 
 原文出處：
-**Martin Fowler（2026）. Harness engineering for coding agent users.**
-網址：[martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)
+**Birgitta Böckeler（2026）. Harness engineering for coding agent users.**
+網址：[martinfowler.com](https://martinfowler.com/articles/harness-engineering.html)

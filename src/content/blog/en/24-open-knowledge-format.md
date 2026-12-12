@@ -1,5 +1,6 @@
 ---
 title: "Open Knowledge Format (OKF) v0.2: Provenance and Portable Agent Knowledge"
+mobileLead: "Give each concept its own Markdown file. In OKF v0.2, the YAML type field tells the receiving system what the concept represents."
 description: "An engineering guide to OKF v0.2 Markdown bundles, provenance, verification, lifecycle fields, attested computation, and boundaries with RAG and LLM Wiki."
 pubDate: 2026-06-16
 updatedDate: 2026-10-19

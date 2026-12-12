@@ -1,13 +1,14 @@
 ---
 title: "LLM 推論成本怎麼算？從 DeepSeek-R1 實測到 GPU 租價"
-mobileLead: "用整組 GPU 每小時租價除以同一小時的總輸出 Token，再換算成每百萬 Token。DeepSeek-R1 的 B200 案例估算約 0.29 美元。"
+mobileLead: "用整組 GPU 每小時租價除以同一小時的總輸出 Token，再換算成每百萬 Token。DeepSeek-R1 的 B200 案例估算約 0.33 美元。"
 description: "以 DeepSeek-R1 的 MLPerf 公開紀錄對照 8 張 B200／B300 的吞吐與延遲，再用有來源的 GPU 租價試算成本，分清實測、算術推導與 API 售價。"
 pubDate: 2026-09-03
-updatedDate: 2026-09-03
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "DeepSeek-R1 的公開測試各使用 8 張 B200／B300，整組輸出吞吐為每秒 51,692.89／60,413.44 Token"
   - "兩組 P95 首字延遲約 1 秒，但平均每輸出 Token 約 70 毫秒；總吞吐不是單人速度"
-  - "B200 實測吞吐搭配外部整組租價 USD 53.52／小時，可條件式折算約 USD 0.288／百萬輸出 Token，並非實測帳單"
+  - "B200 實測吞吐搭配外部整組租價 USD 61.52／小時，可條件式折算約 USD 0.331／百萬輸出 Token，並非實測帳單"
   - "API 售價、公開 benchmark 與成本推導必須分開；不能把 R1 的 8 張 GPU 說成 GPT／Claude 的配置"
 
 audience:
@@ -29,7 +30,7 @@ image: "/blog/94-llm-api-pricing-inference-cost/title_image.webp"
 
 但有一個重要差別：**整組每秒五、六萬 Token，不代表你一個人的答案也以這個速度出現。** 同一份紀錄的平均每輸出 Token 時間約為 70 毫秒。首字等待、生成節奏與整組吞吐，是三個不同指標。
 
-本文先讀懂這組實測，再比較 API 費率、模型容量與 GPU 租價。所有價格是 **2026-09-03 查核的公開快照**；實測數據、官方報價與本文算術推導分開標示，不把估算包裝成供應商內部成本。
+API 試算保留 2026-09-03 的歷史費率，方便重算原例。GPU 租價與成本推導則按 2026-12-12 查核的價目更新。吞吐量來自 Nebius，租價來自其他供應商。
 
 ## 一、先看真實數字：8 張 GPU 跑 DeepSeek-R1
 
@@ -209,7 +210,7 @@ $$
 
 ### GPU 租用參考價：單卡單價與整組報價要分開
 
-以下是 **2026-09-03 查核**的報價，單位均為 **USD／小時**。DigitalOcean 為 Dedicated Inference，Lambda 為 on-demand Instances；兩者服務內容不同，不是同條件性能排名。8-GPU 欄採該方案的整組費率，不把單卡價格一律乘八。
+以下是 **2026-12-12 查核**的報價，單位均為 **USD／小時**。DigitalOcean 為 Dedicated Inference，Lambda 為 on-demand Instances；兩者服務內容不同，不是同條件性能排名。8-GPU 欄採該方案的整組費率，不把單卡價格一律乘八。
 
 | GPU／供應商 | 單 GPU | 8 GPU 整組 | 來源 |
 | --- | ---: | ---: | --- |
@@ -219,10 +220,12 @@ $$
 | MI300X／DigitalOcean | 2.59 | 20.70 | [官方價目](https://docs.digitalocean.com/products/inference/details/pricing/) |
 | MI325X／DigitalOcean | 2.98 | 23.82 | [官方價目](https://docs.digitalocean.com/products/inference/details/pricing/) |
 | MI350X／DigitalOcean | 6.89 | 未列示 | [官方價目](https://docs.digitalocean.com/products/inference/details/pricing/) |
-| H100 SXM／Lambda | 4.29 | 31.92（8 × 3.99） | [官方價目](https://lambda.ai/instances) |
-| B200 SXM6／Lambda | 6.99 | 53.52（8 × 6.69） | [官方價目](https://lambda.ai/instances) |
+| H100 SXM／Lambda | 4.89 | 36.72（8 × 4.59） | [官方價目](https://lambda.com/instances) |
+| B200 SXM6／Lambda | 7.99 | 61.52（8 × 7.69） | [官方價目](https://lambda.com/instances) |
 
 Lambda 的 8-GPU 頁籤列的是**每張** GPU 每小時費率，上表才乘八換成整組。DigitalOcean 的 8x 則已是整組報價。來源未列示的項目留白，不自行補成可購買的方案；MI350X 也不是前節配置使用的 MI355X。
+
+9 月 3 日試算時，B200 八卡方案每卡每小時為 6.69 美元，整組 53.52 美元。12 月 12 日查到的每卡費率是 7.69 美元。固定同一筆測試吞吐量，只替換租價，每百萬輸出 Token 就從約 0.288 美元變成 0.331 美元。
 
 例如 8 張 H200 依表中方案連續租 24 小時，費用是 **35.78 × 24＝USD 858.72**，不是有人提問時才計費。是否另有稅金、儲存、網路或承諾用量條件，仍要確認方案；Lambda 明示適用稅額另計。便宜的每卡小時，不保證便宜的每件任務：容量、互連與實測吞吐必須一起比，也不能把某 GPU 的測速搭配另一款 GPU 的租價。
 
@@ -234,15 +237,15 @@ Lambda 的 8-GPU 頁籤列的是**每張** GPU 每小時費率，上表才乘八
 
 | 外部租價折算情境 | 整組輸出吞吐（Token／秒） | 整組時租（USD） | 每百萬輸出折算（USD） |
 | --- | ---: | ---: | ---: |
-| Nebius B200 實測 × Lambda 8-GPU 租價 | 51,692.89 | 53.52 | 0.288 |
+| Nebius B200 實測 × Lambda 8-GPU 租價 | 51,692.89 | 61.52 | 0.331 |
 | Nebius B300 實測 × DigitalOcean 8-GPU 租價 | 60,413.44 | 83.10 | 0.382 |
 
-吞吐來源：[B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)；租價來源：[Lambda](https://lambda.ai/instances)、[DigitalOcean](https://docs.digitalocean.com/products/inference/details/pricing/)。最後一欄為本文推導，未加供應商方案外的費用。
+吞吐來源：[B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)；租價來源：[Lambda](https://lambda.com/instances)、[DigitalOcean](https://docs.digitalocean.com/products/inference/details/pricing/)。最後一欄為本文推導，未加供應商方案外的費用。
 
 以 B200 為例，直接把整組時租取代公式中的 N × r：
 
 $$
-C_{GPU/MTok}=\frac{53.52\times10^6}{3600\times51{,}692.89}\approx0.288
+C_{GPU/MTok}=\frac{61.52\times10^6}{3600\times51{,}692.89}\approx0.331
 $$
 
 這個低數字成立的關鍵，不是「一張卡很便宜」，而是**整組設備在該測試負載下持續完成大量輸出**。它不能拿來宣稱 R1 一定比表中的 V4 Pro、GPT 或 Claude 划算：模型、品質、負載、服務範圍與計價分母都不同。
@@ -253,9 +256,9 @@ $$
 
 | 以參考吞吐運作的時間占比 | 日曆平均輸出吞吐（Token／秒） | 每百萬輸出折算（USD） |
 | --- | ---: | ---: |
-| 100% | 51,692.89 | 0.288 |
-| 50% | 25,846.445 | 0.575 |
-| 25% | 12,923.2225 | 1.150 |
+| 100% | 51,692.89 | 0.331 |
+| 50% | 25,846.445 | 0.661 |
+| 25% | 12,923.2225 | 1.322 |
 
 可寫成 T＝u × T_ref，u 是有效忙碌時間占比，**不是 GPU 監控面板的 SM utilization**。若 T 已由「整個付費時段的輸出總量／該時段秒數」算出，就已包含閒置，不可再除一次利用率。真實低流量也可能改變批次效率，突發與排隊不一定線性；這張表只揭示閒置的攤提效果，不是生產流量預測。
 
@@ -309,7 +312,7 @@ $$
 
 **公開證據能支持的答案是：DeepSeek-R1 在這次測試用一組 8 張 B200／B300，達到每秒 51,692.89／60,413.44 個輸出 Token；P95 首字延遲為 959.56／996.55 毫秒，平均 TPOT 為 71.86／69.31 毫秒。** 這就是可核對的硬體與體驗尺度，而不是從 API 售價猜出來的張數。[B200 紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
 
-在另一個明確分開的成本情境中，若租用的 B200 環境能維持相同吞吐，按外部整組 **USD 53.52／小時** 折算，約為 **USD 0.288／百萬輸出 Token**；只有一半時間以該速率工作，約為 **USD 0.575**。這不是 Nebius 的成本揭露，也不是 Lambda 的性能測試。
+在另一個明確分開的成本情境中，若租用的 B200 環境能維持相同吞吐，按外部整組 **USD 61.52／小時** 折算，約為 **USD 0.331／百萬輸出 Token**；只有一半時間以該速率工作，約為 **USD 0.661**。這不是 Nebius 的成本揭露，也不是 Lambda 的性能測試。
 
 所以，讀者可以帶走「**一個可公開查證的大型推理模型服務案例，背後是一整組 8 張高階 GPU**」這個具體概念，但不能延伸成「每個人占用 8 張」、「GPT／Claude 也固定用 8 張」或「100 人一定要幾張」。真正的採購結論，仍須由自己的工作負載、延遲、品質與每件成功任務成本共同驗證。
 

@@ -1,5 +1,6 @@
 ---
 title: "PixelRAG 是什麼：用網頁截圖做 RAG"
+mobileLead: "如果文字抽取會拆散圖表與標籤，試著保留整頁截圖，讓檢索和閱讀都能利用版面線索。"
 description: "PixelRAG 把檢索對象從純文字改成網頁截圖像素。這篇講它解決什麼、證據停在哪，不是「截圖打敗文字」的口號。"
 pubDate: 2026-06-16
 updatedDate: 2026-10-19

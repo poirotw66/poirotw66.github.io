@@ -1,5 +1,6 @@
 ---
 title: "How to Read Harness Engineering: Setup and Verification for Long-Running Agents"
+mobileLead: "Start where your agent gets stuck. Missing instructions, silent failures and lost progress across runs each call for a different reading path."
 description: "A reading map for long-running agent harnesses—setup, verification, handoff—and how to read related notes on this site."
 pubDate: 2026-05-29
 updatedDate: 2026-10-19
@@ -46,7 +47,7 @@ showToc: true
 | Phase | Spec | Corresponding Blog | Status |
 |------|------|-----------|------|
 | Index | spec-001 | **13** This page | ✔️ Published |
-| Phase 1 | spec-002~004 | **16** Hashimoto, **14** Fowler, **15** LangChain | ✔️ Published |
+| Phase 1 | spec-002~004 | **16** Hashimoto, **14** Böckeler, **15** LangChain | ✔️ Published |
 | Phase 2 | spec-005~009 | **17** Anthropic Parallel, **18** Phil Schmid, **19** Parallel.ai, **20** Ignorance.ai, **21** HumanLayer | ✔️ Published |
 
 In addition, three **early Harness deep dives** (blogs **09–11**) were published prior to the PRD planning, are still listed in the index below, and are cross-linked with this series.
@@ -75,7 +76,7 @@ Below is the **complete list for the Harness section** on Bloss0m (grouped by to
 | Number | Article |
 |------|------|
 | 16 | [Mitchell Hashimoto: The Origins and Six Stages of the Harness](/en/blog/16-mitchell-hashimoto-harness-origin/) |
-| 14 | [Martin Fowler: Control Loops and Trust](/en/blog/14-martin-fowler-harness-engineering-review/) |
+| 14 | [Birgitta Böckeler: Control Loops and Trust](/en/blog/14-martin-fowler-harness-engineering-review/) |
 | 15 | [LangChain: Anatomy of an Agent Harness](/en/blog/15-langchain-agent-harness-anatomy/) |
 | 18 | [Phil Schmid: 2026 and Durability](/en/blog/18-phil-schmid-agent-harness-2026/) |
 | 19 | [Parallel.ai: What is an Agent Harness](/en/blog/19-parallel-ai-what-is-agent-harness/) |
@@ -105,7 +106,7 @@ These are **editorial reading and experiment suggestions**, not source claims th
 | Hearing about Harness for the first time, need to explain it to colleagues | [19 Intro](/en/blog/19-parallel-ai-what-is-agent-harness/) → Index below |
 | Managing Codex / Claude Code, need to govern the repo | [11 OpenAI](/en/blog/11-harness-engineering/) → [21 HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/) |
 | Building long-running coding agents, cross-session | [10 Long Tasks](/en/blog/10-effective-harnesses-for-long-running-agents/) → [17 Parallel Stress Test](/en/blog/17-anthropic-parallel-c-compiler-agents/) |
-| Looking for methodology, trust, and review logic | [16 Hashimoto](/en/blog/16-mitchell-hashimoto-harness-origin/) → [14 Fowler](/en/blog/14-martin-fowler-harness-engineering-review/) |
+| Looking for methodology, trust, and review logic | [16 Hashimoto](/en/blog/16-mitchell-hashimoto-harness-origin/) → [14 Böckeler](/en/blog/14-martin-fowler-harness-engineering-review/) |
 | Want to compare OpenAI / Stripe / individual extreme practices | [20 Playbook](/en/blog/20-ignorance-ai-harness-playbook/) |
 | Long-running **products**, not just a single repo | Add [09 Long-Running Apps](/en/blog/09-harness-design-long-running-apps/) |
 

@@ -1,5 +1,6 @@
 ---
 title: "WeKnora Architecture: From Document Ingestion to a Governed Agent Knowledge Platform"
+mobileLead: "Before self-hosting WeKnora, follow one document through parsing, retrieval and answering. Check where its data goes and where permissions apply."
 description: "A systems reading of Tencent WeKnora: its three-process core, ingestion and retrieval flows, and how Agents, MCP, sandboxed Skills, memory, and governance share one control plane."
 pubDate: 2026-09-08
 updatedDate: 2026-09-08

@@ -1,5 +1,6 @@
 ---
 title: "AI Agent Guide: Architecture, Tools, Evaluation, and Production"
+mobileLead: "Use a workflow when the steps are predictable. If tool results determine what happens next, let an agent choose the next action and set a stopping rule."
 description: "A practical guide to agents versus workflows, single- and multi-agent architecture, tools and MCP, state and memory, evaluation, security, and the path from PoC to production."
 pubDate: 2026-07-18
 updatedDate: 2026-10-16
@@ -64,6 +65,8 @@ Convert natural-language requests into structured tasks with identity, tenant, d
 ### 2. Orchestration and control loop
 
 The orchestrator manages plans, tool choice, retries, timeouts, and termination. Production systems need maximum steps, cost ceilings, human approval points, and idempotency for safe replay.
+
+In my [LINE and n8n project](/en/projects/agentic-ai-platform/), one workflow routes requests to 19 subflows. Try changing the last sentence in the [routing demo](/en/slides/line/#2), then compare your choice with [the routing rules](/en/blog/158-agent-workflow-router/). Which request needs a follow-up question before the workflow can choose a tool?
 
 ### 3. Tools and MCP
 

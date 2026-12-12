@@ -24,6 +24,7 @@ module.exports = {
         'http://localhost/paper-reading/',
         'http://localhost/blog/64-ai-agent-guide/',
         'http://localhost/blog/100-gemini-3-8-flash-coding-agent-workflow/',
+        'http://localhost/blog/159-ocr-field-normalization/',
       ],
       // PR runners share CPU with other jobs. Use three samples so a single
       // scheduling spike cannot fail an otherwise healthy TBT budget.
@@ -35,6 +36,7 @@ module.exports = {
         ...mobileConfig.ci.assert.assertMatrix,
         routeBudget('https?://[^/]+/en/blog/$', 'archive'),
         routeBudget('https?://[^/]+/blog/100-gemini-3-8-flash-coding-agent-workflow/$', 'article'),
+        routeBudget('https?://[^/]+/blog/159-ocr-field-normalization/$', 'article'),
       ],
     },
   },

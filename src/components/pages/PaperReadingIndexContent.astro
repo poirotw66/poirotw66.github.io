@@ -65,7 +65,7 @@ const difficultyLabel = (value: string): string => {
   lang={lang}
   hubPreview
 >
-  <div class="content-region">
+  <div class:list={['content-region', { 'paper-index': !isArchivePage }]}>
     <HubHero
       kicker="PAPERS / REPRODUCTION / ENGINEERING NOTES"
       title={isEn ? 'Paper reading for working engineers' : '為工程實作而讀的論文'}
@@ -101,23 +101,26 @@ const difficultyLabel = (value: string): string => {
     </nav>}
     {!isArchivePage && <noscript>
       <p class="article-meta">{isEn ? 'Search and filters require JavaScript. You can still browse every paper reading with the page links below.' : '搜尋與篩選需要 JavaScript。你仍可使用下方分頁連結瀏覽所有論文精讀。'}</p>
-      <style is:inline>.paper-discovery-search, #paper-reading-filters, #paper-list-pagination { display: none !important; }</style>
+      <style is:inline>.paper-discovery-search, #paper-reading-filters, #paper-filter-toggle, #paper-list-pagination { display: none !important; }</style>
     </noscript>}
 
     <section id="paper-library" class="hub-section paper-library">
       <div class="hub-section-head">
         <div>
-          <p class="section-kicker">{isEn ? 'READING LIBRARY' : 'READING LIBRARY'}</p>
+          <p class="section-kicker">READING LIBRARY</p>
           <h2>{isArchivePage ? (isEn ? `Paper archive — page ${currentPage}` : `論文精讀封存｜第 ${currentPage} 頁`) : (isEn ? 'Find a paper by engineering question' : '依工程問題尋找論文')}</h2>
         </div>
-        <p>{isArchivePage
+        <p><span>{isArchivePage
           ? (isEn ? `Showing notes ${pageStart + 1}–${pageStart + initialEntries.length} of ${entries.length}.` : `顯示第 ${pageStart + 1}–${pageStart + initialEntries.length} 篇，共 ${entries.length} 篇。`)
-          : (isEn ? 'Filter by field, reading depth, or the paper’s publication year.' : '可依研究領域、閱讀難度或論文發表年份篩選。')}
+          : (isEn ? 'Filter by field, reading depth, or the paper’s publication year.' : '可依研究領域、閱讀難度或論文發表年份篩選。')}</span>
           <a class="paper-library-rss" href={toLocalizedPath(PAPER_READING_FEED.path, lang)} type="application/rss+xml">
-            {isEn ? 'Subscribe to paper readings via RSS' : '用 RSS 訂閱論文精讀'}
+            {isEn ? 'Subscribe via RSS' : 'RSS 訂閱'}
           </a>
         </p>
       </div>
+      {!isArchivePage && <button type="button" id="paper-filter-toggle" aria-expanded="false" aria-controls="paper-reading-filters">
+        {isEn ? 'More filters' : '進階篩選'}<span id="paper-filter-count"></span>
+      </button>}
       {!isArchivePage && <div class="filters" id="paper-reading-filters">
         <div class="filter-row">
           <label class="filter-label" for="filter-field">{lang === 'en' ? 'Field' : '領域'}</label>
@@ -324,6 +327,7 @@ const difficultyLabel = (value: string): string => {
     scroll-margin-top: 5rem;
   }
   .paper-library-rss {
+    color: var(--accent);
     display: flex;
     align-items: center;
     width: fit-content;
@@ -564,13 +568,80 @@ const difficultyLabel = (value: string): string => {
       width: 100%;
     }
   }
+  #paper-filter-toggle {
+    display: none;
+  }
   @media (max-width: 720px) {
-    .paper-discovery-nav {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .paper-index :global(.hub-hero .section-kicker),
+    .paper-index :global(.hub-hero-lead),
+    .paper-index :global(.hub-hero-stats),
+    .paper-index .paper-library .section-kicker,
+    .paper-index .paper-library .hub-section-head > p > span,
+    #paper-filter-toggle[aria-expanded="false"] + .filters {
+      display: none;
     }
-    .paper-discovery-nav a:first-child {
-      grid-column: 1 / -1;
+    .paper-index :global(.hub-hero) {
+      padding-block: 1rem;
+    }
+    .paper-index :global(.hub-hero h1) {
+      max-width: none;
+      font-size: 1.8rem;
+    }
+    .paper-discovery-search {
+      margin-top: 0.75rem;
+    }
+    .paper-discovery-nav {
+      gap: 0.4rem;
+    }
+    .paper-discovery-nav a {
+      flex: 1 1 0;
+      justify-content: center;
+      text-align: center;
+      padding: 0.35rem;
+      font-size: 0.9rem;
+    }
+    .paper-index .paper-library {
+      margin-top: 1rem;
+      padding-top: 0;
+    }
+    .paper-index .paper-library .hub-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin: 0;
+    }
+    .paper-index .paper-library h2 {
+      font-size: 1.15rem;
+      line-height: 1.35;
+    }
+    .paper-index .paper-library-rss {
+      white-space: nowrap;
+      font-size: 0.875rem;
+    }
+    #paper-filter-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 44px;
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      border: none;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #paper-filter-toggle::before {
+      content: '';
+      width: 0.45rem;
+      height: 0.45rem;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(-45deg);
+    }
+    #paper-filter-toggle[aria-expanded="true"]::before {
+      transform: rotate(45deg);
     }
     .research-topic-grid,
     .reading-path-grid {

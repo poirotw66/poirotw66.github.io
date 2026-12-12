@@ -1,5 +1,6 @@
 ---
 title: "金融級 Enterprise Agentic AI 架構設計：從 Demo 到 Agentic Operating System"
+mobileLead: "先選一個理專任務，逐步標出誰能授權、哪一步要人工確認，以及事後如何追溯每次工具呼叫。"
 description: "AI Summit 分享整理：企業 AI Control Plane、15+ Agents 責任分解、理專現場的四段 Runtime 流程、三層安全邊界、LLM-as-a-Judge 品質治理，以及 E·P·J·T 可複用能力底座。"
 pubDate: 2026-07-02
 updatedDate: 2026-08-29

@@ -67,12 +67,12 @@
     var chapters = tocEntries(panel);
     if (!nav || !inlineToc || !body || chapters.length < 2) return null;
 
-    function positionPanel() {
-      panel.style.setProperty('--chapter-picker-top', (nav.getBoundingClientRect().bottom + 8) + 'px');
+    function positionPanel(navBottom) {
+      panel.style.setProperty('--chapter-picker-top', (navBottom + 8) + 'px');
     }
 
     panel.addEventListener('beforetoggle', function (event) {
-      if (event.newState === 'open') positionPanel();
+      if (event.newState === 'open') positionPanel(nav.getBoundingClientRect().bottom);
     });
     panel.addEventListener('toggle', function (event) {
       if (event.newState !== 'open') return;
@@ -97,19 +97,26 @@
       });
     });
 
+    var activeChapter;
     return function updatePicker(offset) {
       var navBottom = nav.getBoundingClientRect().bottom;
       var available = media.matches && inlineToc.getBoundingClientRect().bottom <= navBottom
         && body.getBoundingClientRect().bottom > navBottom;
-      if (!available && panel.matches(':popover-open')) panel.hidePopover();
-      picker.hidden = !available;
-      if (!available) return;
+      if (!available) {
+        if (panel.matches(':popover-open')) panel.hidePopover();
+        if (!picker.hidden) picker.hidden = true;
+        return;
+      }
       var current = null;
       chapters.forEach(function (entry) {
         if (entry.target.getBoundingClientRect().top <= offset) current = entry;
       });
-      markCurrent(chapters, current);
-      if (panel.matches(':popover-open')) positionPanel();
+      if (picker.hidden) picker.hidden = false;
+      if (activeChapter !== current) {
+        markCurrent(chapters, current);
+        activeChapter = current;
+      }
+      if (panel.matches(':popover-open')) positionPanel(navBottom);
     };
   }
 
@@ -124,14 +131,19 @@
 
     if (entries.length === 0) return;
     var updatePicker = chapterPicker(root);
+    var compact = Boolean(root.querySelector('.article-toc-list--chapters'));
+    var activeEntry;
     var ticking = false;
     function updateCurrent() {
+      ticking = false;
       var offset = anchorOffset() + 24;
-      var compact = Boolean(root.querySelector('.article-toc-list--chapters'));
       var current = compact ? null : entries[0];
       entries.forEach(function (entry) {
         if (entry.target.getBoundingClientRect().top <= offset) current = entry;
       });
+      if (updatePicker) updatePicker(offset);
+      if (activeEntry === current) return;
+      activeEntry = current;
       markCurrent(entries, current);
       if (compact) {
         var currentHash = current && current.link.getAttribute('href');
@@ -142,8 +154,6 @@
           }));
         });
       }
-      if (updatePicker) updatePicker(offset);
-      ticking = false;
     }
 
     function requestUpdate() {
@@ -154,7 +164,7 @@
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
     window.addEventListener('resize', requestUpdate);
-    updateCurrent();
+    requestUpdate();
   }
 
   function scrollInitialHash() {

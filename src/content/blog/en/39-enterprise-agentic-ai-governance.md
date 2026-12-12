@@ -1,5 +1,6 @@
 ---
 title: "Financial-Grade Enterprise Agentic AI Architecture Design: From Demo to Agentic Operating System"
+mobileLead: "Map one advisor task first. Identify who authorizes each step, where a person must confirm it and how to trace every tool call afterward."
 description: "AI Summit Recap: Enterprise AI Control Plane, 15+ Agents responsibility breakdown, 4-stage runtime workflow for wealth managers, 3-layer security boundaries, LLM-as-a-Judge quality governance, and E·P·J·T reusable capability foundation."
 pubDate: 2026-07-02
 updatedDate: 2026-08-29

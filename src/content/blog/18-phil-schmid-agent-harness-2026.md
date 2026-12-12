@@ -3,6 +3,7 @@ title: "Phil Schmid：2026 年 Agent Harness 為何比模型排行榜更重要"
 description: "深讀 2026 年 1 月長文：durability、OS 類比、系統評測缺口、Bitter Lesson 下的輕量 Harness，以及 hill climbing 與訓練—推理收斂。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 2026 年 1 月長文：durability、OS 類比、系統評測缺口、Bitter Lesson 下的輕量 Harness，以及 hill climbing 與訓練—推理收斂"
 audience:
@@ -128,7 +129,7 @@ Schmid 預測方向：
 
 | 文章 | Schmid 18 補上的視角 |
 |------|---------------------|
-| [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) | 為何要 sensors；durability 是長鏈上的 sensor 問題 |
+| [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) | 為何要 sensors；durability 是長鏈上的 sensor 問題 |
 | [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) | Harness 元件地圖；Schmid 解釋為何要投資 OS 層 |
 | [OpenAI 11](/blog/11-harness-engineering/) | 組織級 harness；Schmid 談評測與產品化 |
 | [HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/) | 配置面戰術；Schmid 談戰略與模型世代 |

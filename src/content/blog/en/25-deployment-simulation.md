@@ -1,5 +1,6 @@
 ---
 title: "OpenAI Deployment Simulation: Predicting LLM Safety Before Launch"
+mobileLead: "Offline scores miss how users respond. Simulating follow-up turns can reveal where a model’s behavior diverges from what a test predicted."
 description: "Read OpenAI Deployment Simulation: why offline eval and real deployment diverge, and what this simulation can and cannot predict."
 pubDate: 2026-06-18
 updatedDate: 2026-08-29

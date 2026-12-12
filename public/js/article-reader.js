@@ -112,7 +112,8 @@
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
     window.addEventListener('resize', requestUpdate);
-    update();
+    // Let the browser batch layout after the code toolbars have been inserted.
+    requestUpdate();
   }
 
   function initResume(root) {
@@ -171,6 +172,7 @@
         return;
       }
 
+      if (readingInset === undefined) measureInset();
       var readingLine = Math.min(window.innerHeight - 1, Math.max(window.innerHeight / 4, readingInset));
       var start = 0;
       var end = chapters.length;
@@ -197,8 +199,7 @@
       });
     }
 
-    measureInset();
-    window.addEventListener('resize', measureInset);
+    window.addEventListener('resize', function () { readingInset = undefined; });
     window.addEventListener('scroll', updateOnScroll, { passive: true });
     window.addEventListener('pagehide', function () {
       if (frame !== null) window.cancelAnimationFrame(frame);

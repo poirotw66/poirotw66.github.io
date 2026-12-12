@@ -69,6 +69,16 @@ export default defineConfig({
         light: 'github-light',
         dark: 'github-dark',
       },
+      transformers: [{
+        name: 'warm-code-contrast',
+        span(node) {
+          // GitHub Light's keyword red falls below 4.5:1 on the cream card.
+          const style = node.properties.style;
+          if (typeof style === 'string') {
+            node.properties.style = style.replace(/^color:#d73a49\b/i, 'color:#b02134');
+          }
+        },
+      }],
       wrap: true,
     },
   },

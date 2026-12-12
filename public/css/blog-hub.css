@@ -465,7 +465,6 @@
 
   #blog-list .blog-list-thumb {
     grid-row: span 2;
-    max-width: 100%;
   }
 
   #blog-list .blog-list-desc {

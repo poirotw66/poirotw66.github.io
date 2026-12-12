@@ -28,8 +28,9 @@ for (const [name, config] of [['mobile', mobile], ['PR', pr]]) {
   });
 }
 
-test('both PR blog articles use the article transfer budget, independently of archive budgets', () => {
-  for (const slug of ['64-ai-agent-guide', '100-gemini-3-8-flash-coding-agent-workflow']) {
+test('PR blog articles use the article transfer budget, independently of archive budgets', () => {
+  for (const slug of ['64-ai-agent-guide', '100-gemini-3-8-flash-coding-agent-workflow', '159-ocr-field-normalization']) {
+    assert.ok(pr.ci.collect.url.includes(`http://localhost/blog/${slug}/`));
     assert.equal(assertionsFor(pr, `http://localhost/blog/${slug}/`)['total-byte-weight'][1].maxNumericValue, 400 * 1024);
   }
   for (const route of ['/blog/', '/en/blog/', '/paper-reading/']) {

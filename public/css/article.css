@@ -952,6 +952,10 @@ html:has(.article-layout--with-toc) {
     line-height: 1.16;
   }
 
+  .article-mobile-lead + .article-subtitle {
+    display: none;
+  }
+
   .article-layout--article .article-header:has(.article-mobile-lead) {
     padding-block-start: 0.75rem;
   }

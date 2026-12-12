@@ -8,12 +8,14 @@ const source = fs.readFileSync(new URL('../public/js/article-toc-scroll.js', imp
 test('TOC resolves Markdown heading ids that begin with a number', () => {
   let clickHandler;
   let scrolledTo;
+  let onScroll;
+  let marks = 0;
   const target = {
     id: '1-介面與任務入口',
     getBoundingClientRect: () => ({ top: 240 }),
   };
   const link = {
-    classList: { toggle() {} },
+    classList: { toggle() { marks++; } },
     getAttribute: () => '#1-介面與任務入口',
     addEventListener: (type, handler) => {
       if (type === 'click') clickHandler = handler;
@@ -52,13 +54,18 @@ test('TOC resolves Markdown heading ids that begin with a number', () => {
       location: { hash: '' },
       matchMedia: () => ({ matches: false }),
       requestAnimationFrame: (callback) => callback(),
-      addEventListener() {},
+      addEventListener(type, listener) {
+        if (type === 'scroll') onScroll = listener;
+      },
       scrollY: 0,
       scrollTo: (options) => { scrolledTo = options; },
     },
   };
 
   vm.runInNewContext(source, context);
+  assert.equal(marks, 1);
+  onScroll();
+  assert.equal(marks, 1, 'scrolling within the same section must not rewrite the active links');
   assert.equal(typeof clickHandler, 'function');
   clickHandler({ preventDefault() {} });
   assert.equal(scrolledTo.top, 132);

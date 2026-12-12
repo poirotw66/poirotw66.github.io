@@ -288,6 +288,7 @@ try {
     assert.ok(ranked.indexOf(titleMatch) < ranked.indexOf(tagMatch), 'The original paper title must contribute to title relevance');
     await setFilter(page, '#filter-query', 'RAG evaluation');
     assert.deepEqual(await archiveLinks(page, visiblePaperRows), ranked);
+    await page.click('#paper-filter-toggle');
     await setFilter(page, '#filter-field', 'Information Retrieval', 'change');
     await setFilter(page, '#filter-difficulty', 'advanced', 'change');
     await setFilter(page, '#filter-year', '2026', 'change');
@@ -338,6 +339,7 @@ try {
     assert.equal([...calls.values()].reduce((sum, value) => sum + value, 0), requests);
 
     await page.goto(sharedUrl.href, { waitUntil: 'networkidle0' });
+    assert.match(await page.$eval('#paper-filter-toggle', button => button.innerText), /3/);
     await assertPaperCounts(page, prefix, total, 'filtered', filtered.length);
     assert.deepEqual(await archiveLinks(page, visiblePaperRows), filtered);
     await page.reload({ waitUntil: 'networkidle0' });
@@ -359,6 +361,7 @@ try {
     await page.setJavaScriptEnabled(false);
     await page.goto(sharedUrl.href, { waitUntil: 'networkidle0' });
     assert.equal(await page.$eval('#filter-query', (el) => el.getBoundingClientRect().height), 0);
+    assert.equal(await page.$eval('#paper-filter-toggle', (el) => el.getBoundingClientRect().height), 0);
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'networkidle0' }),
       page.click(`${paperPagination} a[rel="next"]`),

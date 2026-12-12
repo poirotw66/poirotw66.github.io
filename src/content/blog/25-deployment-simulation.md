@@ -1,5 +1,6 @@
 ---
 title: "OpenAI 部署模擬：發布前怎麼預測 LLM 安全"
+mobileLead: "離線分數看不出使用者接下來會怎麼做。部署模擬把後續互動納入測試，幫團隊提早找出落差。"
 description: "讀 OpenAI Deployment Simulation：離線評測和真實部署為什麼會落差，以及這套模擬能預測什麼、不能預測什麼。"
 pubDate: 2026-06-18
 updatedDate: 2026-08-29

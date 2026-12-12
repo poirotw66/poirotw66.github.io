@@ -1157,6 +1157,7 @@
 
   .blog-list-thumb {
     width: 104px;
+    max-width: 100%;
     border-radius: var(--radius-sm);
   }
 

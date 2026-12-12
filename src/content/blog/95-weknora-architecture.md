@@ -1,5 +1,6 @@
 ---
 title: "WeKnora 架構解析：從文件入庫到可治理的 Agent 知識平台"
+mobileLead: "評估自架 WeKnora 時，先用一份文件走完解析、檢索與問答，逐步確認資料如何流動、權限在哪裡生效。"
 description: "拆解 Tencent WeKnora 的三進程核心、文件解析與檢索資料流，並說明 Agent、MCP、sandbox、memory 與企業治理如何接在同一個控制面。"
 pubDate: 2026-09-08
 updatedDate: 2026-09-08

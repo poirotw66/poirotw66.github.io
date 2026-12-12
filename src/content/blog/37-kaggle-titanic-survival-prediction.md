@@ -1,5 +1,6 @@
 ---
 title: "Kaggle Titanic：從 0.74 到 0.816，特徵工程比調參重要"
+mobileLead: "排行榜分數提高時，先對照交叉驗證結果。兩者走向不一致，就該檢查特徵和驗證方式，再決定是否繼續調參。"
 description: "鐵達尼號生存預測競賽的完整實戰紀錄：漸進式特徵工程、CatBoost 與 RF 集成、CV 與 Public LB 脫鉤、嚴格 notebook 移植，以及何時該停手。最終 Public LB 0.81578。"
 pubDate: 2026-07-06
 updatedDate: 2026-11-16

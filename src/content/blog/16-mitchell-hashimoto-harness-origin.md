@@ -3,6 +3,7 @@ title: "Mitchell Hashimoto 的 AI 採用六階段：從丟掉 Chatbot 到 Harnes
 description: "深讀 Hashimoto 親筆歷程：三階段工具採用、重做 commit 練功、離峰與 slam dunk 委派、AGENTS.md 與可驗證工具，以及「總有一個 Agent 在跑」的現狀與限制。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 Hashimoto 親筆歷程：三階段工具採用、重做 commit 練功、離峰與 slam dunk 委派、AGENTS.md 與可驗證工具，以及「總有一個 Agent 在跑」的現狀與限制"
 audience:
@@ -18,7 +19,7 @@ showToc: true
 ---
 Mitchell Hashimoto（Ghostty、HashiCorp 創辦人）在 2026 年 2 月寫了一篇 **全程親筆** 的文章，描述他如何從 AI 懷疑者走到 **Harness Engineering**——並刻意聲明：在 AI 話題裡，他必須強調「這篇不是 AI 寫的」。
 
-若你厭倦 hype，這篇的價值在**節奏**：他借用任何工具都會經歷的三階段——(1) 低效 (2) 夠用 (3) 改變工作流——並把六個可複製的步驟寫清楚。本文是 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) Phase 1 收尾，與 [OpenAI 11](/blog/11-harness-engineering/)、[Fowler 14](/blog/14-martin-fowler-harness-engineering-review/)、[LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 並讀：**個人工作流 + 可累積的 Harness 紀律**。
+若你厭倦 hype，這篇的價值在**節奏**：他借用任何工具都會經歷的三階段——(1) 低效 (2) 夠用 (3) 改變工作流——並把六個可複製的步驟寫清楚。本文是 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) Phase 1 收尾，與 [OpenAI 11](/blog/11-harness-engineering/)、[Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)、[LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 並讀：**個人工作流 + 可累積的 Harness 紀律**。
 
 > 他對 Harness Engineering 的定義：**Agent 越能一次做對、或只需極少修補，就越需要快速、高品質的工具自動告訴它錯了。** 行業若已有更好術語，他願意換——重點是行為，不是造詞。
 
@@ -130,7 +131,7 @@ Chatbot 仍有價值（他日常仍用），但編程上你是在賭模型靠訓
 **定義（他的話）**：
 每當 Agent 做錯事，就花時間工程化，讓它**再也不會**那樣做——他稱 **harness engineering**；若業界有更好的詞他會跟。
 
-兩種形式（與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) guides/sensors 對齊）：
+兩種形式（與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) guides/sensors 對齊）：
 
 ### A. 更好的隱式 prompting — `AGENTS.md`
 
@@ -144,7 +145,7 @@ Chatbot 仍有價值（他日常仍用），但編程上你是在賭模型靠訓
 腳本：截圖、跑**過濾後的測試**、其他可重現檢查。
 並在 AGENTS.md **告知工具存在**，否則 Agent 不會用。
 
-**與組織級 Harness 的差異**：OpenAI 談百萬行與自訂 linter；Fowler 談 sensor 覆蓋率；Hashimoto 談**你一個人也能每天做的小步外顯**。
+**與組織級 Harness 的差異**：OpenAI 談百萬行與自訂 linter；Böckeler 談 sensor 覆蓋率；Hashimoto 談**你一個人也能每天做的小步外顯**。
 
 ## Step 6：總有一個 Agent 在跑
 
@@ -184,7 +185,7 @@ Chatbot 仍有價值（他日常仍用），但編程上你是在賭模型靠訓
 | 文章 | 視角 | Hashimoto 補什麼 |
 |------|------|------------------|
 | OpenAI 11 | 組織、百萬行、GC | 個人如何走到類似紀律 |
-| Fowler 14 | 控制論、行為缺口 | 「每次錯誤 → sensor/guide」的日常版 |
+| Böckeler 14 | 控制論、行為缺口 | 「每次錯誤 → sensor/guide」的日常版 |
 | LangChain 15 | 元件目錄 | AGENTS.md、bash、腳本在叙事中的位置 |
 | **本篇** | 採用史 | 情緒、時間、通知、技能取捨 |
 

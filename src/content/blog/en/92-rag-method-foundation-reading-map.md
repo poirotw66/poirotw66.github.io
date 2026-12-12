@@ -1,5 +1,6 @@
 ---
 title: "How to Read RAG Papers: From Dense Retrieval (DPR) to Lewis RAG"
+mobileLead: "Compare the passages BM25 and DPR retrieve for one query, then inspect how RAG uses them. This separates retrieval errors from generation errors."
 description: "One diagram shows how DPR and Lewis RAG connect to the retrieval papers already on this site."
 pubDate: 2026-08-27
 updatedDate: 2026-08-28

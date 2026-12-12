@@ -1,5 +1,6 @@
 ---
 title: "Harness Engineering 怎麼讀：長任務 Agent 的設定與驗證"
+mobileLead: "先找出 Agent 卡住的那一步。缺少指引、看不見錯誤、跨次執行丟失進度，各有不同的閱讀起點。"
 description: "用一張閱讀地圖說明長任務 Agent 的 Harness：設定、驗證、交接，以及站上相關筆記要怎麼讀。"
 pubDate: 2026-05-29
 updatedDate: 2026-10-19
@@ -46,7 +47,7 @@ showToc: true
 | 階段 | Spec | 對應 blog | 狀態 |
 |------|------|-----------|------|
 | 索引 | spec-001 | **13** 本頁 | ✔️ 已發佈 |
-| Phase 1 | spec-002～004 | **16** Hashimoto、**14** Fowler、**15** LangChain | ✔️ 已發佈 |
+| Phase 1 | spec-002～004 | **16** Hashimoto、**14** Böckeler、**15** LangChain | ✔️ 已發佈 |
 | Phase 2 | spec-005～009 | **17** Anthropic 並行、**18** Phil Schmid、**19** Parallel.ai、**20** Ignorance.ai、**21** HumanLayer | ✔️ 已發佈 |
 
 另有三篇**早期 Harness 深讀**（blog **09–11**）在 PRD 規劃前已發佈，仍列於下方索引，與本系列交叉連結。
@@ -75,7 +76,7 @@ showToc: true
 | 編號 | 文章 |
 |------|------|
 | 16 | [Mitchell Hashimoto：Harness 起源與六階段](/blog/16-mitchell-hashimoto-harness-origin/) |
-| 14 | [Martin Fowler：控制迴路與信任](/blog/14-martin-fowler-harness-engineering-review/) |
+| 14 | [Birgitta Böckeler：控制迴路與信任](/blog/14-martin-fowler-harness-engineering-review/) |
 | 15 | [LangChain：Agent Harness 解剖](/blog/15-langchain-agent-harness-anatomy/) |
 | 18 | [Phil Schmid：2026 與耐久性](/blog/18-phil-schmid-agent-harness-2026/) |
 | 19 | [Parallel.ai：什麼是 Agent Harness](/blog/19-parallel-ai-what-is-agent-harness/) |
@@ -105,7 +106,7 @@ showToc: true
 | 第一次聽 Harness，要向同事解釋 | [19 科普](/blog/19-parallel-ai-what-is-agent-harness/) → 下方索引 |
 | 負責 Codex / Claude Code，要治理 repo | [11 OpenAI](/blog/11-harness-engineering/) → [21 HumanLayer](/blog/21-humanlayer-skill-issue-harness/) |
 | 做長時間 coding agent、跨 session | [10 長任務](/blog/10-effective-harnesses-for-long-running-agents/) → [17 並行壓測](/blog/17-anthropic-parallel-c-compiler-agents/) |
-| 要方法論與信任、審查邏輯 | [16 Hashimoto](/blog/16-mitchell-hashimoto-harness-origin/) → [14 Fowler](/blog/14-martin-fowler-harness-engineering-review/) |
+| 要方法論與信任、審查邏輯 | [16 Hashimoto](/blog/16-mitchell-hashimoto-harness-origin/) → [14 Böckeler](/blog/14-martin-fowler-harness-engineering-review/) |
 | 要比較 OpenAI / Stripe / 個人極端實踐 | [20 Playbook](/blog/20-ignorance-ai-harness-playbook/) |
 | 長時**產品**而非單 repo | 加上 [09 長時應用](/blog/09-harness-design-long-running-apps/) |
 

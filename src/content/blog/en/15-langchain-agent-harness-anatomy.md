@@ -3,6 +3,7 @@ title: "LangChain Dissects Agent Harness: From Model Capabilities to Deliverable
 description: "A deep dive into LangChain's long-form article: The formal definition of Harness, the component chain deduced from expected behaviors (Files, Bash, Sandbox, Memory, Context Rot, Ralph Loop), and the insights from model-harness co-training and Terminal Bench."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "A deep dive into LangChain's long-form article: The formal definition of Harness, the component chain deduced from expected behaviors (Files, Bash, Sandbox, Memory, Context Rot,…"
 audience:
@@ -18,7 +19,7 @@ showToc: true
 ---
 **Agent = Model + Harness.** If you are not a model, you are the Harness—Vivek Trivedy of LangChain opens with this statement, but the focus is not on the slogan, but on the **deductive method**: working backward from "what we want the Agent to do," where each capability corresponds to a piece of engineering within the Harness.
 
-This article compares with [Martin Fowler's control loops](/en/blog/14-martin-fowler-harness-engineering-review/) (guides/sensors) and [OpenAI repo governance](/en/blog/11-harness-engineering/) (scale and architecture), adding a component map from a **framework and product perspective**. It is recommended to first read [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
+This article compares with [Birgitta Böckeler's control loops](/en/blog/14-martin-fowler-harness-engineering-review/) (guides/sensors) and [OpenAI repo governance](/en/blog/11-harness-engineering/) (scale and architecture), adding a component map from a **framework and product perspective**. It is recommended to first read [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
 
 > **Huahua in one sentence**
 >
@@ -60,7 +61,7 @@ LangChain's deduction template:
 
 > **Desired behavior (or bad behavior to fix) → Harness designed for it**
 
-This aligns with Fowler's steering loop: see the problem → change the guide or sensor (in LangChain's context, this often means adding a tool, hook, Skill, or script).
+This aligns with Böckeler's steering loop: see the problem → change the guide or sensor (in LangChain's context, this often means adding a tool, hook, Skill, or script).
 
 ## File System: The Most Fundamental Primitive
 
@@ -84,7 +85,7 @@ Unlocked Capabilities:
 
 The Harness can still provide specialized tools (browsers, DBs), but the **default problem-solving path** is now code execution: the model can **dynamically invent tools**, rather than being locked down by a tool list.
 
-Comparing with [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): Bash outputs + test runners are the carriers of **computational sensors**.
+Comparing with [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/): Bash outputs + test runners are the carriers of **computational sensors**.
 
 ## Sandboxes and Environments: Where to Run and What to See
 
@@ -187,9 +188,9 @@ But LangChain believes that **Harness Engineering will persist in the long term,
 - Agents analyzing their own traces to fix harness-level failure modes
 - **Just-in-time** assembly of tools and context, rather than full pre-configuration
 
-## Comparison Table with Fowler, OpenAI, and Anthropic
+## Comparison Table with Böckeler, OpenAI, and Anthropic
 
-| Theme | LangChain 15 | Fowler 14 | OpenAI 11 | Anthropic 10 |
+| Theme | LangChain 15 | Böckeler 14 | OpenAI 11 | Anthropic 10 |
 |------|--------------|-----------|-----------|--------------|
 | Define Harness | Everything outside the model | outer harness | Knowledge map + boundaries + observation | initializer + coding |
 | State | Files, git, AGENTS.md | — | docs/, AGENTS.md | progress, feature list |
@@ -207,11 +208,11 @@ If you are going to build or evaluate a Coding Agent product, you can check the 
 5. Do **Plan + test hooks** define "done"?
 6. Do you mistakenly believe that a **longer system prompt** can replace any of the above?
 
-During team discussions, mapping LangChain's vocabulary (filesystem, Ralph, Skills) to Fowler's vocabulary (guide, sensor) can help avoid the pitfall of thinking "we already have a linter," when it actually only covers a tiny corner of sensors.
+During team discussions, mapping LangChain's vocabulary (filesystem, Ralph, Skills) to Böckeler's vocabulary (guide, sensor) can help avoid the pitfall of thinking "we already have a linter," when it actually only covers a tiny corner of sensors.
 
 ## Conclusion
 
-The value of this LangChain article lies in making the Harness **components and deduction chain clear**: every capability answers "what does the model natively lack → what does the Harness supplement." When implementing, one still needs to go back to Fowler: **which ones are computational, which ones are inferential**, and whether the **behaviour harness** is merely supported by AI testing.
+The value of this LangChain article lies in making the Harness **components and deduction chain clear**: every capability answers "what does the model natively lack → what does the Harness supplement." When implementing, one still needs to go back to Böckeler: **which ones are computational, which ones are inferential**, and whether the **behaviour harness** is merely supported by AI testing.
 
 Original Source:
 [Vivek Trivedy, “The Anatomy of an Agent Harness” (LangChain)](https://blog.langchain.com/the-anatomy-of-an-agent-harness/)

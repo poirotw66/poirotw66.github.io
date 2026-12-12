@@ -2,7 +2,8 @@
 title: "LINE 貼圖怎麼上架：不會畫畫也能做"
 description: "LINE 創作者貼圖上架流程：圖片規格、主圖／分頁圖、打包，以及不會畫畫時怎麼用現成圖與 AI 輔助完成。"
 pubDate: 2026-03-13
-updatedDate: 2026-08-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "給不會畫畫的創作者：從題材、角色到打包上架的一條龍 LINE 貼圖流程，重點放在題材與流程而非畫功"
   - "本文重點：上架懶人包、真正卡人的門檻、題材與工具分工、尺寸打包與審核注意事項"
@@ -164,6 +165,8 @@ showToc: true
 > 完整 Gemini 對話過程可參考：[Gemini 對話紀錄](https://gemini.google.com/share/088a5cfae0b8)
 
 ### Step 5：用工具處理尺寸、命名與打包（邪修的真核心）
+
+靜態貼圖請用透明背景 PNG。先分開檢查 240 × 240 px 的主圖與 96 × 74 px 的聊天室圖示。每張貼圖最大 370 × 320 px，寬高都要是偶數。每個檔案上限 1 MB，整包 ZIP 上限 60 MB。打包前可以逐項對照 [LINE 圖片規格表](https://creator.line.me/en/guideline/sticker/)。
 
 當你完成 16 張（或更多）圖之後，真正讓人崩潰的部分才剛開始：
 

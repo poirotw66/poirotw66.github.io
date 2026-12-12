@@ -1,5 +1,6 @@
 ---
 title: "How to Use Zellij: Shortcuts, Clipboard, and Sessions"
+mobileLead: "Zellij shortcuts work in two steps. Pick a mode for panes, tabs or sessions, then use the hints at the bottom to choose an action."
 description: "A current-default reference for Zellij Pane, Tab, Resize, Scroll, Session, clipboard, and mouse operations, including the impact of custom keybindings."
 pubDate: 2026-06-05
 updatedDate: 2026-12-12

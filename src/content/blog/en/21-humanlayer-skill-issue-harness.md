@@ -3,6 +3,7 @@ title: "HumanLayer: The Skill Issue of Coding Agents—Practical Implementation 
 description: "In-depth read of HumanLayer's long article: Failure is often a configuration issue, not a model one. Clarifying AGENTS.md, MCP, Skills, Sub-agents, Hooks, and back-pressure, and responding to ETH research and post-training overfitting debates."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "In-depth read of HumanLayer's long article: Failure is often a configuration issue, not a model one"
   - "Clarifying AGENTS"
@@ -137,7 +138,7 @@ Note:
 - Can bundle multiple md files, guided by the main SKILL on when to read them
 - Tools need to be distributed as **CLIs/executables**; you can't just package MCP directly inside a skill file
 
-Related to [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s feedforward guides: Skills are **lazy-loaded guides**.
+Related to [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s feedforward guides: Skills are **lazy-loaded guides**.
 
 ## Core Concept 4: Sub-agents — For Context Isolation, Not Roleplay
 
@@ -176,7 +177,7 @@ Claude Code **hooks** and OpenCode **plugins** (Codex doesn't have an exact equi
 - **If successful, remain completely silent** (do not dump 4000 lines of pass logs into the context)
 - **Only be verbose with stderr on failure**; exit code allows the harness to continue the loop
 
-This is in the same family as [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/)'s test log design and [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s sensors.
+This is in the same family as [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/)'s test log design and [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/)'s sensors.
 
 Other uses: Automatically rejecting dangerous migrations, Slack/PR/preview environment integration.
 
@@ -214,7 +215,7 @@ Compared to [Playbook 20](/en/blog/20-ignorance-ai-harness-playbook/)'s slop thr
 | Hook **design—test—discard most** | Keep only high signal-to-noise ratio |
 | Repo-level configurations **shared across the team** | Compound interest |
 
-With [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/): **Bias towards shipping, rather than Harness hoarding**.
+With [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/): **Bias towards shipping, rather than Harness hoarding**.
 
 ## Cross-reference with the Entire Series (PRD-001 End State)
 

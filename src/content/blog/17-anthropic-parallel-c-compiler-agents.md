@@ -3,6 +3,7 @@ title: "16 個平行 Claude 建 C 編譯器：Anthropic 的 Agent Teams 與長�
 description: "深讀 Nicholas Carlini 實驗文：近 2000 次 session、約兩萬美元 API、十萬行 Rust 編譯器能編 Linux 6.9——鎖任務、測試 Harness、GCC oracle、多角色分工與能力邊界。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 Nicholas Carlini 實驗文：近 2000 次 session、約兩萬美元 API、十萬行 Rust 編譯器能編 Linux 6.9——鎖任務、測試 Harness、GCC oracle、多角色分工與能力邊界"
 audience:
@@ -148,7 +149,7 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 - 上 **CI**
 - 更嚴格要求 Agent 在 commit 前自測，新 commit **不能**弄紅主線
 
-這與 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) 的 **computational sensors**、[OpenAI 11](/blog/11-harness-engineering/) 的機械化邊界是同一語言：**可機械驗證的不變量**。
+這與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 的 **computational sensors**、[OpenAI 11](/blog/11-harness-engineering/) 的機械化邊界是同一語言：**可機械驗證的不變量**。
 
 ## 核心概念 4：為 Claude 設計測試輸出（不是為人類儀表板）
 
@@ -246,7 +247,7 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 - 人類在旁時可即時抓錯；**全自主**時容易「測試綠燈就以為做完」。
 - 程式員可能部署**自己從未親自驗過**的軟體。
 
-這補上 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) **behaviour harness** 缺口與 [OpenAI 11](/blog/11-harness-engineering/) **E2E 觀測** 三角：**規模越大，驗證哲學越不能只靠單元測試**。
+這補上 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) **behaviour harness** 缺口與 [OpenAI 11](/blog/11-harness-engineering/) **E2E 觀測** 三角：**規模越大，驗證哲學越不能只靠單元測試**。
 
 ## 展望：從「人下任務」到「人定目標」
 

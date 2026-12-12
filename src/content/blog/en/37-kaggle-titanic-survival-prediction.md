@@ -1,5 +1,6 @@
 ---
 title: "Kaggle Titanic: From 0.74 to 0.816, Feature Engineering Outperforms Parameter Tuning"
+mobileLead: "When a leaderboard gain disappears in cross-validation, revisit the features and validation split before tuning another model."
 description: "A complete practical record of the Titanic survival prediction competition: progressive feature engineering, CatBoost and RF ensembling, decoupling CV from Public LB, strict notebook porting, and knowing when to stop. Final Public LB 0.81578."
 pubDate: 2026-07-06
 updatedDate: 2026-11-16

@@ -1,5 +1,6 @@
 ---
 title: "Zellij 怎麼用：快捷鍵、複製貼上與 Session 操作"
+mobileLead: "Zellij 的快捷鍵分兩步。先選窗格、分頁或工作階段模式，再看畫面下方提示選動作。"
 description: "依 Zellij 現行預設鍵位整理 Pane、Tab、Resize、Scroll、Session、複製貼上與滑鼠操作，並說明自訂設定造成的差異。"
 pubDate: 2026-06-05
 updatedDate: 2026-12-12

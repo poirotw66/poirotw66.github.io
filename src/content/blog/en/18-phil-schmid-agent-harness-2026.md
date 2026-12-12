@@ -3,6 +3,7 @@ title: "Phil Schmid: Why Agent Harness Is More Important Than Model Leaderboards
 description: "Deep dive into the Jan 2026 article: durability, OS analogies, system evaluation gaps, lightweight Harness under the Bitter Lesson, and hill climbing alongside training-inference convergence."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
+reviewedDate: 2026-12-12
 tldr:
   - "Deep dive into the Jan 2026 article: durability, OS analogies, system evaluation gaps, lightweight Harness under the Bitter Lesson, and hill climbing alongside training-inference…"
 audience:
@@ -128,7 +129,7 @@ Three pieces of advice for **builders** (from the original):
 
 | Article | The Perspective Added by Schmid 18 |
 |------|---------------------|
-| [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) | Why we need sensors; durability is a sensor problem on long chains |
+| [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/) | Why we need sensors; durability is a sensor problem on long chains |
 | [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/) | Map of Harness components; Schmid explains why we should invest in the OS layer |
 | [OpenAI 11](/en/blog/11-harness-engineering/) | Organization-level harness; Schmid discusses evaluation and productization |
 | [HumanLayer 21](/en/blog/21-humanlayer-skill-issue-harness/) | Configuration tactics; Schmid discusses strategy and model generations |

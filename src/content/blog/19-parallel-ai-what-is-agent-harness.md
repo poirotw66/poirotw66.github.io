@@ -2,7 +2,8 @@
 title: "Parallel.ai 科普：Agent Harness 是模型以外的整條生命週期"
 description: "深讀 Parallel 長文：從意圖擷取、工具執行、context 編譯到驗證與持久化，釐清 Harness 與 orchestrator、framework 的差異，並對照 Anthropic／LangChain 實例。"
 pubDate: 2026-05-29
-updatedDate: 2026-05-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "深讀 Parallel 長文：從意圖擷取、工具執行、context 編譯到驗證與持久化，釐清 Harness 與 orchestrator、framework 的差異，並對照 Anthropic／LangChain 實例"
 audience:
@@ -29,7 +30,7 @@ showToc: true
 > 別把 Harness 跟單純的 Prompt 或 Framework 搞混，建構時需將意圖擷取、工具執行、驗證與持久化等五大步驟納入系統層面整體規劃。
 
 原文出處：
-**Parallel.ai（2025）. What is an agent harness?**
+**Parallel.ai（頁面標示 2026-11-22）. What is an agent harness?**
 來源：[Parallel：What is an agent harness?](https://parallel.ai/articles/what-is-an-agent-harness)
 
 ## 背景：從「模型 + 聊天」到「編排 + Harness」
@@ -121,7 +122,7 @@ flowchart LR
 | Guardrails | 測試、schema、安全；coding 跑 unit test |
 | 模組化 | 可插拔 perception／memory／reasoning |
 
-**學術驗證（ICML 2025 遊戲 agent 論文，Parallel 引用）**：同一 GPT-4 級模型，加上 **perception + memory + reasoning** 模組的 harness，在多款遊戲 **勝率一致高於無 harness**——證明瓶頸常在 **周邊系統**，不在多訓練一點。
+Parallel 引用的[模組化 Harness 研究](https://arxiv.org/abs/2507.11633)在遊戲中測試感知、記憶與推理模組。整體表現提升，各模組的貢獻卻隨任務改變。長程解謎仰賴記憶，畫面雜訊多的遊戲更需要感知能力。這些結果無法直接推論到寫程式的 Agent。
 
 ## 核心概念 4：實例與堆疊釐清
 
@@ -161,7 +162,7 @@ Harness 可 **換模型** 而不重寫全系統；甚至 **model routing**（簡
 | 能力擴展無需重訓 | Vision、Python、搜尋經 harness 接上 |
 | 可靠性與安全 | 過濾、流程強制；harness 如 **引擎上的 governor** |
 
-Parallel 的結論與產業口號一致：**「Harness makes or breaks the product」**——同一 LLM，harness 差異 = 使用者體驗差異。對照 [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/)、[Ignorance 20](/blog/20-ignorance-ai-harness-playbook/)。
+Parallel 的結論與產業口號一致：**「Harness makes or breaks the product」**——同一 LLM，harness 差異 = 使用者體驗差異。對照 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)、[Ignorance 20](/blog/20-ignorance-ai-harness-playbook/)。
 
 ## FAQ 精選（原文要點）
 
@@ -175,7 +176,7 @@ Parallel 的結論與產業口號一致：**「Harness makes or breaks the produ
 
 | 你想… | 讀哪篇 |
 |--------|--------|
-| 控制論與信任 | [Fowler 14](/blog/14-martin-fowler-harness-engineering-review/) |
+| 控制論與信任 | [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) |
 | 元件與 Terminal Bench | [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) |
 | 組織級實戰 | [OpenAI 11](/blog/11-harness-engineering/) |
 | 2026 戰略與 durability | [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/) |
@@ -201,5 +202,5 @@ Parallel.ai 文是 **教科書級定義文**：把分散在 Anthropic、LangChai
 - [20 Ignorance.ai Playbook](/blog/20-ignorance-ai-harness-playbook/) · [21 HumanLayer](/blog/21-humanlayer-skill-issue-harness/)
 
 原文出處：
-**Parallel.ai（2025）. What is an agent harness?**
+**Parallel.ai（頁面標示 2026-11-22）. What is an agent harness?**
 來源：[Parallel：What is an agent harness?](https://parallel.ai/articles/what-is-an-agent-harness)

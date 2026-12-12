@@ -1,5 +1,6 @@
 ---
 title: "AI Agent 論文怎麼讀：從 CoT、WebGPT 到 ReAct"
+mobileLead: "把一個任務拆成推理、行動與觀察，再沿著論文比較模型什麼時候能根據工具結果修正下一步。"
 description: "用一張圖說明 CoT、WebGPT 如何匯入 ReAct，再沿工具、記憶、評測與安全等方向延伸，並與論文庫的 agent-systems 閱讀順序對齊。"
 pubDate: 2026-08-27
 updatedDate: 2026-08-28

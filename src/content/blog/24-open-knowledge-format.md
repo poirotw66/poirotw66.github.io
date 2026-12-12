@@ -1,5 +1,6 @@
 ---
 title: "Open Knowledge Format（OKF）v0.2：企業知識的來源、驗證與可攜格式"
+mobileLead: "交換知識庫時，每個概念用一份 Markdown 表示。OKF v0.2 用 YAML 的 type 欄位標明概念類型。"
 description: "以 OKF v0.2 官方規格解釋 Markdown、YAML、sources、generated、verified、status 與 Attested Computation，釐清與 RAG/LLM Wiki 分工。"
 pubDate: 2026-06-16
 updatedDate: 2026-10-19

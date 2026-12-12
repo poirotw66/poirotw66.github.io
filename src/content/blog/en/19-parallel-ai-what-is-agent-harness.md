@@ -2,7 +2,8 @@
 title: "Parallel.ai Popular Science: Agent Harness is the Entire Lifecycle Beyond the Model"
 description: "Deep dive into Parallel's long article: From intent capture, tool execution, context compilation to verification and persistence, clarifying the differences between Harness, orchestrator, and framework, and comparing with Anthropic / LangChain examples."
 pubDate: 2026-05-29
-updatedDate: 2026-05-29
+updatedDate: 2026-12-12
+reviewedDate: 2026-12-12
 tldr:
   - "Deep dive into Parallel's long article: From intent capture, tool execution, context compilation to verification and persistence, clarifying the differences between Harness,…"
 audience:
@@ -29,7 +30,7 @@ This is not "just another prompt trick," but rather a software layer that allows
 > Don’t confuse Harness with a simple Prompt or Framework. When constructing, the five major steps of intent retrieval, tool execution, verification, and persistence need to be integrated into the overall system-level planning.
 
 Original Source:
-**Parallel.ai (2025). What is an agent harness?**
+**Parallel.ai (page dated November 22, 2026). What is an agent harness?**
 Source: [Parallel, “What is an agent harness?”](https://parallel.ai/articles/what-is-an-agent-harness)
 
 ## Background: From "Model + Chat" to "Orchestration + Harness"
@@ -121,7 +122,7 @@ flowchart LR
 | Guardrails | Tests, schema, security; coding runs unit tests |
 | Modularity | Pluggable perception / memory / reasoning |
 
-**Academic validation (ICML 2025 Game Agent Paper, cited by Parallel)**: The same GPT-4 class model, added with a harness of **perception + memory + reasoning** modules, has a **consistently higher win rate than without harness** across multiple games—proving that bottlenecks often lie in the **surrounding systems**, not in training a little bit more.
+The [modular harness study](https://arxiv.org/abs/2507.11633) reports gains in games when agents use perception, memory and reasoning modules. Their contributions vary by task. Long puzzles relied heavily on memory, while noisy screens made perception important. These experiments do not establish the same gains for coding agents.
 
 ## Core Concept 4: Examples and Stack Clarification
 
@@ -161,7 +162,7 @@ Harness can **swap models** without rewriting the whole system; even **model rou
 | Capability Expansion Without Retraining | Vision, Python, search connected via harness |
 | Reliability and Security | Filtering, process enforcement; harness acts like a **governor on an engine** |
 
-Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks the product"**—same LLM, harness difference = user experience difference. Compare to [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/), [Ignorance 20](/en/blog/20-ignorance-ai-harness-playbook/).
+Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks the product"**—same LLM, harness difference = user experience difference. Compare to [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/), [Ignorance 20](/en/blog/20-ignorance-ai-harness-playbook/).
 
 ## FAQ Highlights (Original Key Points)
 
@@ -175,7 +176,7 @@ Parallel's conclusion aligns with industry slogans: **"Harness makes or breaks t
 
 | You want to... | Read which post |
 |--------|--------|
-| Cybernetics and Trust | [Fowler 14](/en/blog/14-martin-fowler-harness-engineering-review/) |
+| Cybernetics and Trust | [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/) |
 | Components and Terminal Bench | [LangChain 15](/en/blog/15-langchain-agent-harness-anatomy/) |
 | Organizational-Level Practical Combat | [OpenAI 11](/en/blog/11-harness-engineering/) |
 | 2026 Strategy and durability | [Schmid 18](/en/blog/18-phil-schmid-agent-harness-2026/) |
@@ -201,5 +202,5 @@ The Parallel.ai article is a **textbook-level definition piece**: converging pra
 - [20 Ignorance.ai Playbook](/en/blog/20-ignorance-ai-harness-playbook/) · [21 HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/)
 
 Original Source:
-**Parallel.ai (2025). What is an agent harness?**
+**Parallel.ai (page dated November 22, 2026). What is an agent harness?**
 Source: [Parallel, “What is an agent harness?”](https://parallel.ai/articles/what-is-an-agent-harness)

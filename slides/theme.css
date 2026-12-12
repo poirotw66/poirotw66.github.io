@@ -1,0 +1,664 @@
+.talk,
+.player {
+  --bg: #070910;
+  --ink: #f5f7ff;
+  --soft: #acb6cb;
+  --border: #30384b;
+  --glass: #101522;
+  --accent: #91ccff;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  line-height: 1.5;
+}
+.talk[data-series='01'] {
+  --accent: #80defe;
+}
+.talk[data-series='02'] {
+  --accent: #beabff;
+}
+.talk[data-series='03'] {
+  --accent: #68f5c3;
+}
+[data-theme='warm'] :is(.talk, .player) {
+  --bg: #fffaf3;
+  --ink: #201c28;
+  --soft: #615866;
+  --border: #cfbfaf;
+  --glass: #fffdf9;
+  --accent: #943811;
+}
+.talk,
+.talk *,
+.player * {
+  box-sizing: border-box;
+}
+.player {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+}
+.player main {
+  width: min(100%, 1500px, 150vh);
+  outline: none;
+}
+.player nav,
+.choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.player nav {
+  margin: auto;
+  width: min(94%, 1450px);
+  padding: 8px 0;
+  font-size: 16px;
+}
+.player nav > :first-child {
+  margin-right: auto;
+}
+.player a {
+  color: var(--soft);
+  text-decoration: none;
+}
+.player a:hover {
+  color: var(--ink);
+}
+.player footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  width: 100%;
+  z-index: 3;
+  border-top: 1px solid var(--border);
+}
+.progress {
+  position: absolute;
+  top: -1px;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+}
+.talk {
+  container-type: inline-size;
+  width: 100%;
+  height: 100%;
+  --wash: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.talk .sheet {
+  min-height: 100%;
+  display: grid;
+  align-content: center;
+  gap: 1.6cqw;
+  padding: 2.7cqw 5cqw;
+  font-size: 1.82cqw;
+  position: relative;
+  isolation: isolate;
+  text-align: left;
+}
+.talk .sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 42% 52% at 68% 50%, var(--wash), transparent);
+}
+.talk .eyebrow,
+.talk small,
+.talk pre,
+.player footer span {
+  font:
+    500 0.79em/1.55 'JetBrains Mono',
+    monospace;
+  color: var(--accent);
+  letter-spacing: 0.055em;
+}
+.talk .eyebrow {
+  display: flex;
+  justify-content: space-between;
+  white-space: pre;
+  color: var(--soft);
+  letter-spacing: 0.12em;
+}
+.talk .eyebrow span:first-child {
+  color: var(--accent);
+}
+.talk h1 {
+  font:
+    750 4.8cqw/1.2 Archivo,
+    system-ui,
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.talk p,
+.talk pre {
+  margin: 0.45em 0;
+}
+.talk pre {
+  white-space: pre-wrap;
+}
+.talk .take {
+  color: var(--soft);
+  font-size: 0.94em;
+  margin: 0;
+  text-wrap: pretty;
+}
+.talk .stage {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 4cqw;
+  align-items: center;
+  min-height: 25cqw;
+}
+.talk .stage > div {
+  min-width: 0;
+}
+.talk button,
+.player button,
+.talk textarea {
+  border: 1px solid var(--border);
+  border-radius: 0.68em;
+  padding: 0.55em 0.92em;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  background: var(--glass);
+  cursor: pointer;
+}
+.player nav button {
+  min-height: 44px;
+  border-radius: 3em;
+}
+.talk button:hover,
+.player button:hover {
+  border-color: var(--accent);
+}
+.talk button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--wash);
+}
+.player .next,
+.talk .twins + button {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 3em;
+  padding-inline: 1.35em;
+  font-weight: 650;
+}
+.talk .choices {
+  margin: 0.65em 0;
+}
+.talk textarea {
+  display: block;
+  width: 100%;
+  cursor: text;
+  margin-top: 0.4em;
+  resize: vertical;
+}
+.talk .metric {
+  display: inline-block;
+  font:
+    700 5.6cqw/1.15 Archivo,
+    system-ui;
+  letter-spacing: -0.05em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.talk[data-page='01'] h1,
+.talk[data-page='01'] .take,
+.talk[data-series='03'][data-page='02'] h1,
+.talk[data-series='03'][data-page='02'] .take {
+  text-align: center;
+}
+.talk[data-series='01'][data-page='01'] .stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2cqw;
+}
+.twins {
+  display: flex;
+  align-items: center;
+  gap: 4cqw;
+  text-align: center;
+}
+.twins strong {
+  display: block;
+  font:
+    800 14cqw/1.12 Archivo,
+    system-ui;
+  letter-spacing: -0.065em;
+  padding-right: 0.06em;
+  background: linear-gradient(165deg, var(--ink) 24%, var(--accent));
+  background-clip: text;
+  color: transparent;
+}
+.twins i {
+  font: 300 5cqw/1 system-ui;
+  color: var(--soft);
+}
+.twins .wrong {
+  --accent: #ff907e;
+}
+.twins .wrong strong {
+  color: var(--accent);
+}
+.talk .receipt {
+  position: relative;
+  width: 90%;
+  margin: auto;
+  padding: 1.5em;
+  background: linear-gradient(135deg, #fff, #dce5ef);
+  color: #121a29;
+  box-shadow: 0 1.5em 4em #0003;
+  transform: rotate(-4deg);
+  font-family: 'JetBrains Mono', monospace;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    95% 98%,
+    90% 100%,
+    85% 98%,
+    80% 100%,
+    75% 98%,
+    70% 100%,
+    65% 98%,
+    60% 100%,
+    55% 98%,
+    50% 100%,
+    45% 98%,
+    40% 100%,
+    35% 98%,
+    30% 100%,
+    25% 98%,
+    20% 100%,
+    15% 98%,
+    10% 100%,
+    5% 98%,
+    0 100%
+  );
+}
+.talk .receipt small {
+  display: block;
+  color: #465773;
+  margin-bottom: 1em;
+}
+.talk .receipt div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.16em;
+}
+.talk .receipt .scan {
+  outline: 2px solid #12709a;
+  background: #9ce8ff;
+}
+.talk .total {
+  margin-top: 0.45em;
+  border-top: 1px dashed #667386;
+}
+.talk .bar {
+  height: 0.68em;
+  margin: 0.42em 0 1em;
+  background: linear-gradient(90deg, var(--border), var(--accent));
+  border-radius: 1em;
+  transform-origin: left;
+}
+.talk .stage > div > div:first-child .bar {
+  background: var(--soft);
+}
+.talk .network {
+  position: relative;
+  height: 14cqw;
+  background-image: radial-gradient(var(--border) 0.8px, transparent 1px);
+  background-size: 1.35cqw 1.35cqw;
+}
+.network svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.network .wire {
+  stroke: var(--border);
+}
+.network .signal,
+.network .pulse {
+  stroke: var(--accent);
+}
+.network .pulse {
+  stroke-width: 5;
+  stroke-dasharray: 0.055 1;
+  filter: drop-shadow(0 0 6px var(--accent));
+  opacity: 0;
+}
+.network span {
+  position: absolute;
+  top: 50%;
+  left: 13%;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border);
+  border-radius: 3em;
+  background: var(--glass);
+  padding: 0.55em 0.9em;
+  font-size: 0.87em;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.network .node {
+  left: 50%;
+}
+.network .destination {
+  left: 87%;
+}
+.network .lit,
+.network .origin,
+.network .destination {
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 1.5em var(--wash);
+}
+.network:not(.merge) svg {
+  width: 150%;
+}
+.network:not(.merge) {
+  overflow: hidden;
+}
+.network:not(.merge) .node {
+  left: 76%;
+}
+.talk .flow,
+.talk .delivered {
+  font-size: 0.92em;
+  text-align: center;
+  margin: 0.5em auto;
+}
+.talk .flow b {
+  color: var(--accent);
+}
+.talk .bubble {
+  width: fit-content;
+  background: var(--wash);
+  color: var(--ink);
+  padding: 0.35em 0.96em;
+  border-radius: 1.2em 1.2em 1.2em 0;
+  margin: 0.35em 0;
+}
+.talk[data-series='03']:is([data-page='01'], [data-page='02']) .stage {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5cqw;
+  justify-content: center;
+}
+.talk .stage:has(.journey) > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+.talk .stage:has(.journey) > div:last-child {
+  width: 90%;
+}
+.talk .merge {
+  height: 17cqw;
+}
+.talk .journey .delivered {
+  font-size: 1.15em;
+}
+.talk[data-series='03'][data-page='04'] .stage > div:last-child {
+  font-size: 1.4em;
+}
+.talk[data-series='02'][data-page='04'] .metric {
+  font-size: 7.6cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress,
+  .talk .bar {
+    transition:
+      transform 0.5s,
+      width 0.5s;
+  }
+  .talk button,
+  .player button {
+    transition:
+      transform 0.2s,
+      background 0.25s,
+      border-color 0.25s;
+  }
+  .talk button:active,
+  .player button:active {
+    transform: scale(0.95);
+  }
+  .talk h1,
+  .talk .stage > div,
+  .talk .take,
+  .talk .eyebrow {
+    animation: lift 0.62s cubic-bezier(0.18, 0.78, 0.16, 1) backwards;
+  }
+  .talk .stage > div {
+    animation-delay: 0.1s;
+  }
+  .talk .take {
+    animation-delay: 0.4s;
+  }
+  .twins > div {
+    animation: split 0.9s cubic-bezier(0.16, 0.8, 0.2, 1) backwards;
+  }
+  .twins > div:last-child {
+    --split: -55%;
+  }
+  .twins i,
+  .twins small,
+  .talk .source,
+  .talk .added,
+  .talk .flow,
+  .talk .delivered,
+  .talk .bubble {
+    animation: pop 0.46s 0.44s backwards;
+  }
+  .twins .wrong,
+  .twins .wrong small {
+    animation: pop 0.4s backwards;
+  }
+  .talk .beam {
+    position: absolute;
+    left: 5%;
+    width: 90%;
+    height: 2px;
+    background: #007baf;
+    box-shadow: 0 0 0.7em #0af;
+    animation: scan 0.95s both;
+  }
+  .talk .receipt .scan {
+    animation: lock 0.55s 0.24s backwards;
+  }
+  .talk pre {
+    animation: type 0.52s 0.16s backwards;
+  }
+  .talk .metric {
+    animation: pop 0.52s 0.22s backwards;
+  }
+  .talk .bar {
+    animation: grow 1s 0.15s backwards;
+  }
+  .network .signal {
+    stroke-dasharray: 1;
+    animation: draw 0.86s backwards;
+  }
+  .network .pulse {
+    animation: travel 1.25s linear both;
+  }
+  .network .lit,
+  .network .destination {
+    animation: ignite 0.48s 0.48s backwards;
+  }
+  .network .destination {
+    animation-delay: 0.94s;
+  }
+  .talk .delivered {
+    animation-delay: 1.08s;
+  }
+  @keyframes lift {
+    from {
+      opacity: 0;
+      translate: var(--enter-x, 0) 0.75em;
+      filter: blur(6px);
+    }
+  }
+  @keyframes split {
+    from {
+      opacity: 0;
+      translate: var(--split, 55%) 0;
+      filter: blur(9px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.88;
+      translate: 0 0.4em;
+    }
+    70% {
+      scale: 1.025;
+    }
+  }
+  @keyframes scan {
+    0% {
+      opacity: 0;
+      top: 5%;
+    }
+    25%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      top: 95%;
+    }
+  }
+  @keyframes lock {
+    from {
+      outline-offset: 0.7em;
+      outline-color: transparent;
+      background: transparent;
+    }
+  }
+  @keyframes type {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes travel {
+    0% {
+      opacity: 0;
+      stroke-dashoffset: 0;
+    }
+    12%,
+    86% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      stroke-dashoffset: -1;
+    }
+  }
+  @keyframes ignite {
+    from {
+      color: var(--soft);
+      border-color: var(--border);
+      box-shadow: none;
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+@container (max-width:760px) {
+  .talk .sheet {
+    font-size: 17px;
+    gap: 20px;
+    padding: 22px 5%;
+  }
+  .talk h1 {
+    font-size: clamp(28px, 6cqw, 40px);
+  }
+  .talk .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .talk .stage {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .talk .receipt {
+    max-width: 330px;
+  }
+  .talk button {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .talk .take {
+    font-size: 16px;
+  }
+  .talk .metric {
+    font-size: 2.4em !important;
+  }
+  .talk .twins strong {
+    font-size: 19cqw;
+  }
+  .talk .twins small {
+    font-size: 12px;
+  }
+  .talk .twins {
+    margin: 24px 0;
+  }
+  .talk .network {
+    height: 145px;
+    background-size: 15px 15px;
+  }
+  .talk .network span {
+    font-size: clamp(12px, 3.5cqw, 16px);
+    padding: 0.5em;
+  }
+  .talk .stage:has(.journey) > div:last-child {
+    width: 100%;
+  }
+  .talk .stage:has(.journey) > div:first-child {
+    gap: 0;
+  }
+  .talk .journey .delivered {
+    font-size: 1em;
+  }
+  .talk .choices {
+    justify-content: center;
+  }
+  .talk .stage > div {
+    max-width: 100%;
+  }
+  .talk[data-series='03'][data-page='04'] .stage > div:last-child {
+    font-size: 1.1em;
+  }
+}

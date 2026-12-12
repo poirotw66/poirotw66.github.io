@@ -18,6 +18,7 @@ import { formatPublishedDate, toDate } from '../../utils/formatPublishedDate';
 import { estimateReadingMinutes } from '../../utils/readingTime';
 import { descriptionToTldr } from '../../utils/articleBrief';
 import { blogSlug } from '../../utils/blogLocale';
+import { talks } from '../../data/talks';
 import { hasMathContent } from '../../utils/mathContent';
 import { hasHuahuaCallout } from '../../utils/huahuaCallout';
 import EditorialCover from '../EditorialCover.astro';
@@ -40,6 +41,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 const showToc = Boolean(post.data.showToc) && tocHeadings.length > 0;
 const postLane = getPostLane(post);
 const slug = blogSlug(post);
+const talk = talks.find(entry => entry.slug === slug);
 const isFocusedReading = post.data.readingStyle === 'focused';
 const cover = getBlogCoverMeta(post, lang);
 
@@ -219,6 +221,9 @@ const useWideHeader = post.data.wideHeader !== false;
             {lang === 'en' ? 'Engineering decisions' : '工程決策紀錄'} · ADR-{String(post.data.decisionNumber).padStart(3, '0')} →
           </a></p>
         )}
+        {talk && <p><a class="btn btn-secondary" href={toLocalizedPath('/slides/' + talk.id + '/',lang)}>
+          ▶ {lang === 'en' ? 'Interactive slides' : '互動簡報'} · {talk[lang]}
+        </a></p>}
         <ReviewNotice post={post} lang={lang} slug={slug} />
         <Content />
         <Fragment slot="footer">

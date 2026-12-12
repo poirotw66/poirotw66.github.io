@@ -8,6 +8,7 @@ public/**/*-hero.webp
 public/**/*-body.webp
 .astro/
 .cache/image-derivatives/
+.cache/open-slide/
 docs/
 !docs/
 docs/*

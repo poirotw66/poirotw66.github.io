@@ -194,6 +194,22 @@ try {
     assert.deepEqual(await page.evaluate(() => window.missingMetrics), [{ event: 'search_no_results' }]);
     await page.close();
 
+    const slides = await createPage();
+    await slides.goto(base+prefix+'/search/?q=OCR&type=slides');
+    const selector = '#site-search-results a[href$="/slides/ocr/#2"]';
+    await slides.waitForSelector(selector);
+    assert.equal(await slides.evaluate(()=>document.querySelectorAll('script[src*="googletagmanager"]').length),0);
+    await Promise.all([slides.waitForNavigation(), slides.click(selector)]);
+    assert.equal(slides.url(),base+prefix+'/slides/ocr/#2');
+    await slides.waitForSelector('#talk-root button');
+    await slides.evaluate(()=>window.dispatchEvent(new Event('pointerdown')));
+    await slides.waitForFunction(()=>window.dataLayer?.some(row=>row[1]==='search_result_open'));
+    const events=await slides.evaluate(()=>window.dataLayer.filter(row=>row[1]==='search_result_open').map(row=>row[2]));
+    assert.equal(events.length,1);
+    assert.equal(events[0].page_path,prefix+'/search/');
+    assert.ok(!JSON.stringify(events).includes('OCR'));
+    await slides.close();
+
     const retry = await createPage();
     let failIndex = true;
     retry.removeAllListeners('request');

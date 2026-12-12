@@ -8,114 +8,271 @@
 :root{color-scheme:light dark;--bg:#f8f5ed;--ink:#292421;--accent:#8c3f21;--line:#d9cfc0;--card:#fffcf6}
 @media(prefers-color-scheme:dark){:root{--bg:#101827;--ink:#eff4fc;--accent:#9cc6fa;--line:#344863;--card:#162338}}
 *{box-sizing:border-box}
-body{font:1rem/1.75 system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0}
-main{max-width:58rem;margin:auto;padding:clamp(1rem,6vw,4rem) 1.2rem}
+body{font:1rem/1.75 system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0;overflow-wrap:anywhere}
+main{max-width:64rem;margin:auto;padding:clamp(1rem,5vw,4rem) 1.2rem}
 small,strong,summary{color:var(--accent)}
 h1{font-size:clamp(1.75rem,5vw,3rem);margin:.25rem 0}
 h2{font-size:1.2rem;margin:2rem 0 .6rem}
 section{padding:1.2rem;border:1px solid var(--line);border-radius:1rem;background:var(--card)}
-input,button{max-width:100%;font:inherit;color:inherit;padding:.4rem}
-button,summary,input{cursor:pointer}
+input,button{max-width:100%;font:inherit;color:inherit;padding:.4rem;min-height:44px;cursor:pointer}
 button{border:1px solid var(--line);border-radius:.6rem;background:var(--card);padding:.35rem 1rem}
-.row{display:grid;grid-template-columns:1fr minmax(3em,40%) 4.6em;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--line);gap:.55rem}
-.row strong{text-align:right;font-variant-numeric:tabular-nums}
+summary{cursor:pointer}
+.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem;margin-bottom:1rem}
+label,input{display:block}
+label{margin:.6rem 0}
+.wrap{overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:.65rem .4rem;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:8.5rem}
+td:first-child{max-width:23rem}
 meter{width:100%;accent-color:var(--accent)}
-code{display:block;font-size:.8rem;overflow-wrap:anywhere}
+code{display:block;font-size:.8rem}
+@media(max-width:44rem){.inputs{grid-template-columns:minmax(0,1fr)}.bar{display:none}}
 </style>
 <main>
 <small>BLOSS0M / LOCAL REPORT</small>
 <h1>閱讀與互動分析</h1>
-<p>匯入同一期間的 GA4 事件彙總 CSV。檔案只在此頁的記憶體中處理，重新整理即可清空。這份報表不會出現在公開網站。</p>
+<p>匯入 GA4 與 Search Console 彙總 CSV。選擇相同天數、相同篩選條件的兩段期間來比較。資料只在此分頁處理，不會上傳或儲存。</p>
 <section>
-<label for="file">選擇 CSV 檔</label> <input type="file" id="file" accept=".csv,text/csv">
-<button id="clear">清除報表</button>
-<p id="status" role="status">等待匯入。未提供的事件以「—」顯示。</p>
-<details><summary>匯出格式與判讀方式</summary>
-<p>請選用「事件名稱」與「事件計數」兩欄，亦支援 Event name、Event count。匯入時可包含 GA4 的註解列，重複事件會加總。請避免將不同總計與明細放在同一檔案。</p>
-<p>長條依同組事件的最高次數縮放。這些數字是事件次數，無法用來推斷獨立人數、閱讀順序或轉換率。同一次點擊可能同時屬於專案與跨頁連結。搜尋無結果只在同一分頁繼續瀏覽其他頁面後回報。聯絡與 RSS 只記錄點擊。</p>
-</details>
+  <div class="inputs" id="inputs"></div>
+  <button id="clear">清除報表</button>
+  <p id="status" role="status">等待匯入。未提供的數值以「—」顯示。</p>
+  <details><summary>各份 CSV 需要哪些欄位？</summary>
+    <p>GA4 事件需要「事件名稱」及「事件計數」。可加一個維度，例如 page_path、deck、tool 或 path_id。相同事件會加總，請勿把總計與明細一起匯入。</p>
+    <p>GA4 使用者請匯入一列「總使用者人數」與「回訪使用者」的期間總計，無須提供任何使用者識別碼。</p>
+    <p>Search Console 請匯入「網頁」表格，每頁一列，包含網址、點擊次數、曝光次數及選填的平均排名。點閱率由點擊與曝光重新計算。請勿匯入個人資料或搜尋字詞。</p>
+    <p>三者都支援英文標題。每檔上限 5 MB。匯入另一個檔案只會替換相同欄位。搜尋結果點擊與查無結果只在同一分頁繼續瀏覽其他頁面時回報。</p>
+  </details>
 </section>
 <div id="report"></div>
 </main>
 <script>
 const groups = [
-  ['閱讀與回訪',{page_view:'瀏覽頁面',article_read_75:'閱讀達 75%',reading_saved:'加入稍後閱讀',reading_resumed:'繼續閱讀',topic_path_click:'學習路線點擊',search_no_results:'曾經查無結果的搜尋頁'}],
+  ['閱讀與學習',{page_view:'瀏覽頁面',article_read_75:'閱讀達 75%',article_complete:'閱讀完成',reading_saved:'加入稍後閱讀',reading_resumed:'繼續閱讀',topic_path_click:'學習路線點擊',path_complete:'完成學習路線',study_click:'延伸學習點擊',paper_reading_path_click:'論文路徑',paper_reading_next_click:'下一篇論文',paper_essence_open:'展開論文摘要',related_article_click:'相關文章',article_internal_click:'文章內部連結',language_switch:'切換語言'}],
+  ['簡報與搜尋',{slide_click:'前往簡報',slide_open:'開啟簡報',slide_view:'查看投影片',slide_complete:'完成簡報',search_result_open:'開啟搜尋結果',search_no_results:'查無結果'}],
   ['專案與實驗',{project_click:'前往專案',project_filter_change:'切換篩選',project_scenario_select:'切換模擬情境',project_step_open:'展開步驟',project_evidence_click:'檢視成果依據',project_connection_click:'專案與文章互訪',decision_record_click:'工程決策連結',lab_experiment:'操作實驗'}],
-  ['持續關注',{contact_intent:'聯絡意向',outbound_click:'外部連結',rss_follow:'RSS 連結',newsletter_intent:'電子報意向'}]
+  ['持續關注',{github_click:'GitHub 點擊',contact_intent:'聯絡意向',outbound_click:'外部連結',rss_follow:'RSS 連結',newsletter_intent:'電子報意向'}]
 ];
-const events=new Set(groups.flatMap(([,g])=>Object.keys(g)));
-const file=document.querySelector('#file'),statusLine=document.querySelector('#status'),report=document.querySelector('#report');
-function fields(line){
-  const cells=[''];
+const events=new Map(groups.flatMap(([,group])=>Object.entries(group)));
+const statusLine=document.querySelector('#status'),report=document.querySelector('#report');
+const sources={events:'GA4 事件',users:'GA4 回訪使用者',pages:'Search Console 網頁'};
+const state={now:{},before:{}};
+const text=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node};
+const format=n=>n==null?'—':n.toLocaleString('zh-TW',{maximumFractionDigits:2});
+const signed=n=>(n>0?'+':'')+format(n);
+const percent=(x,total)=>total ? format(100*x/total)+'%' : '—';
+const delta=(a,b)=>a==null||b==null?'—':signed(a-b);
+function required(ok,message='請確認 CSV 欄位與資料格式。'){if(!ok)throw Error(message)}
+function integer(value){
+  required(/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value),'計數須為非負整數。');
+  const n=Number(value.replaceAll(',',''));
+  required(Number.isSafeInteger(n));
+  return n;
+}
+function add(map,key,n){
+  const next=(map.get(key)??0)+n;
+  required(Number.isSafeInteger(next));
+  map.set(key,next);
+}
+function cells(line){
+  const row=[''];
   let quoted=false;
   for(let i=0;i<line.length;i++){
     const c=line[i];
     if(c==='"'){
-      if(quoted&&line[i+1]==='"'){cells[cells.length-1]+=c;i++}
+      if(quoted&&line[i+1]==='"'){row[row.length-1]+=c;i++}
       else quoted=!quoted;
-    }else if(c===','&&!quoted) cells.push('');
-    else cells[cells.length-1]+=c;
+    }else if(c===','&&!quoted)row.push('');
+    else row[row.length-1]+=c;
   }
-  return cells.map(cell=>cell.trim());
+  required(!quoted,'請逐列匯出 CSV，欄位不能包含換行。');
+  return row.map(cell=>cell.trim());
 }
-function parse(text){
-  const counts=new Map();
-  let key=-1,count=-1;
-  for(const line of text.split(/\r?\n/)){
-    if(!line.trim()||line.trim().startsWith('#'))continue;
-    const cols=fields(line);
-    if(key===-1){
-      const normalized=cols.map(col=>col.toLowerCase().replace(/[_\s]/g,''));
-      const name=normalized.findIndex(col=>['事件名稱','事件名称','eventname'].includes(col));
-      const number=normalized.findIndex(col=>['事件計數','事件次數','事件数','事件计数','eventcount'].includes(col));
-      if(name>=0&&number>=0){key=name;count=number}
-      continue;
+function pagePath(value){
+  let url;
+  try{url=new URL(value,'https://www.bloss0m.com')}catch{throw Error('網址無效。')}
+  required((value.startsWith('/')||/^https?:\/\//i.test(value))&&['www.bloss0m.com','bloss0m.com','poirotw66.github.io'].includes(url.hostname)
+    &&!url.username&&!url.password&&!url.port&&url.pathname.length<=512,'只接受本站網頁路徑或網址。');
+  return url.pathname;
+}
+function parse(csv,kind){
+  const lines=csv.split(/\r?\n/).filter(line=>line.trim()&&!line.trim().startsWith('#'));
+  required(lines.length>1&&lines.length<=50001,'每份資料需要標題及 1 到 50,000 列明細。');
+  const header=cells(lines.shift()).map(s=>s.toLowerCase().replace(/[_\s]/g,''));
+  const col=(...aliases)=>header.findIndex(name=>aliases.includes(name));
+  const rows=lines.map(line=>{const row=cells(line);required(row.length===header.length);return row});
+  if(kind==='users'){
+    const total=col('totalusers','總使用者人數','總使用者','使用者總數');
+    const returning=col('returningusers','回訪使用者','回訪使用者人數','回訪者','回訪使用者數');
+    required(total>=0&&returning>=0&&rows.length===1,'使用者資料只接受一列期間總計。');
+    const all=integer(rows[0][total]),repeat=integer(rows[0][returning]);
+    required(repeat<=all,'回訪使用者不應多於總使用者。');
+    return {all,repeat};
+  }
+  if(kind==='pages'){
+    const url=col('toppages','page','pages','url','網頁','熱門網頁','最常瀏覽的網頁','頁面');
+    const click=col('clicks','點擊次數','點擊數','點擊'),impression=col('impressions','曝光次數','曝光數','曝光');
+    const pos=col('position','averageposition','排名','平均排名');
+    required(url>=0&&click>=0&&impression>=0,'請選用 Search Console 網頁資料，不接受查詢字詞表。');
+    const pages=new Map(),totals=new Map();
+    for(const row of rows){
+      const path=pagePath(row[url]);
+      const clicks=integer(row[click]),impressions=integer(row[impression]);
+      const rank=pos<0||!row[pos]||row[pos]==='-'?null:Number(row[pos]);
+      required(rank==null||Number.isFinite(rank)&&rank>=0);
+      required(!pages.has(path),'同一路徑出現多次，請先合併網址參數版本。');
+      add(totals,'clicks',clicks);
+      add(totals,'impressions',impressions);
+      pages.set(path,{clicks,impressions,rank});
     }
-    if(!events.has(cols[key]))continue;
-    const val=cols[count]||'';
-    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(val))throw Error('事件計數須為非負整數。');
-    const total=(counts.get(cols[key])||0)+Number(val.replaceAll(',',''));
-    if(!Number.isSafeInteger(total))throw Error('計數超過可顯示範圍。');
-    counts.set(cols[key],total);
+    return pages;
   }
-  if(!counts.size)throw Error('找不到支援的事件，請檢查標題欄與 CSV 內容。');
-  return counts;
+  const event=col('eventname','事件名稱','事件名称'),count=col('eventcount','事件計數','事件次數','事件数','事件计数');
+  required(event>=0&&count>=0,'需要事件名稱與事件計數。');
+  const dim=col('pagepath','pagepathandscreenclass','網頁路徑','網頁路徑和畫面類別','deck','tool','pathid');
+  const counts=new Map(),details=new Map();
+  for(const row of rows){
+    const key=row[event];
+    if(!events.has(key))continue;
+    const n=integer(row[count]);
+    add(counts,key,n);
+    if(dim>=0&&row[dim]&&row[dim]!=='(not set)'&&row[dim]!=='(未設定)'){
+      const isId=['deck','tool','pathid'].includes(header[dim]);
+      const value=isId?row[dim]:pagePath(row[dim]);
+      if(isId&&!/^[a-z0-9_-]{1,80}$/.test(value))continue;
+      add(details,key+' '+value,n);
+    }
+  }
+  required(counts.size,'找不到支援的事件。');
+  return {counts,details,dimension:header[dim]};
 }
-function draw(counts){
+function table(title,columns,rows){
+  const wrapper=document.createElement('div'),grid=document.createElement('table');
+  wrapper.className='wrap';
+  wrapper.tabIndex=0;
+  wrapper.setAttribute('role','region');
+  wrapper.setAttribute('aria-label',title);
+  const head=grid.createTHead().insertRow();
+  for(const col of columns){const th=text('th',col);th.scope='col';head.append(th)}
+  const body=grid.createTBody();
+  for(const row of rows){
+    const tr=body.insertRow();
+    for(const value of row){
+      const td=tr.insertCell();
+      td.append(value);
+      if(value instanceof HTMLMeterElement)td.className=head.cells[td.cellIndex].className='bar';
+    }
+  }
+  wrapper.append(grid);
+  report.append(text('h2',title),wrapper);
+}
+function draw(){
   report.replaceChildren();
-  for(const [title,group] of groups){
-    const h=document.createElement('h2');
-    h.textContent=title;
-    report.append(h);
-    const max=Math.max(1,...Object.keys(group).map(k=>counts.get(k)||0));
-    for(const [name,label] of Object.entries(group)){
-      const row=document.createElement('div'),cell=document.createElement('div'),id=document.createElement('code'),bar=document.createElement('meter'),total=document.createElement('strong');
-      row.className='row';
-      id.textContent=name;
-      cell.append(label,id);
-      bar.max=max;
-      bar.value=counts.get(name)||0;
-      bar.setAttribute('aria-hidden','true');
-      bar.style.visibility=counts.has(name)?'visible':'hidden';
-      total.textContent=counts.get(name)?.toLocaleString('zh-TW')??'—';
-      row.append(cell,bar,total);
-      report.append(row);
+  const {now,before}=state;
+  const insight=[];
+  if(now.users||before.users){
+    const userRows=[['總使用者','all'],['回訪使用者','repeat']].map(([label,key])=>{
+      const a=now.users?.[key],b=before.users?.[key];
+      return [label,format(a),format(b),delta(a,b)];
+    });
+    const share=u=>u?percent(u.repeat,u.all):'—';
+    userRows.push(['回訪占比',share(now.users),share(before.users),'—']);
+    table('回訪概況',['期間總計','本期','前期','增減人數'],userRows);
+  }
+  if(now.pages||before.pages){
+    const pages=[...(now.pages||before.pages)].sort((a,b)=>b[1].impressions-a[1].impressions);
+    const totals=map=>{
+      if(!map)return [];
+      const values=[...map.values()];
+      return ['clicks','impressions'].map(key=>values.reduce((sum,item)=>sum+item[key],0));
+    };
+    const [a,b]=totals(now.pages),[c,d]=totals(before.pages);
+    table('自然搜尋表現',['匯入的網頁','本期','前期','增減'],[
+      ['點擊',format(a),format(c),delta(a,c)],['曝光',format(b),format(d),delta(b,d)],
+      ['點閱率',percent(a,b),percent(c,d),b&&d?signed(100*(a/b-c/d))+' 個百分點':'—']
+    ]);
+    const rows=pages.slice(0,15).map(([path])=>{
+      const current=now.pages?.get(path),previous=before.pages?.get(path);
+      return [path,format(current?.impressions),format(current?.clicks),current?percent(current.clicks,current.impressions):'—',format(current?.rank),format(previous?.impressions),format(previous?.clicks),format(previous?.rank),delta(current?.clicks,previous?.clicks)];
+    });
+    table('曝光最高的 15 頁',['路徑','本期曝光','本期點擊','本期點閱率','本期排名','前期曝光','前期點擊','前期排名','點擊增減'],rows);
+    report.append(text('p','僅計入上傳的資料列。若兩期篩選條件不同，總數無法直接比較。'));
+    if(now.pages&&b){
+      const candidate=pages.find(([,p])=>p.impressions>0&&p.clicks/p.impressions<a/b);
+      if(candidate)insight.push(candidate[0]+' 的曝光在低於整份報表點閱率的頁面中最高。先核對搜尋意圖、標題和摘要，並對照相近排名的頁面。');
+      const losses=pages.map(([path,p])=>[path,(before.pages?.get(path)?.clicks??0)-p.clicks]).sort((x,y)=>y[1]-x[1]);
+      if(losses[0][1]>0)insight.push(losses[0][0]+' 較前期少了 '+format(losses[0][1])+' 次點擊。比較曝光與排名，再判斷是否需要更新文章。');
     }
   }
+  const recent=now.events?.counts??new Map(),prior=before.events?.counts??new Map();
+  if(recent.get('search_no_results')>prior.get('search_no_results'))insight.push('查無結果的事件變多了。先對照兩期瀏覽量，再檢查站內搜尋索引及同義詞。');
+  if(recent.get('slide_complete')<prior.get('slide_complete')&&recent.get('slide_open')>=prior.get('slide_open'))insight.push('簡報開啟次數持平或增加，完成事件減少。按簡報代碼檢查各份簡報的頁面設計及載入錯誤。');
+  if(insight.length){
+    const list=document.createElement('ul');
+    for(const note of insight)list.append(text('li',note));
+    report.append(text('h2','建議優先檢查'),list);
+  }
+  if(now.events?.details.size){
+    const same=before.events?.dimension===now.events.dimension;
+    const rows=[...now.events.details].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([key,n])=>[key,format(n),same?delta(n,before.events.details.get(key)):'—']);
+    table('本期互動明細前 20 名',['事件與資源','次數','增減'],rows);
+  }
+  report.append(text('p','事件次數無法代表讀者人數或完成率，也不能直接串成漏斗。數值為零與未提供資料（—）分開顯示。'));
+  for(const [title,group] of groups){
+    const max=Math.max(1,...Object.keys(group).map(key=>recent.get(key)||0));
+    const rows=Object.entries(group).map(([name,label])=>{
+      const cell=text('div',label),meter=document.createElement('meter');
+      cell.append(text('code',name));
+      meter.max=max;
+      meter.value=recent.get(name)||0;
+      meter.setAttribute('aria-hidden','true');
+      meter.style.visibility=recent.has(name)?'visible':'hidden';
+      return [cell,meter,format(recent.get(name)),format(prior.get(name)),delta(recent.get(name),prior.get(name))];
+    });
+    table(title,['事件','本期分布','本期','前期','增減'],rows);
+  }
 }
-let version=0;
-file.onchange=async()=>{
-  const selected=file.files[0],token=++version;
-  if(!selected)return;
-  try{
-    if(selected.size>5*1024*1024)throw Error('請匯入 5 MB 以內的彙總報表。');
-    const data=parse(await selected.text());
-    if(version!==token)return;
-    draw(data);
-    statusLine.textContent='已匯入 '+data.size+' 種事件。';
-  }catch(err){if(version===token){draw(new Map());statusLine.textContent=err.message}}
+const uploads=[];
+for(const [period,title] of [['now','本期'],['before','前期']]){
+  const group=text('div','');
+  group.append(text('strong',title));
+  for(const [kind,label] of Object.entries(sources)){
+    const file=document.createElement('input');
+    file.type='file';
+    file.setAttribute('aria-label',title+' '+label);
+    file.accept='.csv,text/csv';
+    file.id=period==='now'&&kind==='events'?'file':period+'-'+kind;
+    const field=text('label',label);
+    field.append(file);
+    group.append(field);
+    let version=0;
+    uploads.push(()=>{version++;file.value=''});
+    file.onchange=async()=>{
+      const selected=file.files[0],token=++version;
+      if(!selected)return;
+      try{
+        required(selected.size<=5*1024*1024,'請匯入 5 MB 以內的彙總報表。');
+        const data=parse(await selected.text(),kind);
+        if(token!==version)return;
+        state[period][kind]=data;
+        statusLine.textContent='已匯入'+title+' '+label+'。';
+      }catch(error){
+        if(token!==version)return;
+        delete state[period][kind];
+        file.value='';
+        statusLine.textContent=error.message;
+      }
+      draw();
+    };
+  }
+  document.querySelector('#inputs').append(group);
+}
+document.querySelector('#clear').onclick=()=>{
+  uploads.forEach(reset=>reset());
+  state.now={};state.before={};
+  draw();
+  statusLine.textContent='已清除資料。';
 };
-document.querySelector('#clear').onclick=()=>{version++;file.value='';draw(new Map());statusLine.textContent='已清除資料。'};
-draw(new Map());
+draw();
 </script>
 </html>

@@ -1,0 +1,79 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang; id: string }
+const { lang, id } = Astro.props;
+const en = lang === 'en';
+const t = (zh: string, eng: string) => en ? eng : zh;
+import { questions } from '../../utils/aiLab';
+const sliders = [
+  ['k', 'Top-K', 1, 12, 3],
+  ['chunk', t('每段句數', 'Sentences per chunk'), 1, 3, 1],
+  ['weight', t('字詞權重 %', 'Lexical weight %'), 0, 100, 40],
+  ['threshold', t('初篩門檻 %', 'Minimum initial score %'), 0, 100, 10],
+] as const;
+const volume = [
+  ['input', t('每次輸入 Token', 'Input tokens per request'), 1200, 1e9],
+  ['output', t('每次輸出 Token', 'Output tokens per request'), 300, 1e9],
+  ['cached', t('輸入快取比例 %', 'Cached input %'), 40, 100],
+  ['requests', t('每天請求數', 'Requests per day'), 1000, 1e9],
+  ['days', t('本月使用天數', 'Active days this month'), 30, 31],
+] as const;
+const scores = [
+  ['full', t('完全正確', 'Correct'), 96],
+  ['partial', t('部分正確', 'Partial'), 4],
+  ['wrong', t('錯誤', 'Wrong'), 0],
+  ['credit', t('部分給分 %', 'Partial credit %'), 50],
+] as const;
+const example = t('我忘了密碼，而且電腦連不上 VPN。', 'I forgot my password and my laptop cannot connect to the VPN.');
+---
+{id === 'retrieval' && <>
+  <label>{t('範例查詢', 'Example query')}
+    <select name="question">{questions.map((question, i) => <option value={i}>{question[en ? 1 : 0]}</option>)}</select>
+  </label>
+  <div class="pairs">
+    {sliders.map(([key, label, min, max, value]) => (
+      <label><span>{label} <b data-value={key}>{value}</b></span>
+        <input name={key} type="range" min={min} max={max} value={value} />
+      </label>
+    ))}
+  </div>
+  <label class="check"><input type="checkbox" name="rerank" />{t('用相鄰詞對重排', 'Rerank with adjacent word pairs')}</label>
+</>}
+{id === 'routing' && <>
+  <label>{t('模擬訊息', 'Sample message')}
+    <textarea name="message" maxlength="300" rows="3">{example}</textarea>
+  </label>
+  <div class="presets">
+    {[t('帳號需要權限', 'Need account access'), t('請幫忙安裝軟體', 'Install software'), t('壞了', 'It broke')].map(preset => (
+      <button type="button" data-message={preset}>{preset}</button>
+    ))}
+  </div>
+  <p>{t('這個示範只比對密碼、網路、軟體與權限關鍵字。它無法辨識否定句，也不會建立工單。請勿輸入個資。', 'This demo matches password, network, software and access keywords. It misses negation and never creates tickets. Avoid personal data.')}</p>
+</>}
+{id === 'evaluation' && <>
+  <div class="pairs">
+    {scores.map(([key, label, value]) => <label>{label}
+      <input type="number" step="1" min="0" max={key === 'credit' ? 100 : 1e9} value={value} name={key} required />
+    </label>)}
+  </div>
+  <label>{t('每列一題，左側是排名，右側是全部相關文件', 'One query per row. Ranked IDs on the left, all relevant IDs on the right.')}
+    <textarea class="ids" rows="3" name="ranking" maxlength="2000" spellcheck="false" dir="ltr">{'A B C | B C\nD E F | D G'}</textarea>
+  </label>
+  <p>{t('以空格分開編號，用 | 分隔左右兩組。試試把第一列的 B 移到最前面。', 'Separate IDs with spaces. Split the two lists with |. Try moving B to the start of row one.')}</p>
+</>}
+{id === 'cost' && <>
+  <div class="pairs">
+    {volume.map(([key, label, value, max]) => <label>{label}
+      <input type="number" step="1" min="0" max={max} value={value} name={key} required />
+    </label>)}
+  </div>
+  <p>{t('每百萬 Token 的美元單價，範例可自行替換。', 'USD per million tokens. Replace these example rates with your own.')}</p>
+  {['A', 'B'].map((model, i) => <fieldset>
+    <legend>{t('模型', 'Model')} {model}</legend>
+    <div class="prices">
+      {[t('輸入', 'Input'), t('快取', 'Cached'), t('輸出', 'Output')].map((label, j) => <label>{label}
+        <input type="number" min="0" step="any" max="1000000" value={[[2, .5, 8], [1, .25, 5]][i][j]} name={model + j} required />
+      </label>)}
+    </div>
+  </fieldset>)}
+</>}

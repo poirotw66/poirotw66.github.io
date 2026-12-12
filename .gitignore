@@ -9,6 +9,7 @@ public/**/*-body.webp
 .astro/
 .cache/image-derivatives/
 .cache/open-slide/
+.cache/reader-views/
 docs/
 !docs/
 docs/*

@@ -1,4 +1,5 @@
 ---
+import LearningLinks from '../article/LearningLinks.astro';
 import type { Lang } from '../../i18n/ui';
 import Layout from '../../layouts/Layout.astro';
 import { render, type CollectionEntry } from 'astro:content';
@@ -236,7 +237,8 @@ const coverNumber = slug.match(/^\d+/)?.[0].padStart(3, '0') ?? '000';
           </header>
         )}
         <Content />
-        <ProjectConnections lang={lang} kind="projects" slug={slug} body={entry.body} />
+        <LearningLinks {lang} source={'/projects/'+slug+'/'} />
+<ProjectConnections lang={lang} kind="projects" slug={slug} body={entry.body} />
         {entry.data.metrics && entry.data.metrics.length > 0 && (
           <div slot="footer" class="proj-metrics mt-section">
             {entry.data.metrics.map((m) => (

@@ -1,4 +1,5 @@
 ---
+import LearningLinks from '../article/LearningLinks.astro';
 import type { Lang } from '../../i18n/ui';
 import Layout from '../../layouts/Layout.astro';
 import { render, type CollectionEntry, getCollection } from 'astro:content';
@@ -205,6 +206,7 @@ const topics = entry.data.topics.flatMap((topicId) => {
         </div>
         <ArticleBrief slot="summary" lang={lang} tldr={tldrItems} audience={audienceItems} compactMobile />
         <Content />
+          <LearningLinks {lang} source={'/paper-reading/'+slug+'/'} />
         <ProjectConnections kind="paperReading" slug={slug} lang={lang} body={body} />
         {(pathEntries.length > 1 || seriesEntries.length > 1) && (
           <div slot="footer">

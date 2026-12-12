@@ -1,3 +1,4 @@
+import { auditRegistry } from './audit-registry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSchema,overlap } from './site-health.mjs';
@@ -29,4 +30,18 @@ test('engineering notes have paired paragraphs and unique URL fragments',()=>{
     assert.ok(note.zh.length>=3 && note.en.every(Boolean) && note.zh.every(Boolean));
     assert.ok(glossary.some(term=>term.id===note.term));
   }
+});
+
+test('registry audit detects missing locale, anchor, and mismatched deck pages',()=>{
+  const files={
+    'dist/search/data.json': JSON.stringify([{type:'slides',url:'/slides/demo/#2'}, {type:'notes',url:'/notes/#one'}]),
+    'dist/en/search/data.json': JSON.stringify([{type:'notes',url:'/en/notes/#one'}]),
+    'dist/notes/index.html':'<section id="one"></section>',
+    'dist/en/notes/index.html':'<section></section>',
+    'dist/slides/demo/index.html':'<div data-count="1"></div>',
+  };
+  const report=auditRegistry('dist',path=>files[path]);
+  assert.deepEqual(report.errors.flatMap(item=>item.issues).sort(),[
+    'missing anchor','missing localized resource','slide metadata or indexing','slide position'
+  ]);
 });

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 // Keep fixture-based regression tests together; the live reading-path gate runs in build.
 const files = [
+  'src/core/content-registry/model.test.ts',
   'src/utils/caseReplay.test.ts',
   'scripts/site-health.test.mjs',
   'scripts/classify-site-changes.test.mjs',

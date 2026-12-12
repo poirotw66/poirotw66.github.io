@@ -1,4 +1,5 @@
 ---
+import LearningLinks from '../article/LearningLinks.astro';
 import ReviewNotice from '../article/ReviewNotice.astro';
 import type { Lang } from '../../i18n/ui';
 import Layout from '../../layouts/Layout.astro';
@@ -227,6 +228,7 @@ const useWideHeader = post.data.wideHeader !== false;
         <ReviewNotice post={post} lang={lang} slug={slug} />
         <Content />
         <Fragment slot="footer">
+          <LearningLinks {lang} source={'/blog/'+slug+'/'} />
           <ProjectConnections kind="blog" slug={slug} lang={lang} body={body} />
           <TopicClusterNav lang={lang} currentSlug={slug} />
           <RelatedArticles lang={lang} current={post} />

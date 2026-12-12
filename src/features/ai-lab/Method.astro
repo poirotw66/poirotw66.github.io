@@ -1,0 +1,21 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang; id: string; method: string }
+const { lang, id, method } = Astro.props;
+const en = lang === 'en';
+const t = (zh: string, eng: string) => en ? eng : zh;
+---
+<details>
+  <summary>{t('計算方法與限制', 'Method and limitations')}</summary>
+  {method && <p>{method}</p>}
+  {id === 'retrieval' && <>
+    <p>{t('四份模擬文件各三句，從頭依序切段，不跨文件。字詞以中文字或英文單字切分。字詞與人工主題標籤分別用 Dice 係數計分（交集大小的兩倍除以兩個集合大小之和）。主題標籤只模擬同義詞，沒有呼叫向量模型。', 'Four fictional documents of three sentences each are chunked separately. Tokens are English words or individual Chinese characters. Lexical and manually assigned topic sets each use the Dice coefficient (twice the overlap divided by the sum of set sizes). Topic labels simulate synonyms without an embedding model.')}</p>
+    <p>{t('初分依字詞權重與剩餘的主題權重混合，先排除零分或未達門檻的段落。重排時取初分的 70%，加上相鄰詞對 Dice 分數的 30%，最後保留前 K 段。', 'The initial score blends lexical weight and the remaining topic weight. Drop zero scores and scores below the threshold. Optional reranking uses 70% initial score and 30% Dice on adjacent token pairs. Return the top K.')}</p>
+  </>}
+  {id === 'routing' && <p>{t('同一類詞只分派一次。未命中任何類別就要求補充資訊。分支表示建議的下一步，無法評估意圖是否正確。', 'Each matched topic gets one branch. Unmatched text triggers clarification. Branches suggest next steps and cannot measure intent accuracy.')}</p>}
+  {id === 'evaluation' && <>
+    <p>{t('嚴格準確率只計完全正確，加權準確率另加部分正確題數乘以給分比例，再除以總題數。上下兩組輸入各自計算。', 'Strict accuracy divides fully correct answers by the total. Weighted accuracy adds partial answers multiplied by their credit fraction to the numerator. The two input groups are independent.')}</p>
+    <p>{t('每題以左側長度為 K。Precision 看取回的文件中有多少相關，Recall 看所有相關文件找回多少。F1 是兩者的調和平均。MRR 取第一筆相關文件的排名倒數，未命中算零。nDCG 用二元相關性與 1 / log₂(排名 + 1) 折扣，再除以相同 K 的理想分數。各指標都先逐題計算，再平均。', 'K is the returned list length for each query. Precision is hits divided by K, recall is hits divided by all relevant IDs, and F1 is their harmonic mean. MRR averages reciprocal first-hit ranks with zero for misses. Binary nDCG discounts each hit by 1 / log₂(rank + 1) and divides by the ideal score at the same K. Metrics are averaged across queries.')}</p>
+  </>}
+  {id === 'cost' && <p>{t('分別計算一般輸入、快取輸入與輸出費用，再乘以每天請求數及使用天數。節省金額以同模型完全不使用快取為基準。假設兩個模型用量相同，不含快取寫入、儲存、工具或稅費。', 'Sum regular input, cached input and output charges. Multiply by calls per day and active days. Savings compare with uncached input on the same model. Both models use identical volumes. Cache writes, storage, tools and taxes are excluded.')}</p>}
+</details>

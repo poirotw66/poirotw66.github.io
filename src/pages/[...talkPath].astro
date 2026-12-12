@@ -1,32 +1,114 @@
 ---
 import { talks } from '../data/talks';
-import { toLocalizedPath } from '../i18n/utils';
-export function getStaticPaths(){
-  return (['zh','en'] as const).flatMap(lang=>talks.map(talk=>({
-    params:{talkPath:(lang==='en'?'en/':'')+'slides/'+talk.id}, props:{talk,lang}
+import { toLocalizedPath, getHtmlLang } from '../i18n/utils';
+import SiteAnalytics from '../components/SiteAnalytics.astro';
+
+export function getStaticPaths() {
+  return (['zh', 'en'] as const).flatMap(lang => talks.map(talk => ({
+    params: { talkPath: (lang === 'en' ? 'en/' : '') + 'slides/' + talk.id },
+    props: { talk, lang },
   })));
 }
-const {talk,lang}=Astro.props;
-const article=toLocalizedPath('/blog/'+talk.slug+'/',lang);
+
+const { talk, lang } = Astro.props;
+const en = lang === 'en';
+const t = (zh:string, english:string) => en ? english : zh;
+const local = (path:string) => toLocalizedPath(path, lang);
+const absolute = (path:string) => new URL(path, Astro.site ?? Astro.url).href;
+const path = '/slides/' + talk.id + '/';
+const canonical = absolute(local(path));
+const alternate = toLocalizedPath(path, en ? 'zh' : 'en');
+const article = local('/blog/' + talk.slug + '/');
+const project = local('/projects/' + talk.project + '/');
+const image = absolute('/projects/' + talk.project + '/title_image.webp');
+const title = talk[lang] + ' · Bloss0m';
+const description = talk.summary[lang];
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'PresentationDigitalDocument',
+  name: talk[lang], description, url: canonical, image,
+  inLanguage: getHtmlLang(lang),
+  keywords: talk.topics,
+  author: { '@type': 'Person', name: 'Justin', url: absolute(local('/about/')) },
+  isBasedOn: absolute(article),
+  hasPart: talk.pages.map(({title, text}, i) => ({
+    '@type': 'CreativeWork', position: i+1, url: canonical+'#'+(i+1),
+    name: title[lang], text: text[lang],
+  })),
+};
 ---
 <!doctype html>
-<html lang={lang==='en'?'en':'zh-Hant'}>
+<html lang={getHtmlLang(lang)}>
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{talk[lang]} · Bloss0m</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="icon" href="/brand/bloom-mark-64.png" />
+  <link rel="canonical" href={canonical} />
+  <link rel="alternate" hreflang="zh-Hant" href={absolute(path)} />
+  <link rel="alternate" hreflang="en" href={absolute('/en'+path)} />
+  <link rel="alternate" hreflang="x-default" href={absolute(path)} />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content={image} />
+  <meta property="og:image:alt" content={talk[lang]} />
+  <meta property="og:locale" content={en ? 'en_US' : 'zh_TW'} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={image} />
+  <script type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<','\\u003c')} />
+  <link rel="stylesheet" href="/css/fonts.css" />
   <style is:global>
-    body{margin:0}
-    @font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2);font-display:swap}
-    @font-face{font-family:'Space Grotesk';src:url(/fonts/space-grotesk-latin.woff2);font-display:swap}
-    @font-face{font-family:'JetBrains Mono';src:url(/fonts/jetbrains-mono-latin.woff2);font-display:swap}
+    body { margin:0; }
+    .transcript { font:1.05rem/1.8 'Space Grotesk',system-ui,sans-serif; color:#231d19; background:#fffaf3; padding:clamp(1rem,5vw,4rem) 1.2rem; min-height:100vh; }
+    .transcript > * { max-width:43rem; margin-inline:auto; }
+    .transcript h1,.transcript h2 { font-family:Archivo,system-ui,sans-serif; line-height:1.25; }
+    .transcript h1 { font-size:clamp(2rem,5vw,3rem); }
+    .transcript h2 { font-size:1.25rem; }
+    .transcript nav { display:flex; gap:.4rem 1.5rem; flex-wrap:wrap; }
+    .transcript a { color:#803f1b; text-underline-offset:.2em; padding-block:.5rem; }
+    .transcript ol { padding-left:1.5rem; }
+    .transcript li { border-top:1px solid #dacdbd; margin-block:1.5rem; }
+    .transcript li:target { border-color:currentColor; }
+    @media(prefers-color-scheme:dark) {
+      .transcript { color:#f5f7ff; background:#101522; }
+      .transcript a { color:#91ccff; }
+    }
   </style>
 </head>
 <body>
-  <div id="talk-root" data-deck={talk.id} data-article={article} data-lang={lang}>
-    <a href={article}>{talk[lang]}</a>
-    <noscript>{lang==='en'?'Enable JavaScript to play.':'請開啟 JavaScript 播放簡報。'}</noscript>
-  </div>
-  <script>import '../../slides/player';</script>
+  <main class="transcript" data-transcript>
+    <nav aria-label={t('簡報導覽','Presentation navigation')}>
+      <a href={local('/talks/')}>← {t('簡報中心','Presentations')}</a>
+      <a href={alternate+'?text=1'} hreflang={en?'zh-Hant':'en'}>{en?'繁中':'English'}</a>
+      <a href={local(path)}>{t('開啟互動版','Open interactive version')}</a>
+    </nav>
+    <h1>{talk[lang]}</h1>
+    <p>{description}</p>
+    <noscript>{t('此為文字版，開啟 JavaScript 可操作簡報。','This is the text version. Enable JavaScript to interact with the slides.')}</noscript>
+    <p role="status" hidden data-slide-error>{t('互動版尚未載入。請閱讀下方文字版，或重新載入試試。','The player could not load. Read the text version below or reload to retry.')}</p>
+    <ol>
+      {talk.pages.map(({title,text},i)=><li id={String(i+1)}><h2>{title[lang]}</h2><p>{text[lang]}</p></li>)}
+    </ol>
+    <nav aria-label={t('延伸閱讀','Further reading')}>
+      <a href={article}>{t('閱讀文章','Read the article')} →</a>
+      <a href={project}>{t('查看專案','See project')} →</a>
+      <a href={local('/lab/ai/#'+talk.lab)}>{t('動手實驗','Run an experiment')} →</a>
+    </nav>
+  </main>
+  <div id="talk-root" data-deck={talk.id} data-article={article} data-lang={lang}
+    data-count={talk.pages.length} data-alternate={alternate} data-hub={local('/talks/')} />
+  <SiteAnalytics />
+  <script>
+    if (new URLSearchParams(location.search).get('text') !== '1') {
+      import('../../slides/player').catch(() => {
+        document.querySelector<HTMLElement>('[data-slide-error]')!.hidden=false;
+      });
+    }
+  </script>
 </body>
 </html>

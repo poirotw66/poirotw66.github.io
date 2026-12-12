@@ -1,11 +1,13 @@
-import { clearLibrary, decodeLibrary, editEntry, encodeLibrary, libraryKey, loadLibrary, maxImportBytes, mergeEntries, readingMetric, storeLibrary, type ReadingEntry } from '../utils/readingLibrary';
+import { clearLibrary, currentState, decodeState, editEntry, encodeLibrary, libraryKey, loadState, maxImportBytes, mergeState, readingMetric, storeState, type LibraryState, type ReadingEntry } from '../utils/readingLibrary';
+import { setupLists } from '../features/library/lists';
+import { learningPanel } from '../features/library/learningPanel';
 
 const en = document.documentElement.lang === 'en';
 const t = (zh: string, english: string) => en ? english : zh;
 const root = document.querySelector<HTMLElement>('[data-library]')!;
 const catalog: Record<string, string> = JSON.parse(root.dataset.catalog!);
-const allowed = new Set(Object.keys(catalog));
-const list = root.querySelector('ul')!;
+const panel = learningPanel(document.querySelector<HTMLElement>('.library')!, new Set(Object.keys(catalog)), en);
+const list = root.querySelector('[data-list]')!;
 const template = root.querySelector('template')!;
 const message = root.querySelector<HTMLElement>('[data-message]')!;
 const backupStatus = document.querySelector<HTMLElement>('[data-backup-status]')!;
@@ -13,10 +15,15 @@ const filters = [...root.querySelectorAll<HTMLButtonElement>('[data-shelf]')];
 const fileInput = document.querySelector<HTMLInputElement>('[data-file]')!;
 const date = new Intl.DateTimeFormat(en ? 'en' : 'zh-TW', { dateStyle: 'medium' });
 const unavailable = t('無法存取閱讀紀錄，請檢查瀏覽器儲存空間。', 'Unable to access reading history. Check your browser storage.');
+const customLists = setupLists(root, render, message, t, unavailable);
+const help = root.querySelector<HTMLElement>('[data-empty-help]')!;
+const defaultHelp = help.textContent;
 let shelf = 'recent';
 
 function records() {
-  return loadLibrary().filter(row => allowed.has(row.path)).sort((a, b) => b.visited - a.visited);
+  const state = currentState(loadState(), panel.catalog);
+  state.items.sort((a, b) => b.visited - a.visited);
+  return state;
 }
 
 function canResume(item: ReadingEntry) {
@@ -56,12 +63,15 @@ function row(item: ReadingEntry, index: number) {
       }
     });
   }
+  customLists.choices(li, item.path, title.id);
   return li;
 }
 
 function render() {
   try {
-    const recent = records();
+    const state = records();
+    panel.render(state);
+    const recent = customLists.refresh(state.activity.lists, state.items);
     const shelves: Record<string, ReadingEntry[]> = {
       recent,
       continue: recent.filter(canResume),
@@ -74,6 +84,9 @@ function render() {
     }
     list.replaceChildren(...shelves[shelf].map(row));
     const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+    help.textContent = customLists.isFiltered()
+      ? t('試試「最近閱讀」，或回到「全部文章」將文章加入這份清單。', 'Try Recent, or switch to All articles to add items to this list.')
+      : defaultHelp;
     empty.hidden = Boolean(shelves[shelf].length);
     empty.removeAttribute('data-pending');
     message.textContent = '';
@@ -92,7 +105,8 @@ for (const filter of filters) {
 
 document.querySelector('[data-export]')!.addEventListener('click', () => {
   try {
-    const file = new Blob([encodeLibrary(records())], { type: 'application/json' });
+    const { items, activity } = records();
+    const file = new Blob([encodeLibrary(items, activity)], { type: 'application/json' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
     link.download = 'bloss0m-library.json';
@@ -109,16 +123,16 @@ fileInput.addEventListener('change', async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
   fileInput.value = '';
-  let imported: ReadingEntry[];
+  let imported: LibraryState;
   try {
     if (file.size > maxImportBytes) throw new Error('File too large');
-    imported = decodeLibrary(await file.text(), allowed);
+    imported = currentState(decodeState(await file.text(), panel.catalog), panel.catalog);
   } catch {
-    backupStatus.textContent = t('無法匯入。請選擇 512 KB 以內、文章仍在站上的閱讀備份。', 'Use a valid backup of up to 512 KB containing current articles.');
+    backupStatus.textContent = t('無法匯入。請選擇 512 KB 以內、內容仍在站上的學習備份。', 'Use a valid backup of up to 512 KB containing current resources.');
     return;
   }
   try {
-    storeLibrary(mergeEntries(records(), imported));
+    storeState(mergeState(records(), imported));
     backupStatus.textContent = t('已合併閱讀紀錄。', 'History merged.');
     render();
   } catch {
@@ -127,9 +141,12 @@ fileInput.addEventListener('change', async () => {
 });
 
 document.querySelector('[data-clear]')!.addEventListener('click', () => {
-  if (!window.confirm(t('要清除此瀏覽器的閱讀位置、收藏與已讀紀錄嗎？清除後無法復原。', 'Clear all reading positions, saves and history in this browser? This cannot be undone.'))) return;
+  if (!window.confirm(t('確定要清除閱讀紀錄、收藏、自訂清單、簡報進度及實驗紀錄嗎？清除後無法復原。', 'Clear all reading history, saves, lists, slide progress and lab history? This cannot be undone.'))) return;
   try {
     clearLibrary();
+    shelf = 'recent';
+    root.querySelector<HTMLFormElement>('[data-list-editor]')!.hidden = true;
+    root.querySelector<HTMLFormElement>('[data-list-editor]')!.reset();
     backupStatus.textContent = t('已清除閱讀資料。', 'Reading data cleared.');
     render();
   } catch {

@@ -17,12 +17,23 @@ const { steps } = Astro.props;
     document.querySelectorAll<HTMLElement>('[data-path-progress]').forEach(block => {
       const paths: string[] = JSON.parse(block.dataset.pathProgress!);
       const count = paths.filter(path => complete.has(readingPath(path))).length;
-      const status = (en ? 'Read ' : '已讀 ') + count + ' / ' + paths.length;
+      const finished = paths.length > 0 && count === paths.length;
+      const label = finished ? (en ? 'Completed ' : '完成路線 ') : (en ? 'Read ' : '已讀 ');
+      const status = label + count + ' / ' + paths.length;
       const bar = block.querySelector('progress')!;
       bar.value = count;
       bar.setAttribute('aria-label', status);
       block.querySelector('span')!.textContent = status;
       block.hidden = false;
+      const next = block.parentElement?.querySelector<HTMLAnchorElement>('[data-next-step]');
+      if (next) {
+        const index = paths.findIndex(path => !complete.has(readingPath(path)));
+        next.hidden = index < 0;
+        if (index >= 0) {
+          next.href = (en ? '/en' : '') + paths[index];
+          next.textContent = en ? 'Continue to step ' + (index + 1) + ' →' : '接著看第 ' + (index + 1) + ' 步 →';
+        }
+      }
       block.closest('section')?.querySelectorAll<HTMLAnchorElement>('.topic-path li a').forEach(link => {
         const icon = link.querySelector('b')!;
         const done = complete.has(readingPath(link.pathname));

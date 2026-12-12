@@ -1,0 +1,16 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+type Props = { variant?: 'primary' | 'secondary' } & (
+  | (HTMLAttributes<'a'> & { href: string })
+  | (HTMLAttributes<'button'> & { href?: never })
+);
+const { variant = 'primary', class: className, ...attrs } = Astro.props;
+const classes = ['btn','btn-'+variant,className];
+---
+{attrs.href !== undefined
+  ? <a class:list={classes} {...attrs}><slot /></a>
+  : <button type="button" class:list={classes} {...attrs}><slot /></button>}
+<style>
+  button:disabled { cursor:not-allowed; opacity:.65; }
+  :is(button,a) {font-family:var(--font-sans); overflow-wrap:anywhere}
+</style>

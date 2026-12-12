@@ -1,0 +1,149 @@
+---
+import type { Lang } from '../../i18n/ui';
+import { toLocalizedPath } from '../../i18n/utils';
+import type { ContactCopy } from './profile';
+
+interface Props { lang:Lang; copy:ContactCopy }
+const {lang,copy}=Astro.props;
+const isEn=lang==='en';
+const talks = [
+  {
+    year: '2025',
+    event: 'COSCUP',
+    title: isEn
+      ? 'GenAI Workflow: Building an Intelligent Technology Trend Insight System'
+      : 'GenAI Workflow：打造智能化技術趨勢洞察系統',
+    href: 'https://pretalx.coscup.org/coscup-2025/speaker/YQF8FJ/',
+  },
+  {
+    year: '2026',
+    event: isEn ? 'iThome Cloud Summit Taiwan' : 'iThome 臺灣雲端大會',
+    title: isEn
+      ? 'Generative AI Platform Engineering for Financial Services: Building a Scalable Agentic AI Hub'
+      : '金融業生成式 AI 平台工程：以雲端原生架構打造可擴展的 Agentic AI 中樞',
+    href: 'https://cloudsummit.ithome.com.tw/2026/session/4597',
+    description: isEn
+      ? 'Platform engineering, MCP integration, multi-agent infrastructure, realtime inference, and cloud governance.'
+      : '從 Platform Engineering、MCP、多代理基礎設施、即時推論到金融雲治理的完整架構實務。',
+    takeaway: isEn
+      ? 'Master the three-layer Cloud Native AI Runtime, MCP tool governance, and the three lifelines for financial AI deployment.'
+      : '掌握雲端原生 AI Runtime 三層架構、MCP 工具治理與金融雲落地必備的三條生死線。',
+    relatedHref: toLocalizedPath('/blog/38-financial-genai-platform-engineering/', lang),
+    relatedLabel: isEn ? 'Read the architecture article →' : '閱讀 GenAI 平台工程架構解析 →',
+    slidesHref: '/blog/38-financial-genai-platform-engineering/slides.pdf',
+  },
+  {
+    year: '2026',
+    event: 'iThome AI Enterprise Summit',
+    title: isEn
+      ? 'Financial-Grade Enterprise Agentic AI Architecture: From PoC to an Agentic Operating System'
+      : '金融級 Enterprise Agentic AI 架構設計：從 PoC 到 Agentic Operating System',
+    href: 'https://aienterprise.ithome.com.tw/2026/speaker/2228',
+    description: isEn
+      ? 'Agentic RAG, multi-agent orchestration, self-verification, and LLM-as-a-Judge for high-stakes AI systems.'
+      : '拆解 Agentic RAG、多代理協作、自我驗證與 LLM as a Judge，建立高風險場景可採用的 AI 系統。',
+    takeaway: isEn
+      ? 'Gain actionable governance frameworks for Agentic RAG, multi-agent coordination, self-verification, and LLM-as-a-Judge.'
+      : '獲得高風險業務場景下 Agentic RAG、多代理協作、自我驗證與 LLM as a Judge 的可落地治理框架。',
+    relatedHref: toLocalizedPath('/blog/39-enterprise-agentic-ai-governance/', lang),
+    relatedLabel: isEn ? 'Read the governance article →' : '閱讀 Enterprise Agentic AI 治理文章 →',
+    slidesHref: null,
+  },
+  {
+    year: '2026',
+    event: 'Hello World Dev Conference (HWDC)',
+    title: isEn
+      ? 'LLM Wiki: The Architectural Evolution of an Enterprise Knowledge Q&A System'
+      : 'LLM Wiki：企業內部知識問答系統的架構演進',
+    href: 'https://hwdc.ithome.com.tw/2026/session/5018',
+    description: isEn
+      ? 'From LangGraph Agentic RAG to an LLM-native Wiki, connecting source tracking, knowledge updates, and access governance with a synthetic exercise in change impact analysis and answer regression.'
+      : '從 LangGraph Agentic RAG 演進到 LLM-native Wiki，串起來源追溯、知識更新與權限治理，並以合成案例說明變更影響分析與答案回歸。',
+    takeaway: isEn
+      ? 'Use Raw/Wiki/Ops responsibilities and a Compile, Validate, Review workflow to turn Agent proposals into reviewable Knowledge Change PRs, testing both answers that should change and rules that must remain.'
+      : '掌握 Raw／Wiki／Ops 分工與 Compile、Validate、Review 流程，將 Agent 更新提案轉為可審查的 Knowledge Change PR，驗證應改與應保留的回答。',
+    relatedHref: toLocalizedPath('/blog/143-llm-wiki-knowledge-change-validation/', lang),
+    relatedLabel: isEn ? 'Read the knowledge change validation article →' : '閱讀 LLM Wiki 知識變更驗證文章 →',
+    slidesHref: '/blog/143-llm-wiki-knowledge-change-validation/slides.pdf',
+  },
+];
+
+const talksByYear = [...new Set(talks.map((talk) => talk.year))].map((year) => ({
+  year,
+  talks: talks.filter((talk) => talk.year === year),
+}));
+
+---
+<article id="speaking" class="about-block speaking-history-block contact-talks">
+  <p class="section-kicker">PUBLIC SESSIONS</p>
+  <h2>{copy.talksTitle}</h2>
+  <p class="contact-block-lead">{copy.talksLead}</p>
+  <a class="section-cta" href={toLocalizedPath('/talks/',lang)}>{isEn?'Try the interactive presentations':'體驗互動簡報'} →</a>
+  <div class="speaking-years">
+    {talksByYear.map(({ year, talks: yearTalks }) => (
+      <section class="speaking-year" aria-labelledby={`speaking-year-${year}`}>
+        <h3 class="speaking-year-title" id={`speaking-year-${year}`}><time datetime={year}>{year}</time></h3>
+        <ol class="speaking-history">
+          {yearTalks.map((talk) => (
+            <li>
+              <div class="speaking-history-meta">
+                <span>{talk.event}</span>
+              </div>
+              <h4><a href={talk.href} target="_blank" rel="noopener">{talk.title}</a></h4>
+              {talk.description && <p>{talk.description}</p>}
+              {talk.takeaway && (
+                <p class="speaking-takeaway">
+                  <strong>{copy.takeawayLabel}</strong> {talk.takeaway}
+                </p>
+              )}
+              {(talk.relatedHref || talk.slidesHref) && (
+                <div class="speaking-links-row">
+                  {talk.relatedHref && (
+                    <a class="speaking-history-related" href={talk.relatedHref}>{talk.relatedLabel}</a>
+                  )}
+                  {talk.slidesHref && (
+                    <a class="speaking-slides-link" href={talk.slidesHref} target="_blank" rel="noopener">
+                      {copy.slidesLabel}
+                    </a>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</article>
+
+<style>
+  #speaking {scroll-margin-top:5rem}
+  .speaking-takeaway {
+    margin-top: 0.6rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--accent);
+    color: var(--text);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .speaking-links-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    align-items: center;
+    margin-top: 0.5rem;
+  }
+
+  .speaking-slides-link {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .speaking-slides-link:hover {
+    text-decoration: underline;
+  }
+
+</style>

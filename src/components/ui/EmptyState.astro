@@ -1,0 +1,13 @@
+---
+import Card from './Card.astro';
+interface Props {title:string; state?:'empty'|'loading'|'error'}
+const {title,state='empty'}=Astro.props;
+---
+<Card class="ui-state" role={state==='error'?'alert':'status'}>
+  <strong><span aria-hidden="true">{{loading:'…',empty:'○',error:'!'}[state]}</span> {title}</strong>
+  <div><slot /></div>
+</Card>
+<style>
+  strong {display:block; font-family:var(--font-heading); margin-bottom:var(--space-sm)}
+  span {color:var(--accent);margin-inline-end:var(--space-xs)}
+</style>

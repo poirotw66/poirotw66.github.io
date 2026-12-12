@@ -1,0 +1,71 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { type Lang, toLocalizedPath } from '../../i18n/utils';
+import Badge from './Badge.astro';
+import Button from './Button.astro';
+import Card from './Card.astro';
+import Dialog from './Dialog.astro';
+import EmptyState from './EmptyState.astro';
+import FilterBar from './FilterBar.astro';
+import Progress from './Progress.astro';
+import Tabs from './Tabs.astro';
+
+interface Props {lang: Lang}
+const {lang}=Astro.props;
+const t=(zh:string,en:string)=>lang==='zh'?zh:en;
+const title=t('設計系統','Design system');
+const items=[{id:'body',label:t('內文','Body')},{id:'code',label:t('程式碼','Code')}];
+const topics=[t('全部','All'),'RAG','OCR'];
+---
+<Layout lang={lang} title={title+' | Bloss0m'} noindex>
+  <div class="sample">
+    <p class="section-kicker">Bloss0m / Dev</p><h1>{title}</h1>
+    <p>{t('從頁首切換主題與語言。縮放視窗可檢查手機版的按鈕與內文。','Switch theme and language in the header. Resize to check text and controls on mobile.')}</p>
+    <ul>
+      {['bg','surface','surface-card','text','text-muted','accent','border'].map(key=><li><span style={'background:var(--'+key+')'}></span><code>--{key}</code></li>)}
+    </ul>
+    <Card>
+      <Tabs id="typography" label={t('字體','Typography')} items={items}>
+        <p slot="body">{t('助理如何接回上一輪的提問？','How does the assistant resume an earlier question?')}</p>
+        <code slot="code">const k = 3</code>
+      </Tabs>
+      <Progress label={t('閱讀進度','Reading progress')} value={3} max={4} />
+    </Card>
+    <h2>{t('控制項','Controls')}</h2>
+    <div class="row">
+      <Button href={toLocalizedPath('/learn/',lang)}>{t('開始學習','Start learning')}</Button>
+      <Dialog id="example" title={t('確認選項','Check options')} trigger={t('預覽','Preview')} closeLabel={t('關閉','Close')}>
+        <p>{t('按下 Esc 可返回原來的按鈕。','Press Esc to return to the trigger.')}</p>
+      </Dialog>
+      <Button disabled>{t('暫不可用','Unavailable')}</Button>
+    </div>
+    <FilterBar label={t('主題篩選','Topics')} id="demo-filters">
+      {topics.map((name,i)=><Button variant="secondary" aria-pressed={i===0}>{name}</Button>)}
+    </FilterBar>
+    <div class="row" aria-live="polite" id="demo-results">
+      <Badge tone="accent">RAG</Badge><Badge>OCR</Badge>
+    </div>
+    <h2>{t('閱讀清單狀態','Reading list states')}</h2>
+    <div class="states">
+      <EmptyState title={t('尚無收藏','Nothing saved')}>{t('點選稍後閱讀即可收藏文章。','Choose Read later to save an article.')}</EmptyState>
+      <EmptyState state="loading" title={t('載入中','Loading')}>{t('正在讀取清單。','Opening the list.')}</EmptyState>
+      <EmptyState state="error" title={t('無法載入','Unable to load')}>{t('請確認瀏覽器允許儲存資料。','Check browser storage permissions.')}</EmptyState>
+    </div>
+  </div>
+</Layout>
+<script>
+  const buttons=document.querySelectorAll('#demo-filters button');
+  buttons.forEach((button,id)=>button.addEventListener('click',()=>{
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
+    document.querySelectorAll<HTMLElement>('#demo-results > span').forEach((badge,i)=>badge.hidden=id!==0&&id!==i+1);
+  }));
+</script>
+<style>
+  .sample {max-width:56rem; margin:auto; padding:var(--space); line-height:1.8}
+  h1,h2 {font-family:var(--font-heading)}
+  .row,ul {display:flex; gap:var(--space-md); flex-wrap:wrap; align-items:center; margin-block:var(--space-md); list-style:none; padding:0}
+  li span {display:block; height:3rem; border:1px solid var(--border); border-radius:var(--radius-sm)}
+  code {font-family:var(--font-mono);font-size:var(--type-caption)}
+  .states {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:var(--space-md)}
+  #demo-results :global([hidden]){display:none}
+</style>

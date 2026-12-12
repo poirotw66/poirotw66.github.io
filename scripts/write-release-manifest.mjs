@@ -9,11 +9,33 @@ export const releaseFile = (dist, route) => path.join(dist, route.endsWith('/') 
 const isSafeRoute = (route) => typeof route === 'string' && route.startsWith('/') && !route.startsWith('//')
   && !/[\\?#%]/.test(route) && !route.split('/').some((part) => part === '.' || part === '..');
 
+// The verifier runs after checkout without npm install. Resolve deck IDs from
+// the checked-out source tree so a missing built translation cannot hide itself.
+const slidesDir = fileURLToPath(new URL('../slides/', import.meta.url));
+const deckIds = fs.readdirSync(slidesDir)
+  .filter(id => fs.existsSync(path.join(slidesDir, id, 'index.tsx')))
+  .sort().slice(0, 8);
+if (!deckIds.length) throw Error('No presentation modules available for release verification');
+export const interactiveMarkers = new Map([
+  ['/talks/', 'data-present'],
+  ['/lab/ai/', 'data-tool="retrieval"'],
+  ['/projects/agentic-rag/', 'id="case-replay"'],
+  ['/projects/teams-agent/', 'id="case-replay"'],
+  ['/projects/teams-backoffice/', 'id="case-replay"'],
+  ['/projects/ocr-automation/', 'id="case-explorer"'],
+  ['/projects/agentic-ai-platform/', 'id="case-explorer"'],
+  ...deckIds.map(id => ['/slides/' + id + '/', 'data-deck="' + id + '"']),
+]);
+export const interactiveRoutes = [...interactiveMarkers.keys()];
+const releasePages = ['/', '/search/', ...interactiveRoutes];
+// Each locale also has one paper, one search index and one paper summary.
+const requiredFiles = (releasePages.length + 3) * 2;
+
 export function validateReleaseManifest(manifest, expectedSha) {
   if (manifest?.schemaVersion !== 1 || !/^[a-f0-9]{40}$/.test(manifest.sha) || manifest.sha !== expectedSha) {
     throw new Error(`Release SHA mismatch: expected ${expectedSha}, received ${manifest?.sha ?? 'invalid manifest'}`);
   }
-  if (!Array.isArray(manifest.entries) || manifest.entries.length < 11 || manifest.entries.length > 24) throw new Error('Invalid release entry count');
+  if (!Array.isArray(manifest.entries) || manifest.entries.length < requiredFiles + 1 || manifest.entries.length > requiredFiles + 6) throw new Error('Invalid release entry count');
   const paths = new Set();
   for (const entry of manifest.entries) {
     if (!isSafeRoute(entry.path) || paths.has(entry.path) || !/^[a-f0-9]{64}$/.test(entry.sha256)
@@ -24,7 +46,7 @@ export function validateReleaseManifest(manifest, expectedSha) {
   }
   for (const prefix of ['', '/en']) {
     const lang = prefix ? 'en' : 'zh-Hant';
-    for (const route of [`${prefix}/`, `${prefix}/search/`]) {
+    for (const route of releasePages.map(page => prefix + page)) {
       if (!manifest.entries.some((entry) => entry.path === route && entry.role === 'page' && entry.lang === lang)) throw new Error(`Missing release page: ${route}`);
     }
     if (!manifest.entries.some((entry) => entry.path === `${prefix}/search/data.json` && entry.role === 'search-index' && entry.lang === lang)) throw new Error('Missing compact search coverage');
@@ -54,7 +76,7 @@ export function writeReleaseManifest({ dist = path.resolve('dist'), sha } = {}) 
   };
   for (const prefix of ['', '/en']) {
     const lang = prefix ? 'en' : 'zh-Hant';
-    for (const route of [`${prefix}/`, `${prefix}/search/`, `${prefix}/paper-reading/${slug}/`]) add(route, 'page', lang);
+    for (const page of [...releasePages, '/paper-reading/' + slug + '/']) add(prefix + page, 'page', lang);
     add(`${prefix}/search/data.json`, 'search-index', lang);
     add(`${prefix}/paper-reading/data/essence/${slug}.json`, 'paper-essence', lang);
   }

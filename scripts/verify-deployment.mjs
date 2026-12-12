@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { releaseDigest, validateReleaseManifest } from './write-release-manifest.mjs';
+import { interactiveMarkers, releaseDigest, validateReleaseManifest } from './write-release-manifest.mjs';
 import { decodeSearchItems } from '../public/js/search-index-codec.js';
 
 async function readBytes(url, limit, timeoutMs) {
@@ -35,6 +35,12 @@ export async function verifyDeployment({ url, sha, attempts = 4, delayMs = 10000
         if (bytes.length !== entry.bytes || releaseDigest(bytes) !== entry.sha256) throw new Error(`${entry.path} does not match release ${sha}`);
         const text = bytes.toString('utf8');
         if (entry.role === 'page' && !new RegExp(`<html\\b[^>]*\\blang=["']${entry.lang}["']`, 'i').test(text)) throw new Error(`${entry.path} has the wrong HTML language`);
+        if (entry.role === 'page') {
+          const route = entry.path.replace(/^\/en\//, '/');
+          const marker = interactiveMarkers.get(route);
+          if (marker && !text.includes(marker)) throw new Error(entry.path + ' lacks its interactive entry point');
+          if (route.startsWith('/slides/') && !text.includes('data-transcript')) throw new Error(entry.path + ' lacks a transcript');
+        }
         if (entry.role === 'search-index') {
           const data = JSON.parse(text);
           if (data.version !== 1 || decodeSearchItems(data).length === 0) throw new Error(`${entry.path} has no compact search items`);

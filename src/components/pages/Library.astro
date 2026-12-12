@@ -1,48 +1,77 @@
 ---
-import { getCollection } from 'astro:content';
+import { contentRegistry } from '../../core/content-registry';
 import { learningPaths } from '../../data/learningPaths';
+import { talks } from '../../data/talks';
+import { experiments } from '../../features/ai-lab/registry';
 import type { Lang } from '../../i18n/ui';
 import { toLocalizedPath } from '../../i18n/utils';
 import Layout from '../../layouts/Layout.astro';
-import { baseSlug, resolveEntriesForLang } from '../../utils/contentLocale';
 import PathProgress from '../library/PathProgress.astro';
+import FilterBar from '../ui/FilterBar.astro';
+import EmptyState from '../ui/EmptyState.astro';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = (zh: string, en: string) => lang === 'zh' ? zh : en;
 const title = t('我的閱讀空間', 'My library');
-const intro = t('中英文共用閱讀紀錄，資料只存在這個瀏覽器。換裝置前可先匯出備份。', 'Both languages share a reading history stored only in this browser. Export a backup before switching devices.');
+const intro = t('這個瀏覽器會記住閱讀位置、簡報頁碼和試過的實驗。中英文共用，換裝置前可先匯出備份。', 'This browser remembers articles, slide positions and labs across both languages. Export a backup before switching devices.');
 const filters = [
   ['recent', t('最近閱讀', 'Recent')],
   ['continue', t('繼續閱讀', 'Continue')],
   ['saved', t('稍後閱讀', 'Read later')],
   ['complete', t('已讀', 'Read')],
 ];
-const catalog = Object.fromEntries((await Promise.all((['blog', 'projects', 'paperReading'] as const).map(async kind => {
-  const entries = resolveEntriesForLang(await getCollection(kind), lang);
-  const folder = kind === 'paperReading' ? 'paper-reading' : kind;
-  return entries.map(entry => ['/' + folder + '/' + baseSlug(entry) + '/', entry.data.title]);
-}))).flat());
+const stats = [
+  ['week', t('近七天讀過', 'Visited in 7 days')],
+  ['complete', t('標記已讀', 'Marked read')],
+  ['paths', t('完成路線', 'Paths finished')],
+  ['slides', t('看完簡報', 'Decks finished')],
+];
+const paths = learningPaths(lang);
+const steps = Object.fromEntries(paths.map(({id, steps}) => [id, steps.map(([href]) => href)]));
+const decks = talks.map(deck => ({ id: deck.id, name: deck[lang], total: deck.pages.length }));
+const labs = experiments(lang).map(({id, name}) => ({id, name}));
+const registry = await contentRegistry(lang);
+const catalog = Object.fromEntries([...registry.nodes]
+  .filter(([path, node]) => path !== '/blog/decisions/' && ['blog','paperReading','projects','decisions'].includes(node.type))
+  .map(([path, node]) => [path, node.title]));
 ---
 <Layout title={title + ' | Bloss0m'} description={intro} lang={lang} noindex>
-  <div class="library">
+  <div class="library" data-learning-paths={JSON.stringify(steps)} data-decks={JSON.stringify(decks)} data-labs={JSON.stringify(labs)}>
     <header>
       <h1>{title}</h1>
       <p>{intro}</p>
+      <dl>
+        {stats.map(([id, label]) => <div><dt>{label}</dt><dd data-stat={id}>—</dd></div>)}
+      </dl>
     </header>
     <div class="shelves">
       <section aria-label={t('閱讀清單', 'Reading list')} data-library data-catalog={JSON.stringify(catalog)}>
         <noscript>{t('請啟用 JavaScript 來保存閱讀紀錄。', 'Enable JavaScript to use your library.')}</noscript>
-        <div class="filters" role="group" aria-label={t('篩選閱讀紀錄', 'Filter reading history')}>
+        <FilterBar class="filters" label={t('篩選閱讀紀錄', 'Filter reading history')}>
           {filters.map(([id, label]) => (
             <button type="button" data-shelf={id} aria-pressed={id === 'recent'}>{label} <small>0</small></button>
           ))}
+        </FilterBar>
+        <div class="actions">
+          <select data-collection aria-label={t('篩選自訂清單','Filter by list')}>
+            <option value="">{t('所有清單','All lists')}</option>
+          </select>
+          <button type="button" data-new>{t('新增清單','New list')}</button>
+          <button type="button" data-rename hidden>{t('重新命名','Rename')}</button>
+          <button type="button" data-delete hidden>{t('刪除清單','Delete list')}</button>
         </div>
+        <form class="actions" data-list-editor hidden>
+          <label>{t('清單名稱','List name')} <input data-name maxlength="40" required /></label>
+          <button type="submit">{t('儲存','Save')}</button>
+          <button type="button" data-cancel>{t('取消','Cancel')}</button>
+        </form>
         <p role="status" data-message></p>
         <div data-empty data-pending>
-          <h2>{t('這份清單目前是空的', 'Nothing here yet')}</h2>
-          <p>{t('打開文章即可留下紀錄。點選「稍後閱讀」收藏，讀完再按「標記已讀」。', 'Visit an article to add it to your history. Choose Read later to save it or Mark as read to finish.')}</p>
+          <EmptyState title={t('這份清單目前是空的', 'Nothing here yet')}>
+          <p data-empty-help>{t('打開文章即可留下紀錄。點選「稍後閱讀」收藏，讀完再按「標記已讀」。', 'Visit an article to add it to your history. Choose Read later to save it or Mark as read to finish.')}</p>
           <a href={toLocalizedPath('/blog/', lang)}>{t('瀏覽部落格', 'Browse articles')} →</a>
+          </EmptyState>
         </div>
         <ul data-list></ul>
         <template>
@@ -54,26 +83,37 @@ const catalog = Object.fromEntries((await Promise.all((['blog', 'projects', 'pap
               <button type="button" data-save>{t('稍後閱讀', 'Read later')}</button>
               <button type="button" data-done>{t('標記已讀', 'Mark as read')}</button>
             </div>
+            <details data-membership hidden>
+              <summary>{t('加入或移出清單','Organize in lists')}</summary>
+              <div data-choices></div>
+            </details>
           </li>
         </template>
       </section>
       <aside>
+        <h2>{t('接著看簡報', 'Continue a presentation')}</h2>
+        <div data-slides></div>
+        <a href={toLocalizedPath('/talks/', lang)}>{t('所有簡報', 'Browse presentations')} →</a>
+        <h2>{t('最近試過的實驗', 'Recent experiments')}</h2>
+        <div data-experiments></div>
+        <a href={toLocalizedPath('/lab/ai/', lang)}>{t('所有實驗', 'Explore labs')} →</a>
         <h2>{t('知識地圖進度', 'Path progress')}</h2>
         <p>{t('每篇標記已讀的內容都會計入相關路線。', 'Mark a work as read to count it toward each relevant path.')}</p>
-        {learningPaths(lang).map(({id, name, steps}) => (
+        {paths.map(({id, name, steps}) => (
           <div class="path">
             <a href={toLocalizedPath('/learn/#' + id, lang)}>{name} →</a>
             <PathProgress steps={steps} />
+            <a data-next-step hidden></a>
           </div>
         ))}
-        <details>
+        <details data-manage>
           <summary>{t('管理閱讀資料', 'Manage reading data')}</summary>
-          <p>{t('匯入同一篇文章時保留最近造訪的紀錄。備份含閱讀歷史，請妥善保管。', 'Imports keep the newest visit per article. Your file includes reading history. Keep it private.')}</p>
+          <p>{t('同一篇文章保留最近造訪的紀錄，同名清單合併。備份包含清單名稱、閱讀位置、簡報紀錄及實驗名稱代碼，不包含輸入內容。請妥善保管。', 'Imports keep the newest visit and combine lists with matching names. Protect your backup. It contains list names, reading history, slide positions and lab IDs, but no experiment inputs.')}</p>
           <div class="actions">
             <button type="button" data-export>{t('匯出 JSON', 'Export JSON')}</button>
             <button type="button" data-import>{t('匯入 JSON', 'Import JSON')}</button>
             <input type="file" accept="application/json,.json" data-file hidden />
-            <button type="button" data-clear>{t('清除閱讀紀錄與收藏', 'Clear history and saves')}</button>
+            <button type="button" data-clear>{t('清除學習紀錄與清單', 'Clear history and lists')}</button>
           </div>
           <p role="status" data-backup-status></p>
         </details>
@@ -91,30 +131,39 @@ const catalog = Object.fromEntries((await Promise.all((['blog', 'projects', 'pap
   h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
   p { line-height: 1.75; margin: .65rem 0; color: var(--text-muted); }
   p:empty { margin: 0; }
-  .shelves { margin: 2rem 0; display: grid; align-items: start; gap: 2rem; }
-  aside, [data-empty] { background: var(--surface-card); border: 1px solid var(--border); border-radius: 1rem; padding: 1.25rem; }
+  dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 1.4rem 0 0; padding: 1rem 0; gap: 1rem; border-block: 1px solid var(--border); }
+  dt { color: var(--text-muted); font-size: .94rem; }
+  dd { margin: .35rem 0 0; font: 600 1.6rem/1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
+  .shelves { margin: 2rem 0; display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 2rem; }
+  section { padding: 0; min-width: 0; }
+  aside { background: var(--surface-card); border: 1px solid var(--border); border-radius: 1rem; padding: 1.25rem; }
   [data-pending] { visibility:hidden; }
   @media (scripting:none) { [data-pending] { display:none; } }
   aside p { font-size: .94rem; }
-  .path, details { padding-top: 1rem; border-top: 1px solid var(--border); margin-top: 1rem; }
-  .actions, .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-  .actions { margin-top: .9rem; }
-  .filters { margin-bottom: 1.25rem; }
+  aside h2:not(:first-child) { margin-top: 1.5rem; }
+  aside :global(a) { display: flex; min-height: 44px; align-items: center; overflow-wrap: anywhere; }
+  aside :global(small) { color: var(--text-muted); }
+  .path, details { padding-top: .75rem; border-top: 1px solid var(--border); margin-top: .75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .9rem 0; }
   ul { margin: 0; padding: 0; list-style: none; }
   li { border-top: 1px solid var(--border); padding: 1.5rem 0; }
   small { font: 500 .83rem/1.6 var(--font-mono); }
   li small { display: block; margin-bottom: .4rem; color: var(--text-muted); }
-  summary, button, .actions a { cursor: pointer; min-height: 44px; font: inherit; font-size: .94rem; }
+  summary, button, select, input, .actions a { cursor: pointer; min-height: 44px; font: inherit; font-size: .94rem; }
   summary { padding-block: .5rem; }
   .actions a { display: inline-flex; align-items: center; margin-right: .6rem; }
-  button { padding: .4rem .68rem; border-radius: .65rem; border: 1px solid var(--border); color: var(--text); background: var(--surface-card); }
-  button:hover, button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--control-active-bg); }
-  button[aria-pressed="true"]::before { content: "✓ "; }
-  a { color: var(--accent); text-underline-offset: .24em; }
-  h2 a { text-decoration: none; color: var(--text); }
-  a:hover { color: var(--accent); text-decoration: underline; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button, select, input { max-width: 100%; min-width: 0; padding: .4rem .68rem; border-radius: .65rem; border: 1px solid var(--border); color: var(--text); background: var(--surface-card); }
+  select { flex: 1 1 9rem; text-overflow: ellipsis; }
+  input { cursor: text; font-size: 1rem; }
+  label { min-width: 0; }
+  [data-choices] :global(label) { display: flex; gap: .7rem; align-items: center; min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+  [data-choices] :global(input) { accent-color: var(--accent); width: 1.15rem; height: 1.15rem; flex: none; }
+  button:hover:not([aria-pressed="true"]), .actions button[aria-pressed="true"] { background: var(--control-active-bg); border-color: var(--accent); }
+  .actions button[aria-pressed="true"]::before { content: '✓'; margin-right: .35rem; }
+  .library :global(a) { color: var(--accent); text-underline-offset: .24em; }
+  .library :global(a:hover) { text-decoration: underline; }
+  .library :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .library [hidden] { display: none; }
   @media (min-width: 49rem) { .shelves { grid-template-columns: minmax(0, 1fr) 19rem; } }
-  @media (max-width: 35rem) { .filters { display: grid; grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 35rem) { .library :global(.filters), dl { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; } }
 </style>

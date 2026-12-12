@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
-import { writeReleaseManifest, releaseFile } from './write-release-manifest.mjs';
+import { writeReleaseManifest, releaseFile, interactiveRoutes } from './write-release-manifest.mjs';
 import { verifyDeployment } from './verify-deployment.mjs';
 import { encodeSearchItems } from '../public/js/search-index-codec.js';
 
@@ -21,6 +21,13 @@ async function fixture(t, intercept = () => false) {
     const lang = prefix ? 'en' : 'zh-Hant';
     const html = `<html lang="${lang}"><head><link href="/css/site.css" rel="stylesheet"></head><body><script src="/js/site.js"></script></body></html>`;
     for (const route of [`${prefix}/`, `${prefix}/search/`, `${prefix}/paper-reading/sample/`]) write(route, html);
+    for(const route of interactiveRoutes) {
+      const marker = route.startsWith('/slides/') ? '<main data-transcript></main><div data-deck="'+route.split('/')[2]+'"></div>'
+        : route==='/talks/' ? '<button data-present>Tour</button>'
+        : route==='/lab/ai/' ? '<form data-tool="retrieval"></form>'
+        : '<section id="case-replay"></section><section id="case-explorer"></section>';
+      write(prefix+route, html.replace('<body>','<body>'+marker));
+    }
     write(`${prefix}/search/data.json`, encodeSearchItems([{ type: 'paperReading', title: 'Paper', description: 'Evidence', url: `${prefix}/paper-reading/sample/`, date: '2026-10-30', tags: [], category: 'AI' }]));
     write(`${prefix}/paper-reading/data/essence/sample.json`, [['Problem', 'Question']]);
   }
@@ -44,11 +51,11 @@ async function fixture(t, intercept = () => false) {
   return { dist, write, manifest, url: `http://127.0.0.1:${server.address().port}` };
 }
 
-const verify = (site, options = {}) => verifyDeployment({ url: site.url, sha: SHA, attempts: 1, timeoutMs: 1000, delayMs: 0, ...options });
+const verify = (site, options = {}) => verifyDeployment({ url: site.url, sha: SHA, attempts: 1, delayMs: 0, ...options });
 
 test('release readback verifies final bilingual pages, compact search, summaries and referenced assets', async (t) => {
   const site = await fixture(t);
-  assert.deepEqual(await verify(site), { sha: SHA, files: 12, attempts: 1 });
+  assert.deepEqual(await verify(site), { sha: SHA, files: 12 + 2*interactiveRoutes.length, attempts: 1 });
   assert.equal(JSON.parse(fs.readFileSync(path.join(site.dist, 'release.json'), 'utf8')).sha, SHA);
 });
 
@@ -89,4 +96,21 @@ test('untrusted manifest routes and invalid semantic payloads cannot pass', asyn
   site.write('/en/search/data.json', { version: 1, items: [] });
   writeReleaseManifest({ dist: site.dist, sha: SHA });
   await assert.rejects(verify(site), /Invalid search index/);
+});
+
+test('release readback covers both languages of each interactive route', async t => {
+  const site = await fixture(t);
+  const sample = interactiveRoutes.find(route => route.startsWith('/slides/'));
+  assert.ok(sample);
+  for (const route of [sample, '/talks/', '/lab/ai/', '/projects/agentic-rag/', '/projects/teams-agent/',
+    '/projects/teams-backoffice/', '/projects/ocr-automation/', '/projects/agentic-ai-platform/']) {
+    for (const prefix of ['', '/en']) {
+      assert.ok(site.manifest.entries.some(e => e.path === prefix + route && e.role === 'page'), route);
+    }
+  }
+  site.write('/en' + sample, '<html lang="en"><div data-deck="' + sample.split('/')[2] + '"></div></html>');
+  writeReleaseManifest({ dist: site.dist, sha: SHA });
+  await assert.rejects(verify(site), /lacks a transcript/);
+  fs.unlinkSync(releaseFile(site.dist, '/lab/ai/'));
+  assert.throws(() => writeReleaseManifest({ dist: site.dist, sha: SHA }), /ENOENT/);
 });

@@ -1,0 +1,31 @@
+---
+import { toLocalizedPath, useTranslations, type Lang } from '../../i18n/utils';
+import { navigationGroups } from '../../data/navigation';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const path = toLocalizedPath(Astro.url.pathname,'zh').replace(/\/?$/, '/');
+const groups = navigationGroups(lang);
+const current = groups.flatMap(group => group.links)
+  .filter(([url]) => path.startsWith(url))
+  .sort(([a], [b]) => b.length - a.length)[0]?.[0];
+---
+<div id="primary-nav-menu" class="nav-menu-panel">
+  <ul class="nav-links">
+    {groups.map(({title,links}) => (
+      <li>
+        <details name="nav-group">
+          <summary>{title}</summary>
+          <div class="nav-options">
+            {links.map(([href,label]) => <a href={toLocalizedPath(href,lang)}
+              aria-current={current===href?(path===href?'page':'location'):undefined}>{label}</a>)}
+          </div>
+        </details>
+      </li>
+    ))}
+    <li class="nav-search-menu-item">
+      <a href={toLocalizedPath('/search/', lang)}>{t('nav.search')}</a>
+    </li>
+  </ul>
+</div>

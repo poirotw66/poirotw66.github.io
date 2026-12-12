@@ -8,6 +8,9 @@
   "scripts": {
     "predev": "npm run generate:covers && npm run generate:body-images",
     "dev": "astro dev",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "test:dashboard": "node scripts/check-reader-dashboard.mjs",
+    "test:navigation": "node scripts/check-navigation.mjs",
     "slides:dev": "open-slide dev",
     "test:slides": "node scripts/check-talks.mjs",
     "slides:build": "open-slide build --out-dir .cache/open-slide",
@@ -77,7 +80,7 @@
     "test:internal-links": "node --test scripts/validate-build-links.test.mjs",
     "test:paper-pagination": "node --test --experimental-strip-types scripts/paper-reading-pagination.test.mjs",
     "build": "npm run build:site",
-    "build:site": "npm run check:types && npm run check:site && npm run generate:covers && npm run generate:body-images && astro build && npm run finalize:sitemap && npm run optimize:build-css && npm run optimize:build-js && npm run check:internal-links && npm run check:delivered-images && npm run check:performance-assets",
+    "build:site": "npm run check:types && npm run check:site && npm run generate:covers && npm run generate:body-images && astro build && npm run finalize:sitemap && npm run optimize:build-css && npm run optimize:build-js && npm run check:internal-links && npm run check:delivered-images && npm run check:architecture && npm run check:performance-assets",
     "preview": "astro preview",
     "optimize:images": "node scripts/optimize-images.mjs",
     "generate:covers": "node scripts/generate-responsive-covers.mjs",

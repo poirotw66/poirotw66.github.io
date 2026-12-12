@@ -1,9 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { glossary } from '../../data/glossary';
-import { neighbors, labs } from '../../data/topicGraph';
-import { advancedLabs } from '../../data/advancedLabs';
-import { getSearchItems } from '../../utils/searchIndex';
+import { contentRegistry } from '../../core/content-registry';
 import { toLocalizedPath, type Lang } from '../../i18n/utils';
 interface Props { lang: Lang }
 const {lang} = Astro.props;
@@ -11,8 +9,7 @@ const local = (url:string)=>toLocalizedPath(url,lang);
 const t = (zh:string,en:string)=>lang==='zh'?zh:en;
 const title=t('AI 工程知識圖譜','AI engineering topic graph');
 const intro=t('選一個主題，沿著連線切換概念。下方的五個步驟帶你從定義走到實作。','Pick a topic and follow a connection. The five steps below take you from a definition to a working example.');
-const names = new Map((await getSearchItems(lang)).map(item=>[item.url,item.title]));
-const labNames = new Map(advancedLabs(lang==='en').map(item=>[String(item.id),item.name]));
+const registry=await contentRegistry(lang);
 const topics = [glossary.find(g=>g.id==='rag')!, ...glossary.filter(g=>g.id!=='rag')];
 ---
 <Layout lang={lang} title={title+' | Bloss0m'} description={intro}>
@@ -25,14 +22,16 @@ const topics = [glossary.find(g=>g.id==='rag')!, ...glossary.filter(g=>g.id!=='r
     </label>
     <div class="topics">
       {topics.map(term=>{
-        const lab=labs[term.id]??term.lab;
+        const id='/glossary/#'+term.id;
         const path=[
-          [t('定義','Term'),'/glossary/#'+term.id,term.name],
-          [t('文章','Guide'),'/blog/'+term.blog+'/'],
-          [t('論文','Paper'),'/paper-reading/'+term.paper+'/'],
-          [t('實驗','Lab'),'/lab/ai/#'+lab,labNames.get(lab)],
-          [t('專案','Project'),'/projects/'+term.project+'/'],
+          registry.requireNode(id),
+          ...registry.related(id,'article'),
+          ...registry.related(id,'paper'),
+          ...registry.related(id,'experiment'),
+          ...registry.related(id,'project'),
         ];
+        const labels=[t('定義','Term'),t('文章','Guide'),t('論文','Paper'),t('實驗','Lab'),t('專案','Project')];
+        const slides=registry.next(id).find(item=>item.type==='slides');
         return <section tabindex="-1" id={term.id} aria-labelledby={'title-'+term.id}>
           <div class="network">
             <div class="center"><h2 id={'title-'+term.id}>{term.name}</h2><p>{term[lang]}</p></div>
@@ -40,14 +39,15 @@ const topics = [glossary.find(g=>g.id==='rag')!, ...glossary.filter(g=>g.id!=='r
               <path d="M0 50 C50 50 45 16 100 16 M0 50 H100 M0 50 C50 50 45 84 100 84" vector-effect="non-scaling-stroke" fill="none" stroke="currentColor" stroke-width="1.5" />
             </svg>
             <nav aria-label={t('相鄰主題','Connected topics')}>
-              {neighbors[term.id].map(id=><a href={'#'+id}>{glossary.find(g=>g.id===id)!.name} →</a>)}
+              {registry.related(id,'neighbor').map(peer=><a href={'#'+peer.url.split('#')[1]}>{peer.title} →</a>)}
             </nav>
           </div>
           <p class="example">{t(term.exampleZh,term.exampleEn)}</p>
           <h3>{t('建議學習順序','Suggested reading order')}</h3>
-          <ol>{path.map(([label,url,name],i)=><li>
-            <a href={local(url!)}><span>0{i+1} · {label}</span>{name??names.get(local(url!))??term.name}</a>
+          <ol>{path.map(({url,title},i)=><li>
+            <a href={url}><span>0{i+1} · {labels[i]}</span>{title}</a>
           </li>)}</ol>
+          {slides && <p><a href={slides.url}>{t('互動簡報','Slides')} · {slides.title} →</a></p>}
         </section>
       })}
     </div>

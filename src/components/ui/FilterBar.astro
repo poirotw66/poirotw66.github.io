@@ -1,0 +1,11 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+type Props = HTMLAttributes<'div'> & {label:string};
+const {label,class:className,...attrs}=Astro.props;
+---
+<div role="group" aria-label={label} class:list={['ui-filters',className]} {...attrs}><slot /></div>
+<style>
+  .ui-filters {display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-sm)}
+  .ui-filters :global(button[aria-pressed=true]) {background:var(--btn-primary-bg);color:var(--btn-primary-text)}
+  .ui-filters :global(button[aria-pressed=true]::before) {content:"✓"; margin-inline-end:var(--space-sm)}
+</style>

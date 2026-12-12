@@ -1,0 +1,7 @@
+---
+import Gallery from '../../components/ui/Gallery.astro';
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{params:{demo:undefined}}] : [];
+}
+---
+<Gallery lang="zh" />

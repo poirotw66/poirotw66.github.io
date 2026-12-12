@@ -1,4 +1,5 @@
 ---
+import { talks } from '../../data/talks';
 import Layout from '../../layouts/Layout.astro';
 import { toLocalizedPath, type Lang } from '../../i18n/utils';
 interface Props { lang:Lang }
@@ -6,28 +7,15 @@ const {lang}=Astro.props;
 const t=(zh:string,en:string)=>lang==='zh'?zh:en;
 const local=(url:string)=>toLocalizedPath(url,lang);
 const title=t('技術分享與簡報','Talks & presentations');
-const intro=t('用三個小示範討論工程取捨。先猜結果，再打開解說，最後到專案裡逐步驗證。','Three short walkthroughs. Predict the outcome, reveal the reasoning and check it in the project.');
-const catalog=import.meta.glob<{talks:{id:string,slug:string}[]}>('../../data/talks.ts',{eager:true});
-const decks=Object.values(catalog)[0]?.talks;
-const items=[
-  ['OCR','159-ocr-field-normalization','ocr-automation',
-    t('兩個 500，哪個才是實收？','Which 500 is the amount paid?'),
-    t('把唯一一筆明細拆成 300 和 200，總額維持 500。若實收變成 300，先檢查什麼？','Split a single charge into 300 and 200, keeping 500 as the total. What would you inspect if the API returned 300?'),
-    t('先比對裁切區域，再讀辨識文字。若數字都正確，檢查欄位映射有沒有把第一行明細當成實收。','Compare the crops, then read the recognized text. If the digits are correct, check whether the first line item was mapped to the paid amount.')],
-  ['RAG','157-rag-rule-first-routing','agentic-rag',
-    t('改一句話，還能走 FAQ 嗎？','Can this question still take the FAQ shortcut?'),
-    t('把「如何申請帳號」改成「外部人員能申請帳號嗎」。關鍵字沒變，還能直接回答嗎？','Change “How do I apply?” to “Can contractors apply?” Can a keyword match justify the same answer?'),
-    t('申請資格可能依身分而異。先檢查規則是否涵蓋外部人員，再決定是否需要補問，並記錄實際分支。','Eligibility can depend on role. Check the scope of the rule before deciding whether to clarify, and log the branch taken.')],
-  ['LINE','158-agent-workflow-router','agentic-ai-platform',
-    t('一則 LINE 訊息的旅程','A LINE message in transit'),
-    t('意圖分流正確，子流程卻傳回空字串。使用者看見什麼？','The router chose the correct workflow, but it returned an empty string. What reaches the user?'),
-    t('檢查共用轉接器對空結果的處理，再從訊息端驗收。工作執行成功只證明流程跑完。','Inspect the shared adapter’s empty-result handling, then verify the actual message. A completed run only tells us that execution ended.')],
-];
+const intro=t('挑一個主題，逐頁操作或讀文字版。快速導覽把每份簡報濃縮成一道問題，適合先猜結果再看解說。','Choose a topic to play or read. The quick tour gives you one question per deck to solve before revealing the explanation.');
 ---
 <Layout lang={lang} title={title+' | Bloss0m'} description={intro}>
 <div class="talks">
-  <p class="section-kicker">BLOSS0M / DEMOS</p><h1>{title}</h1><p>{intro}</p>
-  <button type="button" data-present hidden>{t('開始三題簡報','Present all three examples')} →</button>
+  <p class="section-kicker">BLOSS0M / TALKS</p><h1>{title}</h1><p>{intro}</p>
+  <nav aria-label={t('簡報主題','Topics')}>
+    {talks.map(talk=><a href={'#'+talk.id}>{talk.id.toUpperCase()} ↓</a>)}
+  </nav>
+  <button type="button" data-present hidden>{t('快速導覽','Quick tour')} · {talks.length} {t('題','questions')} →</button>
   <dialog aria-label={title}>
     <div class="controls">
       <output aria-live="polite"></output>
@@ -39,16 +27,20 @@ const items=[
       <button type="button" data-next>{t('下一題','Next')} →</button>
     </div>
   </dialog>
-  {items.map(([tag,slug,project,question,prompt,answer],index)=>{
-    const deck=decks?.find(entry=>entry.slug===slug);
-    return <article id={tag.toLowerCase()}>
-      <span class="section-kicker">0{index+1} / {tag}</span>
-      <h2>{question}</h2><p>{prompt}</p>
-      <details><summary>{t('看解說','Reveal explanation')}</summary><p>{answer}</p></details>
+  {talks.map((talk,index)=>{
+    const path=local('/slides/'+talk.id+'/');
+    return <article id={talk.id}>
+      <span class="section-kicker">{String(index+1).padStart(2,'0')} / {talk.topics.join(' · ')} / {talk.pages.length} {t('頁','slides')}</span>
+      <h2>{talk[lang]}</h2>
+      <p class="summary">{talk.summary[lang]}</p>
+      <p class="prompt">{talk.prompt[lang]}</p>
+      <details><summary>{t('看解說','Reveal explanation')}</summary><p>{talk.answer[lang]}</p></details>
       <div class="links">
-        {deck&&<a href={local('/slides/'+deck.id+'/')}>{t('播放簡報','Play slides')} →</a>}
-        <a href={local('/projects/'+project+'/#case-explorer')}>{t('操作示範','Run demo')} →</a>
-        <a href={local('/blog/'+slug+'/')}>{t('閱讀決策','Read decision')} →</a>
+        <a class="play" href={path}>{t('播放完整簡報','Play full deck')} →</a>
+        <a href={path+'?text=1'}>{t('文字版','Text version')}</a>
+        <a href={local('/projects/'+talk.project+'/')}>{t('專案','Project')} →</a>
+        <a href={local('/blog/'+talk.slug+'/')}>{t('閱讀文章','Article')} →</a>
+        <a href={local('/lab/ai/#'+talk.lab)}>{t('實驗','Experiment')} →</a>
       </div>
     </article>
   })}
@@ -102,6 +94,10 @@ article{padding:2rem 0;border-top:1px solid var(--border);scroll-margin-top:5rem
 h2{margin:.5rem 0}
 details{border-radius:.6rem;padding:.2rem 1rem;background:var(--surface-card);border:1px solid var(--border)}
 summary{cursor:pointer;line-height:1.6;padding:.6rem 0}
-.links{display:flex;flex-wrap:wrap;gap:0 1.2rem;margin-top:.7rem}
+nav,.links{display:flex;flex-wrap:wrap;gap:0 1.2rem;margin-top:.7rem}
 a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+nav{margin:0 0 1rem}
+.play{font-weight:700}
+.talks > article .prompt { color:var(--text-muted); }
+dialog .summary{display:none}
 </style>

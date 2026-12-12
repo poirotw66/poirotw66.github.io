@@ -1,0 +1,32 @@
+<script is:inline>
+  (() => {
+    // Search history contains user-entered text. Never load the tracker on that page.
+    if (/^\/(?:en\/)?search\/?$/.test(location.pathname)) return;
+    let loaded = false;
+    const loadAnalytics = () => {
+      if (loaded) return;
+      loaded = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function gtag(){ window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      const debugMode = new URLSearchParams(window.location.search).get('analytics_debug') === '1';
+      window.gtag('config', 'G-FKETRDJWMH', {
+        page_location: location.origin + location.pathname,
+        page_referrer: document.referrer.split(/[?#]/)[0],
+        ...(debugMode ? {debug_mode: true} : {}),
+      });
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-FKETRDJWMH';
+      document.head.appendChild(script);
+      window.dispatchEvent(new Event('blossom:analytics-ready'));
+    };
+    const loadOnIntent = () => loadAnalytics();
+    window.addEventListener('pointerdown', loadOnIntent, { once: true, passive: true });
+    window.addEventListener('keydown', loadOnIntent, { once: true });
+    window.addEventListener('load', () => window.setTimeout(loadAnalytics, 5000), { once: true });
+  })();
+</script>
+<script>
+  import '../scripts/siteAnalytics';
+</script>

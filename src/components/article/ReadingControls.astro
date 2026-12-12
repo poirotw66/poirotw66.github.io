@@ -1,9 +1,15 @@
 ---
 import { toLocalizedPath } from '../../i18n/utils';
+import { learningPaths } from '../../data/learningPaths';
+import { readingPath } from '../../utils/readingLibrary';
 interface Props { footer?: boolean }
 const english = Astro.url.pathname.startsWith('/en/');
+const current = readingPath(Astro.url.pathname);
+const memberships = Astro.props.footer ? [] : learningPaths('zh')
+  .map(({id, steps}) => [id, steps.map(([href]) => readingPath(href))] as const)
+  .filter(([, paths]) => paths.includes(current));
 ---
-<div class="reading-controls" data-reading-controls>
+<div class="reading-controls" data-reading-controls data-learning-paths={memberships.length ? JSON.stringify(Object.fromEntries(memberships)) : undefined}>
   <button type="button" data-save aria-pressed="false">{english ? 'Read later' : '稍後閱讀'}</button>
   <button type="button" data-done aria-pressed="false">{english ? 'Mark as read' : '標記已讀'}</button>
   <a href={toLocalizedPath('/library/', english ? 'en' : 'zh')}>{english ? 'My library' : '閱讀空間'} →</a>

@@ -87,6 +87,16 @@ try {
     document.dispatchEvent(new CustomEvent('blossom:metric', {detail: {event:'reading_saved', text:'private-input'}}));
     document.dispatchEvent(new CustomEvent('blossom:metric', {detail: {event:'lab_experiment', tool:'private-input'}}));
   });
+  await journey.evaluate(() => {
+    for(const path of ['private-input','enterprise-rag']) {
+      document.dispatchEvent(new CustomEvent('blossom:metric', {detail:{event:'path_complete',path}}));
+    }
+    document.addEventListener('click',event=>event.preventDefault(),{capture:true});
+    document.querySelector('[data-study="slides"]').click();
+    document.querySelector('a[href^="https://github.com/"]').click();
+  });
+  assert.deepEqual((await analyticsEvents(journey,'path_complete')).map(row=>row.path_id),['enterprise-rag']);
+  for(const event of ['study_click','slide_click','github_click']) assert.equal((await analyticsEvents(journey,event)).length,1);
   assert.equal((await analyticsEvents(journey, 'reading_saved')).length, 1);
   assert.ok(!await journey.evaluate(() => JSON.stringify(window.dataLayer).includes('private-input')));
   await journey.close();
@@ -174,6 +184,12 @@ try {
       window.dispatchEvent(new Event('resize'));
     });
     assert.equal((await analyticsEvents(page, 'article_read_75')).length, 1, `${scenario.name} must report only once`);
+    await page.evaluate(()=>{
+      window.analyticsArticleGeometry.top=-window.analyticsArticleGeometry.height;
+      window.dispatchEvent(new Event('scroll'));
+      window.dispatchEvent(new Event('resize'));
+    });
+    assert.equal((await analyticsEvents(page,'article_complete')).length,1);
     await page.close();
   }
   console.log('Analytics checks passed: bilingual initial/dynamic summaries, filtering, deduplication, article depth, and resize.');

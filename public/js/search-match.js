@@ -13,7 +13,12 @@ const CONCEPTS = [
   ['learning paths', 'learning path', 'knowledge map', '知識地圖', '知识地图', '學習路線'],
   ['glossary', '術語庫', '术语库', '術語', '术语'],
   ['library', '閱讀空間', '稍後閱讀', '阅读空间', '稍后阅读'],
-  ['lab', '實驗室', '实验室'],
+  ['lab', 'labs', 'experiment', 'experiments', '實驗室', '實驗', '实验室', '实验'],
+  ['slides', 'slide', 'talks', 'presentation', '簡報', '投影片', '简报'],
+  ['hybrid search', 'hybrid retrieval', '混合搜尋', '混合檢索', '混合检索'],
+  ['vector', '向量'],
+  ['workflow', '工作流', '工作流程'],
+  ['hallucination', '幻覺', '幻觉'],
   ['about', '關於', '关于'],
   ['document intelligence', '文件智能', '文档智能'],
   ['platform', '平台'],
@@ -113,7 +118,7 @@ export function createSearchIndex(items) {
 }
 
 /** AND between query concepts, OR between a concept's bilingual aliases. */
-export function searchItems(index, query = '', selectedType = 'all') {
+export function searchItems(index, query = '', selectedType = 'all', recent = new Map()) {
   const terms = queryTerms(query);
   const candidates = index.filter(({ item }) => selectedType === 'all' || item.type === selectedType);
   if (terms.length === 0) return candidates.map(({ item }) => item);
@@ -133,5 +138,25 @@ export function searchItems(index, query = '', selectedType = 'all') {
     return [{ entry, title, tags, category, description }];
   }).sort((a, b) => b.title - a.title || b.tags - a.tags
     || b.category - a.category || b.description - a.description
+    || (recent.get(b.entry.item.url?.replace(/^\/en\//,'/')) ?? 0) - (recent.get(a.entry.item.url?.replace(/^\/en\//,'/')) ?? 0)
     || a.entry.position - b.entry.position).map(({ entry }) => entry.item);
+}
+
+// Only suggest unambiguous, single-edit technical terms after exact matching fails.
+export function suggestQuery(query) {
+  const dictionary=[...conceptByAlias.keys()].filter(s=>/^[a-z]{5,30}$/.test(s));
+  const near=(a,b)=>{
+    if(Math.abs(a.length-b.length)>1) return false;
+    let i=0;
+    while(i<a.length && a[i]===b[i]) i++;
+    if(a.length!==b.length) return a.slice(i+Number(a.length>b.length))===b.slice(i+Number(b.length>a.length));
+    return a.slice(i+1)===b.slice(i+1) ||
+      (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
+  };
+  return query.replace(/\b[a-z]{5,30}\b/gi, word=>{
+    const key=word.toLowerCase();
+    if(conceptByAlias.has(key)) return word;
+    const matches=dictionary.filter(candidate=>near(key,candidate));
+    return matches.length===1 ? matches[0] : word;
+  });
 }

@@ -1,5 +1,5 @@
 // Keep old integer references stable when extending the compact index.
-const TYPES = ['blog', 'paperReading', 'projects', 'paths', 'decisions', 'glossary', 'pages'];
+const TYPES = ['blog', 'paperReading', 'projects', 'paths', 'decisions', 'glossary', 'pages', 'experiments', 'slides', 'notes'];
 
 export function encodeSearchItems(items) {
   const categories = [...new Set(items.map((item) => item.category))];

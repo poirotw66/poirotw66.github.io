@@ -1,0 +1,30 @@
+---
+import {contentRegistry} from '../../core/content-registry';
+import type {Lang} from '../../i18n/ui';
+interface Props {lang:Lang; source:string}
+const {lang,source}=Astro.props;
+const t=(zh:string,en:string)=>lang==='en'?en:zh;
+const choices=(await contentRegistry(lang)).next(source);
+const labels={
+  slides:t('看簡報','Slides'), experiments:t('做實驗','Experiment'), projects:t('看實作','Project'),
+  paperReading:t('讀論文','Paper'), paths:t('學習路徑','Path'), notes:t('讀日誌','Note'),
+  blog:t('技術文章','Article'), decisions:t('工程決策','Decision'), glossary:t('查術語','Glossary'),pages:t('探索','Explore')
+};
+const quick=choices.filter(item=>['slides','experiments','glossary','notes'].includes(item.type));
+const deep=choices.filter(item=>!quick.includes(item));
+---
+{choices.length>0 && <nav class="next-study" aria-labelledby="next-study-heading">
+  <h2 id="next-study-heading">{t('接下來想怎麼學？','What would you like to explore next?')}</h2>
+  {[[...quick],[...deep]].map((items,i)=>items.length>0 && <details open={i===0||!quick.length}>
+    <summary>{i?t('深入研究','Go deeper'):t('快速理解','Get the gist')} · {items.length}</summary>
+    {items.map(item=><a href={item.url} data-study={item.type}><small>{labels[item.type]}</small>{item.title} ↗</a>)}
+  </details>)}
+</nav>}
+<style>
+.next-study{margin:2rem 0;border-block:1px solid var(--border);padding:1.3rem 0}
+h2{margin:0 0 .6rem;font:650 1.25rem/1.45 var(--font-heading)}
+summary{cursor:pointer;padding:.75rem 0;font-weight:600}
+a{min-height:44px;padding:.5rem 0;line-height:1.6;color:var(--accent);display:flex;gap:1rem;align-items:baseline;overflow-wrap:anywhere}
+small{flex:0 0 6rem;color:var(--text-muted)}
+@media(max-width:480px){a,small{display:block}}
+</style>

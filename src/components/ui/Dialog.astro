@@ -1,0 +1,25 @@
+---
+import Button from './Button.astro';
+interface Props {id:string; title:string; trigger:string; closeLabel:string}
+const {id,title,trigger,closeLabel}=Astro.props;
+---
+<Button variant="secondary" data-ui-dialog={id} aria-haspopup="dialog" aria-controls={id}>{trigger}</Button>
+<dialog id={id} aria-labelledby={id+'-title'}>
+  <h2 id={id+'-title'}>{title}</h2>
+  <slot/>
+  <form method="dialog"><Button type="submit">{closeLabel}</Button></form>
+</dialog>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-ui-dialog]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const modal=document.getElementById(btn.dataset.uiDialog!);
+      if(modal instanceof HTMLDialogElement) modal.showModal();
+    });
+  });
+</script>
+<style>
+  dialog {width:min(34rem,92vw);max-height:88dvh;overflow:auto;padding:var(--space);color:var(--text);background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-lg)}
+  dialog::backdrop {background:color-mix(in srgb, black 50%,transparent)}
+  h2 {font-family:var(--font-heading);margin-top:0}
+  form {margin-top:var(--space-md)}
+</style>

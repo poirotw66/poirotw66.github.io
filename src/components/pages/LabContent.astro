@@ -77,6 +77,7 @@ const stickers = sortByPubDate(resolveEntriesForLang(await getCollection('sticke
         <p>{isEn ? 'Change a receipt, route a question or follow a message through n8n.' : '拆開收據金額、改寫提問，或跟著訊息走過 n8n 工作流。'}</p>
       </div>
       <div>
+        <a href={toLocalizedPath('/talks/',lang)}>{isEn ? 'Explore the presentation library' : '瀏覽簡報中心'} →</a>
         {talks.map(talk => <p><a href={toLocalizedPath('/slides/' + talk.id + '/',lang)}>
           {talk.id.toUpperCase()} · {talk[lang]} →
         </a></p>)}

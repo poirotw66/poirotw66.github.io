@@ -1,7 +1,8 @@
+import deck from './metadata';
 import React, { useState } from 'react';
 import { Network, Scene, Pick, useText } from '../frame';
 
-export const meta = { title: '一則 LINE 訊息的旅程' };
+export const meta = { title: deck.zh };
 export const notes = [
   '替同一段新聞換個動詞。',
   '追蹤不同子流程的交接點。',
@@ -32,14 +33,7 @@ function Journey({ page }: { page: number }) {
   return (
     <Scene
       label={'03   /   LINE × n8n   ·   0' + (page + 1)}
-      title={
-        [
-          t('同一段新聞，交給誰？', 'Same story, different requests'),
-          t('三條路，一個出口。', 'Three paths. One way out.'),
-          t('長文怎麼送回聊天室？', 'How does a long reply fit?'),
-          t('工作成功，聊天室卻空白？', 'Success, but no reply?'),
-        ][page]
-      }
+      title={t(deck.pages[page]!.title.zh, deck.pages[page]!.title.en)}
       hint={
         [
           t(

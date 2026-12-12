@@ -85,6 +85,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-image-derivatives-v1-
 
+      - name: Validate standalone Open Slide decks
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
+        run: npm run slides:build
+
       - name: Build
         # A cache hit only restores candidates; the generator validates every entry.
         # All build and delivered-image gates still run.
@@ -108,16 +112,21 @@ jobs:
           retention-days: 30
 
       - name: Discovery failure recovery
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
         run: npm run test:discovery:browser
 
       - name: Search URL state
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
         run: npm run test:search-state:browser
 
       - name: Reading library and AI Lab
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
         run: |
           npm run test:library:browser
           npm run test:lab:browser
           node scripts/check-case-replay.mjs
+          npm run test:navigation
+          npm run test:dashboard
 
       - name: Check paired content, structured data and article entrances
         run: node scripts/site-health.mjs "$RUNNER_TEMP/site-health"
@@ -132,6 +141,10 @@ jobs:
       - name: Check accessibility and compare desktop and mobile screenshots
         run: node scripts/check-reader-views.mjs
 
+      - name: Check slide playback, accessibility and screenshots
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
+        run: npm run test:slides
+
       - name: Preserve screenshots and comparison masks
         if: always()
         uses: actions/upload-artifact@v7
@@ -141,10 +154,12 @@ jobs:
             .cache/reader-views/current
             .cache/reader-views/changes
             .cache/reader-views/results.json
+            .cache/reader-views/slide-results.json
           include-hidden-files: true
           retention-days: 14
 
       - name: Analytics browser behavior
+        if: steps.changes.outputs.performance == 'true' || inputs.upload-pages-artifact
         run: npm run test:analytics:browser
 
       - name: Mobile reading and discovery layout

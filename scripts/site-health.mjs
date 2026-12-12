@@ -1,3 +1,4 @@
+import { auditRegistry } from './audit-registry.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -52,7 +53,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const archive = JSON.parse(execFileSync(process.execPath,['skills/bloss0m-content-refresh/scripts/audit-archive.mjs','--dist=dist','--format=json'],{encoding:'utf8'}));
   const review=report(process.argv.slice(3));
   const pairs=validateI18nPairing();
-  const errors=[];
+  const registry=auditRegistry();
+  const errors=[...registry.errors];
   let checked=0;
   function inspect(route,kind) {
     try {
@@ -72,6 +74,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     '# Bloss0m · '+review.asOf,
     '雙語待複查 '+review.pendingCount+' 組，文章正文沒有其他文章連入 '+archive.inboundIsolatedCount+' 份，其中只有導覽或集合頁入口 '+archive.navigationOrHubOnlyCount+' 份。',
     '結構化資料共檢查 '+checked+' 頁，異常 '+errors.length+' 頁。配對檢查錯誤 '+pairs.errors.length+' 項。',
+    ...registry.coverage.map(c=>c.locale+' 索引 '+c.resources+' 個項目，含 '+c.decks+' 份簡報。延伸學習覆蓋 '+c.linked+' / '+c.articles+' 篇。'),
+    '## 待補延伸學習的文章',
+    ...registry.missing.slice(0,10).map(url=>'- '+url),
     '## 優先複查',
     ...review.priorities.map(item=>'- '+item.slug+' · '+item.due+' · '+item.check),
     '## 標題重疊候選',
@@ -80,7 +85,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   ].join('\n');
   mkdirSync(folder,{recursive:true});
   writeFileSync(folder+'/summary.md',summary);
-  writeFileSync(folder+'/report.json', JSON.stringify({review,similar,archive,pairs,checked,errors},null,2));
+  writeFileSync(folder+'/report.json', JSON.stringify({review,similar,archive,pairs,checked,errors,registry},null,2));
   console.log(summary);
   if (errors.length || !pairs.ok || archive.missingRenderedCount || archive.postCount!==review.rows.length*2) {
     console.error(errors.slice(0,5),pairs.errors.slice(0,5),archive.missingRenderedCount);

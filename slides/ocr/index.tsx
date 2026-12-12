@@ -1,7 +1,8 @@
+import deck from './metadata';
 import React, { useState } from 'react';
 import { Scene, Pick, useText } from '../frame';
 
-export const meta = { title: '兩個 500，哪個才是實收？' };
+export const meta = { title: deck.zh };
 export const notes = [
   '先請觀眾猜程式抓了哪一行。',
   '拆成兩筆，看看哪個數字變了。',
@@ -19,16 +20,12 @@ function Receipt({ page }: { page: number }) {
   const amount = split && !fixed ? 300 : 500;
   const source = fixed || !table ? t('實收', 'Paid') : t('檢查費', 'Exam');
   const stages = [t('定位', 'Locate'), t('辨識', 'Read'), t('欄位對應', 'Map')];
-  const titles = [
-    t('把一筆費用拆成兩筆', 'Split one charge into two'),
-    t('從紙上的一行到 JSON', 'From one line to JSON'),
-    t('換張收據，規則還管用嗎？', 'Will the rule survive a new layout?'),
-  ];
+  const { zh, en } = deck.pages[page]!.title;
   if (page === 0)
     return (
       <Scene
         label="01   /   OCR   ·   01"
-        title={t('哪個才是實收？', 'Which amount was paid?')}
+        title={t(zh, en)}
         hint={
           step
             ? t(
@@ -60,7 +57,7 @@ function Receipt({ page }: { page: number }) {
   return (
     <Scene
       label={'01   /   OCR   ·   0' + (page + 1)}
-      title={titles[page - 1]}
+      title={t(zh, en)}
       hint={
         [
           t(

@@ -1,0 +1,6 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+type Props = HTMLAttributes<'span'> & {tone?: 'neutral' | 'accent'};
+const {tone='neutral',class:className,...attrs}=Astro.props;
+---
+<span class:list={['category-badge',{'category-badge--engineering':tone==='accent'},className]} {...attrs}><slot /></span>

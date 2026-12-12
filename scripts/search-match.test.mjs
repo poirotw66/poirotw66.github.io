@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSearchIndex, searchItems, searchHighlights, groupSearchResults } from '../public/js/search-match.js';
+import { suggestQuery, createSearchIndex, searchItems, searchHighlights, groupSearchResults } from '../public/js/search-match.js';
 
 const post = (title, overrides = {}) => ({
   type: 'blog', title, description: '', tags: [], category: '',
@@ -115,4 +115,19 @@ test('grouped pagination keeps relevance within types and exposes rarer matches 
   assert.deepEqual(groupSearchResults(matches, 48).flatMap(group => group.items), matches);
   assert.equal(groupSearchResults([...matches, post('RAG', { type: 'paths' })], 12)[0].type, 'paths');
   assert.deepEqual(groupSearchResults([], 12), []);
+});
+
+test('typo suggestions preserve exact technical words and unrelated queries',()=>{
+  assert.equal(suggestQuery('retreival RAG'),'retrieval RAG');
+  assert.equal(suggestQuery('vector 1234 未知'),'vector 1234 未知');
+});
+test('recency breaks ties without outranking better matches',()=>{
+  const items=[post('RAG A'),post('RAG B',{url:'/en/blog/b/'}),post('C',{description:'RAG'})];
+  const recent=new Map([['/blog/b/',20],[items[2].url,99]]);
+  assert.deepEqual(searchItems(createSearchIndex(items),'rag','all',recent).map(x=>x.title),['RAG B','RAG A','C']);
+});
+
+test('archive records without URLs preserve stable ranking',()=>{
+  const items=['A','B'].map(title=>({title:'RAG '+title,tags:[],description:'',category:''}));
+  assert.deepEqual(searchItems(createSearchIndex(items),'RAG'),items);
 });

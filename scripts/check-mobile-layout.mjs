@@ -10,6 +10,8 @@ const dist = resolve('dist');
 const chrome = [
   process.env.CHROME_PATH,
   process.env.LHCI_CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome-stable',
   '/usr/bin/google-chrome',
@@ -51,10 +53,16 @@ async function checkArticleChapterPicker(page, route) {
   const panel = '#article-chapters';
   await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  // Switching to touch emulation can reload the document. Stabilize the text
+  // layout and keep the tap target clear of the sticky navigation.
+  await page.evaluate(() => document.fonts.ready);
+  await page.$eval(`${inline} summary`, (summary) => summary.scrollIntoView({ block: 'center', behavior: 'instant' }));
   assert.equal(await page.$eval(button, (element) => element.getBoundingClientRect().width), 0, `${route} shows the picker before reaching the article`);
   await page.tap(`${inline} summary`);
+  await page.waitForSelector(`${inline} details[open]`);
   assert.equal(await page.$eval(`${inline} details`, (details) => details.open), true, `${route} inline TOC cannot be opened`);
   await page.tap(`${inline} summary`);
+  await page.waitForSelector(`${inline} details:not([open])`);
 
   const chapters = await page.$$eval(`${panel} a`, (links) => links.map((link) => decodeURIComponent(link.hash.slice(1))));
   const current = chapters.at(-1);

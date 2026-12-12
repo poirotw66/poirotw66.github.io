@@ -20,7 +20,7 @@ window.gtag = window.gtag || function gtag(...args) {
 };
 
 const isSearch = /^\/(?:en\/)?search\/?$/.test(location.pathname);
-const pendingKey = 'bloss0m:empty-search';
+const pendingSearch = { search_no_results: 'bloss0m:empty-search', search_result_open: 'bloss0m:search-open' };
 
 function track(
   eventName: string,
@@ -36,23 +36,32 @@ function track(
   });
 }
 
-// Count a visit with an empty result once, on the next non-search page in this tab.
+// Count each type of search interaction once, on the next non-search page in this tab.
 // No query, result label, form field or library contents cross this boundary.
 window.addEventListener('blossom:analytics-ready', () => {
   try {
-    const pending = sessionStorage.getItem(pendingKey);
-    sessionStorage.removeItem(pendingKey);
-    if (pending === '/search/' || pending === '/en/search/') {
-      track('search_no_results', { page_path: pending, page_location: location.origin + pending });
+    for (const [name, key] of Object.entries(pendingSearch)) {
+      const pending = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if (pending === '/search/' || pending === '/en/search/') {
+        track(name, { page_path: pending, page_location: location.origin + pending });
+      }
     }
   } catch { /* Session storage may be disabled. */ }
 }, { once: true });
 
 document.addEventListener('blossom:metric', event => {
   if (!(event instanceof CustomEvent)) return;
-  const { event: name, tool } = event.detail ?? {};
-  if (name === 'search_no_results' && isSearch) {
-    try { sessionStorage.setItem(pendingKey, location.pathname); } catch { /* Optional telemetry. */ }
+  const { event: name, tool, path, deck, step } = event.detail ?? {};
+  if ((name === 'search_no_results' || name === 'search_result_open') && isSearch) {
+    try { sessionStorage.setItem(pendingSearch[name as keyof typeof pendingSearch], location.pathname); } catch { /* Optional telemetry. */ }
+  } else if (name === 'path_complete' && ['ai-agent', 'enterprise-rag', 'ai-platform-governance', 'document-intelligence'].includes(path)) {
+    track(name, { path_id: path });
+  } else if (['slide_open', 'slide_view', 'slide_complete'].includes(name)
+    && typeof deck === 'string' && /^[a-z0-9-]+$/.test(deck)
+    && location.pathname.replace('/en/', '/') === '/slides/' + deck + '/'
+    && Number.isSafeInteger(step) && step > 0 && step <= 10000) {
+    track(name, { deck, step });
   } else if (name === 'reading_saved' || name === 'reading_resumed') {
     track(name);
   } else if (name === 'lab_experiment' && [
@@ -90,6 +99,9 @@ document.addEventListener('click', (event) => {
     link_url: link.protocol === 'mailto:' ? 'mailto:' : link.origin + link.pathname,
   };
 
+  if (link.hostname === 'github.com') track('github_click', params);
+  if (link.origin === location.origin && /^\/(?:en\/)?slides\//.test(link.pathname)) track('slide_click', params);
+  if (link.matches('[data-study]')) track('study_click', params);
   if (link.matches('[data-project-connection]')) track('project_connection_click', params);
   if (link.closest('.case-metrics, .case-links') || link.hash === '#case-evaluation') {
     track('project_evidence_click', params);
@@ -161,13 +173,15 @@ const article = document.querySelector<HTMLElement>('[data-article-reader]');
 if (article) {
   let sent75 = false;
   const reportDepth = () => {
-    if (sent75) return;
     const rect = article.getBoundingClientRect();
-    if (hasReachedArticleRead75(rect.top, rect.height, window.innerHeight)) {
+    if (!sent75 && hasReachedArticleRead75(rect.top, rect.height, window.innerHeight)) {
       sent75 = true;
       track('article_read_75', {
         article_title: document.querySelector('h1')?.textContent?.trim() ?? '',
       });
+    }
+    if (sent75 && rect.bottom <= window.innerHeight + 1) {
+      track('article_complete');
       window.removeEventListener('scroll', reportDepth);
       window.removeEventListener('resize', reportDepth);
     }

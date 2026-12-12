@@ -1,7 +1,8 @@
+import deck from './metadata';
 import React, { useState } from 'react';
 import { Network, Scene, Pick, useText } from '../frame';
 
-export const meta = { title: '改一句話，還能走 FAQ 嗎？' };
+export const meta = { title: deck.zh };
 export const notes = [
   '兩題都提到重設密碼。',
   '切換規則，看看已經試過的人會收到什麼。',
@@ -35,13 +36,7 @@ function Route({ page }: { page: number }) {
   return (
     <Scene
       label={'02   /   RAG   ·   0' + (page + 1)}
-      title={
-        [
-          t('同一個關鍵字，兩種需求。', 'One keyword. Two intentions.'),
-          t('已經試過，還要再教一次？', 'Repeat the same advice?'),
-          t('你的問句走哪條路？', 'Where will your question go?'),
-        ][page]
-      }
+      title={t(deck.pages[page]!.title.zh, deck.pages[page]!.title.en)}
       hint={
         [
           t(
@@ -115,7 +110,7 @@ function Timing() {
   return (
     <Scene
       label="02   /   RAG   ·   04"
-      title={t('省下的時間，量在哪裡？', 'Which latency improved?')}
+      title={t(deck.pages[3]!.title.zh, deck.pages[3]!.title.en)}
       hint={t(
         '開發環境直接執行 100 題。要比較品質，還得用同一批題目逐題評分。',
         '100 development queries run directly through the workflow. Score both versions on the same set to compare quality.',

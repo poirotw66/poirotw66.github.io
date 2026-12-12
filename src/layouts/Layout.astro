@@ -2,6 +2,8 @@
 import { getAlternatePath, getHtmlLang, toLocalizedPath, useTranslations } from '../i18n/utils';
 import type { Lang } from '../i18n/ui';
 import { PAPER_READING_FEED } from '../utils/rss';
+import SiteAnalytics from '../components/SiteAnalytics.astro';
+import PrimaryMenu from '../components/layout/PrimaryMenu.astro';
 import SearchShortcut from '../components/SearchShortcut.astro';
 
 interface Props {
@@ -58,14 +60,6 @@ const localizedPath = toLocalizedPath(Astro.url.pathname, lang);
 const zhPath = toLocalizedPath(Astro.url.pathname, 'zh');
 const enPath = toLocalizedPath(Astro.url.pathname, 'en');
 const langToggleHref = getAlternatePath(Astro.url.pathname, lang);
-
-const primaryNavLinks = [
-  { href: '/blog/', key: 'nav.blog' },
-  { href: '/paper-reading/', key: 'nav.paperReading' },
-  { href: '/projects/', key: 'nav.projects' },
-  { href: '/now/', key: 'nav.now' },
-  { href: '/contact/', key: 'nav.contact' },
-] as const;
 
 const footerNavLinks = [
   { href: '/about/', key: 'nav.about' },
@@ -204,23 +198,7 @@ const footerExploreLinks = [
         >
           <span class="nav-menu-toggle-bars" aria-hidden="true"></span>
         </button>
-        <div id="primary-nav-menu" class="nav-menu-panel">
-          <ul class="nav-links">
-            {primaryNavLinks.map(({ href, key }) => {
-              const hrefNorm = toLocalizedPath(href, lang).replace(/\/$/, '');
-              const currentPath = localizedPath.replace(/\/$/, '');
-              const isCurrent = currentPath === hrefNorm || currentPath.startsWith(`${hrefNorm}/`);
-              return (
-                <li class={href === '/now/' ? 'nav-now-menu-item' : undefined}>
-                  <a href={toLocalizedPath(href, lang)} aria-current={isCurrent ? 'page' : undefined}>{t(key)}</a>
-                </li>
-              );
-            })}
-            <li class="nav-search-menu-item">
-              <a href={toLocalizedPath('/search/', lang)}>{t('nav.search')}</a>
-            </li>
-          </ul>
-        </div>
+        <PrimaryMenu lang={lang} />
       </div>
     </nav>
     <SearchShortcut />
@@ -265,37 +243,6 @@ const footerExploreLinks = [
       </div>
     </footer>
     <script is:inline src="/js/theme.js" defer></script>
-    <script is:inline>
-      (() => {
-        // Search history contains user-entered text. Never load the tracker on that page.
-        if (/^\/(?:en\/)?search\/?$/.test(location.pathname)) return;
-        let loaded = false;
-        const loadAnalytics = () => {
-          if (loaded) return;
-          loaded = true;
-          window.dataLayer = window.dataLayer || [];
-          window.gtag = function gtag(){ window.dataLayer.push(arguments); };
-          window.gtag('js', new Date());
-          const debugMode = new URLSearchParams(window.location.search).get('analytics_debug') === '1';
-          window.gtag('config', 'G-FKETRDJWMH', {
-            page_location: location.origin + location.pathname,
-            page_referrer: document.referrer.split(/[?#]/)[0],
-            ...(debugMode ? {debug_mode: true} : {}),
-          });
-          const script = document.createElement('script');
-          script.async = true;
-          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-FKETRDJWMH';
-          document.head.appendChild(script);
-          window.dispatchEvent(new Event('blossom:analytics-ready'));
-        };
-        const loadOnIntent = () => loadAnalytics();
-        window.addEventListener('pointerdown', loadOnIntent, { once: true, passive: true });
-        window.addEventListener('keydown', loadOnIntent, { once: true });
-        window.addEventListener('load', () => window.setTimeout(loadAnalytics, 5000), { once: true });
-      })();
-    </script>
-    <script>
-      import '../scripts/siteAnalytics';
-    </script>
+    <SiteAnalytics />
   </body>
 </html>

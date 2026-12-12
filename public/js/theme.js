@@ -50,73 +50,58 @@
     });
   }
 
-  function initNavScroll() {
-    var nav = document.querySelector('.nav');
-    if (!nav) return;
-
-    var ticking = false;
-    function updateScrolled() {
-      nav.classList.toggle('nav--scrolled', window.scrollY > 12);
-      ticking = false;
-    }
-
-    window.addEventListener(
-      'scroll',
-      function () {
-        if (!ticking) {
-          ticking = true;
-          window.requestAnimationFrame(updateScrolled);
-        }
-      },
-      { passive: true }
-    );
-    updateScrolled();
-  }
-
   function initNav() {
-    var nav = document.querySelector('.nav');
-    var btn = document.querySelector('.nav-menu-toggle');
-    var panel = document.getElementById('primary-nav-menu');
-    if (!nav || !btn || !panel) return;
+    const nav = document.querySelector('.nav');
+    const btn = nav?.querySelector('.nav-menu-toggle');
+    const panel = document.getElementById('primary-nav-menu');
+    if (!btn || !panel) return;
 
-    var mq = window.matchMedia('(max-width: 900px)');
+    const groups = [...panel.querySelectorAll('details')];
+    const mobile = window.matchMedia('(max-width: 900px)');
+    function closeGroups(except) {
+      for (const group of groups) if (group !== except) group.open = false;
+    }
 
     function setNavOpen(open) {
       nav.classList.toggle('nav-is-open', open);
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.setAttribute('aria-expanded', String(open));
+      if (!open) closeGroups();
     }
 
-    btn.addEventListener('click', function () {
-      setNavOpen(!nav.classList.contains('nav-is-open'));
+    btn.addEventListener('click', () => setNavOpen(!nav.classList.contains('nav-is-open')));
+    panel.addEventListener('click', event => {
+      if (event.target.closest('a')) setNavOpen(false);
+      const summary = event.target.closest('summary');
+      if (summary) closeGroups(summary.parentElement);
     });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && nav.classList.contains('nav-is-open')) {
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const group = groups.find(group => group.open);
+      if (group) {
+        group.open = false;
+        group.querySelector('summary').focus();
+      } else if (nav.classList.contains('nav-is-open')) {
         setNavOpen(false);
         btn.focus();
       }
     });
 
-    panel.querySelectorAll('a').forEach(function (link) {
-      link.addEventListener('click', function () {
-        if (mq.matches) setNavOpen(false);
-      });
+    document.addEventListener('focusin', event => {
+      if (!panel.contains(event.target)) {
+        if (event.target !== btn) setNavOpen(false);
+      } else {
+        closeGroups(event.target.closest('details'));
+      }
     });
-
-    function onMqChange() {
-      if (!mq.matches) setNavOpen(false);
-    }
-
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onMqChange);
-    } else if (typeof mq.addListener === 'function') {
-      mq.addListener(onMqChange);
-    }
+    document.addEventListener('pointerdown', event => {
+      if (!panel.contains(event.target) && !btn.contains(event.target)) setNavOpen(false);
+    });
+    mobile.addEventListener('change', () => setNavOpen(false));
+    window.addEventListener('pageshow', () => setNavOpen(false));
   }
 
   function boot() {
     initSwitcher();
-    initNavScroll();
     initNav();
   }
 

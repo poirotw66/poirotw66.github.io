@@ -1,3 +1,4 @@
+import { recordExperiment } from '../features/library/activity';
 import {
   accuracy, allocateContext, cost, hybrid, questions, ranking, rerank, retrieve, route,
   searches, verifyClaims, workflow,
@@ -204,6 +205,7 @@ root?.querySelectorAll<HTMLFormElement>('form[data-tool]').forEach(form => {
   form.addEventListener('submit', e => e.preventDefault());
   form.addEventListener('input', e => {
     if (e.target instanceof HTMLSelectElement && e.target.name === 'scenario') form.dataset.step = '0';
+    if (form.dataset.tool) recordExperiment(form.dataset.tool);
     update();
   });
   form.addEventListener('input', () => {

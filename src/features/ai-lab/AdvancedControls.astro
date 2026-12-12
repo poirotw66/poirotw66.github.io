@@ -1,0 +1,77 @@
+---
+import type { Lang } from '../../i18n/ui';
+interface Props { lang: Lang; id: string }
+const { lang, id } = Astro.props;
+const en = lang === 'en';
+const t = (zh: string, eng: string) => en ? eng : zh;
+import { claimExamples, searches } from '../../utils/aiLab';
+const examples=claimExamples(en);
+const controls = {
+  vector: [['x', t('帳號', 'Account'), 0, 10, 5, 1], ['y', t('連線', 'Connectivity'), 0, 10, 9, 1]],
+  hybrid: [['words', t('字詞權重 %', 'Lexical weight %'), 0, 100, 20, 1]],
+  reranker: [['pool', t('候選數', 'Candidates'), 1, 4, 3, 1], ['edition', t('版本權重 %', 'Edition weight %'), 0, 100, 60, 1]],
+  context: [
+    ['capacity', t('視窗容量', 'Window size'), 1024, 4096, 2048, 128],
+    ['reserve', t('預留輸出', 'Output reserve'), 0, 1024, 512, 128],
+    ['history', t('聊天紀錄', 'Chat history'), 0, 3072, 1024, 128],
+    ['evidence', t('引用資料', 'Evidence'), 0, 3072, 1280, 128],
+  ],
+} as const;
+const ranges = (id: string) => controls[id as keyof typeof controls] ?? [];
+---
+{(id === 'hybrid' || id === 'reranker') && <label>{t('查詢', 'Query')}
+  <select name="preset">{searches.map((q, i) => <option value={i}>{en ? q.en : q.zh}</option>)}</select>
+</label>}
+{id === 'vector' && <div class="presets">
+  {searches.map(q => <button type="button" data-coordinates={q.xy.join(',')}>{en ? q.en : q.zh}</button>)}
+</div>}
+{ranges(id).length > 0 && <div class:list={{pairs: ranges(id).length > 1}}>
+  {ranges(id).map(([key, label, min, max, value, step]) => (
+    <label><span>{label} <b data-value={key}>{value}</b></span>
+      <input name={key} type="range" min={min} max={max} value={value} step={step} />
+    </label>
+  ))}
+</div>}
+{id === 'reranker' && <label>{t('偏好版本', 'Prefer edition')}
+  <select name="version">
+    <option value="current">{t('現行版', 'Current')}</option>
+    <option value="archive">{t('封存版', 'Archived')}</option>
+  </select>
+</label>}
+{id === 'context' && <label>{t('保留順序', 'Preserve first')}
+  <select name="priority">
+    <option value="evidence">{t('優先保留引用', 'Evidence first')}</option>
+    <option value="history">{t('優先保留對話', 'History first')}</option>
+  </select>
+</label>}
+{id === 'workflow' && <>
+  <label>{t('模擬請求', 'Sample request')}
+    <select name="scenario">
+      <option value="miss">{t('表單無法送出，查無文件', 'Form fails, no guide')}</option>
+      <option value="match">{t('如何申請？有文件可查', 'How to apply? Guide found')}</option>
+      <option value="unclear">{t('壞掉了，資訊不足', 'It broke. Details missing')}</option>
+    </select>
+  </label>
+  <label>{t('若詢問建單，我的回覆', 'If asked to open a ticket, I reply')}
+    <select name="reply">
+      <option value="wait">{t('還沒回答', 'No reply yet')}</option>
+      <option value="yes">{t('同意建單', 'Yes, open it')}</option>
+      <option value="no">{t('先不用了', 'No, thanks')}</option>
+    </select>
+  </label>
+  <div class="presets">
+    <button type="button" data-move="-1">← {t('上一步', 'Back')}</button>
+    <button type="button" data-move="1">{t('下一步', 'Next step')} →</button>
+  </div>
+</>}
+{id === 'hallucination' && <>
+  <label>{t('回答版本', 'Answer draft')}
+    <select name="answer">{examples.answers.map(({ label }, i) => <option value={i}>{label}</option>)}</select>
+  </label>
+  <fieldset>
+    <legend>{t('可引用的來源', 'Available citations')}</legend>
+    {examples.evidence.map(source => <label class="check">
+      <input type="checkbox" checked name="citations" value={source.id} />{source.id} · {source.text}
+    </label>)}
+  </fieldset>
+</>}

@@ -1,0 +1,46 @@
+---
+interface Props {id:string;items:{id:string;label:string}[];label?:string}
+const {id,items,label=id}=Astro.props;
+---
+<div data-ui-tabs>
+  <div role="tablist" hidden aria-label={label}>
+    {items.map((item,i)=><button type="button" id={id+'-tab-'+item.id} role="tab" aria-selected={i===0}
+      aria-controls={id+'-panel-'+item.id} tabindex={i===0?0:-1}>{item.label}</button>)}
+  </div>
+  {items.map(item=><div role="tabpanel" id={id+'-panel-'+item.id} aria-labelledby={id+'-tab-'+item.id} tabindex="0">
+    <slot name={item.id} />
+  </div>)}
+</div>
+<script>
+  document.querySelectorAll('[data-ui-tabs]').forEach(root=>{
+    const list=root.querySelector<HTMLElement>('[role=tablist]')!;
+    const tabs=[...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    function activate(tab:HTMLButtonElement){
+      for(const other of tabs){
+        const current=tab===other;
+        other.setAttribute('aria-selected',String(current));
+        other.tabIndex=current?0:-1;
+        document.getElementById(other.getAttribute('aria-controls')!)!.hidden=!current;
+      }
+    }
+    tabs.forEach((tab,index)=>{
+      tab.addEventListener('click',()=>activate(tab));
+      tab.addEventListener('keydown',event=>{
+        const target={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1};
+        if(!Object.hasOwn(target,event.key)) return;
+        event.preventDefault();
+        const next=tabs[(target[event.key as keyof typeof target]+tabs.length)%tabs.length];
+        activate(next);
+        next.focus();
+      });
+    });
+    if(tabs.length) {activate(tabs[0]); list.hidden=false;}
+  });
+</script>
+<style>
+  [role=tablist]:not([hidden]) {display:flex;flex-wrap:wrap;gap:var(--space-sm);border-bottom:1px solid var(--border)}
+  [role=tabpanel] {padding-block:var(--space-md)}
+  button {min-height:var(--tap);padding-inline:var(--space-sm);cursor:pointer;font:inherit;color:var(--text-muted);background:transparent;border:0;border-bottom:2px solid transparent}
+  button[aria-selected=true] {color:var(--accent);border-bottom-color:currentColor;font-weight:600}
+  :focus-visible {outline:var(--focus);outline-offset:2px}
+</style>

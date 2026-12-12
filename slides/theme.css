@@ -662,3 +662,29 @@
     font-size: 1.1em;
   }
 }
+
+.player nav a {
+  padding: .5rem .3rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.player .resume {
+  margin-inline-start: 5%;
+  min-height: 44px;
+  color: var(--accent);
+}
+.player :is(a,button,textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media(max-width: 35rem) {
+  .player > nav {
+    justify-content: center;
+    gap: .2rem .65rem;
+    font-size: .9375rem;
+  }
+  .player > nav > :first-child { margin-right: 0; }
+  .player footer nav button { padding-inline: .65rem; }
+  .player footer nav { gap: .3rem; }
+}

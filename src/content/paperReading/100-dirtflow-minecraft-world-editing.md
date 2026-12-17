@@ -21,6 +21,11 @@ image: /paperReading/100-dirtflow-minecraft-world-editing/title_image.webp
 field: Computer Vision
 difficulty: advanced
 paperType: systems
+essence:
+  - ["問題", "生成的建築要如何接上既有方塊並保留通道？"]
+  - ["方法", "先生成佔據位置，再預測方塊類型與屬性，選區外複製原狀態。"]
+  - ["證據", "Table 1 的受控接合測試顯示結構條件對接合很重要。"]
+  - ["限制", "材質階段無法補回遺漏座標，單次編輯也未驗證連續操作。"]
 showToc: true
 paper:
   title: 'Dirtflow: Adapting 3D Generative Models for Minecraft World Editing'

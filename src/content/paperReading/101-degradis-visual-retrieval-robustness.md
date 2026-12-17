@@ -19,6 +19,11 @@ image: "/paperReading/101-degradis-visual-retrieval-robustness/title_image.webp"
 field: "Information Retrieval"
 difficulty: "advanced"
 paperType: "empirical"
+essence:
+  - ["問題", "掃描損傷如何改變視覺文件檢索的排名？"]
+  - ["方法", "在相同頁面施加不同退化，用 docTR 轉錄差異校準強度。"]
+  - ["證據", "Section 5 比較視覺與 OCR 管線，並分析答案位置與近似頁。"]
+  - ["限制", "合成損傷與拉丁文字偏重限制了對真實繁中文件的推論。"]
 showToc: true
 paper:
   title: "Degradis: A Severity-Controlled Corruption-Robustness Benchmark for Visual Document Retrieval"

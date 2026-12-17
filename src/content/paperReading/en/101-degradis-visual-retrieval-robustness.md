@@ -19,6 +19,11 @@ image: "/paperReading/101-degradis-visual-retrieval-robustness/title_image.webp"
 field: "Information Retrieval"
 difficulty: "advanced"
 paperType: "empirical"
+essence:
+  - ["Problem", "How does scan damage change visual document rankings?"]
+  - ["Method", "Apply corruptions to shared pages and calibrate severity with docTR transcript differences."]
+  - ["Evidence", "Section 5 compares visual and OCR pipelines and analyzes answer locations and look-alike pages."]
+  - ["Boundary", "Synthetic damage and Latin-script bias limit transfer to real Traditional Chinese documents."]
 showToc: true
 paper:
   title: "Degradis: A Severity-Controlled Corruption-Robustness Benchmark for Visual Document Retrieval"

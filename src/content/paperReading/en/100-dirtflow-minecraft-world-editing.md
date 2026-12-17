@@ -25,6 +25,11 @@ image: /paperReading/100-dirtflow-minecraft-world-editing/title_image.webp
 field: Computer Vision
 difficulty: advanced
 paperType: systems
+essence:
+  - ["Problem", "How can generated structures connect to existing blocks while preserving openings?"]
+  - ["Method", "Generate occupied coordinates, then block types and properties, copying the world outside the selection."]
+  - ["Evidence", "The controlled connection test in Table 1 highlights the role of structure conditioning."]
+  - ["Boundary", "Materials cannot restore omitted coordinates, and repeated edits remain untested."]
 showToc: true
 paper:
   title: 'Dirtflow: Adapting 3D Generative Models for Minecraft World Editing'

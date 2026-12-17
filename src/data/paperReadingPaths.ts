@@ -67,6 +67,7 @@ export const PAPER_READING_PATHS: PaperReadingPath[] = [
       '93-trace-accountable-agentic-retrieval-archives',
       '100-librarian-agents-anticipatory-workspaces',
       '103-retrievalrouter-adaptive-document-retrieval',
+      '101-degradis-visual-retrieval-robustness',
     ],
   },
   {
@@ -155,6 +156,7 @@ export const PAPER_READING_PATHS: PaperReadingPath[] = [
     },
     level: { zh: '中階 → 進階', en: 'Intermediate → Advanced' },
     slugs: [
+      '100-dirtflow-minecraft-world-editing',
       '105-persistent-symbolic-music-editing',
       '106-hy-nomas-interactive-world-generation',
     ],

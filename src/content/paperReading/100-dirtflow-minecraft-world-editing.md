@@ -15,7 +15,8 @@ tags:
   - 3D Generation
   - Minecraft
 topics:
-  - generative-ai
+  - generative-media-interaction
+  - computer-vision-foundations
 image: /paperReading/100-dirtflow-minecraft-world-editing/title_image.webp
 field: Computer Vision
 difficulty: advanced

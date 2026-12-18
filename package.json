@@ -24,6 +24,9 @@
     "check:math": "node scripts/validate-math.mjs",
     "check:blog-format": "node scripts/validate-blog-format.mjs",
     "check:reading-quality": "node scripts/validate-reading-quality.mjs",
+    "paper:next": "node --experimental-strip-types skills/publish-bilingual-paper-reading/scripts/paper-preflight.mjs --next",
+    "check:paper-preflight": "node --experimental-strip-types skills/publish-bilingual-paper-reading/scripts/paper-preflight.mjs --all",
+    "preflight:paper": "node --experimental-strip-types skills/publish-bilingual-paper-reading/scripts/paper-preflight.mjs --publish",
     "check:paper-topics": "node scripts/validate-paper-topics.mjs",
     "check:i18n": "node scripts/validate-i18n.mjs",
     "check:english-purity": "node scripts/validate-english-purity.mjs",
@@ -40,7 +43,7 @@
     "audit:paper-comprehension": "node skills/publish-bilingual-paper-reading/scripts/audit-paper-comprehension.mjs",
     "check:paper-figures": "node skills/publish-bilingual-paper-reading/scripts/audit-paper-figures.mjs --strict --all --min-body-figures 1",
     "check:paper-figures:new": "node skills/publish-bilingual-paper-reading/scripts/audit-paper-figures.mjs --strict --min-body-figures 3",
-    "check:paper-publication": "npm run check:paper-figures && npm run audit:paper-pair -- --strict --all && npm run audit:paper-comprehension -- --strict --all",
+    "check:paper-publication": "npm run check:paper-preflight && npm run check:paper-figures && npm run audit:paper-pair -- --strict --all && npm run audit:paper-comprehension -- --strict --all",
     "check:site": "npm run check:tags && npm run check:content && npm run check:markdown-emphasis && npm run check:math && npm run check:blog-format && npm run check:reading-quality && npm run check:paper-topics && npm run test:paper-paths && npm run check:paper-publication && npm run check:i18n && npm run check:english-purity && npm run check:image-budgets",
     "check:editorial": "npm run check:skills && npm run check:editorial-radar",
     "check:all": "npm run check:site && npm run check:editorial",
@@ -149,7 +152,8 @@
     "sharp": "^0.35.4",
     "terser": "^5.36.0",
     "typescript": "^6.0.3",
-    "unified": "^11.0.5"
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
   },
   "overrides": {
     "postcss-url": {

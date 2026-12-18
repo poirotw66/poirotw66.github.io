@@ -30,6 +30,7 @@ const files = [
   'skills/publish-bilingual-ai-blog/scripts/audit-blog-pair.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/audit-paper-pair.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/paper-id.test.mjs',
+  'skills/publish-bilingual-paper-reading/scripts/paper-preflight.test.mjs',
   'skills/bloss0m-content-refresh/scripts/audit-archive.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/audit-paper-figures.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/audit-paper-comprehension.test.mjs',

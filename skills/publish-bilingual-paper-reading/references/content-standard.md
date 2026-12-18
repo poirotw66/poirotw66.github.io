@@ -10,6 +10,11 @@ title: "Localized title"
 description: "Localized standalone description"
 pubDate: YYYY-MM-DD
 updatedDate: YYYY-MM-DD
+essence:
+  - ["Problem", "What the paper asks and why it matters."]
+  - ["Idea", "How the proposed mechanism works."]
+  - ["Evidence", "What a specific comparison or argument supports."]
+  - ["Boundary", "Where the result stops applying."]
 tldr:
   - "One to four localized takeaways"
 audience:
@@ -41,6 +46,8 @@ series:
   totalParts: 1
 ---
 ```
+
+For new pairs replace the example text with article-specific content and localize labels and values, including 問題、核心想法、證據、邊界 in Traditional Chinese. The discovery preview consumes exactly four nonempty string pairs. TL;DR cannot populate it. Preserve working legacy 90-second sections when repairing older notes.
 
 Required pair parity:
 

@@ -36,7 +36,9 @@ Independently open material code, dataset, demo, checkpoint, benchmark, and proj
 
 ## 2. Plan and write the bilingual reading
 
-Choose one primary reader question, actual paper type, and narrative spine; series placement is optional context. Resolve website topic mismatch through the intake stop point before creating article files. New readings use a single part, not `-part-N` files. Follow repository numbering and route conventions; never overwrite an existing article.
+Choose one primary reader question, actual paper type, and narrative spine; series placement is optional context. Resolve website topic mismatch through the intake stop point before creating article files. New readings use a single part, not `-part-N` files. Before creating files run `npm run --silent paper:next` at the checkout root. It returns the next numeric prefix across both locales, reading paths and asset directories. Reserve consecutive numbers for a batch, recheck collisions before integration and keep published URLs unchanged. Never allocate by lexicographic order or overwrite an existing article.
+
+Read `src/data/paperReadingTopics.mjs` and `src/data/paperReadingPaths.ts`. Use one to three matching topic IDs in identical order and add the lowercase basename exactly once to the most relevant reading path. Include the path file with the article changes. Write four localized `essence` pairs in each frontmatter as shown in the content standard. Check that the preview conveys the same problem, idea, evidence and limits in each language.
 
 For Traditional Chinese article titles, put a short, complete original paper name directly in `title` with a concise Chinese topic. For long original names, keep the recognizable method name and Chinese topic in `title`; the masthead renders the complete `paper.title` as a subtitle when it is absent from the main title. Follow the examples and editorial criteria in [content-standard.md](references/content-standard.md#traditional-chinese-titles-and-original-paper-names). Do not abbreviate `paper.title`, duplicate the subtitle in the body, or crowd out the Chinese topic with general caveats.
 
@@ -92,14 +94,15 @@ Choose checks according to the requested outcome.
 - Repair or localization of an existing reading uses `audit-paper-pair.mjs --strict <basename>` without `--new`, the archive figure minimum of one with the documented exceptions above, and strict comprehension plus semantic review. Preserve existing evidence. Validate changed content with the build and check editorial state if touched.
 - Audit only runs the applicable scoped checks and reports gaps without rewriting files, generating assets, building the site or updating ledgers. For an incomplete pair, identify the missing counterpart and review available evidence. Do not claim publication readiness.
 
-For a new pair, run the scoped figure audit, then:
+For new readings run this once from the repository root after integrating every pair and reading path. Pass each new basename without its extension. This command makes no commit or deployment.
 
 ```bash
-node skills/publish-bilingual-paper-reading/scripts/audit-paper-pair.mjs --strict --new <basename>
-node skills/publish-bilingual-paper-reading/scripts/audit-paper-comprehension.mjs --strict <basename>
-npm run check:editorial
-npm run build
+npm run preflight:paper -- <basename> [other-basenames...]
 ```
+
+It checks both locales, taxonomy, unique path membership, numeric collisions and four explicit preview points, then runs scoped strict figures, pair (`--new`), comprehension, editorial checks, slide build, full build and the discovery recovery browser test. For a documented one- or two-figure exception, run the scoped figure audit with the justified minimum and run all other steps manually, including `npm run check:paper-preflight`, strict new pair and comprehension, `npm run check:editorial`, `npm run slides:build`, `npm run build` and `npm run test:discovery:browser`. Verify four explicit points in both files even for an exception.
+
+Use the repository Node engine and lockfile (`npm ci` in an uninitialized checkout) and local Chrome or `CHROME_PATH`. Resolve missing dependencies and failures before pushing publication changes. If blocked, report the failing step and withhold publication readiness. Never treat an unavailable check as a pass.
 
 The build includes full site checks. Do not precede it with `check:all`, which repeats those checks. Strict failures in figure integrity, source coverage, substantive comprehension, metadata, routes, bilingual content parity, artifact claims, or conceptual fidelity block publication-ready handoff. Automated content signals are heuristics: seven-question teach-back and actual semantic review remain mandatory. Length/ratio advisories do not establish either failure or success.
 
@@ -115,4 +118,4 @@ Workers own source reading, bilingual drafting, body figures, one original 1200 
 
 Worker reports contain only `filesModified`, `localChecks`, `blockers`, and `status`, with concise evidence rather than terminal transcripts. The coordinator reviews deliveries as they arrive, requests scoped repairs, preserves semantic/source/figure review, integrates accepted files, and accounts for unrelated generated changes without discarding user work.
 
-After integration and ledger updates, the coordinator runs `npm run check:editorial` and `npm run build` once. Build creates responsive covers. Reuse checks for unchanged files and rerun only gates invalidated by fixes.
+The coordinator alone edits the shared reading paths and runs the section 5 preflight once with every new basename after integration. Build creates responsive covers. Reuse checks for unchanged files and rerun only gates invalidated by fixes.

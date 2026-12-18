@@ -19,7 +19,7 @@ Before dispatch, the coordinator fixes article numbers, stable slugs, workers, b
 
 Workers own source verification, bilingual writing, body assets, and the original 1200 × 750 `title_image.webp` only. They do not generate responsive derivatives, run repository-wide checks/builds, install dependencies, or modify shared ledgers. They run `audit-blog-pair.mjs --mode=new <assigned-basename>` and inspect their own links, figures, and bilingual parity. Missing dependencies are reported for coordinator resolution.
 
-Workers report only `filesModified`, `localChecks` (commands and outcomes), `blockers`, and `status`; include concise evidence for limitations, not terminal transcripts. The coordinator reviews deliveries as they arrive, requests scoped repairs, integrates accepted files, updates ledgers, then runs `npm run check:editorial` and `npm run build` once for the batch. Build generates responsive covers and runs site checks. Rerun only gates invalidated by subsequent fixes. Step 7's repository-wide commands belong to the coordinator in this mode.
+Workers report only `filesModified`, `localChecks` (commands and outcomes), `blockers`, and `status`; include concise evidence for limitations, not terminal transcripts. The coordinator reviews deliveries, requests scoped repairs, integrates the accepted files and runs the step 7 publication preflight once with all new basenames. Update a ledger only when explicitly authorized. Build generates responsive covers and runs site checks. Rerun only gates invalidated by subsequent fixes. Step 7's repository-wide commands belong to the coordinator in this mode.
 
 ## Workflow
 
@@ -54,7 +54,9 @@ Workers report only `filesModified`, `localChecks` (commands and outcomes), `blo
 
 ### 4. Plan the bilingual pair
 
-- For new posts, discover the next unused numeric prefix and a stable lowercase ASCII slug. Never overwrite an existing post.
+- Before creating files, run `npm run --silent blog:next` from the checkout root. It uses the numeric maximum across both locales and reserved public Blog directories. Reserve consecutive numbers for a batch. Keep the same lowercase ASCII basename in both locales and recheck for concurrent changes before handoff. Never overwrite another post or asset directory.
+- Read `src/data/blogTaxonomy.mjs` for category, cluster and role values and `src/utils/tag.ts` for tag mappings. Consult `src/utils/topicClusters.ts` for editorial fit. A standalone Blog can omit all cluster fields. Paper Reading paths and four-point essence do not apply.
+- For an engineering decision, allocate a distinct positive `decisionNumber` across both locales and the batch. This ADR sequence is independent of Blog numbering. Leave it absent on ordinary posts.
 - For repairs, keep the basename and public route stable unless the user explicitly requests a migration.
 - Use one slug, date, category, canonical tag slugs, cover, and information structure for both languages.
 - Assign a `cluster`, `clusterRole`, and `clusterOrder` when the article belongs to an established topic path. Do not force unrelated posts into a cluster.
@@ -97,11 +99,15 @@ Workers report only `filesModified`, `localChecks` (commands and outcomes), `blo
 
 ### 7. Validate and hand off
 
-- For new or substantially rewritten posts, run `node skills/publish-bilingual-ai-blog/scripts/audit-blog-pair.mjs --mode=new <post-id-or-basename>...`.
-- For mechanical legacy repairs, use `--mode=legacy`; for a read-only corpus report, use `--mode=audit` with no post ids. Never weaken new-post validation merely to silence legacy debt.
-- Run `npm run check:blog-format`. It is the rendering-stability gate for horizontal rules, callout syntax, styled raw images, and localized English article links.
-- Check that the bilingual filenames pair, metadata agrees, tag slugs align, all external and internal links are valid, callouts are at most three per article, and referenced covers exist.
-- In Bloss0m, run `npm run check:content`, `npm run check:blog-format`, `npm run check:tags`, `npm run check:i18n`, and `npm run build`. Fix failures caused by the new post.
+From the repository root, for a new or substantially rewritten pair, pass each exact basename without extension or its full numeric prefix:
+
+```bash
+npm run preflight:blog -- <basename> [other-basenames...]
+```
+
+- This command checks numbering, pairing, live taxonomy, optional cluster metadata, ADR numbers, summaries, audiences and selected covers. It runs the strict Blog audit, editorial checks, slide build, full site build (including tags, i18n and links), rendered site health, discovery recovery and mobile layout. The site build also runs `npm run check:blog-preflight` on the archive. Browser tests exercise representative routes. Inspect both new pages for editorial quality, localized links, equivalent claims, callouts, image crops and actual mobile openings. Verify external sources separately.
+- Use the project's Node engine, locked dependencies (`npm ci` in an uninitialized checkout), and Chrome or `CHROME_PATH`. Resolve failed or unavailable gates and repeat affected checks before a publication push. Report blockers explicitly. Preflight performs no commit or deployment.
+- For mechanical repairs and legacy localization use `npm run audit:blog-pair -- --mode=legacy <basename>` and validate changed content with the build. Keep routes and existing artwork. For read-only audits run `npm run audit:blog-pair -- --mode=audit` with optional IDs and `npm run check:blog-preflight`. Do not build or generate assets during read-only review.
 - Report the created or modified article paths, missing requested IDs, source set, cover status, and validation results.
 - Do not commit, push, or publish unless the user explicitly asks.
 

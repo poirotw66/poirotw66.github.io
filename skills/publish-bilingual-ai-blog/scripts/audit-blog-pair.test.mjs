@@ -16,7 +16,11 @@ function audit(t, links, englishLinks=links.map((s)=>s.replace('](/','](/en/')),
   }
   const publicDir=path.join(root,'public/blog/99-fixture');fs.mkdirSync(publicDir,{recursive:true});fs.writeFileSync(path.join(publicDir,'title_image.webp'),'synthetic asset');
   for(const [locale,list] of [['',links],['en',englishLinks]])fs.writeFileSync(path.join(root,'src/content/blog',locale,'99-fixture.md'),`---\n${metadata[locale] ?? 'title: "Synthetic fixture"'}\ndescription: "Only a validation fixture"\npubDate: 2026-10-29\nupdatedDate: 2026-10-29\ntldr:\n  - "Fixture"\naudience:\n  - "Test"\ncategory: "Creator Tools"\ntags: ["AI"]\nkind: "article"\nshowToc: false\nimage: "/blog/99-fixture/title_image.webp"\n---\n\n[Source](https://example.com/source)\n\n${list.join('\n')}\n`);
-  return spawnSync(process.execPath,[script,'--mode=new','99-fixture'],{cwd:root,encoding:'utf8'});
+  // Installed skills run fixtures outside the checkout. Resolve the same locked Astro parser.
+  const nodePath = [path.resolve('node_modules'), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+  return spawnSync(process.execPath, [script, '--mode=new', '99-fixture'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, NODE_PATH: nodePath },
+  });
 }
 for(const route of ['blog','paper-reading','projects'])test(`accepts one useful ${route} link without a quota`,(t)=>{
   const r=audit(t,[`[Related](/${route}/03-related/)`]);assert.equal(r.status,0,r.stderr);

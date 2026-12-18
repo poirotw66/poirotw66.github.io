@@ -6,7 +6,7 @@
 - English: `src/content/blog/en/<number>-<slug>.md`
 - Shared cover: `public/blog/<number>-<slug>/title_image.webp`
 
-Use the same basename for both Markdown files. Inspect existing files before choosing the next number.
+Use the same basename for both Markdown files. Run `npm run --silent blog:next` before writing. Use the resulting number once per pair, including across concurrent assignments.
 
 ## Frontmatter
 
@@ -26,9 +26,6 @@ audience:
   - "Secondary decision-making audience"
 category: "AI Engineering"
 tags: ["AI Agent", "Enterprise AI", "Evaluation"]
-cluster: "ai-agent"
-clusterRole: "support"
-clusterOrder: 3
 kind: "article"
 showToc: true
 image: "/blog/<number>-<slug>/title_image.webp"
@@ -41,11 +38,17 @@ image: "/blog/<number>-<slug>/title_image.webp"
 - For a question heading, answer in one or two plain-text sentences in `mobileLead`. Include the condition that changes the answer. A declarative heading can stand alone. Compare the visible title and answer across languages and avoid copying the description or first paragraph. Keep the body understandable on desktop where the lead is hidden.
 - Read the H2 outline alone. Make the section that resolves the question easy to find. For hands-on guides, give a starting condition, action, observable success check and likely failure near the relevant step. Distinguish documented behavior from a test you ran.
 
-Valid categories are `Enterprise AI`, `AI Engineering`, `Cloud & Platform`, `Industry Pulse`, `Creator Tools`, `Startup`, and `Practice Notes`.
+Read the current `BLOG_CATEGORIES`, `BLOG_CLUSTER_IDS` and `BLOG_CLUSTER_ROLES` from `src/data/blogTaxonomy.mjs`. The example above is a standalone post. For a relevant cluster, add the same three fields in both locales, choosing a nonnegative integer order after inspecting neighboring posts.
 
-- Valid topic clusters are `ai-agent`, `enterprise-rag`, and `ai-platform-governance`.
-- Use `clusterRole: pillar` for the durable core guide, `support` for related engineering coverage, `case` for implementation evidence, and `signal` for a time-sensitive update that materially belongs in the path.
-- Omit all cluster fields when the relationship is weak. Keep `clusterOrder` stable and aligned across languages.
+```yaml
+cluster: "ai-agent"
+clusterRole: "support"
+clusterOrder: 3
+```
+
+- Use `pillar` for a durable core guide, `support` for related coverage, `case` for implementation evidence and `signal` for a timely update. Existing paths can share order values.
+- Match optional `decisionNumber` across locales and never reuse another ADR number. For a visible revision note, use a later `updatedDate`, localized `revisionSummary` and `revisionAnchors` pointing to that language’s rendered section IDs. Verify the anchors after building.
+- A new Blog cover uses the numbered directory and 1200 × 750 WebP. Keep existing shared Project covers during repairs. Supply localized `imageAlt` when useful.
 - Use `kind: guide` only for durable hub-style coverage; otherwise use `article`.
 - Write 2–4 concise `tldr` items and 1–3 `audience` items. Match their meaning across languages.
 - Prefer 3–5 existing tags. Chinese and English display labels must resolve to the same canonical ASCII slugs.

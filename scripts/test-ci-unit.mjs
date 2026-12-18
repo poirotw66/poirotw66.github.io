@@ -28,6 +28,7 @@ const files = [
   'scripts/sync-personal-skill.test.mjs',
   'scripts/validate-project-skills.test.mjs',
   'skills/publish-bilingual-ai-blog/scripts/audit-blog-pair.test.mjs',
+  'skills/publish-bilingual-ai-blog/scripts/blog-preflight.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/audit-paper-pair.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/paper-id.test.mjs',
   'skills/publish-bilingual-paper-reading/scripts/paper-preflight.test.mjs',

@@ -165,7 +165,7 @@ CIFAR-10（Section 4.2）：6n+2 層架構、batch 128、兩 GPU；lr 0.1，32k�
 
 ### Table 5：ensemble 與競賽敘述
 
-六個不同深度模型 ensemble 得 test top-5 **3.57%**（Table 5），為 ILSVRC **2015 分類** 冠軍敘述。教學上應與 **單模型 Table 4** 分開：3.57% 是 ensemble + test server 結果，不能當「部署一個 ResNet-152 就該有的誤差」。
+這一屆 ILSVRC 2015 分類冠軍把六個不同深度的模型合併預測，測試集的 top-5 錯誤率為 **3.57%**（表 5）。表 4 測的是單一模型在驗證集的錯誤率，ResNet-152 在這裡的 top-5 錯誤率為 **4.49%**。
 
 ### Table 6／Figure 6–7：CIFAR 深度掃描與機制診斷
 
@@ -179,7 +179,7 @@ Figure 7：ResNet 各層響應 std 小於 plain，且更深 ResNet 單層修正�
 
 ### Table 7–8：偵測轉移（次要、勿當主線）
 
-以 **Faster R-CNN** 換 backbone：COCO val 上 ResNet-101 mAP@[.5,.95] **27.2%** vs VGG-16 **21.2%**（**+6.0** 絕對、28% 相對，Section 4.3）。作者強調 **representation** 更好，但實驗是 **detection baseline**，與分類表獨立。
+在 COCO 驗證集上，研究者把 Faster R-CNN 的主幹網路從 VGG-16 換成 ResNet-101，mAP@[.5,.95] 從 **21.2%** 提升到 **27.2%**，相差 6.0 個百分點，相對提升約 28%（第 4.3 節）。這項實驗測的是物件偵測，和前面的 ImageNet 分類實驗分開計分。
 
 **Bloss0m 判斷**：讀 ResNet 時先把 Table 2–4 記牢；Table 7–8 只作「特徵可轉移」的附註，不寫進 YOLO 或 ViT 筆記當主證據。
 

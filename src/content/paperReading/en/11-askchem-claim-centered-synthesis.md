@@ -46,7 +46,7 @@ series:
 - **Key evidence:** In a corpus of 2.4 million claims, 147,000 papers, and 171,342 typed evidence edges, AskChem-Bench evaluated 30 cross-paper chemistry synthesis questions. GPT-5.5 grounded with AskChem achieved a 100% DOI resolvability rate in CrossRef (versus 88.3% for LLM-only) and averaged 18.1 verified citations per answer (versus 9.6 for LLM-only) (Section 7; Table 1).
 - **Main limitation:** DOI resolvability is a metric of citation plumbing and traceability; it does not prove that extracted claims are semantically correct or that cited statements constitute scientific truth. Furthermore, on grounded quantitative detail (grounded specificity), the specialized research agent Edison Scientific markedly outperformed AskChem (29.2 versus 5.9), and the paper provides no isolated component ablations.
 
-Two papers report different efficiencies for the same reaction. Do they disagree, or did the experiments use different conditions? **AskChem lets readers retrieve the values, conditions, and source passages together.**
+Suppose one paper reports 98% efficiency and another reports a much lower value for the same reaction. Do they disagree, or did the experiments use different conditions? **AskChem lets readers retrieve the values, conditions, and source passages together.**
 
 This reading is based on the arXiv cs.CL v1 preprint by Bing Yan, Gregory Wolfe, Stefano Martiniani, and Kyunghyun Cho, submitted on 2026-07-30 ([arXiv:2607.28618v1](https://arxiv.org/abs/2607.28618)). Figures 2 through 5 are reproduced from the open paper.
 
@@ -142,7 +142,7 @@ Section 3 reports 171,342 typed relation edges across the corpus. The authors co
 
 *Figure 3 summarizes corpus coverage and automatic quality checks for the deployed index. Its caption also warns that these statistics do not replace expert judgments of claim semantics or taxonomy placement. Source: [AskChem Figure 3](https://arxiv.org/html/2607.28618v1#S1.F3), Bing Yan et al.; used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), checked 2026-08-07.*
 
-It is vital to distinguish that 97.9% edge precision measures whether the relation label correctly describes the relationship between two identified claims; it does not measure the graph's overall recall across the literature, nor does it guarantee the factual accuracy of the connected claims themselves.
+The 97.9% figure answers one question. Did the label describe the relationship between two claims already linked in the graph? The audit cannot measure missed relationships or establish whether the claims themselves are true.
 
 #### 3. Principle-centered Living Taxonomy
 
@@ -197,10 +197,10 @@ The table below reproduces the complete evaluation results from Table 1 of the p
 
 ### Interpreting the evidence and its boundaries
 
-1. **Dramatic reduction in citation hallucination:** [§7 RQ3 and Table 1](https://arxiv.org/html/2607.28618v1#S7) show that grounding GPT-5.5 with AskChem raised DOI existence from 88.3% to 100% and nearly doubled citation density from 9.6 to 18.1. In the representative case ca04 ([Figure 6 / §7](https://arxiv.org/html/2607.28618v1#S7.T1)), the LLM-only model generated 14 DOIs of which 6 were unresolvable fabrications, whereas the AskChem-grounded synthesis produced 22 citations that all resolved cleanly. This directly supports the claim that claim-centered grounding fixes citation plumbing in literature synthesis.
+1. **Traceable citations:** [§7 RQ3 and Table 1](https://arxiv.org/html/2607.28618v1#S7) show that on 30 AskChem-Bench questions, using AskChem with GPT-5.5 raised DOI resolvability from 88.3% to 100% and nearly doubled citation density from 9.6 to 18.1. In the representative case ca04 ([Figure 6 / §7](https://arxiv.org/html/2607.28618v1#S7.T1)), the LLM-only model generated 14 DOIs of which 6 were unresolvable fabrications, whereas the AskChem-grounded synthesis produced 22 citations that all resolved cleanly. A working DOI still leaves open whether the cited paper supports the answer.
 2. **Trade-offs in quantitative grounded specificity:** Table 1 reveals that for grounded specificity (quantitative tokens per cited sentence), Edison Scientific scored 29.2, far surpassing +AskChem's 5.9. The authors acknowledge that Edison extracts substantially denser numerical parameters from full texts. AskChem's architecture excels at citation traceability, but it does not lead across all dimensions of informational detail.
-3. **Relevance scores and coverage limits:** +AskChem achieved the highest mean relevance score (2.15 versus Edison's 2.07), yet Edison achieved a slightly higher on-topic rate of 89.7% versus AskChem's 86.6%. The results demonstrate comparable top-tier retrieval quality, rather than an unmitigated victory across all settings.
-4. **Lack of isolated component ablations:** The evaluation lacks an ablation study isolating individual components (e.g., measuring performance when removing taxonomy recall, the vector channel, or RRF). Consequently, one cannot determine how much of the performance gain is attributable to claim indexing versus subquery fan-out and candidate diversification.
+3. **Relevance.** In Table 1, AskChem had a higher mean relevance score than Edison (2.15 versus 2.07). Edison had the larger share of scores at or above 2 (89.7% versus 86.6%).
+4. **Lack of isolated component ablations:** The evaluation lacks an ablation study isolating individual components (e.g., measuring performance when removing taxonomy recall, the vector channel, or RRF). Consequently, one cannot determine how much of the 100% DOI resolution rate and improvement in relevance is attributable to claim indexing versus subquery fan-out and candidate diversification.
 
 ## Evidence map
 

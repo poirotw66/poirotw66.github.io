@@ -181,7 +181,7 @@ ContextWeave 建立了一套從真實工作流到隔離評測的完整建構流�
 
 ![ContextWeave Figure 3：六種記憶框架在下游 Workspace 與 Preference 分數提升與誘發失敗率的權衡分析。](/paperReading/09-contextweave-workflow-benchmark/figure-3-downstream-results.svg)
 
-*Figure 3，依據論文 Section 5、Table 1 與本文整理的下游成效與代價權衡示意：橫向對比 No-recall、mem0、memos、MemoryBank、LangMem 與 A-Mem 的工作區與偏好分數；突出高召回記憶框架（A-Mem 獲最高分與 72.7% 勝率）背後高達 7.39% 的 memory-induced 任務失敗代價。[原論文 Table 1 anchor](https://arxiv.org/html/2608.04830v1#S5.T1)。依 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 重用與繪製公開數據。*
+*圖 3 依原文 §5 表 1 重繪，比較未使用記憶和使用五種記憶工具時的工作區與偏好分數。A-Mem 的工作區分數最高（78.20），勝率為 72.7%，但也有 7.39% 的任務因記憶而失敗。[原論文 Table 1 anchor](https://arxiv.org/html/2608.04830v1#S5.T1)。依 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 重用與繪製公開數據。*
 
 從 Table 1 的數據可以得出三項關鍵解讀：
 1. **工作區與偏好分數的實質提升**：相較於無記憶 baseline（Workspace 68.08，Preference 41.50），所有記憶組件均帶來了正向效益。表現最佳的 A-Mem 將 Workspace Score 提高至 78.20（+10.12 分），Preference Score 更大幅提升至 70.60（+29.10 分），勝率達 72.70%。這證明在跨任務的工作流中，記憶確能顯著改善最終產出與使用者滿意度。
@@ -205,10 +205,10 @@ ContextWeave 建立了一套從真實工作流到隔離評測的完整建構流�
 
 ### 論文直接證據
 
-1. **基準測試規模與依賴覆蓋**：論文成功建構了包含 14 位參與者、1,005 個任務（568 個核心任務）的可執行數據集，其中 541 個任務具備實質的前置工作依賴，形成了 8,084 條關聯鏈條；
-2. **記憶對下游執行的正面增益**：在固定 Agent harness 與評測標準下，引入記憶組件確實能顯著提升工作區交付品質（Workspace Score 最高提升 10.12 分）與使用者偏好遵循度（Preference Score 最高提升 29.10 分）；
-3. **記憶誘發錯誤的客觀存在**：更複雜、更積極將經驗注入上下文的組件（如 A-Mem 與 LangMem），其誘發任務失敗的比率（7.39% 與 5.11%）遠高於保守型組件（0.35%）；
-4. **跨模型增益的一致性**：在五個不同架構與參數規模的基礎模型上，引入 mem0 均帶來了穩定的正向收益（Workspace Score 提升 2.19 至 5.61 分）。
+1. **哪些任務要接續先前的工作？** 研究者從 14 位參與者收集到 1,005 個任務。其中 568 個核心任務裡，有 541 個依賴先前的工作，共有 8,084 筆相依關係。
+2. **記憶能幫上什麼忙？** 固定代理的執行環境和評分方式後，加入記憶功能讓工作區交付品質（Workspace Score）最多提高 10.12 分，遵循使用者偏好的程度（Preference Score）最多提高 29.10 分。
+3. **記憶也可能導致錯誤**。表 1 中，A-Mem 和 LangMem 因記憶而失敗的任務比例分別為 7.39% 和 5.11%，mem0 和 memos 則各為 0.35%。
+4. **換模型後還有效嗎？** 在五個受測模型上，加入 mem0 後，工作區交付品質都提高了，增幅介於 2.19 到 5.61 分之間。
 
 ### 作者因果解讀
 

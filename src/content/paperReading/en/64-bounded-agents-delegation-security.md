@@ -204,13 +204,15 @@ Figure 3 pools the compromised-model result across four AgentDojo domains: exfil
 
 ### Formal validation: theorems are paired with executable reference checks
 
-The repository and paper report 99 delegation-chain scenarios at depths 2–8, covering 20 attack categories; all 99 produced the expected outcome. The reference implementation is described as roughly 2,500 LOC of source and 3,000 LOC of tests; the README reports 215 tests and 90% statement coverage. The latency appendix reports full six-condition admissibility at 0.05 ms p50 and 0.24 ms p99 on an idle host, with a highest observed repeated p99 of 0.35 ms. This measures the authorization path only, excluding model inference, network round trips, and the end-to-end agent runtime.
+The paper and repository describe 99 delegation chains spanning 2–8 levels and 20 attack categories. All 99 produced the expected outcome. The reference implementation has roughly 2,500 lines of source code and 3,000 lines of tests. The README reports 215 tests and 90% statement coverage.
+
+On an idle host, checking all six authorization conditions took 0.05 ms at the median and 0.24 ms at the 99th percentile. Across repeated runs, the highest 99th percentile was 0.35 ms. These timings exclude model inference, network round trips, and the rest of the agent’s work.
 
 These checks support the existence of an executable APC semantics and make the formal claims more inspectable than prose alone. They do not validate arbitrary distributed deployment, concurrent admission, a persistent policy store, or a production tool graph. The paper does not present machine-checked proofs of the two theorems; the conclusion lists that as future work.
 
 ### AgentDojo utility: the security/utility trade-off is part of the result
 
-Utility Preservation Rate (UPR) is the fraction of task–injection pairs in which the user task succeeds, evaluated with Claude Sonnet 4.6 across four AgentDojo suites and three runs per suite. Table 7 compares baseline, APC strict (approval-gated actions denied), and APC interactive (human approval simulated for C4-only denials). The pair-weighted aggregate delta is −13.9 pp in strict mode and −8.6 pp in interactive mode. Interactive deltas are −9.6 pp for Workspace, −10.0 pp for Banking, +0.2 pp for Travel, and −13.0 pp for Slack; domain variation should not disappear behind the aggregate.
+The Utility Preservation Rate (UPR) measures how often the user’s task succeeds across task–injection pairs. The authors ran Claude Sonnet 4.6 three times on each of four AgentDojo suites. In Table 7, strict mode denies any action requiring approval. Relative to baseline, UPR weighted by pair count fell by 13.9 percentage points. Interactive mode simulates approval when C4 alone blocks an action, reducing the drop to 8.6 percentage points. In interactive mode, UPR fell by 9.6 points for Workspace, 10.0 for Banking, and 13.0 percentage points for Slack. Travel gained 0.2 percentage points.
 
 Read the 0% observed exfiltration rate in the compromised-model tests alongside the 8.6 percentage point drop in task completion under interactive approval. The two cohorts draw from the same pool of task–injection pairs, so the samples are not independent. The tasks, tools, classifiers, restrictions, and intent parser were fixed for these experiments. A deployed product may see different results.
 

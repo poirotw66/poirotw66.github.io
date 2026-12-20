@@ -188,7 +188,7 @@ $$
 
 ### Table 2：驅動結果的是檢索器預訓練、salient span、以及夠新的 MIPS
 
-消融在 NQ development 上問：換掉 retriever／encoder、改遮罩、或把索引刷新變慢，Exact Match 與 zero-shot Recall@5 怎麼變？
+表 2 在 NQ 開發集上分別替換檢索器和編碼器、改變遮罩方式，或降低索引更新頻率。研究者比較答案完全相符的比例（Exact Match），以及未微調前的檢索召回率（Zero-shot Recall@5）。
 
 | Ablation | Exact Match | Zero-shot Recall@5 |
 | --- | ---: | ---: |
@@ -201,7 +201,7 @@ $$
 | random span masks | 35.3 | 26.1 |
 | 30× stale MIPS | 28.7 | 15.1 |
 
-觀察：單獨換 REALM retriever 或 encoder 都有幫助，但兩者一起最好。Salient span 明顯優於隨機 token／隨機 span 遮罩——作者解釋潛變數學習更仰賴「檢索真的有用」的穩定訊號。30× stale MIPS 幾乎打回（甚至低於）ORQA 基線，說明非同步刷新不是實作細節，而是方法能否成立的條件。CC-News 預訓練在 zero-shot Recall@5 上特別高（52.0）。
+在 NQ 開發集上，ORQA 的 Exact Match 是 31.3。單換 REALM 的檢索器或編碼器，分數分別提高到 37.4 和 35.3。兩者一起換，分數升到 38.2。遮住關鍵片語也比隨機遮住詞元或片段有效。作者推測，關鍵片語能讓模型更容易看出什麼時候檢索有幫助。若將 MIPS 索引的更新間隔拉長到原來的 30 倍，分數就降至 28.7，低於 ORQA。用 CC-News 預訓練時，零樣本 Recall@5 則達到 52.0。
 
 這**支持**「聯合預訓練改善了檢索器，且索引必須夠新」；它**不支持**「可以忽略刷新成本仍宣稱同一套 REALM」。
 

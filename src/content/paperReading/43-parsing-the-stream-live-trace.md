@@ -178,7 +178,7 @@ COMPREHEND 使用 12 份真實 transcript，總量 112 MB；每個 condition 有
 
 *Figure 2，論文 Section 5.1 的 COMPREHEND accuracy：compiled view 在 Sonnet 5 與 Haiku 4.5 都高於 raw tail 與 flat log，但問題是 schema-co-designed。圖中的 token 數是 12 個 reader calls 的 panel total，不是單次 call；[原始 Figure 2](https://arxiv.org/html/2609.01466v1#S5.F2) · [原始圖片端點](https://arxiv.org/html/2609.01466v1/figures/fig2_comprehend.png)。圖像取自 arXiv HTML，頁面標示 CC BY 4.0；本文保留 attribution，並將 PNG 轉為 WebP。*
 
-要注意兩個校正。第一，compiled view 的 0.871／0.850 與 raw tail 的 0.479／0.476 是同一實驗條件下的 accuracy，但跨模型的約 30 倍 cost ratio 混合了模型 tier 定價；比較應優先看同一 reader 的 5–7 倍成本差。第二，這 70 題不是獨立於 schema 的通用 observer exam。作者指出 whole-run aggregation 題目幾乎都需要 view，但 dangling-call 題在 12 份 transcript 中大多是 `none`，每個 condition 都拿到 0.917，幾乎沒有區分度。
+比較成本時要固定模型。Sonnet 5 與 Haiku 4.5 讀取整理後的紀錄，正確率分別為 0.871 和 0.850。只讀最後一段時，則是 0.479 和 0.476。跨模型比較看似能省下約 30 倍費用，但這裡混入了兩個模型的單價差。固定同一個模型後，只讀最後一段的成本約為讀整理版的 5–7 倍。還要留意，這 70 題是配合系統記錄的欄位設計的。有些問題需要整段執行過程的統計，但問到「還有哪些工具呼叫沒收到回應」時，12 份紀錄有 11 份的答案都是「沒有」。三種呈現方式的正確率都是 0.917，這道題很難分出高下。
 
 作者也提供 transcript-level bootstrap 95% intervals：Sonnet view 0.86 [0.78, 0.93] 對 raw 0.51 [0.42, 0.61]；Haiku view 0.81 [0.74, 0.88] 對 raw 0.46 [0.39, 0.54]。這些區間只量測固定、size-selected corpus 的 transcript resampling，沒有量測 reader-call noise，也不代表更廣泛的 session population。
 

@@ -134,7 +134,7 @@ In the Raw condition across 87 SkillsBench tasks, the seven models satisfy only 
 | U–E | 17.4% | 9.3% | −8.1 percentage points |
 | S–A | 32.8% | 12.8% | −20.0 percentage points |
 
-Table 1's macro average is the unweighted mean of seven model-level rates. The authors use 10,000 paired task-bootstrap replicates, clustered by task; the 95% CI for the pass difference is [+9.1, +14.9] percentage points. Exact paired McNemar tests for all seven task agents remain significant after Holm correction. This supports the claim that the complete SpecHarness condition outperforms its paired Raw condition in this experiment. Statistical significance does not identify which component caused the improvement, nor does it establish that the measurement surface covers every specification (Appendix D.1; Tables 16–17).
+Table 1's macro average is the unweighted mean of the seven models’ pass rates on 87 SkillsBench tasks. The authors use 10,000 paired task-bootstrap replicates, clustered by task; the 95% CI for the pass difference is [+9.1, +14.9] percentage points. Exact paired McNemar tests for all seven task agents remain significant after Holm correction. This supports the claim that the complete SpecHarness condition outperforms its paired Raw condition in this experiment. Statistical significance does not identify which component caused the improvement, nor does it establish that the measurement surface covers every specification (Appendix D.1; Tables 16–17).
 
 The model-level results also show that gains are not confined to the strongest model. GPT-5.6 Sol moves from 71.3% to 85.1% pass, Gemini 3.1 Pro from 62.1% to 79.3%, and Qwen3.7-Max from 54.0% to 65.5%. However, model capability, task composition, obligation coverage, and validator quality all shape these values. They are not a fixed gain that a “specification add-on” can guarantee (Table 1).
 
@@ -158,21 +158,21 @@ The paper also quantifies enforcement coverage. Of 250 SkillsBench hard obligati
 
 ## Costs in time and tokens
 
-Relative to Raw, SpecHarness uses a macro average of 1.53 times as many task-agent tokens and 1.24 times the condition-execution wall-clock time, with 0.36 additional task-agent calls per task (Table 22). The wall-clock measure includes online validator execution, source-linked feedback, and repair. Compiler selection, validator qualification, task-specific obligation construction, and official post-run evaluation are outside the paired execution cost. These values describe the full online architecture, not commitment alone, and should not be treated directly as a billing estimate.
+Relative to Raw, SpecHarness uses a macro average of 1.53× as many task-agent tokens and 1.24× the condition-execution wall-clock time, with 0.36 additional task-agent calls per task (Table 22). The wall-clock measure includes online validator execution, source-linked feedback, and repair. Compiler selection, validator qualification, task-specific obligation construction, and official post-run evaluation are outside the paired execution cost. These values describe the full online architecture, not commitment alone, and should not be treated directly as a billing estimate.
 
-On a fixed failure-replay set, actionable source-linked reports rise from 42.5% for Raw to 96.2% for SpecHarness; normalized feedback time is 0.44 times the Raw value (Table 23). But the conditions have asymmetric trace access: SpecHarness natively has a ledger and online validator feedback, while Raw does not. This compares the diagnostic information exposed by the complete conditions; it does not establish greater diagnostic accuracy after controlling for equal trace access.
+When the authors replay the same failed tasks, actionable source-linked reports rise from 42.5% for Raw to 96.2% for SpecHarness; normalized feedback time is 0.44× the Raw value (Table 23). But the conditions have asymmetric trace access: SpecHarness natively has a ledger and online validator feedback, while Raw does not. This compares the diagnostic information exposed by the complete conditions; it does not establish greater diagnostic accuracy after controlling for equal trace access.
 
 ## Evidence map: what the results support and where they stop
 
 | Paper claim | Supporting evidence | Boundary to retain |
 | --- | --- | --- |
-| Visible agent requirements are often lost during execution or acceptance | 87 tasks, 509 directions, seven models; Raw satisfies 79.6%–86.4% of directions and a 28.7–37.9 pp claim/pass gap (Figure 3; Table 1) | The extracted direction index is not a complete semantic account of the task or evaluator. |
+| Visible agent requirements are often lost during execution or acceptance | 87 tasks, 509 directions, seven models; Raw satisfies 79.6%–86.4% of directions and a 28.7–37.9 percentage point gap between claims and passes (Figure 3; Table 1) | The extracted direction index is not a complete semantic account of the task or evaluator. |
 | An external authority runtime reduces gaps and raises pass across two benchmark conditions | SkillsBench Table 1; GuideBench Table 3; paired bootstrap and McNemar results | The condition includes validation, feedback, and repair; gains cannot be attributed to authoritative sign-off alone. |
 | Evidence needs scope, provider, and version to support ongoing state validity | Hard-validator qualification, closure audit, atomic commit, and 248 freshness mutations (Section 3; Appendix B; Tables 6–7 and 10) | No-bypass applies only to closure-audited action surfaces and assumes the stated trust boundary and observability. |
 | Skills and guidelines can be compiled into auditable obligations | 509 SkillsBench directions, 5,817 GuideBench rule-local instances, validator tests | Direction alignment with 573/585 official test functions is an alignment result, not full recovery of verifier logic. |
 | More governance exposes more actionable diagnostic information | Actionable reports rise from 42.5% to 96.2% on the failure-replay set (Table 23) | Trace access is asymmetric, so the ledger's information advantage is not separated from diagnostic quality. |
 
-The strongest conceptual contribution is to separate “was the work done correctly?” from “who has authority to declare it correct?” and to instantiate that distinction with traceable obligations, qualified providers, version freshness, and a finalization rule. The experiments support improved pass and gap metrics for the complete intervention in the stated environment. They do not support stronger claims that commitment alone caused the +12-point gain, that every visible requirement can become a hard validator, or that SpecHarness guarantees safe completion across arbitrary tools, environments, and subjective tasks.
+SpecHarness separates doing the work from deciding who can sign off on it. Each requirement has a source, an authorized checker and a rule for when evidence expires. The full system raised the SkillsBench pass rate by 12 percentage points. The experiment cannot tell us how much of that gain came from changing who can sign off. Some subjective requirements may still need human review.
 
 ## Limitations and open questions
 
@@ -203,9 +203,9 @@ The original Figures 1–4 and later figures can be viewed in the HTML/PDF, but 
 
 ## Three things to remember
 
-1. **A completion claim is not acceptance:** across 87 SkillsBench tasks, Raw satisfies only 79.6%–86.4% of the 509 visible directions; claims exceed official passes by 28.7–37.9 pp.
+1. **A completion claim is not acceptance:** across 87 SkillsBench tasks, Raw satisfies only 79.6%–86.4% of the 509 visible directions; claims exceed official passes by 28.7–37.9 percentage points.
 2. **State needs an authorized source:** SpecHarness separates proposals, admissible evidence, and versioned commitments; finalization requires every fresh mandatory obligation to be satisfied.
-3. **The gain belongs to a full governance loop:** SkillsBench pass rises by 12.0 pp, but the runtime also adds online validation, feedback, and repair; the result cannot be attributed to sign-off alone.
+3. **The gain belongs to a full governance loop:** SkillsBench pass rises by 12.0 percentage points, but the runtime also adds online validation, feedback, and repair; the result cannot be attributed to sign-off alone.
 
 ## Related reading
 

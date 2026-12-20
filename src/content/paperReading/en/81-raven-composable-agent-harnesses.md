@@ -146,7 +146,7 @@ The authors describe automated quality checks and expert review of reference nod
 
 The denominators need not all be 140. Node- or edge-level scores are computed over evaluable elements; task-level exact match asks whether a whole graph matches. Readers should retain each metric's definition and scoring unit rather than calling every number a “task success rate.”
 
-## The +10.4/+10.5 points: a planning result, not an end-to-end win rate
+## What the 10.4 and 10.5 percentage point gains measure in planning
 
 The authors compare Raven, Claude Code, and Hermes Agent on the same tasks and delegation instruction, using two backbones: Qwen3.8-27B and DeepSeek-V4-Flash-0731. Each system retains its native orchestration interface, while domain details are exposed through its corresponding interface. This paired design avoids giving Raven a stronger model and a baseline a weaker one, then attributing the entire difference to the harness. System interfaces still differ, however, so the result reflects the full planning method and its paired implementation—not an environment-free, single-variable test of an abstract algorithm.
 
@@ -154,7 +154,7 @@ The authors compare Raven, Claude Code, and Hermes Agent on the same tasks and d
 
 *Original paper Figure 13, reused unmodified. Source: [Raven v1, Figure 13](https://arxiv.org/html/2609.33439v1#S4.F13), © EverMind AI, CC BY 4.0. These are author-reported planner-only MAOB metrics; exact-match percentage-point differences are not final task-success gains.*
 
-With Qwen3.8-27B, Raven's exact match is 0.711 versus 0.607 for the strongest baseline, a 10.4-percentage-point difference. With DeepSeek-V4-Flash-0731, Raven is 0.867 versus 0.762, a 10.5-point difference. The paper also reports Raven leading on all four MAOB graph metrics in those two settings. The supported conclusion is that, on this MAOB, with these prompts, backbones, and comparison implementations, Raven more often produced a plan graph that matched the scored reference.
+With Qwen3.8-27B, Raven's exact match is 0.711 versus 0.607 for the strongest baseline, a 10.4-percentage-point difference. With DeepSeek-V4-Flash-0731, Raven is 0.867 versus 0.762, a difference of 10.5 percentage points. The paper also reports Raven leading on all four MAOB graph metrics in those two settings. The supported conclusion is that, on this MAOB, with these prompts, backbones, and comparison implementations, Raven more often produced a plan graph that matched the scored reference.
 
 The result does **not** support broader claims that Raven increased end-to-end task success by ten points, improved quality of completed multi-step workflows, reduced worker failures, lowered total tokens or latency, or that any model–harness pairing gets the same gain. MAOB did not dispatch workers in this comparison; execution quality and planning score are different observables.
 

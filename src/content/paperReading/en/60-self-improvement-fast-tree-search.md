@@ -150,7 +150,7 @@ The intuition is clear: rank a candidate with a small number of judge calls, the
 
 ![Original SIFT Figure 3: Polyglot tree-search progress](/paperReading/60-sift-fast-tree-search/paper/qwen_qwen_tree_search_progress.png)
 
-*Figure 3 (original paper Figure 3, Section 4): the Qwen3-Coder-30B configuration improves Polyglot-50 search performance and archive average over 30 evolution steps. The best descendant’s full Polyglot-225 result is 31.1%; not every intermediate point is a completed full evaluation. Original asset: [arXiv Figure 3](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [Section 4 anchor](https://arxiv.org/html/2609.19526v1#S4.F3). The chart is CC BY 4.0 and its attribution is preserved.*
+*Figure 3 (Section 4). Over 30 search steps, the Qwen3-Coder-30B configuration improved both its Polyglot-50 score and the average score of archived candidates. The best descendant scored 31.1% on Polyglot-225. Only some intermediate candidates completed that full evaluation. [Original figure](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [Section 4](https://arxiv.org/html/2609.19526v1#S4.F3). The chart is licensed under CC BY 4.0.*
 
 ## Experiment 1: read Polyglot results together with cost
 
@@ -169,7 +169,7 @@ Polyglot contains 225 tasks across C++, Go, Rust, Java, JavaScript, and Python. 
 | SIFT | o3-mini | gpt-5.4 | 35.1% |
 | SIFT | o3-mini | gpt-5-mini | 31.6% |
 
-One Qwen SIFT run reaches 31.1% after 30 steps with \$34.3 in API cost, 224 CPU-hours, and 6.7 hours of wall-clock time. The o3-mini/gpt-5.4 configuration reaches 35.1%; the same table reports \$86.8, 59 CPU-hours, and 2.1 hours. These numbers support improved efficiency under the paper’s settings, not a universal cost/performance guarantee.
+After 30 search steps, the Qwen configuration scored 31.1% on Polyglot-225. The run cost \$34.3 in API fees, used 224 CPU-hours, and took 6.7 hours. The o3-mini/gpt-5.4 configuration scored 35.1%, used 59 CPU-hours, and took 2.1 hours. The shorter run came with a higher API bill of \$86.8.
 
 ### Transferability
 
@@ -198,7 +198,7 @@ The striking result is that the highest-scoring search candidate is not the best
 
 ### The stronger judge trade-off
 
-The gpt-5.4-high judge reaches a 36.7% repeated mean, with `ρ=0.72` between BT rank and full score and top-five recall of 4/5. The weaker gpt-5 judge still reaches 34.5% and `ρ=0.71`, but top-five pairwise agreement falls to 0.50. A cheaper judge can steer search toward the right region, yet make more mistakes when ordering the final frontier.
+On TerminalBench 2.1, the best agent selected by gpt-5.4-high averaged 36.7% on repeat evaluations. The Spearman correlation between Bradley–Terry rank and full score was 0.72. Four of the top five agents in the full evaluation also made the judge’s top five. The agent selected by gpt-5 averaged 34.5%, with a rank correlation of 0.71. Yet agreement on pairwise comparisons among the top five fell to 0.50. Similar overall correlations can hide differences at the top.
 
 A practical design could therefore be tiered: a cheap judge handles most comparisons, a stronger judge reorders only the frontier, and real benchmark execution makes the final decision. This is a reasonable extension, not a completed production recipe from the paper.
 
@@ -221,7 +221,7 @@ This is an engineering-relevant counterintuitive result: full files provide more
 
 ## SWE-60: reruns expose the instability of a single search score
 
-In the SWE-60 appendix experiment, the starting agent scores 40.0% once. SIFT judge rank 1 (node 16) scores 53.3% during search and averages 50.4% over four full-60 evaluations; judge rank 2 (node 12) averages 53.8%. The no-judge accuracy rank 1 (node 11) scores 51.7% in search but only 44.6% across repeats.
+In the SWE-60 appendix experiment, the starting agent scored 40.0% on one full evaluation. The SIFT judge’s first choice (node 16) scored 53.3% during search but averaged 50.4% over four runs of all 60 tasks. Its second choice (node 12) averaged 53.8%. Without a judge, node 11 ranked first by search accuracy at 51.7%, then averaged just 44.6% on repeat evaluations.
 
 ![Original SIFT Figure 7: SWE-60 judge versus no-judge reruns](/paperReading/60-sift-fast-tree-search/paper/swe60_pooled_sharpening.svg)
 

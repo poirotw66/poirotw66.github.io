@@ -44,7 +44,7 @@ series:
 
 - **Problem:** Retrieval-Augmented Generation (RAG) paradigms have long been evaluated almost exclusively on single, small-scale benchmarks, obscuring how answer accuracy, index construction overhead, query token expenditure, and serving latency scale nonlinearly as corpus volume expands.
 - **Core insight:** Across EnterpriseRAG-Bench's 28 strictly nested corpus tiers (ranging from 1,144 to 511,959 documents, or 1.7M to 600.8M tokens) with a fixed bedrock and shared reader/judge, an index-free File-System Agent holds a slight advantage at the smallest tier, but crosses over with BM25 around 10 million corpus tokens. Beyond this threshold, traditional BM25 demonstrates robust global candidate discovery, substantially outperforming DenseRAG and raw file-system agency.
-- **Key evidence:** On the full 511,959-document matched 150-question resweep, replacing raw directory exploration with a BM25 candidate-retrieval tool (Agent+BM25) raises accuracy from 36.9 to 69.4 while slashing query tokens per question from 895K to 101K (nearly a 9x reduction); native BM25 scores 50.5 on the full ladder, compared to 30.7 for the File-System Agent and 29.9 for DenseRAG (Section 4.2, Section 5.1, Figure 3, Table 1, Table 4).
+- **Key evidence:** On the full 511,959-document matched 150-question resweep, replacing raw directory exploration with a BM25 candidate-retrieval tool (Agent+BM25) raises the score from 36.9 to 69.4 while slashing query tokens per question from 895K to 101K (about 89% fewer); native BM25 scores 50.5 on the full ladder, compared to 30.7 for the File-System Agent and 29.9 for DenseRAG (Section 4.2, Section 5.1, Figure 3, Table 1, Table 4).
 - **Main limitation:** EnterpriseRAG-Bench is a synthetic, enterprise-shaped corpus (500 questions, one primary reader/judge) featuring precise named entities and factual trap documents that inherently favor lexical matching; furthermore, official end-to-end execution packages and full datasets remain unconfirmed at verification time. The evidence supports separating global candidate retrieval from agentic reasoning, not an unconditional claim that BM25 beats all alternatives across arbitrary tasks.
 
 When an enterprise knowledge base grows from thousands of documents to hundreds of thousands, which substrate should handle global candidate discovery, and where should agentic reasoning begin? Prior architectural intuition often assumed that as LLMs gain reasoning and tool-calling capabilities, letting an autonomous agent browse directories or constructing full GraphRAG indexes would provide the ultimate solution. However, this scaling study by Wang et al. demonstrates that the primary bottleneck at scale is not reasoning, but candidate exposure. This reading follows arXiv:2607.26497v3 (submitted 2026-07-29, revised 2026-07-31; a preprint not yet peer-reviewed).
@@ -183,7 +183,7 @@ The primary barrier for graph-based retrieval in large corpora is pre-deployment
 
 During inference, BM25, DenseRAG, and HippoRAG 2 consume approximately 5.8K, 4.9K, and 6.5K query tokens per question, governed by the shared top-5 reader prompt.
 
-In contrast, the File-System Agent scales from 226K tokens per question on the bedrock to 343K tokens at $N=21,614$ (nearly 60x BM25). Its budget exhaustion rate (hitting the 80-call limit) reaches 15% at $N=131,876$ and 31% at full scale. Critically, the authors show that accuracy degrades even among questions that complete within the 80-call budget, so hitting the call limit explains only part of the decline.
+In contrast, the File-System Agent used 226K tokens per question on the smallest corpus and 343K at $N=21,614$ (nearly 60x BM25). Its budget exhaustion rate (hitting the 80-call limit) reaches 15% at $N=131,876$ and 31% at full scale. Critically, the authors show that accuracy degrades even among questions that complete within the 80-call budget, so hitting the call limit explains only part of the decline.
 
 ### 4. Question-type breakdown: BM25 is not a silver bullet (Section 4.5, Figure 5)
 
@@ -199,16 +199,16 @@ An analysis across 9 question types at tier $N=42,587$ (Figure 5 right panel) re
 
 ### 5. Matched controls: isolating retrieval substrate from agency (Section 5.1, Table 4)
 
-Table 4 presents the paper's most impactful engineering intervention. Holding the agent harness, model, prompt, judge, and 80-call budget identical across 150 questions, the authors substituted file exploration with a BM25 top-5 retrieval tool:
+Table 4 compares retrieval tools on the smallest corpus and the full 511,959-document corpus. Holding the agent harness, model, prompt, judge, and 80-call budget identical across 150 questions, the authors substituted file exploration with a BM25 top-5 retrieval tool:
 
-| Access Substrate & Configuration | Bedrock Score | Full-Scale Score | Full-Scale Document Recall | Calls / Question | Tokens / Question |
+| Retrieval method | Smallest corpus score | Full-Scale Score | Full-Scale Document Recall | Calls / Question | Tokens / Question |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Native BM25 (One-shot Reader) | 81.3 | 54.8 | 65.6% | 1.00 | 5.8K |
 | Raw File-System Agent | 87.1 | 36.9 | 36.8% | 36.12 | 895K |
 | **Agent + BM25 Candidate Tool** | **90.1** | **69.4** | **72.4%** | **5.79** | **101K** |
 
 This comparison highlights crucial architectural dynamics:
-- Providing the agent with a BM25 retrieval tool increases full-scale score from 36.9 to 69.4 and doubles document recall from 36.8% to 72.4%, while reducing query tokens by almost 9x.
+- In the matched 150-question test on 511,959 documents (Table 4), switching from file exploration to BM25 raised the score from 36.9 to 69.4 and document recall from 36.8% to 72.4%. Query tokens per question fell from 895K to 101K, about 89% fewer.
 - On questions where systems retrieve at least one gold document, the raw File-System Agent scores 85.9 versus 73.8 for BM25. However, the raw agent's full-scale any-gold hit rate plummets to 39.0%, whereas BM25 achieves 71.6%.
 - This demonstrates that **agentic reasoning and synthesis capabilities remain strong at scale; the primary failure mode is failing to discover relevant documents initially.**
 

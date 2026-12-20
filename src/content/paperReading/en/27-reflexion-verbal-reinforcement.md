@@ -51,7 +51,7 @@ For the broader relationship among Reflexion and related methods, start from the
 - **Key evidence:** HumanEval (PY) Reflexion pass@1 **91.0** versus GPT-4 single-sample **80.1** (Table 1); ALFWorld heuristic setting solves **130/134** (Section 4.1); HotPotQA reports about **+20%** over strong baselines (Section 4 lead-in). Rust ablation: full Reflexion 0.68; omitting reflection or tests falls to 0.60 / 0.52 (Table 3).
 - **Main limitation:** Needs a usable evaluation signal; reflections can be wrong; extra trials cost compute; memory is a sliding window (typically 1–3), not enterprise governance. WebShop barely improves (Figure 6); MBPP (PY) drops to 77.1. This is not weight learning and not a deployable runtime.
 
-Core engineering takeaway: **Reflexion's most useful contribution is writing failure experience into short verbal memory for the next trial while keeping model weights frozen. The 91% result comes after multiple attempts; it is not an 11-point improvement in one GPT-4 sample and does not represent parameter learning.**
+**Reflexion saves a short account of what went wrong for the model to consult on its next attempt. The weights stay fixed.** On HumanEval’s Python tasks, Reflexion reached 91% after multiple attempts compared with 80.1% for a single GPT-4 sample. The 10.9 percentage point gap compares different trial budgets.
 
 > **Huahua's take**
 >
@@ -167,7 +167,7 @@ The programming setup is decisive: self-generated tests preserve pass@1 eligibil
 
 **Controls:** 100-question sample; CoT 6-shot, ReAct 2-shot, reflection 2-shot; CoT (GT) supplies ground-truth context to isolate reasoning; at temperature 0.7, baselines almost never solve previously failed items on later trials by chance alone.
 
-**Observation:** The authors report about **+20%** over baselines (Section 4). CoT (GT) still misses 39%; Reflexion improves about **14%** more without access to the ground-truth answer. Figure 4(c): adding the latest trajectory as episodic memory (EPM) helps, but full reflection adds about another **+8%** absolute.
+In this 100-question HotPotQA sample, the authors report about a **20%** improvement over the baselines (Section 4). Even with the reference passages, CoT (GT) misses 39% of questions. Reflexion improves on that by about **14%** without seeing the reference answer. Figure 4(c) shows that saving the last attempt as episodic memory (EPM) helps. Adding reflection improves accuracy by about **8 percentage points** over EPM alone.
 
 Appendix Table 5 adds backbone slices on the same 100-question setting—for example CoT (GT)+GPT-4 0.68→0.80; ReAct+text-davinci-003 0.30→0.55. Magnitudes move with the model; direction stays consistent.
 
@@ -258,7 +258,7 @@ Do not treat the paper as a construction blueprint when:
 Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** [arXiv abs](https://arxiv.org/abs/2303.11366), [v4 PDF](https://arxiv.org/pdf/2303.11366v4), and [HTML](https://arxiv.org/html/2303.11366v4) are readable under CC BY 4.0. The [NeurIPS 2023 page](https://proceedings.neurips.cc/paper_files/paper/2023/hash/1b44b878bb782e6954cd888628510e90-Abstract-Conference.html) opens.
-- **Code:** The printed `noahshinn024/reflexion` URL currently **404s**. The usable repo is [noahshinn/reflexion](https://github.com/noahshinn/reflexion) (MIT; README marks NeurIPS 2023). It includes HotPotQA notebooks, programming experiments, and logs; it needs `OPENAI_API_KEY` and related API access—**not** a one-command offline replay of Table 1.
+- **Code:** The printed `noahshinn024/reflexion` URL returned **HTTP 404** when checked. The usable repo is [noahshinn/reflexion](https://github.com/noahshinn/reflexion) (MIT; README marks NeurIPS 2023). It includes HotPotQA notebooks, programming experiments, and logs; it needs `OPENAI_API_KEY` and related API access—**not** a one-command offline replay of Table 1.
 - **LeetcodeHardGym:** The README points to [GammaTauAI/leetcode-hard-gym](https://github.com/GammaTauAI/leetcode-hard-gym); verify separately—it does not automatically reproduce every programming cell here.
 - **Data / environments:** ALFWorld, HotPotQA, HumanEval, and MBPP are existing benchmarks; the paper does not ship one archive with the exact 100-question index plus full API snapshots.
 - **Smallest useful reproduction:** Run one HotPotQA notebook agent setting, or walk one HumanEval item through generate → self-test → reflect → regenerate and inspect $mem$. That checks mechanism direction; it does not claim reproduction of 91.0.

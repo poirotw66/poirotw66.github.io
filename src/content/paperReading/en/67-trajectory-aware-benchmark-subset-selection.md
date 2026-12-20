@@ -108,7 +108,13 @@ The authors encode each trajectory step's sanitized action and observation with 
 - **Pooled embedding:** Compute a 768-dimensional mean and standard deviation over step vectors to capture central semantics and variation across steps. Concatenate those with vectors for the first, middle, and last steps to produce a 5 × 768 = 3,840-dimensional representation. This includes a few temporal anchors but not the full event order.
 - **Time-series embedding:** Keep the full T × 768 step sequence, preserving action order more completely, at greater comparison and selection cost. In the results, it does not consistently outperform pooled embeddings.
 
-Geometric selection runs within the outcome strata described above. **Centroid** chooses instances closest to the mean embedding in the group. **Facility Location** adds the instance that most improves total similarity between the selected set and all remaining instances. **Medoid** starts with a real instance minimizing total distance, then expands coverage. **Kennard–Stone** repeatedly chooses an instance farthest from those already selected to increase diversity. **Core/Edge** allocates 90% of a group's quota to centroid-near typical cases and 10% to Kennard–Stone-style edge cases. Given the same past runs, embeddings, and subset size, these rules are deterministic ( [Section 4.4.2](https://arxiv.org/html/2609.24928#S4.SS4) ).
+The authors apply five selection rules within each group of tasks with the same past results. Given the same previous runs, embeddings, and subset size, each rule returns the same selection ([Section 4.4.2](https://arxiv.org/html/2609.24928#S4.SS4)).
+
+- **Centroid** picks tasks closest to the group’s mean embedding.
+- **Facility Location** adds the task that most improves total similarity between the selected set and the remaining tasks.
+- **Medoid** starts with the task that minimizes total distance to the others, then expands coverage.
+- **Kennard–Stone** repeatedly picks the task farthest from those already selected.
+- **Core/Edge** spends 90% of each group’s quota on tasks near the centroid and 10% on outliers chosen with Kennard–Stone.
 
 ![Original explanatory diagram: geometric selection within historical outcome strata.](/paperReading/67-trajectory-aware-benchmark-subset-selection/figures/outcome-strata-geometry.svg)
 
@@ -138,7 +144,7 @@ The main metric **RMSE** captures the overall gap between the subset resolve rat
 
 Among six baselines, Consistency Stratification (Consist-Strat) is strongest overall: it groups instances by the exact number of passes in prior runs and then samples proportionally at random. Compared with Uniform Random, it reduces median RMSE by 51% on Single-setup, 31–32% on Multi-model, and 40–42% on Multi-agent. Repository stratification provides little improvement, generally under 2%. Prior outcome history is therefore a more useful difficulty signal for this task than repository identity ( [Table 3 / Section 6.1](https://arxiv.org/html/2609.24928#S6.T3) ).
 
-Yet average error does not show the full risk. At a 5% subset size, Consist-Strat has a typical-draw MaxErr of about 14%, with the worst seed reaching 31–35%. Even at 30%, the worst seed still produces about 10–11% error. This is why the paper does not stop at “stratified sampling is good enough”: a developer may incorrectly roll back a valid change after an underestimated subset rate, or miss a real regression after an overestimate. Long-tail error can change the decision.
+When Consist-Strat sampled 5% of the tasks, a typical draw produced a maximum error of about 14 percentage points. The worst draw reached 31–35 percentage points. Even when sampling 30% of the tasks, the worst draw was off by 10–11 percentage points. Underestimating the solve rate could lead a team to roll back a useful change. Overestimating it could hide a real regression.
 
 ## Result 2: trajectory geometry helps in some settings, not everywhere
 
@@ -148,7 +154,7 @@ Centroid Pooled is among the stronger trajectory-aware configurations across sev
 
 *Original explanatory diagram, not a paper figure: this image shows parsing, four-stage sanitization, step embeddings, historical outcome strata, selection, and a later-run estimate; it does not encode experimental measurements. Related source: paper Figure 2 and Sections 4.1–4.4. The original paper figure has no explicit reuse grant; arXiv v1 lists only a perpetual non-exclusive distribution license, so this is a separately drawn explanatory diagram. [Figure 2 / Section 4](https://arxiv.org/html/2609.24928#S4.F2) · [arXiv license information](https://arxiv.org/abs/2609.24928).*
 
-The worst-case metric also improves, but the comparison level matters. At 5% and 10%, Centroid Pooled lowers MaxErr by about 4–11% relative to a typical draw from the strongest baseline, and by 38–46% relative to its P95 draw. At 10%, the baseline's typical-draw worst error is about 10 percentage points and its P95 draw is about 15–16 points, versus roughly 9 points for Centroid Pooled. The comparison does not use the highest result across all 500 baseline seeds against the deterministic method; it follows the paper's median/P95/worst per-seed reporting levels ( [Table 6 / Figure 6](https://arxiv.org/html/2609.24928#S6.F6) ).
+For subsets of 5% and 10%, Centroid Pooled reduced maximum error (MaxErr) by about 4–11% relative to the strongest baseline’s median draw and 38–46% relative to its 95th percentile. At a subset size of 10%, the baseline’s median MaxErr was about 10 percentage points and its 95th percentile about 15–16 percentage points. Centroid Pooled came in at about 9 percentage points. The authors report the worst of 500 baseline draws separately from these two comparisons ([Table 6 and Figure 6](https://arxiv.org/html/2609.24928#S6.F6)).
 
 ### Why are both outcome grouping and geometry needed?
 
@@ -156,7 +162,9 @@ The 76 configurations vary design choices including six random or stratified bas
 
 Randomly sampling after a geometric shortlist is also worse than selecting deterministically from the embedding space: the best shortlist configuration has RMSE 20.8% higher on Multi-model and 25.5% higher on Multi-agent. A fixed selection control that ignores trajectories does not fully reproduce the centroid's gains either. Together, these ablations support the authors' mechanism interpretation: historical outcomes control difficulty composition, and geometry chooses behaviorally representative examples within each group. They do not prove these are the only useful components for every agent benchmark ( [Table 7 / Figure 7 / Section 6.3](https://arxiv.org/html/2609.24928#S6.T7) ).
 
-Two findings complicate a simple “more trajectory detail is better” story. First, pooled embeddings match or outperform time-series embeddings in most reported configurations, so preserving every step in order does not provide a universal gain. Second, the subset size and scenario affect the winner: Centroid's 10% gain is larger on Multi-model than Multi-agent, while some 20% or 30% rows favor Consist-Strat or another method. The headline median error below 5% summarizes the best 10% method; it does not mean every single split is within 5%.
+In most settings, pooling a trajectory into one embedding matched or beat a time series that preserved every step in order. The value of retaining the sequence depends on the task.
+
+Subset size also affected which method won. When sampling 10% of tasks, Centroid improved more on Multi-model than on Multi-agent. At 20% or 30%, Consist-Strat or another method sometimes won. The median error below 5% in the abstract describes the best method at a 10% subset size. Individual splits could still exceed 5% error.
 
 ## Token cost: 90% is an average expectation, not an exact saving on every run
 
@@ -170,10 +178,10 @@ The paper's 76 refers to subset-selection **configurations**, not 76 independent
 
 The paper and its results identify several conditions where the method may fail or degrade:
 
-- **Stale history or a large agent change:** The subset is fixed from past runs. Model, tools, prompt, or framework changes may make old trajectories unrepresentative. Multi-agent transfer is a harder setting, not proof that a historical subset never needs refreshing.
-- **Outcome-only or behavior-only selection:** Keeping the pass-count mix still leaves a long tail from random within-stratum sampling. Clustering behavior alone can mix instances with different difficulty and pass rates.
-- **Residual task signal after cleaning:** A classifier still predicts outcomes with 65.7–80.3% accuracy after sanitization. The pipeline removes explicit indicators, not every correlation between task content and outcome. A new corpus needs its own calibration and validation.
-- **Temporal representations are not a free improvement:** Pooled embeddings ignore exact action order; time-series embeddings preserve it, but the study does not find that they are systematically better. Order-sensitive representations need benchmark-specific validation.
+- **Changes to the agent:** The subset reflects past runs. New tools, prompts, frameworks, or models can change which tasks are difficult. Recheck the sample after major changes, even if it transferred well between the agents in this study.
+- **Selection criteria:** Matching the distribution of pass counts still leaves room for an unlucky draw within each group. Grouping solely by behavior may put easy and difficult tasks together.
+- **Remaining clues:** Even after explicit outcome indicators were removed, a classifier predicted results with 65.7–80.3% accuracy. Other correlations remained. Check them again on any new corpus.
+- **Action order:** Time-series embeddings preserve the order of actions. They had no consistent advantage over pooled embeddings, so test whether that detail matters on your benchmark.
 - **What the error measures:** RMSE and MaxErr tell us how accurately the subset estimates the full resolve rate. They say little about coverage of new issues, which failures go undetected, or how models rank.
 - **Dependence among validation distributions:** The synthetic distributions are sampled from the same pool of 500 instances and have mean Jaccard overlap around 0.35. The authors warn that dependence can make Wilcoxon p-values optimistic, and report Cliff's delta and checks by nine difficulty levels. A small p-value alone should not decide the result.
 

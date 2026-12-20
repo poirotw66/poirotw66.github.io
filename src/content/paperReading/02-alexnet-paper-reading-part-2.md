@@ -38,7 +38,7 @@ series:
 
 - **問題**：AlexNet 有 6,000 萬個參數、65 萬個神經元。即使有 120 萬張 ImageNet 影像，模型仍然容易過擬合。當時每張 GPU 只有 3GB 記憶體，整個模型放不下，激活函數一旦飽和，訓練也會慢下來。
 - **核心洞見**：作者讓兩張 GPU 分攤運算，用 ReLU 加快訓練，再用隨機裁切、調整色彩和 Dropout 減少過擬合。更新權重時則採用帶動量和權重衰減的隨機梯度下降法（SGD）。
-- **關鍵證據**：PCA 色彩擾動使 Top-1 錯誤率降低超過 1%，重疊池化（Overlapping Pooling）使 Top-1 與 Top-5 錯誤率分別降低 0.4% 與 0.3%，ReLU 讓四層 CNN 在 CIFAR-10 上達到 25% 訓練誤差的速度比 $\tanh$ 快 6 倍；全系統在 ILSVRC-2010 達到 37.5% Top-1 與 17.0% Top-5 錯誤率，在 2012 競賽中以 15.3% Top-5 顯著領先次名的 26.2%（Section 3–6、Table 1）。
+- **關鍵證據**：PCA 色彩擾動使 Top-1 錯誤率降低超過 1%，重疊池化（Overlapping Pooling）使 Top-1 與 Top-5 錯誤率分別降低 0.4% 與 0.3%，ReLU 讓四層 CNN 在 CIFAR-10 上達到 25% 訓練誤差所需的迭代次數約為 $\tanh$ 的六分之一；全系統在 ILSVRC-2010 達到 37.5% Top-1 與 17.0% Top-5 錯誤率，在 2012 競賽中以 15.3% Top-5 顯著領先次名的 26.2%（Section 3–6、Table 1）。
 - **主要限制**：作者分別測試了幾項設計，沒有測遍所有組合。局部響應正規化（LRN）、雙卡分工和測試時平均 10 次裁切的預測，在今天的硬體上是否划算，還得另外測量。
 
 [上篇](/paper-reading/01-alexnet-paper-reading-part-1/)比較了 AlexNet 在兩屆 ImageNet 評測中的成績。這一篇回到 NeurIPS 2012 的論文，跟著一張哈士奇的照片，看兩張 GPU 如何分工、模型怎麼學到能辨認其他狗的特徵，以及今天能重現哪些結果。
@@ -118,7 +118,7 @@ $$
 
 ![AlexNet Figure 1：四層卷積網路在 CIFAR-10 上使用 ReLU 與 Tanh 的訓練誤差收斂速度對比。](/paperReading/02-alexnet-paper-reading-part-2/fig1-relu-vs-tanh.webp)
 
-*Figure 1，論文 Section 3.1 的非飽和激活函數收斂診斷：實線為 ReLU，虛線為 tanh；達到 25% 訓練誤差時，ReLU 網路的速度比 tanh 快 6 倍，驗證了非飽和激活函數對加速梯度優化的關鍵作用。[原始 Figure 1 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=3)。圖表取自 NeurIPS 2012 論文集；版權屬原作者與 NeurIPS，本文保留來源供學術評論，未主張 CC BY 授權。*
+*圖 1（原文 §3.1）在 CIFAR-10 上比較四層卷積網路。達到相同的 25% 訓練錯誤率時，ReLU（實線）所需的迭代次數約為 tanh（虛線）的六分之一。[原始 Figure 1 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=3)。圖表取自 NeurIPS 2012 論文集；版權屬原作者與 NeurIPS，本文保留來源供學術評論，未主張 CC BY 授權。*
 
 ### 局部響應正規化（Local Response Normalization, LRN）
 
@@ -187,7 +187,7 @@ $$
 
 論文在 Section 3 與 Section 4 報告了一系列局部消融數據：
 
-1. **ReLU 優化加速（Section 3.1、Figure 1）**：在 CIFAR-10 上以四層卷積網路測試，ReLU 達到 25% 訓練誤差的速度比 $\tanh$ 快 6 倍。**邊界**：這是特定小型網路在固定訓練集上的收斂速度診斷，不能直接線性換算為 ImageNet 上的最終分類準確率增益；
+1. **ReLU 優化加速（Section 3.1、Figure 1）**：在 CIFAR-10 上以四層卷積網路測試，ReLU 達到 25% 訓練誤差所需的迭代次數約為 $\tanh$ 的六分之一。**邊界**：這是特定小型網路在固定訓練集上的收斂速度診斷，不能直接線性換算為 ImageNet 上的最終分類準確率增益；
 2. **雙 GPU 分流效益（Section 3.2）**：相較於在單張 GPU 上訓練一個每層卷積核數量減半的較小網路，雙 GPU 拓撲使 Top-1 與 Top-5 錯誤率分別下降 1.7% 與 1.2%。**邊界**：作者在腳註 4 中坦承，單卡對照組的最後一層卷積與全連接層參數並未嚴格減半，因此該比較在參數規模上對單卡基準略微偏袒；
 3. **局部響應正規化（Section 3.3）**：在 ImageNet 上，引入 LRN 使 Top-1 與 Top-5 錯誤率分別下降 1.4% 與 1.2%；
 4. **重疊池化（Section 3.4）**：$s=2, z=3$ 相較於 $s=2, z=2$ 不重疊池化，使 Top-1 與 Top-5 錯誤率降低 0.4% 與 0.3%；

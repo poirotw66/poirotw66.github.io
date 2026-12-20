@@ -144,7 +144,7 @@ Refinement 可以由 agent 直接請求，也可以由 `/refine` 對相關事件
 
 作者將 ARC-AGI-3 視為較清楚的 long-horizon test-time scaling 場景。每個遊戲要求 agent 在有限 action 下學習隱藏規則並形成 ad-hoc world model；Prime Agent 提供 environment interface 和參照 PRO-LONG 的 autonomous prompt，策略由模型建構。Figure 5 將 RHAE score 對 output tokens/game 及 estimated API cost 作圖。報告中 Prime Agent + Opus 5 的 Best@1 為 95.5%，Prime Agent + GPT-5.6 Sol 為 78.3%；曲線顯示不同配置將額外 token/cost 轉成進展的速率差異很大。
 
-關鍵限制寫在作者自己的說明裡：Claude Code 與 Codex 的原生 rerun 成績低於 Anthropic/OpenAI 自報 ARC 成績，因此論文以外部官方數字作 reference。這些 reference line 用來定位，不足以 isolate「換成 Prime Agent」的 causal effect。不同模型、API pricing、prompt、budget、測試設定都會參與結果；best@1 也不是多次 trial 的平均成功率。正確讀法是作者展示這個 runtime 在特定 run 中讓某些配置沿著長 horizon 繼續擴展計算，而不是「harness 單獨把 30% 模型提升到 95.5%」。
+作者自己重跑 Claude Code 和 Codex 時，分數低於 Anthropic 和 OpenAI 公布的 ARC 成績，因此圖中採用兩家公司公布的數字作為參考。模型、API 價格、提示、預算與測試設定都可能影響比較，Best@1 也不是多次試驗的平均成功率。圖中可以看出某些設定下增加運算量仍有助於解題，但無法單獨算出換用 Prime Agent 改善了多少。
 
 ### Long-context table：橫跨多任務的 point estimate，不是統計顯著性
 
@@ -188,7 +188,7 @@ Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作
 
 實驗控制的核心問題是比較 **固定模型、不同 harness** 時有沒有真的保持 prompt、工具、budget、版本、wrapper 和 task set 一致。Paper 有若干 nominal-model pair，並且在長上下文、nanoGPT、PMPP-Hard 等處描述設定；但它也將某些公開 benchmark 參照值作外部 reference，承認自家 reruns 未達 published results。這對一份 technical report 仍有資訊價值，卻不能讓所有 headline claim 都具有同等因果強度。
 
-論文主張 expressive harness 可以減少 harness-caused failures，讓評測更接近模型自身 capability。這是設計動機，也由多項作者實驗支持其 plausibility；它並未證明所報差異全是 harness 所致，也未說明把 runtime 換到不同環境會維持同樣結果。RHAE 95.5% 更不是「模型靠自我改進提升了 65.3 個百分點」：它是特定 model+harness+prompt+benchmark run 的作者報告，和 30.2% external baseline 並非完整 matched causal comparison。
+作者認為，執行框架如果能減少狀態遺失或過早中止等錯誤，評測就更能反映模型本身的能力。以 ARC-AGI-3 為例，作者測得的 RHAE 為 95.5%，外部基準為 30.2%，相差 65.3 個百分點。由於兩組的模型、提示與測試條件沒有完全對齊，無法把整段差距歸因於代理的自我改進，也無法保證換個環境仍有同樣效果。
 
 ## 公開程式與重現實驗的條件
 

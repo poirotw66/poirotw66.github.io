@@ -108,7 +108,13 @@ series:
 - **Pooled embedding**：對所有 step vectors 算 768 維平均與標準差，捕捉整體語意中心與跨步變異；再串接開頭、中間、結尾 step 向量，得到 5 × 768 = 3,840 維表示。這保留幾個時間錨點，但不是完整事件次序。
 - **Time-series embedding**：保留完整的 T × 768 step 序列，較完整地保留動作順序，但比較和選樣成本較高。結果裡它沒有普遍勝過 pooled。
 
-幾何選樣只在前述 outcome group 內執行：**Centroid** 選離群內向量平均最近的 instance；**Facility Location** 逐一選能最大化代表未選 instance 相似度的樣本；**Medoid** 選總距離較小的真實樣本並逐步擴展覆蓋；**Kennard–Stone** 逐次選最遠離已選集合的樣本以拉開多樣性；**Core/Edge** 將 group quota 的 90% 給 centroid 附近典型樣本，10% 給 Kennard–Stone 式邊緣樣本。這些規則在同樣歷史 run、embedding 和子集大小下為 deterministic，無 seed 隨機抽樣（[Section 4.4.2](https://arxiv.org/html/2609.24928#S4.SS4)）。
+作者在每個答對次數相同的組別內，分別測試五種選題方式。只要過去的執行結果、向量和抽題數相同，每種方法都會選出固定的題目（[第 4.4.2 節](https://arxiv.org/html/2609.24928#S4.SS4)）。
+
+- **Centroid** 選出最接近組內平均向量的題目。
+- **Facility Location** 每次加入一道題，讓已選題目和其餘題目的整體相似度增加最多。
+- **Medoid** 先找出與其他題目距離總和最小的題目，再逐步擴大涵蓋範圍。
+- **Kennard–Stone** 每次選出離已選題目最遠的一題。
+- **Core/Edge** 把組內 90% 的名額留給靠近中心的典型題目，另外 10% 用 Kennard–Stone 選出邊緣題目。
 
 ![原創解釋圖：歷史 outcome 分組內的幾何選樣。](/paperReading/67-trajectory-aware-benchmark-subset-selection/figures/outcome-strata-geometry.svg)
 
@@ -136,7 +142,7 @@ Temporal cross-validation 將 run 按時間排序。對每個窗口大小 $W$，
 
 ## 結果一：按通過次數分組，仍有少數抽樣會嚴重失準
 
-六種 baseline 中，一致性分層（Consist-Strat）整體最強：依不同過往 run 的確切 pass count 分層，再按原始比例隨機抽。相較 Uniform Random，它將 median RMSE 降低 51%（Single-setup）、31–32%（Multi-model）、40–42%（Multi-agent）；repository stratification 的提升很小，多數情況不足 2%。歷史結果因此比 repository 名稱更接近本研究所需的難度訊號（[Table 3 / Section 6.1](https://arxiv.org/html/2609.24928#S6.T3)）。
+六種基準方法中，整體表現最好的是一致性分層（Consist-Strat）。先按每題過去答對的次數分組，再依各組所占的比例隨機抽題。相較於從全部題目中等機率隨機抽樣，這個方法讓均方根誤差（RMSE）的中位數在單一設定下減少 51%，跨模型時減少 31–32%，跨代理時減少 40–42%。按程式碼儲存庫分組的改善幅度通常不到 2%。在這批題目裡，過去的答對次數更能反映難度（[第 6.1 節表 3](https://arxiv.org/html/2609.24928#S6.T3)）。
 
 只抽 5% 的題目時，Consist-Strat 一般抽樣的最大誤差約為 14 個百分點，運氣最差時可達 31–35 個百分點。即使抽到 30%，最差情況仍會差 10–11 個百分點。低估解決率，團隊可能撤回原本有效的改動。高估解決率，又可能錯過真正的退步。
 
@@ -148,7 +154,7 @@ Temporal cross-validation 將 run 按時間排序。對每個窗口大小 $W$，
 
 *原創解釋圖，非論文原圖：圖中呈現解析、四階段 sanitization、step embedding、歷史 outcome strata、選樣與未來 run 估計的資料流；不代表量測結果。對應論文 Figure 2、Sections 4.1–4.4；原圖未獲明確重用授權，arXiv v1 僅列 arXiv perpetual non-exclusive distribution license，故採獨立原創圖。來源：[Figure 2 / Section 4](https://arxiv.org/html/2609.24928#S4.F2) · [授權資訊](https://arxiv.org/abs/2609.24928)。*
 
-Worst-case 指標也有增益但比較基準要說清楚：5% 與 10% 子集下，Centroid Pooled 的 MaxErr 相較強 baseline 的典型 draw 降低約 4–11%，相較其 P95 draw 降低 38–46%；在 10% 時，強 baseline 典型 draw 最差誤差約 10 個百分點，P95 draw 約 15–16 點，Centroid Pooled 約 9 點。這個比較不是把所有 500 個 baseline seed 中最高的值都拿來對 deterministic 方法，而是按 paper 明定的 median／P95／worst per-seed 統計層級比較（[Table 6 / Figure 6](https://arxiv.org/html/2609.24928#S6.F6)）。
+抽取 5% 或 10% 的題目時，Centroid Pooled 的最大誤差（MaxErr）比最強基準方法的典型抽樣結果低約 4–11%，比該方法第 95 百分位的結果低 38–46%。以抽取 10% 為例，基準方法的最大誤差中位數約為 10 個百分點，第 95 百分位約為 15–16 個百分點。Centroid Pooled 約為 9 個百分點。作者將 500 個隨機種子的結果分成中位數、第 95 百分位和最差值來報告，上述降幅採用前兩者（[表 6、圖 6](https://arxiv.org/html/2609.24928#S6.F6)）。
 
 ### 為什麼要同時看歷史成績和解題過程？
 
@@ -156,7 +162,9 @@ Worst-case 指標也有增益但比較基準要說清楚：5% 與 10% 子集下�
 
 用 geometric selection 縮候選池後再隨機抽，也比直接 deterministic 選樣差：best shortlist RMSE 在 Multi-model 高 20.8%、Multi-agent 高 25.5%。固定但不看軌跡的 Stability-Stratified control 亦未完全重現 centroid 的優勢。這組 ablation 支持作者的機制解讀：歷史結果負責 outcome composition，geometry 負責各 outcome 組內的 behavior representative。它不證明這兩個組件是所有 agent benchmark 的唯一解法（[Table 7 / Figure 7 / Section 6.3](https://arxiv.org/html/2609.24928#S6.T7)）。
 
-另有兩點避免過度總結。第一，pooled embedding 在多數配置與結果中匹配或超過 time-series，表示完整保留 step 順序並沒有普遍增益；不能說「時序資訊愈多愈好」。第二，超參數／subset size 會改變勝負：Centroid 10% 在 Multi-model 獲得較大增益，但 Multi-agent 只有小幅提升，而 20%／30% 某些列由 Consist-Strat 或其他方法占優。文章摘要中的 median error <5% 概述最佳 10% 方案，不等於每一個 regression split 的單次誤差皆小於 5%。
+在多數設定下，把整段軌跡彙整成單一向量，表現與保留每一步順序的時間序列向量相當或更好。保留順序是否有幫助，得看任務。
+
+抽題比例也會影響哪個方法勝出。抽 10% 時，Centroid 在跨模型測試中的改善較大，跨代理測試則只略有改善。抽 20% 或 30% 時，部分測試反而由 Consist-Strat 或其他方法領先。摘要說誤差中位數低於 5%，指的是抽取 10% 時表現最好的方案。個別測試的誤差仍可能超過 5%。
 
 ## token 成本：90% 是平均期望，不是每一次都剛好省九成
 

@@ -159,7 +159,7 @@ Operational constraints:
 
 1. **Question:** On holdout instructions, can each LLM emit an AST-checkable correct API under 0-shot / BM25 / GPT-Index / Oracle, and how do hallucination and wrong-API error split?
 2. **Controls:** Same APIBench split; fixed baseline checkpoints; when retrieving, top-1 documents are concatenated with the same reference phrase.
-3. **Observation:** Gorilla (0-shot) overall 59.13 / 71.68 / 83.79 with hallu 6.98 / 10.95 / 5.40. GPT-4 (0-shot) overall 38.70 / 19.80 / 18.20 with hallu 36.55 / 37.16 / 78.65. The authors state Gorilla zero-shot is about 20.43 points better than GPT-4, about 10.75 better than ChatGPT, and up to about 83 better than LLaMA (their wording follows the table contrasts). Under GPT-Index, Gorilla reaches TorchHub 61.82 (hallu 0), HuggingFace 47.46, and TensorFlow Hub 64.96.
+3. **Observation:** Gorilla (0-shot) overall 59.13 / 71.68 / 83.79 with hallu 6.98 / 10.95 / 5.40. GPT-4 (0-shot) overall 38.70 / 19.80 / 18.20 with hallu 36.55 / 37.16 / 78.65. On TorchHub, Gorilla’s zero-shot accuracy exceeds GPT-4’s by 20.43 percentage points (59.13 minus 38.70). The authors also report gains of about 10.75 percentage points over ChatGPT and up to about 83 percentage points over LLaMA. Under GPT-Index, Gorilla reaches TorchHub 61.82 (hallu 0), HuggingFace 47.46, and TensorFlow Hub 64.96.
 4. **Plausible mechanism:** Finetuning aimed at API calls aligns better with the AST contract than a general chat model; without documents present, Gorilla can still call from finetuned memory, so zero-shot is strong.
 5. **Not established:** A production REST gateway; multi-step tools; treating HuggingFace baseline rows that only check domains as equally strict as Gorilla’s full AST check.
 
@@ -181,7 +181,7 @@ Operational constraints:
 
 *Original Figure 6, paper Section 4.2: retriever-aware training adapting to test-time documentation changes. See [ar5iv Figure 6](https://ar5iv.labs.arxiv.org/html/2305.15334#S4.F6). This asset is a teaching crop from the NeurIPS PDF page; if the crop edge is rough, prefer the PDF or HTML original. License boundary as above.*
 
-Figure 6 is a mechanism illustration, not a score table: when documents upgrade or registries move, the RAT model retargets the call. Table 4 (constraint-aware; Table 3 in the older arXiv draft) uses the TorchHub subset with at least one accuracy field (~65.26% of that hub). Overall drops for every model; Gorilla 0-shot accuracy-const is 47.88, and 67.60 with Oracle. Table 5 compares Gorilla 0-shot with GPT 3-shot in-context prompting; some cells do not match Table 1’s 0-shot baselines exactly, so treat Table 5 as a “can prompting replace finetuning?” supplement rather than a replacement for Table 1.
+Figure 6 shows the RAT model changing its call when the documentation points to an updated model or a different registry. Table 4 (Table 3 in the older arXiv version) tests an accuracy constraint using the roughly 65.26% of TorchHub entries with an ImageNet accuracy field. All models score lower under this constraint. Gorilla scores 47.88 in the zero-shot setting and 67.60 with Oracle retrieval. Table 5 compares zero-shot Gorilla with three-shot GPT. Some baseline values differ from Table 1, so use Table 5 to assess prompting and Table 1 for the main comparison.
 
 The authors also note that GPT-3.5 often hallucinates less than GPT-4 across settings and speculate that RLHF relates to truthfulness—that is author interpretation, not a causal experiment.
 

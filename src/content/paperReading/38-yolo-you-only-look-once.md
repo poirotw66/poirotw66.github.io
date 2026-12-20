@@ -76,7 +76,7 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵／分類管線。**R-CNN** 以 Selective Search 產生約 2000 個候選框，再跑 CNN 特徵、SVM、框調整與 NMS——每段獨立訓練，測試逾 **40 秒／張**。**Fast R-CNN** 加速分類階段，仍依賴 Selective Search（約 **2 秒／張** 產生提議），整體 **0.5 FPS**（Table 1）。**Faster R-CNN** 用神經網路提議，VGG-16 版 **7 FPS、73.2% mAP**，仍非即時。
+論文第 1、3 節比較了幾種偵測流程。DPM 使用滑動視窗，分開處理特徵和分類。R-CNN 先用 Selective Search 找出約 2,000 個候選框，再依序抽取 CNN 特徵、用 SVM 分類、調整框的位置，最後用 NMS 去除重複框。各階段分開訓練，測試時每張圖要花 40 秒以上。Fast R-CNN 加快了分類速度，但光是找候選框仍要約 2 秒，整體速度只有 0.5 FPS。Faster R-CNN 改用神經網路找候選框，VGG-16 版在 VOC 2007 達到 7 FPS 和 73.2% mAP（表 1）。
 
 [ResNet](/paper-reading/37-resnet-deep-residual-learning/) 討論如何訓練更深的分類網路。它在 COCO 上做的實驗，是替 Faster R-CNN 換掉擷取特徵的網路。YOLO 則連偵測流程本身都改了。
 
@@ -90,11 +90,11 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 推論時，整張圖的 7×7 網格共產生 **98 個候選框**（7×7×2；每格 2 個），再以 class×confidence 分數過濾；NMS 可再增加 **2–3% mAP**（Section 2.3），但整體後處理仍比 R-CNN 的多段管線簡單。
 
-這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
+以表 1 的 VOC 2007 測試結果為例，可以看出兩種流程在速度與準確度上的差異。
 
-- **Faster R-CNN（兩階段）**：RPN 提議 + RoI 分類；**73.2% mAP、7 FPS**（Table 1）——準但慢。
-- **YOLO（本篇）**：單網路迴歸；**63.4% mAP、45 FPS**——犧牲部分 mAP 換即時。
-- **後續的 YOLO 版本**：改 anchor、FPN、COCO 訓練等；**數字不屬 2016 PDF**。
+- **Faster R-CNN** 先用區域提議網路（RPN）找出候選區域，再分類。VGG-16 版達到 73.2% mAP，速度為 7 FPS。
+- **原版 YOLO** 用同一個網路預測位置和類別，達到 63.4% mAP，速度為 45 FPS。
+- **後續版本** 有些改用錨框、特徵金字塔或 COCO 訓練資料，評測結果須另行比較。
 
 ## 用一個例子看懂完整流程 / A worked example
 
@@ -138,7 +138,7 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 ### Table 1：mAP 與 FPS 同表（Section 4.1）
 
-**問題**：有沒有同時 **>30 FPS** 且 mAP 明顯高於先前即時法？**控制**：PASCAL VOC **2007** test；YOLO／Fast YOLO 訓練 **2007+2012**。**觀察**：Fast YOLO **52.7% mAP、155 FPS**；YOLO **63.4% mAP、45 FPS**——作者稱 Fast YOLO mAP 約為其他即時法 **兩倍**。**邊界**：Faster R-CNN VGG-16 **73.2% mAP** 高 **~10 mAP** 但僅 **7 FPS**；Fast R-CNN **70.0% mAP、0.5 FPS**。這是 **速度—精度取捨表**，不是 COCO 契約。
+作者用 VOC 2007 和 2012 的資料訓練 YOLO 與 Fast YOLO，再用 VOC 2007 測試集評估。Fast YOLO 達到 **52.7% mAP、155 FPS**，原版 YOLO 則是 **63.4% mAP、45 FPS**。兩者都超過每秒 30 張。作者指出，Fast YOLO 的 mAP 約為當時其他即時偵測器的兩倍。同表的 Faster R-CNN（VGG-16）達到 73.2% mAP，比 YOLO 高 9.8 個百分點，速度只有 7 FPS。Fast R-CNN 則為 70.0% mAP、0.5 FPS。
 
 ### Figure 4：錯誤型態互補（Section 4.2）
 
@@ -155,9 +155,9 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 ## 設計選擇與診斷 / Design choices and diagnostics
 
 - **網格粗細**：S=7 強制空間分工，限制每格物體數與小物體（Section 2.4）。
-- **λ_coord / λ_noobj**：降低空格對損失函數的影響，避免大量背景格子主導訓練（Section 2.2）。
+- **座標和背景的權重**：訓練時提高座標誤差的權重，降低無物體框的信心分數誤差權重，避免大量背景框主導訓練（第 2.2 節）。
 - **√w, √h**：寬或高偏差相同時，大框受到的懲罰比小框輕（Section 2.2）。
-- **NMS**：+2–3% mAP，非 R-CNN 級依賴（Section 2.3）。
+- **非極大值抑制（NMS）**：原版 YOLO 用它去除重複框。作者報告，這一步可讓 mAP 再提高 2–3%（第 2.3 節）。
 - **YOLO VGG-16**（Table 1）：**66.4% mAP、21 FPS**——更準但作者後文聚焦更快模型。
 
 ## 研究限制與可能影響結論的因素 / Limitations and threats to validity
@@ -175,9 +175,9 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 **何時不要照搬？**
 
-- 需要 **SOTA mAP** 且可接受兩階段成本——Table 1 顯示 Faster R-CNN 仍更高 mAP。
-- **小物體／密集場景**——先讀 Section 2.4 與 VOC 2012 類別切片。
-- 把 **63.4% VOC 2007** 寫進 COCO 或 YOLOv8 產品 SLA。
+- 如果準確度優先，且能接受兩階段偵測的耗時，表 1 中的 Faster R-CNN 在 VOC 2007 上有更高的 mAP。
+- 若要偵測小物體或密集排列的物體，先看第 2.4 節的限制與 VOC 2012 的各類別結果。
+- VOC 2007 的 **63.4% mAP** 只描述原版 YOLO 的表現。換成 COCO 或 YOLOv8 都要重新測量。
 - 混淆 **Ultralytics 倉庫** 與 **2016 論文**——後者是歷史起點，不是現成部署契約。
 
 > **花花的判斷**

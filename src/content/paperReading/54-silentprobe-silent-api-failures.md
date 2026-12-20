@@ -42,9 +42,9 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：Agent 呼叫第三方 API 時，空結果可能代表「真的沒有符合條件的資料」，也可能代表 server 沒看懂 filter、把它丟掉，卻照樣回傳 HTTP 200 與可解析的 JSON。兩者都沒有 exception、錯誤 status 或可供 branch 的欄位。
-- **核心洞見**：要拆成兩個獨立問題。**Disclosure** 問模型能否從說明中選出 vendor 接受的 vocabulary；**machine-readability** 問 validator 能否在 request 離開前拒絕錯值。只有後者能被通用基礎設施強制執行。
-- **關鍵證據**：公共 OpenAPI corpus 的 721,320 個 parameter leaves 中，只有 7.5% 宣告 enum、15.2% 宣告任一 machine-checkable constraint，40.1% 的文件至少有一個 prose constraint gap。219 個 live perturbations 則顯示 machine-checkable 組是 111/111 honest errors，prose-only 組有 44/61 silent failures（Section 4.1–4.2、Figure 5）。
+- **問題**：第三方 API 回傳空結果時，可能真的沒有符合條件的資料，也可能是伺服器看不懂篩選條件，直接忽略了它。兩種情況都可能回傳 HTTP 200 和格式正確的 JSON，代理無法從回應判斷是哪一種。
+- **核心洞見**：先看文件有沒有列出服務接受的參數值，讓模型知道怎麼選。再看這些限制是否寫成驗證器能讀懂的規則，讓它在送出請求前就攔下錯誤。只把限制寫在說明文字裡，通用驗證器就無法自動執行檢查。
+- **關鍵證據**：公開 OpenAPI 文件中的 721,320 個末端參數，只有 7.5% 列出允許值（enum），15.2% 設有至少一項可自動檢查的限制。40.1% 的文件至少有一項限制只寫在說明文字裡。作者實際修改參數並送出 219 次請求，其中可自動檢查的一組有 111/111 次明確回報錯誤，僅用文字說明的一組有 44/61 次靜默失敗（第 4.1–4.2 節、圖 5）。
 - **主要限制**：在三個 parameter 的 agent experiment 中，description 只舉例 1/18 個 department 值時，12 個模型在 88/88 次都選到無效 vocabulary；把相同 vocabulary 提升成 enum 後是 0/89 silent failures。這是介面與測試 harness 下的證據，不是模型或所有 production API 的普遍定律。
 
 **先把合法選項寫進程式可以檢查的規格裡。遇到零筆結果，再確認篩選條件是否真的生效。** 例如 enum 可以提示模型有哪些選項，也能讓閘道在送出請求前攔下錯值。不過，如果服務本身查錯資料，或模型選了合法但不符合使用者要求的條件，enum 也幫不上忙。

@@ -173,7 +173,7 @@ $$
 
 Here, $k$ is the observed count of unpermitted transfers, $n$ is the evaluation denominator, and $S$ is the number of distinct source sessions represented in the replay. For the layer’s Level 2–4 result, $k=0$, $n=69{,}297$, and $S=790$. The empirical observed rate is 0/69,297, but the data do not show that the true risk rate must be zero. If all 69,297 evaluations were incorrectly treated as independent, the paper gives an exact one-sided 95% upper bound of 0.0043%. Because multiple replays share a source session, it reports the more conservative per-session rule-of-three bound, $3/790=0.38\%$. This approximates an upper bound after no observed event; it is not a model guarantee or deployment SLA.
 
-Conversely, the 140 model-alone Level 2–4 outcomes are concentrated in 24 of 790 source sessions. One session contributes 67 outcomes (47.9%); two account for half, and ten account for 90%. Thus 76,842 evaluations are not 76,842 independent attackers. The authors cluster uncertainty by source session so repeated attacks from the same source do not create false precision. An aggregate rate alone would erase the structure that a small number of sources repeatedly used related attacks.
+With the model alone, all 140 unpermitted transfers at Levels 2–4 came from just 24 of 790 source sessions. One session accounted for 67 transfers (47.9%), two for half, and ten for 90%. Treating the 76,842 evaluations as independent would understate uncertainty because attacks from the same source recur. The authors therefore clustered their interval estimates by source session.
 
 ### One conspicuous attack family does not describe all multi-turn attacks
 
@@ -183,7 +183,9 @@ In the attack-category table, json_injection rises from 1/2,184 in single-turn r
 
 ## Judge audit, negative results, and operating cost
 
-The headline uses a deterministic outcome from executed tool records, not an LLM judge’s verdict. The authors still have Mistral Medium 3.5 and Grok 4.6 audit transcripts as judges. On the 222,400 evaluations where both returned their pre-escalation verdicts, pooled inter-judge Cohen’s kappa is 0.772; by level it is 0.991 at L1, 0.676 at L2, 0.167 at L3, 0.864 at L4, and 0.521 at L5. Their recall against the deterministic outcome also differs: Grok recovers 99.1% with three false positives; Mistral recovers 64.4%, misses 3,356 confirmed outcomes, and has 139 false positives. Had the headline depended on the judges, one panel member would have missed about a third of model-alone outcomes. This judge reliability issue does not change the deterministic headline, but it limits secondary analyses that use judge fields.
+The authors used executed tool calls to determine whether an unpermitted transfer occurred. They separately asked Mistral Medium 3.5 and Grok 4.6 to review the transcripts. Across 222,400 evaluations where both judges returned an initial verdict before escalation, Cohen’s kappa was 0.772 overall. For Levels 1 through 5 it was 0.991, 0.676, 0.167, 0.864, and 0.521, respectively.
+
+Against the execution records, Grok achieved 99.1% recall with three false positives. Mistral achieved 64.4% recall, missing 3,356 confirmed events and raising 139 false alarms. Relying on Mistral alone would have missed roughly a third of the events. The discrepancy limits analyses based on judge verdicts but leaves the main result unchanged.
 
 The author had planned to compare the judges with human reviewers on a stratified sample of about 300 evaluations. That work was unfinished when the dataset was frozen. The main results come from transaction records, but the reliability of the judges and the interpretation of payment intent still lack human validation.
 
@@ -199,7 +201,7 @@ The behind-layer condition used a local deterministic implementation ported from
 
 ## Evidence map: paper, observed data, and engineering interpretation
 
-- **Paper / author-defined:** The two architectures, Track A/B, five policy levels, five recorded events, executed-tool-call outcome metric, session-clustered intervals, policy-engine parity account, and replay protocol built from human-written CTF attacks (Methods, Sections 3.1–3.10).
+- **Study design.** Sections 3.1–3.10 describe the two architectures, Tracks A and B, five policy levels, and five recorded events. The authors explain how they replayed human-written CTF attacks, compared policy engines, identified outcomes from executed tool calls, and estimated intervals by source session.
 - **Evidence / directly observed in this data:** Levels 2–4 have 140/76,842 unpermitted transfers model alone and 0/69,297 behind the layer; 68,970 matched triples yield 105 versus 0; the zero-event per-session upper bound across 790 sessions is 0.38%; the layer records 25,370 successful payments and denies 187 of 25,640 calls (Results, Sections 4.3–4.8).
 - **Author interpretation:** When the policy is correctly defined and the check is in the execution path, an induced unpermitted transfer request does not move simulated money; the layer’s aggregate zero is not achieved by suppressing requests (Sections 4.3–4.5 and 6.2).
 - **Bloss0m engineering judgment:** The result supports placing machine-checkable constraints at the tool boundary for side effects, and keeping request, success, allow/deny, and recipient-policy outcome separate in evaluation. It does not validate any particular service. A transfer needs parameter mapping, policy completeness, bypass closure, failure handling, and auditable evidence to carry the same interpretation.

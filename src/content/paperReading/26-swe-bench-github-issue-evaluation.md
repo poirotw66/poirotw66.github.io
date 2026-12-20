@@ -102,7 +102,7 @@ SWE-bench 把這個過程拆成四部分：
 3. **模型輸出**：一個 `.patch`，指出要改哪些行。
 4. **判定器**：套用測試 patch $T$ 與預測 patch $\hat{\delta}$，跑測試。必須讓所有 FAIL_TO_PASS 與 PASS_TO_PASS 測試通過，才記 resolve。
 
-Gold patch 平均改 1.7 個檔、3.0 個函式、32.8 行。40% 的題至少有兩個 fail-to-pass 測試；pass-to-pass 的中位數是 51。也就是說，成功不只是「讓新測試變綠」，還要「不要把舊行為弄壞」。
+參考修補程式平均修改 1.7 個檔案、3.0 個函式和 32.8 行程式碼。40% 的題目至少有兩項原本失敗、修補後必須通過的測試。原先就通過、修補後也必須繼續通過的測試，中位數為 51 項。修好新問題的同時，也得確保原有功能正常。
 
 這與 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/) 不同：ReAct 改的是 prompt 裡下一步合不合法。這也與 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/) 不同：Toolformer 改的是訓練字串要不要插入一次 API。SWE-bench **不是新的 agent loop**；它是後來那些 loop 要被測量的基板。
 
@@ -152,7 +152,7 @@ Django 佔 850 題，Flask 只有 11 題（Table 10）。總分按題數計算�
 
 Section 4 承認倉庫放不進 context（平均 438K 行），所以 baseline **不是 agent loop**，而是「檢索檔案 → 一次生成 patch」：
 
-- **BM25**：用 issue 文字當 query，把檔案路徑 prepend 進文件。在 13k／27k／50k token 上限內盡量塞檔。Table 3：27k 時對 oracle 檔的 All-recall 39.83%，Any-recall 51.27%；約一半題一份 gold 檔都沒拿到。
+- **BM25 檢索**：系統用議題說明搜尋程式碼，將檔案路徑放在各檔案內容開頭，再依排名取回檔案，直到達到 13k、27k 或 50k 的詞元上限。表 3 顯示，在 27k 的設定下，39.83% 的題目找齊了所有需要修改的檔案，51.27% 至少找到一份。
 - **Oracle**：直接給 gold patch 改過的檔（不含測試檔）。作者明說這比較不真實，也不完整——沒被改的檔仍可能是理解行為所需的 context。
 
 Prompt 順序：指令、issue、檢索到的檔與文件、一份 patch 範例、再要求輸出 patch（Appendix D.3）。解碼是 greedy、每題只生成一次，對齊 Pass@1。

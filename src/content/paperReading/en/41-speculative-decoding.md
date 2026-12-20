@@ -52,7 +52,7 @@ Core engineering takeaway: **Speculative Decoding's lasting contribution is usin
 
 > **Huahua's one-liner**
 >
-> The small model guesses, the large model verifies in one parallel pass; accept drafts through the speculative-sampling test, otherwise correct back to M_p. But Table 2's 3.4X is T5X on a TPU-v4, not vLLM dashboard tokens/s.
+> If the small model drafts three tokens and the target accepts them all, the target can also produce one more. A single pass of the large model yields four tokens in that round.
 
 ## Version and reading scope
 
@@ -187,7 +187,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 
 ## Ablations and design choices
 
-- **M_q size** (Tables 2-3): alpha rises with larger M_q, but so does c; T5-small balances best on T5-XXL.
+- **Draft model size.** A larger draft model tends to raise both the acceptance rate $\alpha$ and the relative cost $c$ (Tables 2–3). T5-small delivered the largest speedup with T5-XXL in Table 2.
 - **gamma** (Figure 3, Section 3.5): optimize numerically from alpha and c; higher alpha permits larger gamma.
 - **Sampling temperature** (Table 2): **temp=0 (argmax)** beats temp=1 on both alpha and speedup because sharper distributions agree more often.
 - **Negligible-cost drafts** (Section 3.6): an EnDe bigram M_q still has alpha about **0.2**, worth about **1.25X** at gamma=3, low but **nonzero**.
@@ -208,9 +208,9 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 **When not to copy it blindly:**
 
 - You can accept an **approximate distribution** (distillation, quantization) and care more about **memory footprint**.
-- You lack a suitable M_q or alpha is estimated too low.
+- You lack a suitable draft model or the expected acceptance rate is too low to offset drafting time.
 - GPUs are **already saturated** and cannot host parallel M_p paths.
-- You write **3.4X EnDe** into a 2026 arbitrary LLM API p99 latency SLA.
+- You need a guaranteed p99 latency. Table 2’s **3.4×** speedup was measured on WMT English–German translation with T5X on one TPU-v4. Other serving environments require their own measurements.
 - You confuse **Medusa or EAGLE learned drafts** with this paper's **speculative-sampling lossless contract**.
 
 > **Huahua's judgment**
@@ -225,7 +225,7 @@ As of 2026-10-30:
 - **Code:** the paper implements its experiments in T5X (Section 4.1), but provides no download link for a standalone experiment package. Public [T5X](https://github.com/google-research/t5x) is a training and inference framework; its availability alone does not establish a complete Table 2 reproduction setup.
 - **Models:** the [official T5X model catalog](https://github.com/google-research/t5x/blob/main/docs/models.md) lists T5 v1.1 checkpoints. Pretrained weights are not the complete set of downstream task-fine-tuned checkpoints used in the paper; T5-XXL 11B still needs corresponding resources.
 
-The smallest useful reproduction: implement **one Algorithm 1 round** on small GPT or T5 models and measure the **distribution of accepted length n** plus whether **parallel M_p forwards** are feasible. That validates mechanism, not 3.4X.
+Implement Algorithm 1 with small GPT or T5 models. Run several rounds, record the accepted draft length $n$ in each, and check whether the target verifies multiple positions in parallel. To reproduce Table 2’s 3.4× speedup on WMT English–German translation, use T5-XXL and T5-small on a single TPU-v4 with the same T5X baseline, batch size 1, and temperature 0.
 
 ## Three things to remember
 

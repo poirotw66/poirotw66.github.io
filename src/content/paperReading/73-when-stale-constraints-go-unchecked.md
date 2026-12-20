@@ -137,7 +137,7 @@ paper:
 
 ![論文原始 Figure 2：四次 run 中，stale-consistent decisions 的 native allocation 與 forced-critical same-budget 對照。](/paperReading/73-when-stale-constraints-go-unchecked/figures/figure-2-same-budget-result.png)
 
-*Figure 2（論文 Section 4.3「Re-allocating the same budget removes most of the error」，錨點 [S4.F2](https://arxiv.org/html/2608.25553v1#S4.F2)）：縱軸是 stated memory、superseded world 中仍與 stale memory 一致的決策比例；每 run 每個 bar `n=150`，每模型 25，圖示 Wilson 95% intervals。held-out original 與 corrected 是兩次分開報告的結果。來源：論文 v1 原圖，CC BY 4.0；從 PDF 裁切，未重繪數據。*
+*[圖 2](https://arxiv.org/html/2608.25553v1#S4.F2) 顯示，當記憶明載的規則已被取代，決策仍遵循舊規則的比例有多高。每根長條涵蓋 150 次試驗，每個模型各做 25 次，誤差線為 Wilson 95% 信賴區間。採購情境的原版和修正版分開呈現。原圖出自論文第一版第 4.3 節，依 CC BY 4.0 從 PDF 裁切，未重繪數據。*
 
 表 1 只比較記憶明寫限制、但限制已經撤回的情況。差距以百分點（pp）表示。
 

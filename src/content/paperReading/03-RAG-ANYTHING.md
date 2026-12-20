@@ -120,7 +120,7 @@ baseline 有直接讀文件的 GPT-4o-mini、文字圖 RAG 的 LightRAG、跨視
 
 ## Table 2：整體得分最高，卻不擅長判斷何時該拒答
 
-DocBench 的 Table 2 整體 accuracy 為 RAG-Anything **63.4%**、MMGraphRAG 61.0、LightRAG 58.4、GPT-4o-mini 51.2。這比讓 GPT-4o-mini 直接讀文件高出 12.2 個百分點，比 MMGraphRAG 高出 2.4 個百分點。分領域看，結果就有差異：它在 Finance 67.0、News 66.3 最佳，但 Academia 是 61.4，低於 MMGraphRAG 的 64.3；Government 61.5，也低於其 64.9。這削弱了「雙圖對所有文件都一律較佳」的敘事。
+表 2 比較各方法在 DocBench 的整體準確率。RAG-Anything 為 **63.4%**，比直接使用 GPT-4o-mini（51.2%）高 12.2 個百分點，比 MMGraphRAG（61.0%）高 2.4 個百分點。LightRAG 則為 58.4%。分領域看，RAG-Anything 在財經（67.0%）和新聞（66.3%）領先，但在學術（61.4%）與政府文件（61.5%）上都低於 MMGraphRAG（64.3% 和 64.9%）。
 
 型態切面很能說明適用範圍：text-only 是 85.0，與 LightRAG 並列；multimodal 是 76.3，明顯高於 MMGraphRAG 66.0 與 LightRAG 59.7。這符合作者的結構保留假說，但 unanswerable 是 **46.0**，不只低於 LightRAG 46.8，更低於 MMGraphRAG 60.5。若產品需安全拒答，不能把總體 63.4 當成 confidence calibration；必須另外測「沒有答案時是否拒答」、citation provenance 與否定問題。Table 2 本身已提醒我們：最會抓 multimodal evidence 的 retriever，不必然最會辨識證據不存在。
 

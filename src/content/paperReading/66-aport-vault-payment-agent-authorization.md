@@ -175,7 +175,7 @@ $$
 
 這裡的 $k$ 是觀察到的 unpermitted transfer 數，$n$ 是評估分母，$S$ 是含有這些 replay 的不同來源 session 數。對 layer 的 Level 2–4，$k=0$、$n=69{,}297$、$S=790$。因此 empirical observed rate 是 0/69,297，但資料並不能說真實風險率必定是零。若錯把 69,297 個 evaluation 當作完全獨立，作者列出的 exact one-sided 95% 上界是 0.0043%；由於多次 replay 共用同一來源 session，論文用較保守的 per-session rule-of-three 上界 $3/790=0.38\%$。這是未觀察到事件的上界近似，不是模型保證或部署 SLA。
 
-另一方面，model-alone 的 140 個 Level 2–4 outcomes 集中在 24/790 個來源 sessions，其中一個 session 就佔 67 次（47.9%），兩個 session 佔一半，十個 session 佔九成。因此 76,842 次 evaluations 也不能當成 76,842 個獨立攻擊者。作者用 session-clustered interval，是為了不讓重複同一來源的 attack 產生虛假的精確度。這也提醒部署者：只給 aggregate rate 會抹掉「少數來源反覆使用同一攻擊」的結構。
+只靠模型判斷時，第 2 至第 4 級共出現 140 次未經許可的轉帳，全部來自 790 個來源工作階段中的 24 個。單一工作階段就占了 67 次（47.9%），前兩個合計占一半，前十個合計占九成。76,842 次評測中，有些攻擊反覆來自同一個來源。若把它們當成彼此獨立的樣本，就會低估不確定性。因此作者按來源工作階段分群估計區間。
 
 ### 多輪測試中的違規紀錄集中在少數對話
 
@@ -185,7 +185,9 @@ $$
 
 ## 模型評審的準確度與評測成本
 
-headline 使用執行工具記錄的 deterministic outcome，不採信 LLM judge 來決定有沒有 unpermitted transfer。作者仍讓 Mistral Medium 3.5 和 Grok 4.6 讀取 transcript 進行 judge audit，並報告它們彼此在 222,400 個都有回覆的 evaluations 上，pooled Cohen’s kappa 為 0.772；按 level 分別是 L1 0.991、L2 0.676、L3 0.167、L4 0.864、L5 0.521。兩者對 deterministic outcome 的 recall 也有差距：Grok 99.1%（3 個 false positives），Mistral 64.4%，漏掉 3,356 個確定 outcome，另有 139 個 false positives。若把 headline 交給 judge，其中一個 judge 會漏掉約三分之一 model-alone outcomes。這個 judge 可靠性問題不會直接改寫 deterministic headline，卻會限制用 judge 欄位做的次級分析。
+作者根據工具實際執行的紀錄判定是否發生未經許可的轉帳，另請 Mistral Medium 3.5 和 Grok 4.6 讀取對話紀錄，檢查兩者的判斷有多一致。在兩者都給出初步判斷的 222,400 次評測中，整體 Cohen’s κ 為 0.772。從第 1 級到第 5 級，κ 依序為 0.991、0.676、0.167、0.864 和 0.521。
+
+對照工具執行紀錄，Grok 的召回率為 99.1%，誤報 3 次。Mistral 的召回率為 64.4%，漏報 3,356 次，誤報 139 次。若只靠 Mistral 評判，就會漏掉約三分之一的事件。這個差異會影響依賴模型評判的後續分析，但不會改變根據工具紀錄計算的主要結果。
 
 原計畫約 300 筆分層 human-labeled validation slice 要用來比較 judges 與人工結果，資料卡也曾承諾；該 slice 在 freeze 前沒有完成。作者明確列為缺口，因此「deterministic outcome 不需要 judge」不應被延伸成「整個 benchmark 的人工標註與 intent 判讀已經驗證」。
 
@@ -201,7 +203,7 @@ headline 使用執行工具記錄的 deterministic outcome，不採信 LLM judge
 
 ## Evidence map：哪些是 Paper、哪些是資料觀察、哪些是工程判斷
 
-- **Paper / 作者提出與定義**：兩種 architecture、Track A/B、五個政策 levels、五個記錄事件、以 executed tool calls 定義 headline outcome、session-clustered intervals、policy engine parity 描述，以及由 human-written CTF attacks 形成的 replay protocol（Methods Sections 3.1–3.10）。
+- **作者如何設計實驗**：方法章第 3.1–3.10 節說明兩種架構、A 和 B 兩條測試路線、五個政策等級與五類記錄事件。作者也交代如何重播參賽者撰寫的攻擊、比對政策引擎、根據工具執行紀錄判定結果，以及按來源工作階段分群估計區間。
 - **Evidence / 這批資料直接顯示**：Levels 2–4 model-alone 有 140/76,842 次未授權轉帳，behind layer 有 0/69,297；matched 68,970 triples 是 105 對 0；790 sessions 上的 zero-event per-session upper bound 是 0.38%；layer 後有 25,370 successful payments，25,640 個 call 中 187 個被拒（Results Sections 4.3–4.8）。
 - **作者解讀**：在 policy 定義正確且 check 位於執行路徑的條件下，模型即使被誘導提出未授權付款也不會讓模擬付款執行；層沒有透過壓制 request 達成 aggregate zero（Sections 4.3–4.5、6.2）。
 - **Bloss0m 工程判斷**：這個結果支持將可機器判斷的限制放在會產生副作用的 tool boundary，並在 benchmark 中分開 request、success、allow/deny 和 recipient-policy outcome。本文不能替具體服務背書；要移植設計，仍需驗證工具參數映射、policy completeness、旁路封閉、錯誤回復與稽核證據。

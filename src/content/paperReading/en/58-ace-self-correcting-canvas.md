@@ -220,7 +220,7 @@ The first question is: “On the same 94 automatically evaluable tasks and proto
 | Full 94-task GPT VQ | 3.66 | 3.57 | p=.56; no significant difference |
 | Full 94-task Gemini VQ | 3.93 | 3.78 | p=.57; no significant difference |
 
-The authors also report about 1.75x speed and 44% lower cost; cost accounting includes judge and router paths, while baseline logging coverage and provider prices affect the comparison. The safest interpretation is an instruction-level advantage within this protocol with similar visual-quality means. It is not evidence for universal creative-editing improvement.
+Across these 94 tasks, the authors report that ACE ran about 1.75 times as fast as the HTML baseline and cost about 44% less. The cost includes judging and routing. Baseline logging gaps and provider prices can affect the comparison. ACE scored higher for following instructions, while mean visual quality scores were similar.
 
 ### 2. Human and out-of-loop checks are useful, not independent truth
 

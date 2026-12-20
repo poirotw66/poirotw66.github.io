@@ -45,10 +45,10 @@ Agent 改了上百次自己的程式，**哪幾個版本值得先花錢跑完整
 
 ## 90 秒掌握論文
 
-- **問題**：recursive self-improvement 的每個候選 agent 都要重新跑下游任務，評測成本和 wall-clock time 很快超過 patch 生成本身。
-- **核心方法**：新 patch 先和少數強 incumbent 做 pairwise LLM judging；所有勝負放進正則化 Bradley–Terry model，轉成節點的 judge rank。
-- **搜尋策略**：parent sampling 同時使用 judge rank、subset accuracy rank 與 visit-count exploration；evaluation queue 也按潛力排序，讓 expansion 與 full evaluation 非同步進行。
-- **主要結果**：Polyglot-225 上，Qwen3-Coder-30B／Qwen3-480B judge 為 31.1%，o3-mini／gpt-5.4 judge 為 35.1%；TerminalBench 2.1 的 judge-selected agent 在三次 full evaluation 平均 36.7%，起始 agent 為 29.2%。
+- **問題**：代理每改寫自己一次，就得重新跑下游任務。評測每個候選版本花的錢和時間，很快就會超過產生修改方案本身。
+- **核心方法**：先讓語言模型把新版本和幾個表現較好的舊版本一對一比較，再把勝負紀錄交給正則化的 Bradley–Terry 模型，算出每個節點的排名。
+- **搜尋策略**：系統根據評審排名、部分題目的答對率排名與節點造訪次數，選出下一個要修改的版本。較有潛力的版本可優先接受完整評測，搜尋則能同時繼續。
+- **主要結果**：在 Polyglot-225 上，Qwen3-Coder-30B 搭配 Qwen3-480B 評審得 31.1%，o3-mini 搭配 gpt-5.4 評審得 35.1%。在 TerminalBench 2.1 上，評審選出的代理經三次完整評測，平均得分為 36.7%，起始版本為 29.2%。
 - **主要限制**：judge 是 noisy ranking oracle，不是 benchmark 的替代品；沒有公開實作的情況下，CPU、API cost 與模型版本仍難以由外部研究者獨立重現。
 
 **排名決定先試誰，完整評測才告訴你改動有沒有用。** 把這兩個決定分開，搜尋就不必等每個候選版本都測完才繼續。
@@ -171,7 +171,7 @@ Polyglot full benchmark 有 225 個 tasks，涵蓋 C++、Go、Rust、Java、Java
 | SIFT | o3-mini | gpt-5.4 | 35.1% |
 | SIFT | o3-mini | gpt-5-mini | 31.6% |
 
-一組 Qwen SIFT run 在 30 steps 後達 31.1%，使用 \$34.3 API cost、224 CPU-hours、6.7 小時 wall-clock；o3-mini／gpt-5.4 的 configuration 為 35.1%，同一表格列出的 run cost 是 \$86.8、59 CPU-hours、2.1 小時。這些數字支持「在該實驗設定下更有效率」，不支持「任何 self-improving agent 都能用這個成本達到相同分數」。
+在 Polyglot-225 上，Qwen 組經過 30 步搜尋後得分為 31.1%，API 費用為 34.3 美元，耗用 224 個 CPU 小時，實際經過 6.7 小時。o3-mini 搭配 gpt-5.4 的組合得分為 35.1%，API 費用為 86.8 美元，耗用 59 個 CPU 小時，實際經過 2.1 小時。後者雖然較快，API 費用卻較高。
 
 ### Transferability
 
@@ -200,7 +200,7 @@ TerminalBench 2.1 是長流程 terminal task；搜尋使用固定隨機抽出的
 
 ### Judge 強弱的取捨
 
-gpt-5.4-high judge 的 best agent repeated mean 是 36.7%，BT rank 與 full score 的 Spearman `ρ=0.72`，top-5 recall 是 4/5；gpt-5 judge 仍達 34.5%、`ρ=0.71`，但 top-5 pairwise agreement 降到 0.50。這表示較弱 judge 可以把搜尋引向大致正確的區域，卻可能在 frontier 最後幾個候選的排序上犯錯。
+在 TerminalBench 2.1 上，gpt-5.4-high 選出的最佳代理重測平均得分為 36.7%。Bradley–Terry 排名與完整評測分數的 Spearman 相關係數為 0.72，完整評測前五名中有四個也進了評審的前五名。換成 gpt-5 評審，選出的代理平均得分為 34.5%，相關係數為 0.71，但前五名兩兩比較的排序一致率降到 0.50。整體排名相近，排在最前面的幾個版本仍可能互換位置。
 
 因此 production 版本可以考慮 tiered design：廉價 judge 做大部分比較，強 judge 只重新排序 frontier，再交給真實 benchmark 做最後確認。這是論文提出的合理延伸，不是作者已完成的 production recipe。
 
@@ -223,7 +223,7 @@ gpt-5.4-high judge 的 best agent repeated mean 是 36.7%，BT rank 與 full sco
 
 ## SWE-60：重跑揭示「一次 search score」很不穩
 
-在 SWE-60 appendix experiment 中，起始 agent 單次完整評測是 40.0%。SIFT judge rank 1 的 node 16，search score 是 53.3%，四次 full-60 分數平均 50.4%；judge rank 2 的 node 12 平均 53.8%。no-judge accuracy rank 1 的 node 11，search score 51.7%，重跑平均卻只有 44.6%。
+附錄的 SWE-60 實驗中，起始代理完成一次全套評測，得分為 40.0%。SIFT 評審選出的第一名（節點 16）在搜尋時得了 53.3%，重跑全部 60 題四次後平均為 50.4%，低於第二名（節點 12）的 53.8%。不使用評審、只看搜尋時的答對率，第一名是節點 11，得分為 51.7%，重測平均只有 44.6%。
 
 ![SIFT 原論文 Figure 7：SWE-60 judge 與 no-judge 的重跑比較](/paperReading/60-sift-fast-tree-search/paper/swe60_pooled_sharpening.svg)
 

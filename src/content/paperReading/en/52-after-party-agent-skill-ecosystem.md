@@ -105,7 +105,7 @@ The unit is a stable skill ID, not each listing event. The authors normalize dow
 
 Figure 2 corresponds to “fast growth, not uniform growth.” Commits rise from about 2,151 in December to a peak of 16,832 in March and fall to 7,124 in June. Issues and PRs peak in March at 11,211 and 16,859. The reconstructed stock grows from 33,399 to 65,175 over 91.11 days, an increase of 95.14%; March and April contribute 41,223 additions, or 63.25% of the study-window accumulation. This describes an activity burst and stock growth, not low quality for every new artifact.
 
-Downloads are more skewed: total downloads are 62,342,228, the median is 515, the top 1% receives 21.36%, the top 10% receives 46.93%, the bottom half receives 18.79%, and the Gini coefficient is 0.528. For registry UX, the implication is that a small set of artifacts becomes the entry point for most users. Visibility amplifies review burden: if a highly downloaded skill lacks provenance, version pinning, or capability metadata, the impact is not confined to one repository.
+The skills had 62,342,228 downloads in total, with a median of 515 per skill. The top 1% accounted for 21.36% of downloads, the top 10% for 46.93%, and the bottom half for 18.79%. The Gini coefficient was 0.528. A registry could prioritize checking provenance, version pinning, and capability descriptions for popular skills because a problem with one of them could affect many users.
 
 ### RQ2: do associations transfer across cohort and age?
 
@@ -141,7 +141,15 @@ The authors normalize scanner status before analyzing coverage. LLM, static, and
 
 From an eligible pool of 276 items, the authors draw a stratified sample with seed 42: 180 items, including 80 flagged and 100 clean. Two annotators with seven and five years of experience adjudicate 69 flags and 111 do_not_flag labels. The reference label is broader than maliciousness: it includes suspicious evidence, privilege, prompt injection, or a need for review. Precision therefore must not be called a maliciousness accuracy rate.
 
-On this small reference set, with bootstrap intervals as the boundary, LLM sensitivity is 61.06%, specificity 81.28%, and precision 67.40%; static sensitivity is 21.67%, specificity 95.38%, and precision 74.84%; VirusTotal sensitivity is 25.11%, specificity 84.54%, and precision 50.74%. These numbers support different coverage and error profiles. They do not support replacing human review in production, and the paper does not claim a statistical precision ranking between LLM and static.
+The authors estimated uncertainty with bootstrap intervals on a small set of manually reviewed skills. The table shows the point estimates.
+
+| Scanner | Sensitivity | Specificity | Precision |
+| --- | --- | --- | --- |
+| LLM | 61.06% | 81.28% | 67.40% |
+| Static | 21.67% | 95.38% | 74.84% |
+| VirusTotal | 25.11% | 84.54% | 50.74% |
+
+The LLM caught more of the items reviewers flagged, while the static scanner raised fewer false alarms. The study does not establish a statistically significant difference in precision between the two or show that any scanner can replace human review.
 
 ## Interpreting the evidence: numbers, missingness, and uncertainty
 
@@ -149,7 +157,7 @@ On this small reference set, with bootstrap intervals as the boundary, LLM sensi
 
 RQ2’s cohort, age, missingness, and multiple-testing correction must be read together. Selecting only full-June positive associations would hide the pre-cutoff result where all seven were negative. Dropping missing latestVersion items would hide outcome-differential missingness. Mann–Whitney, rank-biserial effect, Spearman, and odds ratios express different relationship types; none is a substitute for the whole analysis.
 
-RQ3’s privilege features must also be read with parser quality. Missing SKILL.md, invalid encoding, and malformed frontmatter become unknown. Absent means that the detector did not find evidence in a parseable artifact surface. Thus 85.06% should be read as “the evaluable share with at least one static privilege signal,” not as a runtime risk rate.
+A missing SKILL.md, invalid UTF-8, or malformed frontmatter earns an “unknown” label. “Absent” means the detector parsed the files but found no signal. Among skills it could evaluate, 85.06% showed at least one static privilege signal.
 
 RQ4’s reference sample is small, and its labels are not malware ground truth. Most raw flags are suspicious rather than malicious: LLM has about 22,862 suspicious versus 1 malicious, while VirusTotal has about 4,643 suspicious versus 210 malicious. Scanner overlap is triage evidence, not severity truth.
 
@@ -157,11 +165,11 @@ RQ4’s reference sample is small, and its labels are not malware ground truth. 
 
 The paper’s failure modes are operationally useful:
 
-- **Snapshot drift:** registry policy, host features, withdrawn items, and downloads change; an old correlation cannot become a new gate unchanged.
-- **Cohort confounding:** older skills have had more time to accumulate downloads and later items encounter different discovery policies; age adjustment cannot guarantee that every confounder is removed.
+- **Changes over time:** Registry policies, host features, listings, and download counts change. Check old correlations against recent data before using them to set review rules.
+- **Publication date:** Older skills have had longer to accumulate downloads. Newer ones may face different discovery policies. Adjusting for age may leave some of these differences unexplained.
 - **Schema missingness:** missing latestVersion, SKILL.md, frontmatter, or Git source changes the denominator.
 - **Static/runtime gap:** shell, network, and destructive evidence are possible capabilities, not observed effects.
-- **Scanner-label gap:** there is no perfect ground truth; the reference label is broader than maliciousness, so precision and sensitivity apply only to this sampling and label contract.
+- **Review criteria:** Human reviewers can make mistakes, and their flags cover more than malicious behavior. Precision and sensitivity depend on how the authors sampled and labeled skills.
 - **Review cost:** manually reviewing 65,175 items is unrealistic, but “automatically scanned” does not mean the review queue is solved. Flags, unknowns, and high-impact exposure need different priorities.
 - **Transfer failure:** the authors explicitly warn against copying rates to another registry. The measurement protocol, field semantics, and audit trail are more transferable than 85.06%, 61.06%, or 0.528.
 
@@ -193,7 +201,7 @@ For a purely read-only system with no external side effects and no third-party s
 
 Internal validity is constrained by missing latestVersion, absent SKILL.md, invalid encoding, malformed metadata, withdrawn data, and right-censoring at the end of the June endpoint. External validity is narrower still: this is OpenClaw and ClawHub, a short, fast-growing registry whose activity, policies, publisher behavior, and scanner coverage may differ elsewhere. The privilege regex can miss semantic, indirect, or runtime-only capabilities. The reference sample is small, and annotator labels are not maliciousness truth. The study does not execute skills in a sandbox, build an independent ground truth for the entire registry, or show that one static flag causes real harm.
 
-Do not infer that 85.06% is OpenClaw’s real dangerousness rate; that the top 10% download share is the risk concentration rate; that no scanner flag means clean; that an owner or auto status means accountable; or that every agent-skill registry will reproduce the same 91.11-day curve. What transfers more plausibly is how to preserve unknown, freeze snapshots and cohorts, and separate artifact evidence from runtime evidence.
+In the OpenClaw sample, 85.06% of evaluable skills had a privilege signal. This tells us little about how many were dangerous. The top 10% share of downloads likewise says little about how concentrated the risk was. Scanners can miss problems, and an owner or automatic status field cannot guarantee accountability. Other registries may grow differently over 91.11 days. They can still use the same methods to preserve unknowns, fix observation dates and cohorts, and distinguish evidence in files from observed behavior.
 
 ## Three things to remember
 

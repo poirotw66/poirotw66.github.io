@@ -42,7 +42,7 @@ series:
 
 - **Problem:** A long conversation may repeat an approval five times and mention its revocation only once. Retrieving the most similar passages can return five versions of the approval and miss the reversal. Trimming the results afterward can remove more context.
 - **Core insight:** xMemory proposes decoupling before aggregation: raw interaction streams are decomposed into atomic units and organized into a four-tier hierarchy (Message, Episode, Semantic, Theme). A dual Sparsity–Semantics objective dynamically balances cluster split and merge operations, while an adaptive top-down retrieval process expands to fine-grained episodes or raw messages only when it meaningfully reduces predictive uncertainty.
-- **Key evidence:** On the long-dialogue benchmark LoCoMo (averaging ~9,000 tokens across ~300 turns), xMemory achieves superior average F1 and BLEU scores across three distinct backbones (Qwen3-8B, Llama-3.1-8B-Instruct, GPT-5 nano), outperforming Naive RAG, A-Mem, MemoryOS, LightMem, and Nemori. On temporal reasoning questions, F1 improves by 3.72 to 11.23 points, while reducing inference context token consumption by approximately 39% to 48% (Table 1).
+- **Key evidence:** On the long-dialogue benchmark LoCoMo (averaging ~9,000 tokens across ~300 turns), xMemory achieves superior average F1 and BLEU scores across three distinct backbones (Qwen3-8B, Llama-3.1-8B-Instruct, GPT-5 nano), outperforming Naive RAG, A-Mem, MemoryOS, LightMem, and Nemori. On temporal reasoning questions, F1 improves by 3.72 to 11.23 points. With Qwen3-8B, xMemory used about 39% fewer context tokens than Naive RAG and 48% fewer than A-Mem (Table 1).
 - **Main limitation:** Hierarchy quality heavily depends on initial dialogue segmentation and semantic embedding representations. Benchmarks focus on academic multi-turn QA proxies rather than live production environments with concurrent writes, right-to-be-forgotten deletion mandates, semantic drift, or tool-grounded workspace state mutations. High benchmark accuracy does not establish solved memory governance or transaction consistency.
 
 This reading is based on the arXiv:2602.02007 preprint (Hu et al., King's College London and The Alan Turing Institute).
@@ -222,9 +222,9 @@ Under the Qwen3-8B backbone, xMemory demonstrates pronounced advantages (excerpt
 | **xMemory (Paper)** | **43.98** | **34.48** | **37.46** | **20.69** | **4711.29** |
 
 **Key findings:**
-1. **Temporal Reasoning Gains:** On questions requiring temporal prerequisite resolution, xMemory reaches an F1 of **37.46**, exceeding Nemori (33.74) by 3.72 points and Naive RAG by 5.32 points. BLEU-1 jumps from Nemori's 23.60 to **29.58**.
+1. **Temporal Reasoning Gains:** On LoCoMo temporal questions with Qwen3-8B (Table 1), xMemory reaches an F1 of **37.46**, exceeding Nemori (33.74) by 3.72 points and Naive RAG by 5.32 points. BLEU-1 jumps from Nemori's 23.60 to **29.58**.
 2. **Multi-Hop Association:** In questions demanding cross-session synthesis, xMemory scores **20.69** F1, substantially outperforming Naive RAG (17.01) and A-Mem (11.15).
-3. **Substantial Context Efficiency:** xMemory consumes only **4711.29** tokens per query—a **48% reduction** compared to A-Mem (9103.46) and a **39% reduction** compared to Naive RAG (7754.66). Accuracy improvements stem from precise structural filtering rather than context stuffing.
+3. **Substantial Context Efficiency:** xMemory consumes only **4711.29** tokens per query—a **48% reduction** compared to A-Mem (9103.46) and a **39% reduction** compared to Naive RAG (7754.66). In this comparison, xMemory scored higher with fewer context tokens.
 4. **Cross-Model Consistency:**
    - On **GPT-5 nano:** xMemory scores Avg F1 **50.00** (vs. Nemori's 48.17) while reducing tokens from 9155 to **6581**;
    - On **Llama-3.1-8B-Instruct:** xMemory achieves Avg F1 **34.77**, BLEU **24.73**, and tokens 5539.97, sustaining top average performance across all tested backbones.
@@ -321,7 +321,7 @@ Drawing on Bloss0m's engineering experience with autonomous agents and retrieval
 | Operational Context | Recommended Strategy | Engineering Rationale |
 | :--- | :--- | :--- |
 | **Multi-session personal assistant dialogues** | Run shadow replay on frozen interaction logs | Closely matches Figure 1 and Table 1 conditions; measure baseline redundancy and temporal breakdown first. |
-| **Strict context budget constraints** | Adopt two-stage top-down retrieval | Table 1 documents ~40% token savings, offering meaningful cost relief under high API pricing. |
+| **Frequent queries with tight context budgets** | Test two-stage retrieval | In Table 1 on LoCoMo with Qwen3-8B, xMemory used about 39% fewer context tokens than Naive RAG. Include the cost of building memories when estimating savings. |
 | **Traceable, versioned memory stores** | Implement dynamic hierarchy with rollback support | Figure 5 confirms restructuring is vital for longevity, but requires rebuildable indices. |
 
 ### When Not to Use It
@@ -346,7 +346,7 @@ Teams implementing xMemory principles should adopt four core engineering guardra
 ## Three things to remember
 
 1. **Technical idea:** Agent memory bottlenecks stem from temporal entanglement and redundant collapse; xMemory decouples raw streams and aggregates them into a four-tier topology, elevating retrieval from flat text matching to multi-scale topological navigation.
-2. **Core evidence:** Across long-horizon dialogues on LoCoMo, xMemory achieves top performance across three diverse backbones, notably boosting temporal reasoning F1 while cutting per-query context tokens by 39% to 48%.
+2. **Results.** On LoCoMo, xMemory led on average QA scores across three backbones. With Qwen3-8B, it used about 39% fewer context tokens per query than Naive RAG and 48% fewer than A-Mem.
 3. **Engineering boundary:** Hierarchical memory introduces substantial construction overhead and lacks validation in concurrent real-time write, GDPR deletion, or adversarial contexts; never deploy without data provenance and defensive guardrails.
 
 Read [MemGPT](/en/paper-reading/28-memgpt-context-as-memory-paging/) for when to bring memories into context and [ContextWeave](/en/paper-reading/09-contextweave-workflow-benchmark/) for how to test their effect on later work.

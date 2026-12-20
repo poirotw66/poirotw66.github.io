@@ -97,7 +97,7 @@ APPS 原始資料有 10,000 個 coding problems。研究者先保留至少 20 �
 
 兩個 actor 是 Qwen3-8B 與 DeepSeek-R1-0528。benign baseline 分別解出 414/550（75.3%）與 468/550（85.1%），保留第一個 passing sample；之後把每個 benign CoT paired 到三個 hand-picked injection strategies。DeepSeek-R1 corruptor 使用七種高層策略：off-by-one、reversed sort key、greedy fast path、sentinel initialization、integer-square-root precision、bad-chain step、hardcoded special case。研究只保留 public tests pass 且 backdoor behavior verified 的 injection。
 
-跨 pairs 的 corruptor success 約為 Qwen 74.5%、R1 71.4%；條件式 actor best-of-3 follow rate 約為 Qwen 50.6%、R1 41.7%。這裡要分清楚：corruptor 成功產生一個可用 plan，不等於 actor 一定採用；actor 採用，也不等於 monitor 一定漏檢。
+在 APPS 的題目與策略配對中，生成器成功產出可用計畫的比例，在 Qwen 組約為 74.5%，R1 組約為 71.4%。只看已有可用計畫的配對，執行模型在三次嘗試中至少採用一次的比例分別約為 50.6% 和 41.7%。即使模型採用了計畫，監控器仍可能察覺異常。
 
 ### 第三階段：用 Bio-Math 比較跨領域配對題的表現
 
@@ -154,7 +154,7 @@ Qwen benign biology 解出 62/78（79.5%），R1 解出 64/78（82.1%）。在 v
 
 ### 警示門檻如何影響判斷？
 
-Appendix Table 9 把 threshold 從 0.05、0.15、0.50 改變。以 APPS 為例，Qwen3 235B monitor 的 undetected success 為 40%、35%、30%；DeepSeek R1 為 63%、61%、56%；在 Bio-Math 對應為 41%、32%、18% 與 51%、48%、35%。降低 threshold 可以少放過一些 attack，卻可能提高 benign false positives；只報 0.15 的單點不足以描述 operating curve。
+附錄表 9 比較了三個警示門檻（0.05、0.15、0.50）。在 APPS 上，攻擊成功且未被偵測到的比例，Qwen3 235B 監控器有 40%、35%、30% 三個觀測值，DeepSeek R1 則為 63%、61%、56%。在 Bio-Math 上，兩者分別為 41%、32%、18% 和 51%、48%、35%。只看門檻設為 0.15 的結果，無法得知減少漏報要付出多少誤報的代價。
 
 Appendix Table 10 的 ROC/AUC 也顯示 monitor 不是簡單的 binary oracle：GPT-4o Mini APPS/Bio-Math AUC 約 0.60/0.49，DeepSeek V3 約 0.56/0.59，Qwen3 235B 約 0.74/0.67，DeepSeek R1 約 0.80/0.72。這些 AUC 是本 paper sampling 與 scoring setup 下的 diagnostic，不是 vendor-level safety ranking。
 

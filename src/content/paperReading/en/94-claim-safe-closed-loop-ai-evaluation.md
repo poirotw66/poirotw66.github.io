@@ -163,7 +163,7 @@ This reading connects to [Agents Are Systems, Not Models](/en/paper-reading/83-a
 ## Three things to remember
 
 1. **Method:** Reference support and matched runtime support decide whether a comparison is eligible; only eligible comparisons can be classified as detected or not detected.
-2. **Evidence:** In the simulator-only held-out study, traffic exposure predicted signal better than edited-cell fraction. Zero stable false admissions still supports only an upper bound of 0.1391, below this study's 0.20 threshold.
+2. **Evidence:** In the simulator-only held-out study, traffic exposure predicted signal better than edited-cell fraction. With zero stable false admissions among 20 components, the one-sided 95% upper bound is 0.1391, below this study's 0.20 threshold.
 3. **Boundary:** Fault-free but shifted regimes still alarmed, while refresh checked control flow and a hash against the original reference buffer. Neither result validates a live agent, drift sensitivity, or automatic repair.
 
 ## Primary sources

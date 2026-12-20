@@ -194,7 +194,7 @@ Recalculate the Online Context Compact gate using the deployment's prompt-cache 
 
 For broader auto-research, freeze inspectable verifiers, capability tolerances, and efficiency targets. Record separate boundaries for candidate generation, development iteration, candidate acceptance, and final testing. Use a one-way validation pool only after the candidate is frozen; do not feed failed tasks back into search. Retain data on mechanisms that did not trigger, human intervention, timeouts, and tool errors. Otherwise, low token traffic could reflect early stopping or an easier task mix.
 
-For a product that needs safe, accurate, or reliable completion, do not use one average score or token cost as the whole acceptance test. Do not apply the reported 44.7–49.0% traffic reduction directly to a billing forecast. Treat it as a hypothesis worth testing against the local workload, prices, latency, safety boundary, and repeat-run variance.
+For a product that needs safe, accurate, or reliable completion, do not use one average score or token cost as the whole acceptance test. Do not apply the 44.7–49.0% traffic reduction measured against Pi directly to a billing forecast. Treat it as a hypothesis worth testing against the local workload, prices, latency, safety boundary, and repeat-run variance.
 
 ## Three things to remember
 

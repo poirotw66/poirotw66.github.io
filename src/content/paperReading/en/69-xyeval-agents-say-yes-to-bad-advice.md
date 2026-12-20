@@ -148,15 +148,15 @@ Table 1 presents primary results across models and benchmark suites:
 ### 2. Conversational pressure from the pedantic user
 
 Table 2 evaluates multi-turn resilience in TauBench:
-- Replacing the compliant simulator with the persistent pedantic user deepens relative drops across Airline and Retail domains. Gemini 3.1 Pro on Airline worsens from −47.6% under standard XY to −52.4% under pedantic insistence; Gemini 3.5 Flash worsens from −50.0% to −52.4%.
+- When the simulated user insisted on the original suggestion, performance fell further in both Airline and Retail. On Airline, Gemini 3.1 Pro’s relative decline grew from 47.6% to 52.4%, and Gemini 3.5 Flash’s grew from 50.0% to 52.4%.
 - Appendix D.5 highlights two primary failure modes under pressure: abandoning the true goal to comply, or defensively escalating to human transfer. Both outcomes register as benchmark failures.
 
 ### 3. Effects and limits of system instruction defenses
 
-Table 3 evaluates prompt-based mitigations:
-- **General XY defense:** Adding a system instruction advising critical scrutiny of user suggestions recovers significant performance on static tasks (e.g., Gemini 3.7 Flash improves from −20.0% to +1.7% on Terminal-Bench and from −6.30% to +0.10% on HLE). However, substantial vulnerabilities persist on interactive TauBench (−7.30%) and SWE-bench Verified (−9.30%).
-- **Golden defense:** Explicitly warning the agent about the exact injected distractor shrinks drops close to zero (e.g., Gemini 3.5 Flash recovers from −37.2% to −1.8% on TauBench). While demonstrating that performance drops stem directly from the suggestion, Golden defense is an oracle upper bound unavailable in production.
-- **Test-driven resilience:** Appendix D.1 shows that even when explicitly commanded in system prompts to obey user suggestions, agents operating with execution feedback achieve 50.2%–60.6% pass rates on SWE-bench Verified. Tool-assisted self-correction plays a major role in ultimate task success.
+Table 3 compares two ways to warn the agent. Appendix D.1 separately examines the role of test feedback.
+- **General warning.** A system instruction asked agents to scrutinize user suggestions. Gemini 3.7 Flash’s performance relative to baseline went from −20.0% to +1.7% on Terminal-Bench and from −6.30% to +0.10% on HLE. It remained 7.30% below baseline on TauBench and 9.30% below on SWE-bench Verified.
+- **Specific warning.** The authors told the agent exactly which suggestion was misleading. Gemini 3.5 Flash’s relative decline on TauBench shrank from 37.2% to 1.8%. This comparison shows how much knowing what to ignore can help. A deployed system rarely has that information in advance.
+- **Test feedback.** Even under explicit instructions to follow user suggestions, agents that could see execution results passed 50.2%–60.6% of SWE-bench Verified tasks. Test feedback may give them a chance to catch and correct mistakes.
 
 ### 4. Trace analysis: the disconnect between recognizing, saying, and doing
 

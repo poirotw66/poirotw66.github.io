@@ -173,7 +173,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 
 ### 輔助指標：TruthfulQA、毒性與幻覺（Figure 4、6、7）
 
-**問題**：偏好勝率之外，真實性／毒性／幻覺是否改善？**觀察**：TruthfulQA 上 **真實且資訊性回答約為 GPT-3 兩倍**（Figure 6、Section 4.2）；closed-domain 幻覺 **21% vs 41%**（Section 1）；respectful prompt 下毒性約 **少 25%**（Section 4.2）。**邊界**：**偏見**（Winogender、CrowS-Pairs）**未顯著改善**；public NLP（SQuAD、DROP 等）有 **alignment tax**，PPO-ptx 可緩解但未完全消除（Section 4.2）。
+在 TruthfulQA 測試中，InstructGPT 的回答同時正確又有資訊量的比例約為 GPT-3 的兩倍（圖 6、第 4.2 節）。在限定資料範圍的任務中，兩者的幻覺率分別為 21% 和 41%（第 1 節）。提示詞要求回答保持禮貌時，InstructGPT 的有害輸出約少 25%。不過，Winogender 和 CrowS-Pairs 的偏見指標沒有明顯改善。模型在 SQuAD、DROP 等公開測試上也有退步，PPO-ptx 只能部分彌補（第 4.2 節）。
 
 ![InstructGPT 論文 Figure 4：API 分佈上的 metadata 評分（適切性、依指令、幻覺等）。](/paperReading/40-instructgpt-human-feedback/paper/figure-4-metadata.webp)
 
@@ -185,8 +185,8 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 
 ## 消融與設計選擇 / Ablations
 
-- **SFT-only vs +PPO**（Figure 1）：SFT 已帶來大幅改善，加入 PPO 後再提升；解讀結果時要把 **SFT 的增益** 與 **PPO 在 SFT 之上的增益** 分開。
-- **PPO vs PPO-ptx**：偏好分數差異不大；PPO-ptx 顯著減輕 public NLP 回歸（Section 4.2、Figure 29）。
+- **監督式微調和 PPO**：圖 1 的人類偏好評測顯示，先做監督式微調（SFT）就能改善 GPT-3 的表現。加入 PPO 後，偏好勝率進一步提高。要估計 PPO 本身的貢獻，應拿它和只做 SFT 的版本相比。
+- **PPO 和 PPO-ptx**：兩者的偏好分數相近。混入預訓練資料的 PPO-ptx 能減輕模型在公開 NLP 測試上的退步（第 4.2 節、圖 29）。
 - **KL vs 預訓練混合**（Figure 33–34）：加大 KL 係數會傷驗證獎勵；**ptx 混合** 較能恢復 SQuAD／DROP。
 - **RM 規模**：實務選 **6B RM** 而非 175B（不穩定）。
 - **FLAN／T0 對照**（Figure 5）：public 指令微調 **不如** API 偏好 RLHF；head-to-head **78±4%**（vs FLAN）、**79±4%**（vs T0）。

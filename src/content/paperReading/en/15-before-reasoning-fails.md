@@ -39,9 +39,9 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** In tool-augmented agentic RAG systems, models frequently retrieve candidate snippet previews via `search` and immediately emit a `final` answer without calling `read` to inspect full passages. This pre-evidence procedural failure (discipline failure) occurs before evidence-conditioned reasoning is ever tested, yet traditional evaluations lump it together with general model reasoning errors.
-- **Core insight:** By logging full interaction trajectories—including tool calls, retrieved passages, read passages, and final answers—errors can be rigorously decoupled into procedural discipline failures and post-gold-read reasoning failures. Read-Gate introduces a minimal runtime invariant: after search and before finalization, at least one full read action must occur, without altering model weights, the retriever, or the reasoning decode budget.
-- **Key evidence:** Across 12,000 paired trajectories spanning HotpotQA, 2WikiMultiHopQA, and MuSiQue, forcing reading on the zero-read subset that otherwise skips evidence raises LLM-evaluated accuracy by 14.9–19.9 percentage points. On full, unselected minimal-reasoning cells, the net accuracy gain is 3.2–9.4 points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
+- **Problem.** A model may call `search`, see a snippet, and submit `final` without opening the source with `read`. A wrong answer at this point tells us little about how well it would reason after reading the evidence.
+- **Method.** The authors logged tool calls, search results, passages read, and final answers. They flagged protocol violations separately from errors after reading key evidence. The labels can overlap. Read-Gate requires at least one full read after searching and before submitting an answer. It leaves model weights, retrieval, and the reasoning budget unchanged.
+- **Key evidence:** Across 12,000 paired trajectories spanning HotpotQA, 2WikiMultiHopQA, and MuSiQue, forcing reading on the zero-read subset that otherwise skips evidence raises LLM-evaluated accuracy by 14.9–19.9 percentage points. Across all questions at minimal reasoning effort, accuracy rose by 3.2–9.4 percentage points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
 - **Main limitation:** The approach requires an observable discrete action interface (`search`, `read`, and `final`). Executing a read action enforces procedural compliance, but does not guarantee the retriever retrieved gold evidence or that downstream inference is correct. For capable models that already inspect evidence voluntarily, external gating yields zero or negative gain while adding latency and loop overhead.
 
 *Version note: This reading follows the [arXiv v1 preprint (arXiv:2608.02011v1)](https://arxiv.org/abs/2608.02011) submitted on August 3, 2026, by Daeyoung Roh and Donghee Han.*
@@ -161,7 +161,7 @@ To verify whether improvements stem merely from extra prompt tokens, the authors
 | 2WikiMultiHopQA | 64.4 | **69.7 (+5.3)** | 57.0 (−7.4) |
 | MuSiQue | 34.2 | **43.6 (+9.4)** | 38.1 (+3.9) |
 
-On 2WikiMultiHopQA, passive context injection degrades accuracy by 7.4 points. Across all datasets, Read-Gate outperforms injection. This supports the interpretation that requiring an explicit, agent-issued read tool call creates action commitment that passive prompt appending fails to reproduce.
+In Table 2, 2WikiMultiHopQA accuracy fell from 64.4% without a gate to 57.0% with context injection, a loss of 7.4 percentage points. Requiring a `read` call yielded 69.7%. Read-Gate also beat injection on MuSiQue. Extra prompt tokens alone cannot explain the difference.
 
 ### 5. Why do errors after reading appear to increase?
 
@@ -173,18 +173,18 @@ Marginally, Read-Gate appears to increase post-gold-read errors (OR = 1.46). How
 
 ### 6. Diagnostic slices and ablations
 
-- **Thinking budgets do not guarantee evidence inspection (Table 5, §5.6):** In Gemini 2.5 Flash without Read-Gate, scaling thinking tokens from 0 to 1,024 increases zero-read finalization by +5.7, +24.8, and +42.6 percentage points across HotpotQA, 2Wiki, and MuSiQue, with paired Net $\Delta$ correctness dropping by −44, −67, and −73. More internal reasoning tokens can exacerbate reliance on pre-trained priors.
+- **Thinking budgets do not guarantee evidence inspection (Table 5, §5.6):** In Gemini 2.5 Flash without Read-Gate, scaling thinking tokens from 0 to 1,024 increases zero-read finalization by +5.7, +24.8, and +42.6 percentage points across HotpotQA, 2Wiki, and MuSiQue, with net changes of −44, −67, and −73 correct answers, respectively.
 - **Prompt instructions do not replace execution invariants (Appendix K, Table 17):** Strict system prompts reduce zero-read rates but achieve accuracies of only 79.6, 61.6, and 37.4, failing to match Read-Gate’s 82.8, 69.7, and 43.6.
 - **Broader gate families incur high costs (Appendix F, Figure 6):** Expanding gates to enforce low-evidence coverage (`+lowev` and `full`) averages over 2 corrections per question, creating heavy loop overhead with inconsistent accuracy gains.
 - **Cross-model transfer sensitivity (Appendix D.1, Table 12):** On Qwen2.5 3B/7B, MuSiQue 3B gains +6.0 ($p=0.043$), but HotpotQA and 2Wiki show −2.0 point shifts, with most confidence intervals crossing zero.
-- **Judge robustness (Appendix L, Table 18):** Gemini 2.5 Pro and gpt-5-mini agree at $\kappa = 0.924$ across a stratified $n=450$ sample, with reweighted differences within −3.7 to +1.3 points.
+- **Judge robustness (Appendix L, Table 18):** Gemini 2.5 Pro and gpt-5-mini agree at $\kappa = 0.924$ across a stratified $n=450$ sample, with reweighted differences within −3.7 to +1.3 percentage points.
 
 ## Evidence map
 
 ### Direct paper evidence
 
 1. Of the 12,000 paired trajectories, 3,807 ended in an incorrect answer. Of these, 11.2%–13.1% triggered both failure indicators.
-2. In minimal-reasoning environments with frequent zero-read tendencies, Read-Gate reliably delivers 3.2–9.4 percentage points of net accuracy gain across multi-hop benchmarks (Table 3).
+2. Across all questions on the three multi-hop benchmarks at minimal reasoning effort, Read-Gate increased accuracy by 3.2–9.4 percentage points (Table 3).
 3. Increasing internal hidden thinking budgets does not prompt models to inspect external evidence, and in Gemini 2.5 Flash significantly increases zero-read rates (Table 5).
 
 ### Author causal claim
@@ -250,8 +250,8 @@ Related reading:
 
 ## Three things to remember
 
-1. **Technical idea:** Searching does not equal inspecting evidence. In tool-augmented agentic RAG, enforcing "read before final" as an environment runtime invariant prevents premature finalization before reasoning is ever tested.
-2. **Evidence:** Across 12,000 multi-hop trajectories, discipline failures and post-gold-read reasoning failures overlap only 11.2%–13.1%. Read-Gate yields a 3.2–9.4 point gain on unselected minimal-reasoning cells, but shows zero headroom on models that already read reliably.
+1. **Method.** Read-Gate requires the model to open a source after searching and before submitting an answer. It cannot guarantee that the model understands the evidence.
+2. **Evidence.** Of 12,000 paired trajectories, 3,807 ended in a wrong answer. Among these errors, 11.2%–13.1% met both failure criteria. Across all questions at minimal reasoning effort, Read-Gate raised accuracy by 3.2–9.4 percentage points (Table 3). Models that already read reliably had little room to improve.
 3. **Boundary:** Read-Gate is a lightweight procedural invariant, not a cure for poor retrieval or flawed deductive logic. Production systems must balance retrieval coverage, procedural compliance, answer verification, and latency costs.
 
 ## Primary sources

@@ -38,7 +38,7 @@ series:
 
 - **Problem**: Even with 1.2 million ImageNet photos, a network with 60 million parameters and 650,000 neurons could overfit. Saturating activations slowed training, and the network needed more than the 3GB available on a single GPU.
 - **Core insight**: Two GPUs shared the work. ReLU sped up training, while random crops, changes in color, and Dropout reduced overfitting. The authors updated weights using stochastic gradient descent with momentum and weight decay.
-- **Key evidence**: PCA color perturbation reduced top-1 error by over 1%, overlapping pooling reduced top-1 and top-5 error by 0.4% and 0.3%, and ReLU enabled a four-layer CNN on CIFAR-10 to reach 25% training error six times faster than $\tanh$; the complete system achieved 37.5% top-1 and 17.0% top-5 error on ILSVRC-2010, winning the 2012 competition with 15.3% top-5 compared to 26.2% for the second-place entry (Sections 3–6; Table 1).
+- **Key evidence**: PCA color perturbation reduced top-1 error by over 1%, overlapping pooling reduced top-1 and top-5 error by 0.4% and 0.3%, and ReLU enabled a four-layer CNN on CIFAR-10 to reach 25% training error in roughly one-sixth as many iterations as $\tanh$; the complete system achieved 37.5% top-1 and 17.0% top-5 error on ILSVRC-2010, winning the 2012 competition with 15.3% top-5 compared to 26.2% for the second-place entry (Sections 3–6; Table 1).
 - **Main limitation**: The paper's diagnostic numbers represent single-component comparisons rather than a full factorial ablation; local response normalization (LRN), cross-GPU channel grouping, and test-time 10-crop ensembling were shaped by period-specific hardware limits and must not be imported unquestioningly as modern defaults.
 
 [Part 1](/en/paper-reading/01-alexnet-paper-reading-part-1/) compared AlexNet’s results across two ImageNet evaluations. Here we follow one photo of a husky through the network to see how the GPUs shared the work, how the model learned to recognize other dogs, and which results we can reproduce today.
@@ -118,7 +118,7 @@ For all $x > 0$, the derivative is strictly 1. Gradients propagate backward thro
 
 ![AlexNet Figure 1: Training error convergence comparison between ReLU and tanh on a four-layer convolutional network on CIFAR-10.](/paperReading/02-alexnet-paper-reading-part-2/fig1-relu-vs-tanh.webp)
 
-*Figure 1, Section 3.1 of the paper (non-saturating nonlinearity diagnosis): solid line shows ReLU and dashed line shows tanh; reaching 25% training error with ReLU is six times faster than with tanh, demonstrating the decisive effect of non-saturating activations on gradient descent speed. See the [original Figure 1 source](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=3). Image copyright belongs to original authors and NeurIPS; reproduced under fair scholarly commentary without CC BY claim.*
+*Figure 1 (Section 3.1) compares four-layer CNNs on CIFAR-10. ReLU (solid line) reached 25% training error in about one-sixth as many iterations as tanh (dashed line). See the [original Figure 1 source](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=3). Image copyright belongs to original authors and NeurIPS; reproduced under fair scholarly commentary without CC BY claim.*
 
 ### Local Response Normalization (LRN)
 
@@ -187,7 +187,7 @@ Baselines encompassed leading handcrafted feature systems: NEC's Sparse Coding a
 
 Sections 3 and 4 report isolated component ablations:
 
-1. **ReLU convergence speed (Section 3.1; Figure 1)**: On a four-layer CIFAR-10 CNN, ReLU reached 25% training error six times faster than $\tanh$. **Boundary**: This is an optimization speed benchmark on a small network, not a direct ImageNet accuracy ablation;
+1. **ReLU convergence speed (Section 3.1; Figure 1)**: On a four-layer CIFAR-10 CNN, ReLU reached 25% training error in roughly one-sixth as many iterations as $\tanh$. **Boundary**: This is an optimization speed benchmark on a small network, not a direct ImageNet accuracy ablation;
 2. **Dual-GPU topology gains (Section 3.2)**: Compared to a single-GPU network with half the kernels per layer, the dual-GPU design reduced top-1 and top-5 errors by 1.7% and 1.2%. **Boundary**: Footnote 4 acknowledges that the single-GPU model retained full-sized final convolutional and dense layers, slightly biasing the comparison;
 3. **Local Response Normalization (Section 3.3)**: On ImageNet, LRN reduced top-1 and top-5 error by 1.4% and 1.2%;
 4. **Overlapping pooling (Section 3.4)**: $s=2, z=3$ pooling reduced top-1 and top-5 error by 0.4% and 0.3% over $s=2, z=2$ pooling;

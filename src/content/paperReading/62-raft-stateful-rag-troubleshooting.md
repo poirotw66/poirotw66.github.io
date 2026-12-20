@@ -51,7 +51,7 @@ series:
 
 - **問題**：傳統 RAG 把冗長的支援紀錄切成片段，可能只找到症狀、客服客套話或一行系統紀錄，漏掉工程師如何逐步排查問題。
 - **核心洞見**：每當新證據改變了工程師對問題的理解，系統就更新查詢，重新比對舊案例中各階段的調查紀錄。
-- **關鍵證據**：在 826 個由 Microsoft Learn Windows Server 文件生成的合成案例上，RAFT 比 vanilla RAG、HippoRAG2 與 Fast-GraphRAG 在三個 progress points 的三項指標都高；Case Hit 0%／30%／60% 為 0.842／0.871／0.888，且相對 vanilla RAG 的 Case Hit 差異都有 issue-group clustered bootstrap 的統計支持（[Section 5.4、Table 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[Appendix C.3、Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
+- **關鍵證據**：作者根據 Microsoft Learn 的 Windows Server 文件生成 826 個模擬案例。在調查進度為 0%、30%、60% 時，RAFT 的案例命中率（Case Hit）分別為 0.842、0.871 和 0.888。三個階段的三項指標都高於傳統 RAG、HippoRAG2 和 Fast-GraphRAG。按問題群組重抽樣的結果，也支持 RAFT 的案例命中率高於傳統 RAG（[第 5.4 節表 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[附錄 C.3 表 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
 - **主要限制**：Apache Jira 測試只有 30 組重複通報和 570 筆干擾案例。論文沒有衡量最終診斷是否正確、修復是否成功，或工程師省下多少時間。
 
 我最看重的是 RAFT 會指出**舊案例在哪一步和目前的調查相似**。不過，把整段歷史交給 Agent 也可能讓它沿用錯誤的摘要或過時的解法。團隊仍需處理隱私問題，並檢查原始紀錄是否完整。
@@ -176,7 +176,7 @@ Table 2 的 Case Hit 是：
 | Fast-GraphRAG | 0.421 | 0.442 | 0.583 |
 | RAFT | **0.842** | **0.871** | **0.888** |
 
-對照答案是：RAFT 在三個 stage 都更常找回同一 root-cause／resolution group，且不是只在後期 context 比較完整時才有效。Authors 對 RAFT 和 vanilla RAG 在相同 held-out groups、progress points、context budgets 的 paired results 做 issue-group clustered bootstrap；Table 5 的 Case Hit differences 為 0% `+16.79 pp [13.91, 19.78]`、30% `+14.79 pp [12.02, 17.73]`、60% `+12.19 pp [9.75, 14.68]`。
+在三個階段，RAFT 都更常找到根因或解法相同的案例。作者在五次資料切分中，用相同的測試群組、調查進度和上下文預算比較 RAFT 與傳統 RAG，再以問題群組為單位重抽樣。表 5 列出的案例命中率差距，在進度 0% 時為 `+16.79 pp [13.91, 19.78]`，30% 時為 `+14.79 pp [12.02, 17.73]`，60% 時為 `+12.19 pp [9.75, 14.68]`。這裡的 pp 指百分點，方括號內是信賴區間。
 
 表 3 還記錄了系統找到的是舊案例中的哪個階段。當查詢進度從 0% 到 30%、60%，命中的位置平均也從舊案例的 9.1% 移到 20.0%、54.0%。隨著新證據增加，系統確實更常找到調查中段的紀錄。
 
@@ -186,9 +186,11 @@ Table 2 的 Case Hit 是：
 
 表 2 比較三項指標和三種進度，RAFT 在九種組合中的估計值都最高。但附錄 C.3 的信賴區間顯示，只有初期的兩項涵蓋率，以及進度 30% 時的根因涵蓋率，能明確看出改善。到了 60%，根因涵蓋率的差異區間跨過零。修復步驟涵蓋率在 30% 時接近顯著門檻，60% 時也沒有足夠證據證明有改善。
 
-Appendix C.4 做 paired query robustness：加入 typo、刪掉 40% updates，或插入 unrelated turn。typos 與 dropout 的兩方法差異沒有被統計解決；插入 unrelated turn 時，RAFT 的 Case Hit 下降幅度小於 vanilla RAG，尤其 60% progress 的 paired difference favor RAFT `+39.94 pp [35.73, 44.10]`。但作者明說這是 controlled query-robustness 與 benchmark evidence，不是 noisy corpus robustness、production-scale behavior 或 cross-domain generalization。
+附錄 C.4 分別在查詢中加入錯字、刪除 40% 的更新內容，或插入一段無關對話。前兩種情況下，兩種方法的差異都沒有明確的統計證據。插入無關對話時，RAFT 的案例命中率降幅小於傳統 RAG。尤其在進度 60% 時，兩者降幅相差 39.94 個百分點，信賴區間為 35.73 至 44.10 個百分點。實驗只改動了查詢內容，還無法據此判定語料本身有雜訊、系統規模擴大或換到其他領域時的表現。
 
-Graph contribution 也應該讀成有限的 engineering option。以 k=3 的 budget-matched graph expansion，full-sibling recovery 在 0% 與 30% 稍有改善，60% 幾乎不變；overall Case Hit change 只有 `+0.22`、`−0.28`、`−0.06 pp`。因此 graph 是 evidence-diversification mechanism，而非 RAFT 主要 retrieval gain 的來源。Indexing-model ablation 則顯示 gpt-5.4-mini 與 low-reasoning 只有 modest drops，gpt-5.4-nano 退步較明顯；這支持「抽取品質重要，但較小模型可能可用」的 cost trade-off，不支持任意便宜模型都安全。
+在相同檢索預算下，設定 k=3 並沿圖擴展檢索，找齊同組案例的比例在進度 0% 與 30% 時略有提高，到了 60% 幾乎不變。三個階段的案例命中率分別變動 +0.22、−0.28 和 −0.06 個百分點。圖擴展能增加證據的多樣性，對命中率的貢獻卻很有限。
+
+作者也測試了更換建立索引的模型。改用 gpt-5.4-mini 或降低推理強度時，表現只略微下降，換成 gpt-5.4-nano 後退步較明顯。要靠小模型節省成本，得先確認它仍能準確擷取資訊。
 
 ## 換成 Apache Jira 的真實工單，結果如何？
 

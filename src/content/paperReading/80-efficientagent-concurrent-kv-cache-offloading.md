@@ -139,7 +139,7 @@ Proposition 1 提供一個條件化的 LRU 性質：在固定 reference stream �
 
 研究者先關閉主記憶體快取，讓 Agent 實際跑一次 SWE-bench Verified，記錄 4,427 次模型呼叫和 147.1M 個輸入 token。每種策略都重播同樣的提示和輸出，保留任務相依關係以及 Agent 和工具原本花的時間。排隊時間和不同任務交錯的順序仍會改變，但模型不會因為等待時間不同就換個做法。因此，這項實驗能比較處理同一批工作要多久，卻無法回答 Agent 會不會更快找到正確的修補方式（Section 5.1、Appendix B）。
 
-作者比較 no-host recomputation、沒有 admission 的 offload、固定拒寫與 capacity-conditioned admission；量測需重算的輸入量、host writes/restores、preemptions、prefix reuse 與總耗時。H20 上 16 個並行任務，從 5 GiB 到 20 GiB/rank，prefill 由 76.74M 降至 5.28M tokens，總耗時由 208.91 降至 128.05 分鐘。20 增至 40/80 GiB 後，prefill 約 5.27–5.29M，表示在此 workload 下容量收益已趨於平緩。5 GiB tier 的 81.69M tokens 寫入只換回 12.57M restore tokens，且總耗時仍約 209 分鐘；這是有 host cache 卻沒有有效 recovery 的負面例子（Figure 2、Table 3、Section 5.2）。
+作者比較四種做法。第一種不使用主記憶體快取，需要時重新計算。其餘三種都把資料移到主記憶體，分別採用不限制寫入、固定拒絕大筆寫入、依容量決定是否寫入。研究者記錄重算量、寫入和回載量、任務被搶占的次數、共用開頭的重用情形與總耗時。在 H20 上同時重播 16 個任務時，每個運算程序的快取從 5 GiB 增至 20 GiB，需要重算的輸入就從 7,674 萬個 token 降至 528 萬個，總耗時從 208.91 降至 128.05 分鐘。再增至 40 或 80 GiB，重算量仍在 527 萬到 529 萬個之間。反觀 5 GiB 的設定，寫入了 8,169 萬個 token，卻只回載了 1,257 萬個，總耗時仍約 209 分鐘。資料雖然存進去了，等到要用時卻可能早已被替換掉（圖 2、表 3、第 5.2 節）。
 
 Figure 2 與 Table 3 支持容量與時間結果；Section 5.3 的 active-pool 比較顯示 16 降至 8 時，預估 working-set 尺度由 11.4 降為 5.3 GiB/rank，no-offload 總耗時由約 212 降至 159 分鐘，容量轉折也隨之下降。Section 5.4 / Tables 4–5 檢查 stack-distance 預測，而 Section 5.7 / Table 1 對照 GPU ratio。這些是同一項系統研究的多個視角，不是互相獨立的外部重現。
 
@@ -149,13 +149,13 @@ Figure 2 與 Table 3 支持容量與時間結果；Section 5.3 的 active-pool �
 
 ## 關鍵負例：固定拒寫會在容量夠時反轉效果
 
-這篇最值得記住的結果，不只摘要裡的 93.1%／38.7%，而是同一種 admission 在不同容量下方向反轉。5 GiB/rank 時 working set 約 11.4 GiB，$\gamma_H>1$，固定的寫入限制把 H20 的需重算的輸入量從 76.7M 降到 48.9M，總耗時由 209 降至 186 分鐘；capacity-conditioned policy 對應到 49.7M 與 187 分鐘。它大幅降低 host writes，並讓可存活 prefix 得到更多重用機會。
+同一套寫入限制，會因快取容量不同而產生相反效果。H20 上每個運算程序（rank）只有 5 GiB 快取，卻有約 11.4 GiB 的資料需要反覆使用（$\gamma_H>1$）。固定限制大筆寫入後，需要重算的輸入從 7,670 萬個 token 降到 4,890 萬個，整批耗時從 209 分鐘縮短到 186 分鐘。依容量調整寫入限制時，則要重算 4,970 萬個 token，耗時 187 分鐘。減少寫入能讓更多共用的開頭留在快取裡，等到下一輪再用。
 
 每個 rank 有 40 GiB 時，快取已能容納整個工作集。繼續用固定門檻拒絕寫入，重算量反而從 5.3M 增到 22.8M 個 token，約為原先的 4.3 倍，總耗時也從 124 分鐘增到 162 分鐘。依容量調整的策略在這裡會恢復正常寫入。對照兩組紀錄就能看出原因。5 GiB 時，多數被拒寫的資料即使存下來也等不到下次使用。40 GiB 時，原本能留住的資料卻被固定門檻擋掉了（Section 5.5、Figures 3–4、Appendix D）。
 
 硬體還會再加一層限制。Table 1 / Section 5.7 報告 RTX 3090 和 H20 的 peak FLOP per host-link byte 約為 2.2K 與 2.3K，offload 在 tier 足夠時總耗時比值約 0.91 與 0.60（比值低於 1 表示更快）；H800 約 15.5K，實測各組總耗時比值 1.08–1.87，也就是變慢。意義不是「H800 不適合 KV cache」，而是該 restore path 的 host link 相對 GPU compute 不夠划算。實際有效 prefill 速度、GPU memory pressure、PCIe/NVLink 路徑、batching 和重疊能力都會改變這個判斷。不能以 peak specs 單獨預測部署結果。
 
-論文還報告 RTX 3090 在更高 GPU memory share 時，GPU-side prefix hit rate 從 44.6% 升至 98.1%、wall clock 從 407 分鐘降到 73 分鐘（Section 5.2）。這再次提醒：提升 GPU cache residency 也能影響結果；主記憶體快取並非唯一因素。外部效度受單一主要 coding-agent trace、模型／runtime 版本、硬體與 replay control 限制；報告的重跑是論文實驗內的 independent repeats，不能稱為獨立團隊 replication。
+RTX 3090 的結果顯示，分配更多 GPU 記憶體給快取後，共用開頭在 GPU 上的命中率從 44.6% 提高到 98.1%，總耗時從 407 分鐘縮短到 73 分鐘（第 5.2 節）。因此，除了主記憶體快取，也要看有多少資料能留在 GPU 上。實驗主要重播一組程式設計代理的操作紀錄，結果還會受模型、執行環境版本、硬體和重播方式影響。論文中的多次測試都是原團隊重跑的，目前仍缺少其他團隊的驗證。
 
 ## 證據地圖：作者證明了容量條件，不是 Agent 品質
 
@@ -172,7 +172,7 @@ Figure 2 與 Table 3 支持容量與時間結果；Section 5.3 的 active-pool �
 
 ## Artifact 與可重現性：有工具程式，不代表完整原始 trace 已公開
 
-截至 2026-09-30，作者的 [efficientagent_release repository](https://github.com/KunmingSHAO/efficientagent_release) 可公開瀏覽，標示 Apache-2.0，包含 vLLM/LMCache admission connector、dependency-preserving replay framework、stack-distance/capacity analyses、examples 與 tests。README 描述如何輸入 agent traces，也有 synthetic trace 路徑；但目前不能確認論文原始 SWE-bench trajectories 已隨 repo 提供。因此讀者可檢視實作、跑 CPU-only tests 或在合成／自行收集 traces 上分析；這不等於可原樣重算論文數字。README 另外說明：telemetry report 新鮮時會把「估計超容量」與「tier 滿載且驅逐」合併；未設定 telemetry file 或無 fresh report 時則採 estimate-only fallback，預設最大報告年齡為 5 秒。
+截至 2026-09-30，作者已公開 [efficientagent_release 程式庫](https://github.com/KunmingSHAO/efficientagent_release)，採 Apache-2.0 授權。內容包括串接 vLLM 與 LMCache 的寫入控制模組、保留任務相依關係的重播工具、堆疊距離與容量分析，以及範例和測試。README 說明如何匯入代理的執行紀錄，也提供合成紀錄。讀者可以只用 CPU 執行測試，或分析自己收集的紀錄。目前還無法確認論文使用的 SWE-bench 原始紀錄是否一併公開，因此未必能重現相同數字。依 README 所述，系統預設只採用最近 5 秒內的監測回報。有新資料時，除了估計工作集是否超出容量，還會檢查快取是否已滿且正在移除舊資料。沒有設定監測檔或回報已過期時，就只依容量估計做決定。
 
 論文 full serving 設定要求 Linux NVIDIA GPU，文中環境使用 vLLM 0.13.0、LMCache 0.3.12，主要 H20 配置為 8 GPUs/TP8 與 Qwen3-Coder-30B-A3B-Instruct；模型權重、GPU 配額、OpenHands/SWE-bench 資料與長軌跡會影響重現成本。repo 指出 Python 3.10+ 與依賴環境。CPU 分析與合成 trace 能驗證容量模型的程式路徑，不能替代 GPU 執行／端到端 replay。本文沒有獨立重跑作者的 headline experiment；結果均為作者報告，並以論文與 repo 可見資訊限定 reproduction scope。arXiv v1 頁面列的是 non-exclusive distribution license，沒有明確的原論文圖再利用許可；正文因此不重製原論文圖，而使用三張有來源連結、清楚標示為 Bloss0m 原創的說明圖，不能將它們當成論文圖或結果圖。
 
@@ -186,9 +186,9 @@ Figure 2 與 Table 3 支持容量與時間結果；Section 5.3 的 active-pool �
 
 ## 三個重點
 
-1. **技術想法**：Agent KV offloading 的核心不是「存不存得下單個請求」，而是共享伺服器中並行 Agent 的重用工作集能不能跨過兩輪之間的其他工作。
+1. **技術想法**。多個代理共用伺服器時，關鍵在於一個代理等工具回覆的這段時間，其他工作會不會把它下一輪還需要的快取擠掉。
 2. **空間大小會改變答案**。在 SWE-bench Verified 重播中，5 GiB 時少寫大筆資料有幫助，40 GiB 時同樣的限制卻讓重算量增至 4.3 倍。
-3. **邊界**：93.1% prefill 與 38.7% 總耗時是指定 H20 serving replay 數字；它不代表 Agent 成功率提高，也不保證其他硬體、runtime 或任務重現。
+3. **適用範圍**。重算的輸入量減少 93.1%、總耗時縮短 38.7%，都是在 H20 上重播相同任務的結果。換硬體、執行環境或任務都得重測，這也無法說明代理答對了多少題。
 
 ## 延伸閱讀
 

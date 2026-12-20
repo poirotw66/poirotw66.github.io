@@ -85,7 +85,7 @@ AlexNet 讓特徵擷取和分類一起學習。分類出錯時，誤差能一路
 
 ![AlexNet Figure 2：雙 GPU 卷積網路架構與各層尺寸。](/paperReading/01-alexnet-paper-reading-part-1/alexnet-architecture.webp)
 
-*Figure 2，論文 Section 3.5 的 network architecture：圖中同時呈現 224×224×3 輸入、卷積／pooling 層、雙 GPU 的局部與跨卡連接，以及最後的 fully connected classifier。[原始 Figure 2 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=4)。這張圖取自 NeurIPS 2012 proceedings；版權仍屬作者／出版方，本文保留來源，作學術評論用途，未主張其為 CC BY 授權。*
+*圖 2（原文 §3.5）顯示 224×224×3 的影像如何通過卷積層與池化層，兩張 GPU 在哪些層交換資料，以及最後的全連接層如何分類。[原始 Figure 2 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=4)。這張圖取自 NeurIPS 2012 proceedings；版權仍屬作者／出版方，本文保留來源，作學術評論用途，未主張其為 CC BY 授權。*
 
 1. ReLU 非飽和激活函數（Section 3.1）：
    數學定義為 $f(x) = \max(0, x)$。相較於標準的 S 型激活函數 $\tanh(x)$ 或 $\sigma(x)$，ReLU 的正區間導數恆為 1。在論文的 Figure 1 診斷實驗中，作者在四層 CIFAR-10 卷積網路上對照 ReLU 與 $\tanh$：達到 25% 訓練誤差時，ReLU 網路的速度比 $\tanh$ 網路快了整整 6 倍。這項實驗比較的是訓練速度，不能直接推算 ImageNet 上的最終準確率。
@@ -112,7 +112,7 @@ AlexNet 讓特徵擷取和分類一起學習。分類出錯時，誤差能一路
    - 稀疏編碼（Sparse Coding）：47.1% top-1、28.2% top-5
    - SIFT + Fisher Vectors：45.7% top-1、25.7% top-5
    - AlexNet（CNN）：**37.5% top-1、17.0% top-5**
-   在同一測試集與評測協定下，AlexNet 相對 SIFT+FV 展現出 Top-1 絕對降低 8.2 個百分點、Top-5 絕對降低 8.7 個百分點（相對減少達 34%）的巨大優勢。Table 1 的所有數值均為 test error 而非 validation error。
+   在 ILSVRC-2010 測試集上，AlexNet 的 Top-1 錯誤率比 SIFT+FV 低 8.2 個百分點，Top-5 錯誤率低 8.7 個百分點（相對減少約 34%）。表 1 列的都是測試集錯誤率。
 3. ILSVRC-2012 競賽提交對照（Table 2）：
    Table 2 記錄了 2012 年競賽的實證結果：
    - 單一 AlexNet 模型：18.2% top-5（驗證集）

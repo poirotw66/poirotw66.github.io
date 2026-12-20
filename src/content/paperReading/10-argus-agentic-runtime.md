@@ -262,9 +262,9 @@ Bloss0m 團隊對本篇研究進行的工程化架構提煉如下：
 
 在評估 Argus 的工程採用價值時，必須誠實揭露其工件的開放程度與重現性現況：
 
-- **工件釋出狀態**：截至 **2026 年 8 月**，本篇論文僅以 arXiv v1 技術報告形式存在。作者**尚未公開**官方 Argus runtime 的核心實作原始碼、提示詞模板（Prompt Package）、模型微調權重、完整任務測試集或可供獨立重播的 trace 封裝。
-- **下游工件的真實性**：論文提及的 [flash-linear-attention PR #1045](https://github.com/fla-org/flash-linear-attention/pull/1045) 確實是一個公開可查的真實開源貢獻，該 PR 成功優化了 RWKV6 的 Triton kernel 並被社群合併。這證明了該 Runtime 曾產出過高品質的工程工件，但單一下游代碼的存在**不等於**該 Agentic Runtime 本身具備可重現性。
-- **實驗數據性質**：本文所引用的所有 Benchmark 成果（包含 SWE-Bench Pro 的 78% 解決率與波次效率提升）均為作者報告結果（Author-Reported Results），尚未經過外部社群或獨立實驗室的完全複現驗證。
+- **公開資料**。截至 2026 年 8 月，作者已發布 arXiv v1 技術報告，尚未公開 Argus 執行環境的核心程式碼、提示詞範本、微調權重、完整測試集或可重播的執行紀錄。
+- **能核對的程式碼**：論文提及的 [flash-linear-attention PR #1045](https://github.com/fla-org/flash-linear-attention/pull/1045) 已合併，讀者可以檢查 RWKV6 的 Triton 核心程式改了哪些地方。單靠這筆變更，仍無法重現 Argus 產生修改的完整過程。
+- **成績的來源**。SWE-Bench Pro 的 78% 解決率和各輪效率變化都由作者報告，目前尚無獨立團隊完整重現。
 
 ## Bloss0m 工程判斷：什麼時候適合用？
 

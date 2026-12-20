@@ -201,7 +201,7 @@ On the NQ development set, the ablations ask what happens if you swap the retrie
 | random span masks | 35.3 | 26.1 |
 | 30× stale MIPS | 28.7 | 15.1 |
 
-Observation: swapping in either the REALM retriever or the REALM encoder helps, but both together work best. Salient-span masking clearly beats random-token or random-span masking—the authors argue latent-variable learning needs a stable “retrieval is useful” signal. 30× stale MIPS nearly collapses to (or below) the ORQA baseline, so asynchronous refresh is not an implementation footnote; it is a condition for the method to work. CC-News pre-training is especially strong on zero-shot Recall@5 (52.0).
+On NQ development data, ORQA scores 31.3 Exact Match. Replacing only the retriever or encoder with REALM’s raises that to 37.4 or 35.3, respectively. Replacing both yields 38.2. Masking salient spans also beats masking random tokens or spans. The authors suggest that this makes it easier to learn when retrieval helps. Extending the MIPS refresh interval by 30× drops Exact Match to 28.7, below ORQA. Pretraining on CC-News yields a zero-shot Recall@5 of 52.0.
 
 This **supports** “joint pre-training improves the retriever, and the index must stay fresh enough.” It does **not** support claiming the same REALM recipe while ignoring refresh cost.
 

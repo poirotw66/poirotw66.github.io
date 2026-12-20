@@ -119,7 +119,7 @@ Query encoder 使用凍結的 Qwen3-0.6B-Base 權重，LoRA 套用在 attention 
 
 作者將 REAL-MM-RAG 的 FinReport、FinSlides，T2-RAGBench 的 FinQA、ConvFinQA、VQAonBD、TAT-DQA，以及 MMDocRAG 的 ArxivQA、Wiki-SS、MP-DocVQA、SciQAG、DUDE 合計為 11 個 dataset、85,103 個 query。涵蓋財務文件、科學論文、開放領域與圖表密集簡報。論文所有檢索管線、router 訓練和推論都放在同一張 NVIDIA H100 80GB 上量測，提升該實驗內時間比較的一致性；它不能代表各模型以不同硬體、批次、快取或索引布局運作時的實際部署快慢。
 
-主要指標是 nDCG@5、MRR@5、Recall@5，以及包含 router inference、embedding generation、vector search 的每查詢平均與 P95 latency。統計上，作者先檢視成對差值常態性，選擇 paired t-test 或雙尾 Wilcoxon signed-rank test，並使用 Holm correction 控制計畫比較的 family-wise error；顯著性門檻為 $p<0.001$。Storage 部分報告四個 neural vector index 的磁碟 footprint；合併語料時，多模態 late-interaction index 約 39 GB，文字 dense index 約 3 GB，前者超過 13 倍，BM25 詞法索引則未計入向量儲存表（[Limitations](https://arxiv.org/html/2608.25625v1#Sx1)、[Table 3](https://arxiv.org/html/2608.25625v1#Sx1.T3)）。這說明 query latency 的取捨可能由更多常駐儲存換來，仍不可由向量表推斷全部索引與維運成本。
+作者用 nDCG@5、MRR@5 和 Recall@5 衡量檢索品質。每次查詢的耗時包括選擇檢索路徑、產生向量和搜尋向量，報告列出平均值和第 95 百分位。研究者先檢查配對差值是否符合常態分布，再選用配對 t 檢定或雙尾 Wilcoxon 符號等級檢定。針對事先規劃的多組比較，作者採用 Holm 校正，顯著性門檻為 $p<0.001$。儲存空間則只統計四份向量索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者超過後者的 13 倍。表中未計入 BM25 詞法索引，因此不能靠這張表估算所有索引和維運費用（[研究限制](https://arxiv.org/html/2608.25625v1#Sx1)、[表 3](https://arxiv.org/html/2608.25625v1#Sx1.T3)）。
 
 | 評估問題 | 論文觀察 | 解讀邊界 |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Query encoder 使用凍結的 Qwen3-0.6B-Base 權重，LoRA 套用在 attention 
 ![固定管線與 RetrievalRouter 的準確率—延遲位置。](/paperReading/103-retrievalrouter-adaptive-document-retrieval/figures/fig2-pareto-frontier.png)
 *Figure 2（Section 6）：比較固定管線、RetrievalRouter 不同 λ 點、既有 adaptive baseline 與 Oracle 的 nDCG@5 和平均延遲；重點是 router 提供多個前緣選擇，而 oracle 不能當成可部署結果。來源：[論文 Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2) · [原圖](https://arxiv.org/html/2608.25625v1/figures/pareto_frontier.png)。論文依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權，保留作者歸屬與來源，本文直接重用，未修改。*
 
-閱讀 2.5% improvement 的表述時，也要看它的參照點：作者比較 λ=0.1 的 router 0.755 與靜態最準 ML 0.737，報告相對高 2.5%；延遲 0.666 秒對 8.283 秒，約快 12.4 倍。這不是對最便宜 BM25 的比較，也不是「完整成本下降 12.4 倍」。Router 在不同操作點改變準確率與延遲，但平均 query latency 仍漏掉索引建置、索引更新、預熱、磁碟、資料同步與專用服務常駐等資源費用。
+論文說檢索品質相對提升 2.5%，比較的是 11 個資料集上表現最好的固定方案 ML。把 λ 設為 0.1 時，RetrievalRouter 的 nDCG@5 為 0.755，固定用 ML 則為 0.737。兩者的平均查詢時間分別為 0.666 秒和 8.283 秒，後者約為前者的 12.4 倍。這裡比較的是查詢時間。建置和更新索引、預熱服務、儲存資料、同步資料與維持服務運作的費用，都得另外算。
 
 前緣內部的路由分布能檢查模型究竟學了什麼。Figure 3 顯示 λ 從品質優先走向速度優先時，各 pipeline 分配如何變化。改寫的 Arabzadeh baseline 用 hard label：「能把相關頁面排在第一名的管線中，速度最快的那一條」作為答案；所以在偏品質端，它仍偏向便宜且已成功的 MD，無法表示更貴管線可能帶來額外排序提升。RetrievalRouter 的 soft target 則可同時把品質和延遲差距編碼進監督。作者還指出在 Wiki-SS 的 λ=0 點，router 將 20% 查詢送到 BM25，因為 BM25 對部分問題優於多個 neural pipelines；既有 baseline 在同一點不會選 BM25。這是資料集內的例子，不是證明 query-only policy 能找到任何領域的詞面最佳解。
 
@@ -162,7 +162,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 
 **資料與訓練變異**：資料只涵蓋英文金融、科學和開放領域語料；作者提醒部署到其他分布時要用代表性 query 驗證（Bias and Generalization）。各 lambda checkpoint 都以 seed 42 訓練單次，沒有跨初始化的變異估計（Appendix A）。Table 2 的 paired significance 檢定比較的是同一批 held-out query 上各系統輸出，無法補上訓練隨機性或新語料的外部效度。
 
-**硬體和完整成本**：結果來自一張 H100 80GB。雖然作者測了 query latency 並在 Appendix A 討論 router overhead，實際系統需保留四個 neural vector index 和獨立 BM25 index。作者在 Limitations、Table 3 報告，合併語料的 multimodal-late index 約 39 GB，text-dense 約 3 GB，前者超過 13 倍；這還未把資料更新、索引建置時間、索引一致性、不同硬體的吞吐與 serving capacity 納入一個完整 TCO 模型。
+**硬體和完整成本**。作者用一張 H100 80GB 測量查詢延遲，並在附錄 A 分析選擇檢索路徑的額外耗時。實際部署要同時維護四份向量索引和一份 BM25 索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者是後者的 13 倍以上（表 3）。估算整體成本時，還得把建置索引、同步更新資料、不同硬體的吞吐量和服務容量算進去。
 
 **換一批文件後，還能選對嗎？** 使用者的問法、文件版面或答案出現的位置一變，原本最適合的路徑就可能變了。路由器只看問題，既看不到文件，也無法發現搜尋結果漏了重要線索。作者建議，若應用情境與英文訓練資料有差異，上線前要先用當地使用者的實際問法和文件測試。
 
@@ -195,7 +195,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 
 不適合直接採用的情境包括：所有查詢本來都由同一條便宜路徑充分解決；各 retrieval arm 會造成重複或不同新鮮度的 index，卻沒有清楚的同步規則；對高風險檢索任務無法容忍路由漏選；或者查詢分布常變，但沒有持續標註和漂移監測。將文件從文字抽取切換到視覺模型，也會改變錯誤來源和隱私處理邊界，不能只以一次 nDCG 上升決定採用。
 
-**決策時要分開三個量**：第一是檢索品質改善，依產品的相關性或證據完整性需求定義；第二是線上延遲與資源占用，需在部署硬體及負載下量；第三是完整生命周期成本，包括多份 index 的建立、儲存、增量更新、模型服務與觀測。本文主要證明第一項與第二項的一組離線 operating points，第三項仍由部署者自行量測。作者的 15 ms router overhead 是決策頭本身的估計，不包括訓練/標註及所有 pipeline 的資料生命周期。
+**做決策時要分開算三筆帳**。先看檢索結果是否相關、證據是否齊全。接著在實際硬體與負載下測量延遲和資源用量。最後才算長期成本，包括建置、儲存與更新多份索引，以及維持模型服務和監控系統所需的費用。論文只在離線實驗中比較前兩項。作者估計每次選擇檢索路徑要花 15 毫秒，這段時間不包括製作訓練標籤或維護各條檢索管線的成本。
 
 ## 三個重點
 

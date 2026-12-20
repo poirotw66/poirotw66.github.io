@@ -184,7 +184,7 @@ In the 731-task SWE-Bench Pro longitudinal evaluation (Section 5, using a unifor
 
 Key experimental dimensions include:
 - **Resolve Rate:** Argus achieved approximately **78%** resolve accuracy, outperforming the Direct Copilot baseline of **59%**.
-- **Computational Overhead:** Argus consumed **1.41×** the aggregate tokens of Direct Copilot, demonstrating that improvements do not require an order-of-magnitude increase in compute.
+- **Token usage.** Argus used **1.41×** as many tokens as Direct Copilot on SWE-Bench Pro. The solve rate rose by about 19 percentage points, and total token usage rose by about 41%.
 - **Longitudinal Efficiency:** As illustrated in Figure 4, moving from early waves (W1–6) to mature waves (W19–22), Argus reduced input tokens per solved task by **21%** and shortened active workflow time by **15%**.
 
 **Controls and confounding factors:** Readers should approach longitudinal trends with appropriate caution. The report notes that two incomplete waves were omitted from final calculations. Furthermore, because the baseline Copilot did not record wave-by-wave longitudinal traces, the evaluation cannot definitively isolate the effects of accumulated runtime state from potential task ordering biases or operator familiarity gains.
@@ -246,7 +246,7 @@ The authors put forward the following causal arguments:
 ### Unsupported claims
 
 Critical examination reveals that several claims remain unproven:
-1. **Isolated role contribution:** The evaluation does not include clean single-role ablations (e.g., measuring performance without the Reviewer while keeping durable memory), leaving the exact contribution of individual components unverified.
+1. **How much did each role contribute?** On 731 SWE-Bench Pro tasks, Direct Copilot resolved 59% and Argus resolved 78%. The authors did not isolate individual roles, for example by removing the Reviewer while keeping persistent memory. The results cannot tell us how much of the difference came from the Reviewer alone.
 2. **True model learning:** Because model weights remain strictly frozen throughout all experiments, efficiency improvements reflect external prompt and memory curation rather than intrinsic model learning.
 3. **General-purpose generalization:** The reported arenas were managed and tuned by the authors, providing insufficient evidence that the system maintains equal efficacy across unseen domains without domain-specific engineering.
 

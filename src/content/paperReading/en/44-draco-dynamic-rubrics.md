@@ -45,7 +45,7 @@ DRACO studies a harder setting than ordinary RL from verifiable rewards: long-ho
 
 - **Problem:** How can an agent be trained without an outcome oracle, and how can the resulting signal avoid treating a long trajectory as one indivisible action?
 - **Core insight:** Generate, merge, deduplicate, and filter rubrics dynamically for a task and sampled rollout group. Ask the judge to cite the steps behind each verdict, then redistribute the trajectory advantage to those steps with a closed-form rule.
-- **Key evidence:** With Qwen3.6-27B, AppWorld test-normal TGC/SGC rises from 69.4/41.1 for the base policy to 85.3/70.6 for DRACO. Against the same-budget outcome-reward reference, the margins are +5.3/+11.3 points (Table 2, Section 4.2). Zero-shot tau-bench Banking success rises from 15.8 to 20.4.
+- **Key evidence:** With Qwen3.6-27B, AppWorld test-normal TGC/SGC rises from 69.4/41.1 for the base policy to 85.3/70.6 for DRACO. Against the same-budget outcome-reward reference, the margins are 5.3 and 11.3 percentage points, respectively (Table 2, Section 4.2). Zero-shot tau-bench Banking success rises from 15.8 to 20.4.
 - **Main limitation:** These are benchmark and end-task results, not direct validation of the judge or of step causality. The authors have no human-rater calibration; a judge may be consistently wrong, and a wrong attribution can still produce a better policy by chance.
 
 **DRACO lets you test whether applying the same feedback to every step is holding back learning.** It uses the judge’s evidence to redistribute feedback. For high-risk tools, keep an independent check on the outcome.
@@ -192,7 +192,7 @@ The reading should remain qualified. The base model, hyperparameters, and traini
 
 ![DRACO Figure 4: static and dynamic rubric pass rates over training](/paperReading/44-draco-dynamic-rubrics/paper/figure-4-rubric-passrate.svg)
 
-*Figure 4, Section 4.4: static-rubric pass rate reaches the mid-90s and saturates after roughly 25 steps; dynamic settings stay lower but continue moving. The dotted curve re-scores DRACO rollouts on a held-out static rubric set. [Original Figure 4](https://arxiv.org/html/2609.04094v1#S4.F4) · [original image endpoint](https://arxiv.org/html/2609.04094v1/rubric_passrate.svg). The arXiv HTML marks the paper CC BY 4.0; this article retains attribution and uses a local copy of the SVG.*
+*Figure 4, Section 4.4: static-rubric pass rate levels off at about 95% after roughly 25 training steps; dynamic settings stay lower but continue moving. The dotted curve re-scores DRACO rollouts on a held-out static rubric set. [Original Figure 4](https://arxiv.org/html/2609.04094v1#S4.F4) · [original image endpoint](https://arxiv.org/html/2609.04094v1/rubric_passrate.svg). The arXiv HTML marks the paper CC BY 4.0; this article retains attribution and uses a local copy of the SVG.*
 
 Static criteria quickly approach a ceiling, so they stop distinguishing policy behavior. Dynamic criteria keep asking about failures the current policy has not yet stabilized. Re-scoring DRACO rollouts on the fixed static set reaches 91.3%, close to static runs, which supports the authors' interpretation that per-trajectory criteria subsume the useful static criteria. It does not mean lower dynamic pass rate is automatically better; it means the generator and dropout are still finding discriminative checks.
 

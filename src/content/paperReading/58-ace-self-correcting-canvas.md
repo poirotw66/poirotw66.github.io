@@ -220,7 +220,7 @@ Human study 有 26 位 non-expert blind raters，排除兩位 rater 後留下 93
 | Full 94-task GPT VQ | 3.66 | 3.57 | p=.56，沒有顯著差異 |
 | Full 94-task Gemini VQ | 3.93 | 3.78 | p=.57，沒有顯著差異 |
 
-作者另報告 ACE 約 1.75x faster、cost 約低 44%；但成本包含 judge／router 的口徑、baseline 的 logging coverage 與 provider price 都會影響解讀。最穩妥的讀法是：ACE 在這份 protocol 內顯示 instruction-level advantage，visual-quality means 仍接近，不能把 IF delta 寫成 universal creative-editing improvement。
+在這 94 項任務中，作者報告 ACE 的速度約為 HTML 基準方法的 1.75 倍，成本約低 44%。成本包含評審與路由模型的費用，基準方法的紀錄是否完整、供應商如何計價，也都會影響比較。ACE 在遵循指令方面得分較高，但兩者的視覺品質平均分數相近。
 
 ### 2. Human 和 out-of-loop 結果是重要的交叉檢查，但不是獨立真理
 

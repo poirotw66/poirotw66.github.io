@@ -171,7 +171,7 @@ $\beta$ controls KL penalty strength; $\gamma$ controls pretraining mix (zero fo
 
 ### Supporting metrics: TruthfulQA, toxicity, and hallucination (Figures 4, 6, 7)
 
-**Question:** Beyond preferences, do truthfulness / toxicity / hallucination improve? **Observation:** on TruthfulQA, **truthful and informative answers about twice as often as GPT-3** (Figure 6, Section 4.2); closed-domain hallucination **21% vs 41%** (Section 1); with a respectful prompt, **~25% fewer toxic outputs** (Section 4.2). **Boundary:** **bias** (Winogender, CrowS-Pairs) **does not clearly improve**; public NLP (SQuAD, DROP, etc.) shows **alignment tax**, partially mitigated by PPO-ptx (Section 4.2).
+On TruthfulQA, InstructGPT gives answers that are both truthful and informative about twice as often as GPT-3 (Figure 6, Section 4.2). In closed-domain tasks, the respective hallucination rates are 21% and 41% (Section 1). When prompted to be respectful, InstructGPT produces about 25% fewer toxic outputs. Bias measures on Winogender and CrowS-Pairs show no clear improvement. PPO-ptx partially offsets performance losses on public NLP benchmarks such as SQuAD and DROP (Section 4.2).
 
 ![InstructGPT Figure 4: metadata scores on the API distribution (appropriateness, instruction following, hallucination).](/paperReading/40-instructgpt-human-feedback/paper/figure-4-metadata.webp)
 

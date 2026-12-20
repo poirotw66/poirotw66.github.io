@@ -4,7 +4,7 @@ description: "完整拆解 OSReward 的資料建構、27 個 VLM judges、Hard�
 pubDate: 2026-08-02
 updatedDate: 2026-08-09
 tldr:
-  - "OSReward 顯示，主流 VLM judges 很容易把未完成任務判成成功；困難集上最強模型的正確率也只有約 70%。"
+  - "OSReward 顯示，用來評分的主流視覺語言模型 很容易把未完成任務判成成功；困難集上最強模型的正確率也只有約 70%。"
   - "三位標註者各自判讀操作紀錄，意見不同時再請資深審查者複核。最後收錄 1,019 筆，另有 284 筆經過再次審查，納入困難集。"
   - "讓模型多想一會兒、重複取樣或讓多個模型投票，改善幅度都有限。若要在強化學習中反覆評分，使用表現最好的模型又很昂貴。"
   - "Agent 評測應優先驗證環境狀態，再用 model judge 處理語意品質，最後把衝突案例送交人工或更強驗證器。"
@@ -147,9 +147,9 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 ### Table 1：完整集接近 90%，困難集卻掉到約 70%
 
-論文 **Table 1** 的完整集結果看似樂觀：Claude-Opus-4-8 為 89.7%，GPT-5.5 與 Claude-Opus-4-6 都是 89.5%。但換到 OSReward-Hard，三者分別降到 69.7%、67.3%、67.3%。作者因此把 hard set 當成主要診斷面，而不是只報告較容易的平均分數。
+論文 **Table 1** 的完整集結果看似樂觀：Claude-Opus-4-8 為 89.7%，GPT-5.5 與 Claude-Opus-4-6 都是 89.5%。但換到 OSReward-Hard，三者分別降到 69.7%、67.3%、67.3%。因此，作者主要用困難集分析模型容易犯哪些錯。
 
-更值得注意的是 success recall 與 failure recall。部分模型非常願意說「成功」：例如 Qwen3-VL-8B 在完整集的 success recall 是 99.8%，failure recall 卻只有 59.9%；到了 hard set，failure recall 只剩 8.2%。如果這類 judge 被用作 reinforcement learning 的 reward，它可能不是偶爾漏掉失敗，而是系統性獎勵 false success。
+在表 1 的完整測試集裡，Qwen3-VL-8B 能辨認 99.8% 的成功案例，卻只能抓出 59.9% 的失敗案例。到了困難集，它只抓出 8.2% 的失敗案例。如果把這種判定直接用作強化學習的獎勵，模型可能因為沒有完成任務而照樣得分。
 
 這是 OSReward 的核心發現：judge 的共同偏誤是 **leniency bias**。Agent 的文字軌跡宣稱完成時，judge 容易跟著敘事走，而沒有充分確認畫面或最終環境狀態。
 
@@ -176,34 +176,34 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 ### Figure 7：跨平台與失敗類型，困難並不平均
 
-**Figure 7** 把 OSReward-Hard 上各 judge 的 binary accuracy 先按平台、再按失敗類型取平均。平台差距很明顯：Mobile 為 58.3%（$n=63$）、Ubuntu 52.1%（$n=132$）、Web 51.9%（$n=60$），Windows 只有 42.4%（$n=29$）。這不是「所有 desktop 任務必然較難」的普遍定律，而是指出這批 Hard trajectories 中，Windows 的應用狀態與較長操作鏈對 judge 最不友善。
+圖 7 按平台比較各評審模型在 OSReward-Hard 上判斷成敗的平均正確率。行動裝置為 58.3%（$n=63$）、Ubuntu 為 52.1%（$n=132$）、網頁為 51.9%（$n=60$），Windows 為 42.4%（$n=29$）。在這批紀錄中，評審最難核對 Windows 應用程式的狀態與較長的操作過程，但不能推論所有桌面任務都比較難。
 
 ![OSReward Figure 7：OSReward-Hard 按平台與失敗類型計算的平均 judge accuracy](/paperReading/08-osreward-agent-evaluation/figure-7-platform-failure-analysis.webp)
 
-*圖 7｜OSReward-Hard 的平均 judge binary accuracy，左圖按平台、右圖按失敗類型。失敗類型是 multi-label，因此樣本數加總會超過失敗軌跡數。來源：[Sun 等人，OSReward Figure 7](https://arxiv.org/html/2607.28609v1#S4.F7)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
+*圖 7｜OSReward-Hard 的評審模型判斷成敗的平均正確率，左圖按平台、右圖按失敗類型。同一筆紀錄可標記多種失敗類型，因此樣本數加總會超過失敗軌跡數。來源：[Sun 等人，OSReward Figure 7](https://arxiv.org/html/2607.28609v1#S4.F7)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-失敗類型也呈現相同結構：Memory 49.5%（$n=20$）、Planning 49.0%（$n=187$）、Action 43.5%（$n=62$）、Perception 41.6%（$n=51$）。需要直接讀取畫面證據的 perception／action failure 最難抓；planning failure 雖然在資料中最多，卻較容易從 thought 與 action text 找到線索。這也解釋了為什麼「保留文字歷史」能提高總體 accuracy，卻不代表 judge 已學會驗證環境狀態。
+圖 7 按失敗類型統計 OSReward-Hard 的平均判定正確率。記憶錯誤為 49.5%（$n=20$）、規劃錯誤為 49.0%（$n=187$）、操作錯誤為 43.5%（$n=62$）、感知錯誤為 41.6%（$n=51$）。後兩類通常得直接檢查畫面才看得出來。規劃錯誤雖然最常見，文字紀錄也比較容易留下線索。
 
 ### Figure 8：Judge 看的是畫面，還是 Agent 的故事？
 
 第 5 節的實驗改變最後提供的截圖張數，或移除點擊標記。整體正確率通常變動不到 0.5 個百分點，但有 5–7% 的紀錄判定翻轉。若每次判定都要拿來當訓練獎勵，這些變化就不能忽略。
 
-相較之下，**Figure 8** 顯示移除每一步 thought 與 action text，平均 accuracy 下降 7.2 pp，並翻轉 22.7% verdict。只移除 chain-of-thought、保留 actions，降幅較小：1.8 pp，翻轉 11.6%。證據表示文字 action history 確實提供重要訊號，但也形成風險：judge 可能過度依賴 Agent 描述自己做了什麼，而不是檢查環境是否真的改變。
+圖 8 比較了兩種刪減文字紀錄的做法。拿掉每一步的推理與操作文字後，平均正確率下降 7.2 個百分點，22.7% 的判定改變。只刪推理、保留操作時，平均正確率下降 1.8 個百分點，11.6% 的判定改變。操作紀錄有幫助，但評審仍要核對畫面，確認操作真的生效。
 
 ### §5.3–§5.4：多想一點、多投幾票，為何仍不夠？
 
 論文也測試了常見的 inference-time 補救方法：
 
-- **提高 reasoning effort**：弱 judge 可增加數個百分點，但越靠近 frontier 收益越小；GPT-5.5 的提升也只有單調但有限的幅度。
-- **改用 sampling／self-consistency**：同一 judge、同一輸入在 $T=0.7$ 重跑，就會翻轉 6–9% verdict。平均 accuracy 看似穩定，單一 reward label 卻不穩定。
-- **多 judge majority vote**：top judges 的 pairwise Cohen's $\kappa\approx0.71$，代表它們常在同一批 hard cases 一起犯錯。Top-3 投票只比最佳單一模型高約 1 pp，成本卻乘上數倍。
-- **Oracle pool**：如果事後總能挑到 pool 中正確的 verdict，可達 99.2%；但現實中不知道哪個 judge 在哪條 trajectory 正確。這支持未來研究 soft label 或 confidence routing，不能拿 oracle 當可部署結果。
+- **提高推理強度**。原本分數較低的評審模型能多拿幾個百分點。原本分數越高，改善幅度通常越小，GPT-5.5 的進步也有限。
+- **重複抽樣**。在 $T=0.7$ 下，讓同一個評審重新判讀同一份輸入，仍有 6–9% 的判定改變。整體正確率看來穩定，個別訓練標籤卻可能不同。
+- **多數決**。排名靠前的評審兩兩比較，Cohen’s $\kappa\approx0.71$。它們常在同一批難題犯錯。前三名一起投票，正確率只比最佳單一模型高約 1 個百分點，成本卻增加數倍。
+- **事後挑選**。如果知道正解，每次都能從多個評審中挑出正確判定，正確率可達 99.2%。實際上線時無從預先知道哪個評審答對，因此不能把這個上限當成實際成績。
 
-成本讓問題更尖銳。依 **Figure 1、§5.4 與 Appendix Table 14**，判完整 1,019 條資料，Claude-Opus-4-8 約需 86 美元、GPT-5.5 約 45 美元；最佳 sub-$3 judge 在 Hard set 只到約 57%。完整集上看似只犧牲約 3 pp 就能降價 42 倍，但 Hard set 上便宜模型的 failure-catching 能力明顯崩潰。對需要數萬到數百萬次 reward calls 的 RL，這不是 API 單價問題，而是訓練方法是否可行的約束。
+依圖 1、第 5.4 節與附錄表 14，判讀全部 1,019 筆紀錄，Claude-Opus-4-8 約需 86 美元，GPT-5.5 約需 45 美元。在完整集上，費用降至約四十二分之一時，正確率只下降約 3 個百分點。但總費用低於 3 美元的評審中，最好的模型在困難集也只答對約 57%。做強化學習需要大量評分時，還得評估漏判失敗的代價。
 
 ### Table 2：成功與否都難判，品質分級更難
 
-OSReward-Multi 對 440 條成功軌跡加入 alignment 與 efficiency 評分。**Table 2** 顯示，即使最好的 GPT-5.5，Multi macro-recall 也只有 63.5%；Claude-Opus-4-8 是 60.8%。模型對品質排序的 AUC 優於直接輸出的等級，意味著模型可能知道 A 比 B 好，卻沒有校準好「究竟該給哪一級」。
+OSReward-Multi 另為 440 筆成功紀錄評估是否符合指令，以及執行效率。表 2 中，GPT-5.5 的宏平均召回率最高，為 63.5%，Claude-Opus-4-8 為 60.8%。排序的 AUC 表現較好，表示模型可能分得出哪筆操作更好，卻未必能給出恰當的等級。
 
 所以 binary success、alignment、efficiency 不應混成一個模糊總分。正式 evaluation harness 至少要分開記錄：是否完成、是否遵守意圖、路徑是否有效率，以及副作用是否可接受。
 
@@ -227,24 +227,24 @@ Label provenance 有三個值得注意的限制：
 
 ### Table 4：OS-Shepherd 改善了什麼？
 
-作者建立約 100K 筆 reasoning-annotated judgments，先用 96.6K agreement-filtered samples 做 SFT，再用 GRPO 集中修正 false-success。**Table 4** 顯示 OS-Shepherd-9B 在完整集從 base model 的 76.7% 提升到 86.1%；hard set 從 39.4% 提升到 60.2%，failure recall 從 14.1% 提升到 57.6%。35B 模型在困難集上的正確率為 62.7%，只比 9B 高 2.5 個百分點。
+作者收集約 10 萬筆附有判斷理由的紀錄，篩出約 9.66 萬筆判斷一致的樣本做監督式微調，再以 GRPO 減少把失敗判成成功的情形。表 4 顯示，OS-Shepherd-9B 的正確率在完整集從 76.7% 升至 86.1%，在困難集從 39.4% 升至 60.2%。困難集的失敗召回率從 14.1% 升至 57.6%。35B 版本在困難集答對 62.7%，比 9B 高 2.5 個百分點。
 
 這支持「針對偏誤訓練」比單純增加模型尺寸更有價值，但不能解讀成 learned judge 已經等同 ground truth。即使 OS-Shepherd 改善 false success，hard-set accuracy 仍遠低於可靠的 production gate。
 
 兩階段訓練的分工也比「SFT＋RL」四個字更具體：
 
-- **SFT**：使用 96.6K agreement-filtered samples。作者訓練三個 epochs，但一個 epoch 後已 plateau，因此保留 one-epoch checkpoint；主要效果是把 Qwen3.5 base 從幾乎總是寬鬆的位置拉回較平衡區域。
-- **GRPO**：從 SFT 模型「greedy 判錯、sampling 有時判對」的 recoverable errors 中挖約 3.1K 條，主要是 false success；其中約 2.9K train、0.2K validation，每例 8 rollouts，約 150 steps。
-- **Reward**：格式正確且 verdict 正確為 1.0、格式正確但 verdict 錯誤為 0.1、格式錯誤為 0；只更新 language backbone，vision tower 在 RL 全程 frozen。
+- **監督式微調（SFT）**。作者挑出約 9.66 萬筆評審判斷一致的樣本，反覆訓練三輪。第一輪後成績就趨於平穩，因此採用第一輪的模型。這一步改善了 Qwen3.5 基礎模型幾乎一律判定成功的傾向。
+- **GRPO**。作者找出約 3,100 筆採用貪婪解碼時判錯、重複抽樣時偶爾能判對的案例，多半是把失敗判成成功。其中約 2,900 筆用於訓練，200 筆用於驗證。每筆抽樣 8 次，共訓練約 150 步。
+- **獎勵**。格式和判定都正確得 1 分，格式正確但判錯得 0.1 分，格式錯誤得 0 分。強化學習期間只更新語言模型，視覺編碼器的權重維持不變。
 - **Compute**：兩個尺寸都使用 32 張 NVIDIA H200（4 nodes × 8），prompt 上限 24,576 tokens、response 512 tokens。
 
-![OSReward Figure 13：Base、SFT 與 SFT 加 RL 逐步移向 balanced diagonal](/paperReading/08-osreward-agent-evaluation/figure-13-debiasing-trajectory.webp)
+![OSReward Figure 13：比較基礎模型、監督式微調與加入強化學習後的成功和失敗召回率](/paperReading/08-osreward-agent-evaluation/figure-13-debiasing-trajectory.webp)
 
-*圖 13｜OS-Shepherd-9B 的去偏誤路徑；SFT 與 RL 逐步提高 fail recall，使模型離開 lenient corner。論文 Appendix A.4（§A4）。來源：[Sun 等人，OSReward Figure 13](https://arxiv.org/html/2607.28609v1#A4.F13)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
+*圖 13｜論文附錄 A.4 顯示，經過監督式微調和強化學習後，OS-Shepherd-9B 能辨認出更多失敗案例，較少把未完成的任務判成成功。來源：[Sun 等人，OSReward Figure 13](https://arxiv.org/html/2607.28609v1#A4.F13)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
 **圖 13** 顯示，整體正確率的提升主要來自監督式微調（SFT）。強化學習（RL）則改變了錯誤的分布，模型多抓到了一些失敗，也多拒絕了一些真正成功的案例。若誤判成功和誤判失敗的代價不同，兩個平衡準確率相近的模型，上線後承擔的風險仍可能差很多。
 
-成本面，OS-Shepherd-9B 判完整集的 API-equivalent 約 1.36 美元。論文用 200 updates × batch 16 × 16 rollouts 的小型 online RL 估算 51,200 次 judge calls：Claude-Opus-4-8 約 4,000 美元、GPT-5.5 約 2,300 美元、OS-Shepherd-9B 約 68 美元，即約 30–60 倍差距；若 self-host，邊際成本則轉成自己的 GPU time。這是論文的 cost claim，不是「精確便宜 30–60%」。
+作者估算，OS-Shepherd-9B 評完完整集相當於花費 1.36 美元的 API 費用。若線上強化學習更新 200 次，每批 16 題、每題執行 16 次，總共需要 51,200 次判定。Claude-Opus-4-8 約需 4,000 美元，GPT-5.5 約需 2,300 美元，OS-Shepherd-9B 約需 68 美元。前兩者約為後者的 30–60 倍。自行部署則得另外計算 GPU 使用時間。
 
 ### Figure 10：跨 benchmark 泛化，應讀成 agreement 而非 accuracy
 

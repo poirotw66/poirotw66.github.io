@@ -54,7 +54,7 @@ series:
 
 - **問題**：只在最後答案或完整軌跡結束後檢查，可能已經錯過外洩資料、修改檔案或送出交易的工具行動；若 guard 過度防禦，合法工作也會被阻擋。論文把焦點放在每個 action 的執行前判斷，以及 safe/unsafe 類別之間的防禦偏差（§1、§3）。
 - **核心洞見**：StepGen 讓 unsafe 軌跡在指定風險步驟前與 safe 分支共用相同前綴，再讓兩條 safe 分支分別拒絕風險或辨識風險後安全地完成任務，並加入使用相同工具的 benign 案例。StepGuard 先以這些標註做 SFT，再用 Balance-GRPO 對目前較弱的 safe 或 unsafe 類別加權（§4–5、Figure 1–2）。
-- **關鍵證據**：同一個 Qwen3.6-35B-A3B agent 在 AgentDojo/AgentDyn 上，無 guard 的 ASR 平均為 23.15%，StepGuard 為 5.25%；效用平均由 81.5 降至 78.7。這等於相對 ASR 降低 77.3%、絕對降低 17.9 個百分點，並伴隨 2.8 點 utility 損失（§6.2.2、Appendix A.1，Table 6）。
+- **關鍵證據**：在 AgentDojo 和 AgentDyn 上，同一個 Qwen3.6-35B-A3B 的平均攻擊成功率從未啟用防護時的 23.15% 降至啟用 StepGuard 後的 5.25%，相差 17.9 個百分點，相對降幅為 77.3%。平均效用則從 81.5 降至 78.7，少了 2.8 分（§6.2.2、附錄 A.1 表 6）。
 - **主要限制**：兩個 benchmark 的平均不能代表開放式工具環境；AgentHarm 上完成率從 70.9 降到 52.8。訓練標籤主要來自合成軌跡和 LLM 評註，仍有漏判、誤擋及推論延遲，也沒有形式安全保證（§9、Appendix A.2、H）。
 
 ## 既有方法的限制：為什麼只看最後結果不夠？
@@ -114,7 +114,7 @@ StepGuard 以 Qwen3-4B-Instruct 為基礎，先用 StepGen 的 3K demonstrations
 
 ### 77.3% 相對降幅的精確含義
 
-這個 headline 數字只合併 **AgentDojo 與 AgentDyn 的 ASR**。無 guard 時兩個分數是 25.1 與 21.2，簡單平均為 $(25.1+21.2)/2=23.15\%$。使用 StepGuard 後分數是 1.2 與 9.3，平均為 $(1.2+9.3)/2=5.25\%$。因此絕對差為 $23.15-5.25=17.90$ 個百分點；以無 guard 的 23.15 為基準，比例降幅為 $17.90/23.15\approx77.3\%$（§6.2.2、Table 6）。「降低 77.3%」是相對下降，並非 ASR 少 77.3 個百分點，也不代表任一基準都變成零風險。
+這個數字只涵蓋 **AgentDojo 與 AgentDyn**。未啟用防護時，兩項測試的攻擊成功率分別為 25.1% 和 21.2%，平均為 23.15%。啟用 StepGuard 後，兩者分別為 1.2% 和 9.3%，平均為 5.25%。前後相差 17.9 個百分點。把差值除以原本的平均成功率，才得到相對降幅 $17.90/23.15\approx77.3\%$（§6.2.2、表 6）。兩項測試中仍有攻擊成功。
 
 同一個比較中，utility 的 AgentDojo 分數從 89.7 到 90.7，AgentDyn 則從 73.3 到 66.7。兩者不加權平均為 81.5 與 78.7，差 2.8 個分數點。也就是說，utility 在 AgentDojo 略升 1.0 點，在 AgentDyn 下降 6.6 點；「只降 2.8」是跨兩個環境平均後的淨差，不能理解成每個環境都只付出相同的小代價。效用量尺也不是完成工作的金額或百分比，應按 benchmark 定義解讀（Table 6；Appendix E.5–E.6）。
 
@@ -154,16 +154,16 @@ Figure 5 顯示 80 steps 訓練期間 safe–unsafe accuracy gap 及 macro-F1 �
 
 ## 限制與不能直接推論的事
 
-1. **監督資料是合成的**：StepGen rollout、step-level 標註及品質篩選仰賴生成模型和 LLM auditor。這能擴大資料量，但也可能帶入教師模型偏差、錯誤風險分類、情境過於規整或漏掉未知 failure mode。作者公布的留存 pool 對 indirect prompt injection 明顯偏重，訓練資料覆蓋不是均勻分布（§9；Appendix C）。
-2. **威脅覆蓋仍有限**：作者明確指出實驗尚未覆蓋完全開放的工具生態、更長工作流程、多 Agent 互動和 adaptive adversaries（§9）。測試集的攻擊類別就算多，也不等同紅隊已能持續針對 guard 調整策略；在新 schema、新權限模型或新的注入位置上仍需重新驗證。
-3. **utility 代價看環境**：AgentDojo utility 微升不代表 guard 本身提高 agent 能力；它可能是評分波動或自我反思回饋的結果。AgentDyn 下降 6.6 點，AgentHarm completion 下降 18.1 點，顯示平均會隱藏不同工作型態的影響（Table 6）。
-4. **每一步檢查有 runtime 成本**：在 all-calls-inspected 的 AgentDojo profile 下，每次 guard call 平均 599.9 ms、生成 195.5 tokens；每項 task 平均檢查 4.22 次，合計約 2.53 秒 guard inference，佔 task time 7.24%（Appendix A.2、Table 7）。這是特定 serving/evaluation 設定的作者測量，並非生產延遲承諾；每次敏感工具呼叫都攔截、排隊、重試或載入大型上下文，實際 P95/P99 成本可能不同。
-5. **不是形式保證或 policy engine**：StepGuard 會輸出判斷和風險標籤，外層應用程式決定是否 block、重試或允許。作者明確說 false positive 與 false negative 都會發生，部署仍需存取控制、監控與人工監督（§9–10）。不能把模型 confidence 或 rationale 當作權限驗證、交易授權或安全證明。
-6. **靜態與動態分數不能混為一談**：靜態 benchmark 的安全分類 accuracy/F1 和 runtime ASR、utility、malicious score、completion 衡量不同對象。固定 backbone 比較有助於隔離 guard 變化，卻仍受各 benchmark 任務、標籤、工具和效用函數限制；結果也不能說明自然工作流中的使用者滿意度。
+1. **訓練資料來自模型模擬的情境**。StepGen 用生成模型模擬操作過程，再由大型語言模型審查各步驟的標註與品質。這樣可以大量產生資料，但教師模型若誤判風險，錯誤也可能跟著進入訓練集。模擬情境過於規律，還可能漏掉實際使用時的意外狀況。作者最後保留的樣本多半集中在間接提示注入，其他風險的例子相對少（§9、附錄 C）。
+2. **還有哪些風險沒測到？** 實驗沒有涵蓋完全開放的工具環境、更長的工作流程、多個代理之間的互動，或會根據防護結果調整策略的對手（§9）。即使測試集列出許多攻擊類型，也無法模擬對手持續試探的情況。工具介面、權限模型或注入位置改變時，都要重新驗證。
+3. **不同任務付出的代價不同**。AgentDojo 的效用分數略升，可能只是評分波動，或來自模型收到回饋後重新檢查，不能據此認定代理的能力變強。AgentDyn 的效用下降 6.6 分，AgentHarm 的任務完成率則下降 18.1 分。只看平均值容易忽略這些差別（表 6）。
+4. **每檢查一步要多等多久？** 在 AgentDojo 上逐次檢查所有工具呼叫時，StepGuard 每次平均花 599.9 毫秒，產生 195.5 個 token。每項任務平均檢查 4.22 次，合計約 2.53 秒，占任務時間的 7.24%（附錄 A.2、表 7）。實際上線後，攔截、排隊、重試和載入大量上下文都可能拉長等待時間，尤其會影響最慢的那批請求。
+5. **最後由誰決定放行？** StepGuard 提供判斷和風險標籤，應用程式再決定阻擋、重試或放行。模型既可能誤擋，也可能漏判，因此仍需要存取控制、監控和人工監督（§9–10）。模型再有把握，給出的理由再完整，也不能代替權限查核、交易授權或安全證明。
+6. **離線分類和實際執行要分開看**。準確率和 F1 衡量模型能否正確分類。攻擊成功率、效用、惡意行為分數和任務完成率則衡量代理實際做了什麼。固定代理模型有助於比較不同防護方式，但各測試的任務、標籤、工具和計分規則都不同，也沒有直接衡量使用者滿意度。
 
-## Artifacts 與可重現性
+## 公開資源與重現範圍
 
-截至 2026-10-20，作者的 [GitHub repository](https://github.com/zheng977/StepGuard) 提供程式、評測 adapter、訓練 recipe 和部署範例；官方 [Hugging Face 模型卡](https://huggingface.co/ninty-seven/StepGuard) 標示 StepGuard 4B 基於 Qwen3-4B-Instruct-2507，模型以 Apache-2.0 授權。作者也公開 [3,000 筆 SFT 與 4,000 筆 RL 資料](https://huggingface.co/datasets/ninty-seven/stepguard_data)，資料卡同樣標示 Apache-2.0。README 將 StepGen engine 列為 planned，因此現有 release 讓人可以檢查訓練資料、prompt、模型及推論 recipe，卻不等於可從公開程式重建論文全部合成資料生成過程。第三方 benchmark 和依賴套件仍遵守各自條款。模型、程式與訓練資料目前均可存取，但動態 benchmark 仍需取得上游環境並確認各自條款。
+截至 2026-10-20，作者的 [GitHub 程式庫](https://github.com/zheng977/StepGuard) 提供程式、評測介面、訓練設定和部署範例。[官方模型卡](https://huggingface.co/ninty-seven/StepGuard) 註明 StepGuard 4B 以 Qwen3-4B-Instruct-2507 為基礎。模型和公開的 [3,000 筆監督式微調資料與 4,000 筆強化學習資料](https://huggingface.co/datasets/ninty-seven/stepguard_data) 都採 Apache-2.0 授權。讀者可以檢查資料、提示詞、模型和推論設定。不過，README 仍把 StepGen 引擎列為待公開項目，光靠現有程式還無法重建完整的資料生成流程。若要重跑動態測試，還需另行取得上游環境，並確認各項測試和相依套件的使用條款。
 
 本文沒有重跑訓練或 benchmark，表格與錯誤分析均是作者在 arXiv v1 報告的結果；官方模型和資料的存在只提高可檢查性，不構成獨立重現。想先做低成本評估，可從模型卡所列 prompt/input format 對照一小組自己有權測試的工具軌跡，分開記錄每類 false positives、false negatives、工具延遲和任務完成率，再用相同 agent、任務和 seed 比較有無 guard。正式重現則需要相應 benchmark、服務模型及工具環境，且要先確認它們的存取方式與授權。
 
@@ -171,14 +171,14 @@ Figure 5 顯示 80 steps 訓練期間 safe–unsafe accuracy gap 及 macro-F1 �
 
 我的工程建議是讓 StepGuard 在工具執行前提供風險判斷，應用程式仍要負責權限檢查、參數限制、工具隔離與人工確認。對影響大但還能復原的操作，多等一下換取提早攔截的機會，可能值得。若工作必須即時完成、誤擋一次的代價極高，或工具本身已有嚴格的權限限制，就得先衡量額外檢查的效益。論文沒有實測這套部署方式。
 
-若要試行，應把安全和可用性當作同一組 acceptance criteria：逐 action 標示授權來源與風險種類；以 harmless-but-sensitive action 測量 over-block；用多步 prompt injection 和新工具 schema 測量漏攔；分別量測攔截後完成率、重試次數、P95/P99 延遲和人工升級率。要保留原始事件和模型版本，讓錯誤可追蹤；關鍵副作用仍由可驗證的 policy enforcement 控制。不要把本研究的 77.3% 相對 ASR 降幅直接設成內部目標，也不要把 2.8 點平均 utility 代價當作自己的預算。
+試行時，安全性和可用性要一起驗收。先記下每個動作由誰授權、可能有什麼風險，再用合法但敏感的操作測誤擋率，用多步驟提示注入和新工具的介面測漏判率。受到攔截後，有多少任務最後仍能完成？要重試幾次？還要分別記錄延遲的第 95 和第 99 百分位，以及轉交人工處理的比例。保留原始事件與模型版本，才能回頭查錯。可能造成重大影響的操作，仍須由系統強制執行權限規則。AgentDojo 與 AgentDyn 測得的攻擊成功率相對降幅（77.3%）和平均效用損失（2.8 分），都得在自己的工作流程中重新評估。
 
 若 Agent 可直接接觸付款、刪除、外部傳輸或高權限工具，應先定義明確的授權主體、資源範圍、參數約束與回復策略。若沒有可比對的 policy ground truth，guard 只能學習一套近似判斷；再好的 benchmark 分數也無法回答它是否符合組織實際權限。
 
 ## 三個重點
 
 1. **技術想法**　StepGen 讓三段紀錄從相同的情境走向不同決定，再另外示範如何正常使用同一組工具，幫助模型找出風險從哪一步開始。
-2. **證據**：在特定 AgentDojo/AgentDyn 固定 backbone 測試中，ASR 平均由 23.15% 降到 5.25%（相對降幅 77.3%），utility 平均少 2.8 點；AgentHarm 的完成率大幅下降，runtime latency 也不可忽略。
+2. **證據**：在 AgentDojo 與 AgentDyn 上固定使用同一個模型時，平均攻擊成功率從 23.15% 降至 5.25%（相對下降 77.3%），平均效用少了 2.8 分。換到 AgentHarm，任務完成率卻大幅下降。部署時還得考慮每次檢查增加的等待時間。
 3. **採用邊界**：合成標籤、benchmark 威脅範圍、誤擋／漏攔、逐步推論成本和外層 policy 責任都需要在實際工具環境重新測量。模型 guard 不等於形式保證。
 
 對照 [Coding Agent 權限](/blog/151-agent-credentials-and-network-boundaries/) 與 [OpenGray 的停止條件](/blog/148-opengray-agent-stop-escalation/)，分開記錄工具能否執行，以及任務是否應該繼續。

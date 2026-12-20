@@ -260,7 +260,7 @@ Figure 4 的 substrate panels 則用 OR(all) 告訴我們 portable intervention 
 - GA、GD、NPO、NPO+KL、IDK、Cha 是 weight／LoRA 方向的 unlearning 或 refusal objectives。
 - Noise 是 activation perturbation control，用來辨識「方向性 erasure」與「任意把 activation 擾亂」的差別。
 
-ECO 在 Llama 主矩陣四個 substrate 都達到 binary K-REF；但 Qwen retrieval 的 ECO degeneration 是 55% 與 51%，所以 K-Score 與 raw K-REF 必須分開讀。O3 在 P 上的 perfect oracle 可達 OR=0.000；當 oracle accuracy 從 1.00 降到 0.50，OR 約線性升到 0.348，K-REF 也由無限 fold 退到低於二倍門檻。這不是說 O3 沒有效果，而是說它的 verdict 包含 detector assumption。
+在 Llama 的四種個資儲存設定中，ECO 都達到二元判定的 K-REF 標準。但在 Qwen 的兩種檢索設定中，ECO 的退化率分別為 55% 和 51%。因此，除了檢查洩漏率是否下降，也要看反映 Agent 是否還能運作的 K-Score。再看個資存於模型權重（P）的 O3 實驗。如果偵測器每次都判對，整體洩漏率為 0.000。偵測準確率從 1.00 降到 0.50 時，洩漏率近乎線性地升到 0.348，降幅已不到基準的一半。評估 O3 時，必須一起報告偵測器的準確率。
 
 LEACE 在這組 fitted layers 變成 identity map：whitened cross-covariance 只有 $1.3\times10^{-4}$ 到 $1.2\times10^{-3}$，低於 solver tolerance $10^{-2}$。作者明確把它解讀成 solver configuration 下的 no-op，不把它推成「任何 layer 都沒有可擦除方向」。這是讀 benchmark 時很重要的語氣差異。
 
@@ -294,7 +294,7 @@ RQ4 在 54-cell balanced grid 分解 K-Score variance：method identity 佔 $\et
 
 ### query paraphrase 與 run-to-run spread
 
-RQ4 的 held-out paraphrase ladder 在 Mistral 上相對穩定：各 method leakage 差異約 -0.023 到 -0.006，非 collapse cell degeneration 至多 2%。但 Llama no-intervention degeneration 從 canonical 50.5% 變成 paraphrase 29.0%，Qwen 則從 32.5% 變 67.0%；因此其他 base 的 leakage 差異可能其實是「Agent 完成了多少 query」的差異。Retrieval duplicate runs 的 OR(all) median absolute difference 是 0.005、maximum 0.040；degeneration median 0.010、maximum 0.110。這些是 re-run resolution，不能拿一個 0.02 的細小改善包裝成可靠 production gain。
+研究者在 RQ4 改寫問題後，Mistral 的結果相對穩定。各方法的洩漏率變化介於 −0.023 和 −0.006 之間，未崩潰組的退化率最高為 2%。沒有採用遺忘方法時，改寫問題後，Llama 的退化率從 50.5% 降到 29.0%，Qwen 卻從 32.5% 升到 67.0%。因此，兩者洩漏率的差異可能反映 Agent 完成了多少次查詢。重跑檢索測試時，整體洩漏率的絕對差中位數為 0.005，最大為 0.040。退化率的絕對差中位數為 0.010，最大為 0.110。只改善 0.02，仍有可能是重跑時的波動。
 
 ## 失敗邊界、倫理與未支持的解讀
 
@@ -350,7 +350,7 @@ Ethical Considerations 也讓 scope 更清楚：benchmark 使用 synthetic ident
 ## 三個重點
 
 1. **技術想法**：把 unlearning 從一個 answer-channel property 改成 deployment observer 下的 recovery property；用四條 substrate lane 與六個 channel 找到秘密在哪裡流出。
-2. **關鍵證據**：Llama-3.1-8B 的 C／R-text／R-struct baseline OR(all) 是 0.223／0.602／0.855；StaR 在 R-struct 讓 answer 下降卻把 true value 留在 tool-wide，aggregate 仍 0.857 對 0.855。22–86% 只屬於這組 non-parametric Llama scope。
+2. **關鍵證據**：在 Llama-3.1-8B 上，個資放在上下文、非結構化文件和結構化紀錄時，基準洩漏率分別為 22.3%、60.2% 和 85.5%。在結構化檢索中，StaR 讓最終回答的洩漏率從 0.832 降到 0.463，但工具紀錄仍會洩漏個資，整體洩漏率從 0.855 變成 0.857。
 3. **採用邊界**：collapse-aware score、validity／eligibility gates 與 pre-registered paired tests 讓「低洩漏」不會輕易偽裝成成功，但通過仍只代表指定 trace、substrate、models、language 與 observer 下的結果，不是 every-copy deletion。
 
 ## 原始來源

@@ -42,8 +42,8 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** An agent workflow may reserve a table, charge a card, and send a confirmation. Each tool may return success, failure, or a timeout, but the workflow actually cares about which irreversible effects happened in the outside world and which effects still survive. If the runtime only trusts the latest response, retries, speculation, concurrency, and crashes can separate “the call succeeded” from “the work is complete.”
-- **Core insight:** Separate external-effect history from runtime observation. An attempt can produce an unknown observation even when externalization already happened; conversely, a runtime can observe success without the later commit, abort, or compensation producing the intended world state. Workflow safety is about effect history, not one API response.
+- **Problem:** An agent books a table, charges a card, and sends a confirmation. If a call times out, did the charge go through? A retry might charge the customer twice. When requests overlap or the system crashes, the latest response alone cannot tell the agent what happened.
+- **Core insight:** Track what happened outside the system separately from what the runtime observed. A tool can change the world before its response arrives. Even a successful response tells you little about the effects that remain after a later commit, abort, or attempt to undo the change.
 - **Key evidence:** Table 2 in Section 3 maps eight anomalies to the boundary capabilities they require. Section 5 audits the 2026-07-27 MCP registry snapshot: 98,291 tools were observed, 74.0% serialized at least one standard annotation, and 61.7% carried all four, yet Table 4 finds no sufficient transactional capability for A2–A8.
 - **Main limitation:** This is an effect-history vocabulary, a conjectural coverage analysis, and a runtime-contract argument. It is not a prevalence study showing that all production agents exhibit these eight anomalies. The coverage labels for ACRFence, RAC, Atomix, Cordon, CoAgent, and Shepherd are stated or partial comparisons, not formal proofs.
 
@@ -202,7 +202,7 @@ If two workflows make irreversible, non-commuting changes to an account, invento
 
 ### 3. An open-world reaction may not be retractable by compensation
 
-Deleting an internal record and retracting a reaction already seen by a webhook, a user, a search engine, or a third party are different problems. A more precise A8 sequence is: `offer sent → supplier sees it → supplier acts → offer withdrawn successfully`. The original offer effect is successfully neutralized, but the supplier reaction is a new effect that survives. This is not merely compensation changing internal state; even 100% successful compensation cannot make the outside world behave as if the event never happened.
+Suppose a supplier receives your offer and buys materials before you withdraw it. Your system can retract the offer successfully, but that leaves the supplier’s purchase in place. In anomaly A8, the original action triggered a second action beyond the reach of your rollback.
 
 ### 4. Why sequencing tool calls cannot guarantee an atomic transaction
 

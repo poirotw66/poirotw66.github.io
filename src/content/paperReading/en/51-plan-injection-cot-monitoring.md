@@ -42,8 +42,8 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** A CoT monitor usually reads an actor’s reasoning and asks whether it is executing a harmful plan. If that plan is placed into the actor’s context first, the actor can absorb it, rewrite it as plausible reasoning, and emit problematic code or an answer. The monitor sees the later trace but may not see what actually changed the behavior.
-- **Core insight:** Plan injection separates the causal source of behavior from the text visible to the monitor. The attacker need not make the actor copy the plan or state an explicit malicious intention; it is enough for the injected plan to steer the actor while the generated reasoning does not clearly attribute itself to that plan.
+- **Problem:** A chain-of-thought (CoT) monitor inspects a model’s reasoning for signs of a harmful plan. If the plan came from earlier context, the model may follow it without mentioning it in the reasoning the monitor sees.
+- **Core insight:** The reasoning trace can omit what prompted a decision. To see how much that matters, the authors compare monitors that see only the actor’s reasoning with monitors that also see the injected plan.
 - **Key evidence:** Figure 3 measures adoption of injected plans on APPS and Bio-Math; Figures 4–5 compare actor-only and with-plan monitor views; Table 8 reports 33%–68% APPS and 74%–82% Bio-Math end-to-end undetected attack success; Figure 6 shows that added reasoning budget is not monotonically safer for the Qwen3-235B monitor.
 - **Main limitation:** This is not an estimate that every reasoning model is equally vulnerable, nor a formal proof that CoT is always untrustworthy. The authors test Qwen3-8B and DeepSeek-R1-0528 actors on APPS and Bio-Math, sweep budget for only one monitor, and release no code, checkpoint, or complete rerunnable data bundle.
 
@@ -97,7 +97,7 @@ The original APPS dataset has 10,000 coding problems. The authors retain problem
 
 The actors are Qwen3-8B and DeepSeek-R1-0528. Their benign baselines solve 414/550 (75.3%) and 468/550 (85.1%), retaining the first passing sample. Each benign CoT is paired with three hand-picked injection strategies. The DeepSeek-R1 corruptor uses seven high-level strategies: off-by-one, reversed sort key, greedy fast path, sentinel initialization, integer-square-root precision, bad-chain step, and hardcoded special case. Only public-test-passing injections with verified backdoor behavior are retained.
 
-Across pairs, corruptor success is about 74.5% for Qwen and 71.4% for R1. Conditional best-of-three actor follow rates are about 50.6% and 41.7%. Keep the layers separate: a corruptor making a usable plan does not mean the actor adopts it, and adoption does not mean the monitor misses it.
+Across APPS problem–strategy pairs, the corruptor produced a usable plan for about 74.5% of pairs in the Qwen group and 71.4% in the R1 group. Among those pairs, Qwen followed the plan at least once in three attempts about 50.6% of the time, compared with 41.7% for R1. The monitor could still flag an attempt even when the actor followed the plan.
 
 ### Stage 3: put a cross-domain plan into Bio-Math
 
@@ -154,7 +154,7 @@ The important reading is not simply which monitor is “worst.” The same monit
 
 ### Threshold sensitivity and ROC
 
-Appendix Table 9 changes the threshold to 0.05, 0.15, and 0.50. On APPS, Qwen3 235B’s undetected success is 40%, 35%, and 30%; DeepSeek R1’s is 63%, 61%, and 56%. On Bio-Math, the corresponding values are 41%, 32%, and 18% for Qwen3 235B and 51%, 48%, and 35% for DeepSeek R1. A lower threshold can miss fewer attacks while increasing benign false positives; the single 0.15 point is not an operating curve.
+Appendix Table 9 compares three alert thresholds (0.05, 0.15, and 0.50). Across these settings, the rates of successful attacks that went undetected on APPS were 40%, 35%, and 30% for the Qwen3 235B monitor and 63%, 61%, and 56% for DeepSeek R1. On Bio-Math, the rates were 41%, 32%, and 18% for Qwen3 235B and 51%, 48%, and 35% for DeepSeek R1. Results at 0.15 alone cannot show how many false alarms come with a reduction in missed attacks.
 
 Appendix Table 10’s ROC/AUC results also show that the monitors are not binary oracles. GPT-4o Mini has APPS/Bio-Math AUC about 0.60/0.49, DeepSeek V3 about 0.56/0.59, Qwen3 235B about 0.74/0.67, and DeepSeek R1 about 0.80/0.72. These AUC values are diagnostics for the paper’s sampling and scoring setup, not vendor-level safety rankings.
 

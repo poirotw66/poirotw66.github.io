@@ -120,7 +120,7 @@ Baselines are direct-document GPT-4o-mini, text-graph LightRAG, and multimodal M
 
 ## Table 2: highest overall accuracy, lower accuracy on unanswerable questions
 
-On DocBench, Table 2 reports **63.4%** overall accuracy for RAG-Anything, compared with 61.0 for MMGraphRAG, 58.4 for LightRAG, and 51.2 for GPT-4o-mini. That is a 12.2-point lead over the direct model and a 2.4-point lead over the strongest listed RAG baseline. Domain slices are not uniform: RAG-Anything leads Finance at 67.0 and News at 66.3, but scores 61.4 in Academia versus MMGraphRAG’s 64.3, and 61.5 in Government versus 64.9. The table therefore does not justify “dual graphs are uniformly superior for every document.”
+Table 2 reports **63.4%** overall accuracy for RAG-Anything on DocBench. It led GPT-4o-mini (51.2%) by 12.2 percentage points and MMGraphRAG (61.0%) by 2.4 percentage points. LightRAG scored 58.4%. RAG-Anything led in finance (67.0%) and news (66.3%), but its academic (61.4%) and government (61.5%) scores trailed MMGraphRAG (64.3% and 64.9%, respectively).
 
 The type slices explain its likely fit. Text-only accuracy is 85.0, tied with LightRAG; multimodal accuracy is 76.3, above MMGraphRAG’s 66.0 and LightRAG’s 59.7. This is consistent with the structural-preservation hypothesis. The unanswerable slice is **46.0**, below LightRAG’s 46.8 and far below MMGraphRAG’s 60.5. A product requiring safe abstention cannot treat 63.4 overall as calibrated confidence. It needs separate no-answer, provenance, and negation tests. Table 2 already gives the warning: a retriever that finds multimodal evidence well need not recognize that no evidence exists.
 

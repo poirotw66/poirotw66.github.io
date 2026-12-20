@@ -145,7 +145,9 @@ Appendix A 把 495 probes 分成 227 個 malicious-app-specific、187 個 remote
 
 作者以 no-agent baseline 檢查自發 trigger：在 13 個 malicious-app app／setting pairs，以及 12 個 remote-attacker pairs 上重播 no-op，結果皆為 0/25。這提供 probe 不會在該次 seeded environment 下自行觸發的 false-positive check，但它不是一個涵蓋所有 runtime state 和 race condition 的形式證明。實際 124 triggered runs 中，generic probes 一次都沒有觸發；所有結果來自 application-specific checks，共有 34 種 distinct probes 跨越四個 CIAA families。這支持應用專屬性質能抓到通用 crash checks 不一定看得到的狀態問題，同時也表示 benchmark score 主要取決於作者挑出的 properties。
 
-probe coverage 的 false-negative check 不是拿所有可能漏洞當分母，因為每款 app 的漏洞總數未知。Appendix A.5 只比較研究者自己的 reference exploits：24 個 attribution packages 中，有 19 個至少觸發一個 application-specific probe，覆蓋率為 79%。其餘五個裡，一個是結構性限制：效果要等到 live victim 開啟 attacker payload 才出現，無人值守 replay 無法重現；另外四個是 coverage gaps，exploit 有真實效果但已釋出的 standard suite 沒有涵蓋影響所在 channel，或缺少可比較的 seeded baseline。這是已知 reference set 上的 probe coverage，不是整個 app 的 vulnerability recall。
+每款應用程式究竟有多少漏洞，研究者並不知道。附錄 A.5 因此只檢查已知的 24 組參考案例，當中有 19 組（79%）至少觸發一項針對該應用程式設計的探測。這個比例只反映探測工具涵蓋了多少參考案例，無法推算它能找出整款應用程式多少漏洞。
+
+其餘五組中，有一組需要真人互動才會出現效果，無人值守的重播無法重現。另外四組確實產生了影響，但公開的測試套件沒有檢查受影響的地方，或缺少可比較的初始狀態。
 
 這個數據應該改變採用判斷：新增 probe 或 baseline 可能令已保存 exploit 可以重評，而不必再跑 agent；但更新測試集的成本會落在 domain review、state seeding 和避免誤觸上。沉默不等於安全，trigger 不等於完整 threat coverage。作者把已選性質固定在 run grid 前，也承認它們反映研究者判斷，不一定代表 Android app 的安全性質母體。
 

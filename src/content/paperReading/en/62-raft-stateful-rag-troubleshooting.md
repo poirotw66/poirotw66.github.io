@@ -49,9 +49,9 @@ Two tickets can both say “login failed” even after the engineers investigati
 
 ## The paper in 90 seconds
 
-- **Problem:** traditional RAG chunks long, noisy support histories, so it may retrieve a symptom, a log, or administrative text without preserving diagnostic order and remediation context.
-- **Core insight:** the retrieval unit for troubleshooting should be a timeline entry representing a meaningful state transition inside a case. The active case should also issue updated queries as its investigation changes.
-- **Key evidence:** on 826 synthetic cases generated from Microsoft Learn Windows Server documentation, RAFT beats vanilla RAG, HippoRAG2, and Fast-GraphRAG on all three metrics at all three progress points. Case Hit is 0.842/0.871/0.888 at 0%/30%/60% progress, with issue-group clustered bootstrap support for the Case Hit gains over vanilla RAG ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2); [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
+- **Problem:** Traditional RAG splits support histories into chunks. It can retrieve a symptom or a log entry while losing the sequence of tests and fixes that explains how engineers resolved the case.
+- **Core insight:** Index each step that changed what the engineers knew about a case. As new evidence arrives in the current investigation, update the query to find earlier cases at a similar stage.
+- **Key evidence:** The authors generated 826 synthetic cases from Microsoft Learn documentation for Windows Server. At 0%, 30%, and 60% progress, RAFT’s Case Hit scores were 0.842, 0.871, and 0.888. It outperformed vanilla RAG, HippoRAG2, and Fast-GraphRAG on all three metrics at each stage. Bootstrap estimates clustered by issue group supported the Case Hit advantage over vanilla RAG ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2) and [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
 - **Main limitation:** the Apache Jira set contains 30 audited duplicate groups and 570 distractors, so it is directional transfer evidence. The paper evaluates a retrieval layer, not final diagnosis, resolution success, engineer productivity, or a production incident workflow.
 
 **The most useful thing RAFT tells an agent is where two investigations line up.** The rest of the case can explain why a fix worked. It can also expose sensitive information or pass along a mistaken diagnosis, an obsolete remedy, or an incomplete account.
@@ -188,9 +188,11 @@ This does not mean that GraphRAG is generally unsuitable for support. In this se
 
 RAFT has the highest estimates for all three metrics at all three stages in Table 2. Appendix C.3 finds clear statistical support for both early coverage gains and the 30% root-cause gain. At 60%, the interval for the root-cause difference includes zero. The resolution coverage gain is borderline at 30% and inconclusive at 60%.
 
-Appendix C.4 adds typos, 40% update dropout, or an unrelated turn to paired queries. The differences under typos and dropout are not statistically resolved. Under an unrelated turn, RAFT loses less Case Hit than vanilla RAG, especially at 60% progress, where the paired difference favoring RAFT is `+39.94 pp [35.73, 44.10]`. The authors explicitly bound this as controlled query-robustness on the benchmark, not noisy-corpus robustness, production-scale behavior, or cross-domain generalization.
+In Appendix C.4, the authors introduced typos, dropped 40% of updates, or inserted an unrelated turn. The first two tests showed no statistically clear difference between the methods. With an unrelated turn, RAFT lost less ground than vanilla RAG. At 60% progress, the difference in Case Hit declines was 39.94 percentage points, with a confidence interval of 35.73 to 44.10 percentage points. These tests changed the queries. They leave open how RAFT handles noisy source documents, production workloads, or a change of domain.
 
-The graph contribution is similarly modest. With k=3 and budget-matched expansion, full-sibling recovery improves at 0% and 30% but is effectively unchanged at 60%; overall Case Hit changes are only `+0.22`, `−0.28`, and `−0.06 pp`. Graph expansion is therefore an evidence-diversification option, not the source of RAFT’s main gain. An indexing-model ablation shows modest drops with gpt-5.4-mini and low reasoning, but a larger degradation with gpt-5.4-nano. This supports a cost trade-off—smaller models may be viable, extraction capacity still matters—not a claim that any cheap model is safe.
+With k=3 and the same retrieval budget, graph expansion slightly improved the chances of recovering all sibling cases at 0% and 30% progress. At 60%, it made little difference. Case Hit changed by +0.22, −0.28, and −0.06 percentage points, respectively. Graph expansion diversified the evidence but contributed little to RAFT’s overall Case Hit gains.
+
+The authors also tested cheaper ways to build the index. Using gpt-5.4-mini or reducing reasoning effort caused modest drops in performance. Switching to gpt-5.4-nano caused a larger drop. Check extraction quality before choosing a smaller model to cut costs.
 
 ## Apache Jira transfer: closer to real histories, still a small sample
 

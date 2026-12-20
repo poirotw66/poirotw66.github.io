@@ -79,7 +79,7 @@ AlexNet replaces this with end-to-end representation learning:
 4. Output:
    A ranked list of the top-5 predicted category labels with associated probabilities. If the ground-truth category matches the top-ranked prediction, both Top-1 and Top-5 errors are zero; if it falls within the top five candidates, Top-1 is an error but Top-5 is counted as a success.
 5. Likely failure point:
-   If early convolutional layers fail to capture discriminatory textures due to severe motion blur, low contrast, or extreme perspective distortion, deeper layers cannot reconstruct the missing geometric evidence. Furthermore, if a small target object is located near the perimeter of the frame, single-crop evaluation may miss it entirely, explaining the measurable ~1.2% error reduction provided by ten-crop averaging.
+   Motion blur or low contrast can erase useful details before deeper layers see them. A center crop can also miss an object at the edge. Averaging predictions across ten crops gives the model more chances to see it.
 
 ## Technical mechanism
 
@@ -112,7 +112,7 @@ AlexNet replaces this with end-to-end representation learning:
    - Sparse Coding: 47.1% top-1, 28.2% top-5 error
    - SIFT + Fisher Vectors: 45.7% top-1, 25.7% top-5 error
    - AlexNet (CNN): **37.5% top-1, 17.0% top-5 error**
-   AlexNet reduced top-1 error by 8.2 absolute percentage points and top-5 error by 8.7 absolute percentage points (a ~34% relative drop) versus the best prior method. All Table 1 numbers are test errors on fixed labels.
+   AlexNet reduced top-1 error by 8.2 percentage points and top-5 error by 8.7 percentage points (a ~34% relative drop) versus the best prior method. All Table 1 numbers are test errors on fixed labels.
 3. ILSVRC-2012 competition results (Table 2):
    Table 2 documents the 2012 competition entries:
    - Single AlexNet model: 18.2% top-5 (validation)
@@ -186,7 +186,7 @@ AlexNet replaces this with end-to-end representation learning:
 ## Three things to remember
 
 1. **Technical idea:** AlexNet's breakthrough was building the first practically trainable million-scale vision system; convolutional inductive bias, non-saturating ReLU activations, cross-GPU memory partitioning, and Dropout jointly conquered deep optimization and overfitting.
-2. **Core evidence:** On the shared ILSVRC-2010 test set, AlexNet achieved 37.5% top-1 and 17.0% top-5 error, improving upon the state-of-the-art SIFT+Fisher Vector baseline by 8.2 and 8.7 absolute percentage points; its 2012 competition ensemble achieved 15.3% top-5 error, defeating the non-deep-learning runner-up by 10.9 points.
+2. **Core evidence:** On the shared ILSVRC-2010 test set, AlexNet achieved 37.5% top-1 and 17.0% top-5 error, improving upon the state-of-the-art SIFT+Fisher Vector baseline by 8.2 and 8.7 percentage points; its 2012 competition ensemble achieved 15.3% top-5 error, defeating the non-deep-learning runner-up by 10.9 percentage points.
 3. **Engineering boundary:** The two-GPU communication topology, LRN, and massive 11×11 kernels were hardware-era compromises for 3GB VRAM. Modern engineering should inherit the systems lesson—co-designing compute, data, and trainability—rather than copying obsolete architectural hyperparameters.
 
 ## Primary sources

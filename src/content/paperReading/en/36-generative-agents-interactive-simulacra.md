@@ -208,7 +208,7 @@ Twenty-five agents each get a one-paragraph persona as seed memory (Section 3.1)
 2. **Sandbox norms are hard to specify in natural language:** single-occupancy bathrooms treated as shared, entering stores after 5 p.m. closing (Section 7.2).
 3. **Instruction-tuning side effects:** overly formal, overly agreeable dialogue (Section 7.2).
 4. **Cost and scale:** 25 agents for two days costs "thousands of dollars" in tokens and "multiple days" (Section 8.2)—not a real-time product backend as-is.
-5. **Not MemGPT / Letta:** no main/external function-paging evidence; **do not** import DMR 92.5% or product SLAs.
+5. **Memory management.** This study did not test how MemGPT pages information between the main context and external memory. The two studies’ scores are not directly comparable.
 6. **Not Reflexion:** reflection happens inside one simulation timeline's stream, not across trial resets with a short buffer.
 7. **Robustness under-tested:** prompt and memory hacking are discussed in Section 8.2, not empirically cleared.
 

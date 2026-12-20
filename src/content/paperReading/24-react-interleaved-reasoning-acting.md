@@ -76,7 +76,7 @@ series:
 
 | 層次 | 核心主張與邊界 |
 | --- | --- |
-| **論文直接證據** | Section 2 把 action space 擴成 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$；Table 1 給出 PaLM-540B 的 prompting 數字；Table 2 給出 200 條人工標註的成功／失敗類型；Table 3–4 給出 ALFWorld 與 WebShop；Figure 3 顯示 8B／62B 的 finetune 方向。 |
+| **論文直接證據** | Section 2 把可選動作擴充為 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$；Table 1 列出 PaLM-540B 使用不同提示方式的表現；Table 2 給出 200 條人工標註的成功／失敗類型；Table 3–4 給出 ALFWorld 與 WebShop；Figure 3 比較 8B 和 62B 模型微調後的表現。 |
 | **作者因果解讀** | 交錯 reasoning 與 acting 能同時提升 groundedness、可解釋性與部分決策任務成功率；abstract 的 +34%／+10% 來自 ALFWorld 與 WebShop 的指定比較。 |
 | **論文未證明** | few-shot ReAct 不是可部署 Agent runtime；Wikipedia 三動作不是企業 tool 介面；PaLM-540B 的完整實驗一般讀者無法重跑；HotpotQA 純 ReAct 並未勝過 CoT。 |
 | **Bloss0m 工程化整理** | 把 ReAct 當成 auditable thought–action–observation 契約來實作；不要把 Wikipedia 的 search／lookup／finish 接到有副作用的工具。 |
@@ -202,9 +202,9 @@ Prompt 規模也很小：HotpotQA 6 條、FEVER 3 條人工軌跡；ALFWorld 每
 
 ### Table 2：ReAct 在 HotpotQA 得分較低，為什麼幻覺反而較少？
 
-作者從 ReAct 與 CoT 各抽 50 條 EM 正確、50 條錯誤軌跡（共 200 條）做人工分類。這回答的不是「誰 EM 比較高」，而是「對的時候是否碰巧、錯的時候錯在哪」。
+表 2 針對 HotpotQA 做人工分析。作者分別從 ReAct 和 CoT 抽出 50 筆答案完全相符（EM）的紀錄和 50 筆答錯的紀錄，共 200 筆。他們想知道，答對時推理是否也正確，答錯時又錯在哪一步。
 
-| | Type | ReAct | CoT |
+| HotpotQA 結果 | 人工判定類別 | ReAct | CoT |
 | --- | --- | ---: | ---: |
 | Success | True positive | 94% | 86% |
 | Success | False positive（幻覺推理或事實仍被判對） | 6% | 14% |
@@ -213,7 +213,7 @@ Prompt 規模也很小：HotpotQA 6 條、FEVER 3 條人工軌跡；ALFWorld 每
 | Failure | Hallucination | 0% | 56% |
 | Failure | Label ambiguity | 29% | 28% |
 
-CoT 失敗有 56% 是幻覺，ReAct 為 0%；成功裡的 false positive 也是 CoT 14% vs ReAct 6%。代價是 ReAct 的 reasoning error 升到 47%，外加 23% 搜尋空結果或無用結果。作者把重複生成同一組步驟也算進 reasoning error，並懷疑 greedy decoding 是原因之一。
+在這批 HotpotQA 樣本中，CoT 答錯的案例有 56% 出現幻覺，ReAct 則為 0%。答對的案例中，推理或事實仍有錯的比例分別是 14% 和 6%。ReAct 的失敗案例有 47% 屬於推理錯誤，另有 23% 是搜尋沒有結果或結果無用。作者把反覆生成同樣步驟也歸為推理錯誤，推測可能與貪婪解碼有關。
 
 這張表**支持**「交錯環境能降低幻覺」；它**不支持**「ReAct 的推理結構比較強」。它也無法外推到有副作用的 tool call：這裡的 search error 最多是查錯頁，不是誤刪資料。
 
@@ -221,7 +221,7 @@ CoT 失敗有 56% 是幻覺，ReAct 為 0%；成功裡的 false positive 也是 
 
 ALFWorld 問的是：在長視野、稀疏 reward 的家務遊戲裡，稀疏 thought 能不能勝過 Act-only 與模仿學習。控制條件是同一組人工軌跡去掉 thought 就是 Act；BUTLER 則是另一個方法，用約 $10^5$ 條 expert trajectory、best-of-8。ReAct／Act 是 best-of-6。
 
-All 欄：Act best-of-6 45，ReAct avg 57，ReAct best-of-6 71，ReAct-IM best-of-6 53，BUTLER best-of-8 37。Abstract 的 +34% 就是 71−37。論文也寫最差的 ReAct trial（48%）仍高於 Act 與 BUTLER 的最佳 trial；相對 Act 的增益在六次 controlled trial 為 33% 到 90%，平均 62%。
+表 3 的 All 欄列出 ALFWorld 成功率。Act 六次最佳為 45%，ReAct 平均為 57%、六次最佳為 71%，ReAct-IM 六次最佳為 53%，BUTLER 八次最佳為 37%。摘要所說的 +34% 指的是 71% 減去 37%，相差 34 個百分點。即使是 ReAct 表現最差的一次（48%），也高於 Act 和 BUTLER 各自的最佳結果。六次對照試驗中，ReAct 相對 Act 的提升幅度為 33% 到 90%，平均 62%。
 
 在這款文字遊戲裡，讓模型偶爾寫下推理，比只輸出動作更有效。不過，ReAct 和 BUTLER 各自取最佳結果的試驗次數不同，這 34 個百分點不能直接解讀為相同試驗次數下的方法差距。遊戲模擬的是 ALFRED 家務任務，實驗也沒有用到實體機器人。
 

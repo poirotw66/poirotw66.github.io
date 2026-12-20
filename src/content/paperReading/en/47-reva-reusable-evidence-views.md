@@ -58,7 +58,7 @@ If you have read [RAG foundations](/en/paper-reading/31-retrieval-augmented-gene
 
 > **Huahua's engineering note**
 >
-> Do not read “27.5 ms online overhead” as “the whole compression system costs 27.5 ms.” REVA moves attention scoring to an offline or asynchronous path, which is a useful boundary shift; the real cost account still includes historical prompt forward passes, store updates, version misses, fallback, and coverage monitoring.
+> The 27.5 ms in Table II covers only request-time compression by REVA-local. A full cost estimate also includes rerunning historical prompts, updating the score store, handling incompatible versions, and monitoring coverage.
 
 ## Paper identity, reader question, and evidence map
 

@@ -137,7 +137,7 @@ Appendix A 的 Figure 3 是作者提供的真實 case schematic；它把 source 
 
 ### 2. 資料檢查通過，還有哪些問題需要專家判斷？
 
-500/500 通過 Pydantic／JSON Schema；evidence-ID referential integrity、quantitative grounding、source-license coverage、unit normalization、duplicate check 和 content gate 都報告 100% 或 0 duplicates。490 cases 使用 CC-BY-4.0，10 cases 使用 CC0-1.0。這些 gate 很適合回答「資料能不能被程式讀、ID 是否存在、數值是否在引用文字中出現、license 是否記錄」；但它們不等同於「物理方程用對了」或「生物機制由專家確認」。
+全部 500 筆資料都通過 Pydantic 與 JSON Schema 驗證。作者逐項檢查證據編號能否對應來源、引用文字是否含有所列數值、授權紀錄是否完整、單位是否統一，以及內容是否符合要求。這些檢查全部通過，也沒有重複資料。490 筆採用 CC-BY-4.0，另 10 筆採用 CC0-1.0。至於方程式是否用對、生物機制是否合理，仍需專家判斷。
 
 尤其要注意，`quality.manual_review_status = reviewed` 只表示通過發布前的審查。500 個案例中，只有 81 個另有 `expert_annotation`。論文列出 50 個測試案例、10 個競賽標準案例、30 個擴充標準案例和 1 個舊版案例。這些數字加起來是 91，若要核對 81 例的總數，還得確認各組是否重疊。
 

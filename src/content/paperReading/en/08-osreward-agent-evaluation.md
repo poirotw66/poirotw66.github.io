@@ -66,7 +66,7 @@ When an agent says “task completed,” what exactly are we trusting? Its compl
 
 - **Previous approach's limitation:** Traditional model judges infer success from compressed screens and text histories, making them vulnerable to an agent's completion narrative.
 - **Core insight:** Use a human-gold benchmark to expose false-success bias, then separate verifiable state, model judgment, and human arbitration into distinct evidence layers.
-- **Key evidence:** Table 1 and Figures 5–7 show judges near 90% on the full set falling to roughly 70% on the Hard set, with directional failure-recall and cross-platform errors.
+- **Key evidence.** In Table 1 and Figures 5–7, some judges scored close to 90% accuracy on the full OSReward set but around 70% on the Hard subset. They often counted unfinished tasks as successes.
 - **Main limitation:** OS-Shepherd improves cost and some accuracy, but its labels still come from strong-judge agreement and the full artifact and production-verifier stack is incomplete.
 
 > **Huahua's engineering note**
@@ -98,9 +98,9 @@ OSReward does not merely rescore rollouts from an existing benchmark. It rebuild
 
 Here is how the team selected the final records.
 
-1. Annotators author roughly 1,500 grounded instructions; peer screening admits about 800 to collection.
+1. Annotators wrote about 1,500 instructions for actual environments. Peer review retained about 800 for the OSReward collection.
 2. One to three agents execute each instruction, with Claude, Gemini, Kimi, and Qwen backbones. An automatic pre-filter removes environment failures, persistent anti-bot blocks, and frozen runs.
-3. The remaining 1,128 trajectories receive three independent labels. Seventy-five percent are unanimous, pairwise agreement is 83.3%, and Krippendorff's $\alpha=0.797$.
+3. The remaining 1,128 trajectories receive three independent labels. 75% are unanimous, pairwise agreement is 83.3%, and Krippendorff's $\alpha=0.797$.
 4. The 282 disputed cases go to joint meta-review by two senior reviewers. Another 109 trajectories are discarded for residual quality problems instead of being forced into a label.
 5. The final set contains 1,019 gold trajectories: 440 successes and 579 failures. A separate Hard-set review examines 373 candidates, retains 284, and corrects 18 mistaken success/fail labels along the way.
 
@@ -123,7 +123,7 @@ The metrics must be read separately:
 - **Fail recall (fRec)**: the share of true failures caught; low values indicate excessive leniency.
 - **Balanced accuracy**: $(\mathrm{sRec}+\mathrm{fRec})/2$, preventing the 43/57 full-set mix or 30/70 Hard-set mix from hiding directional bias.
 
-Accuracy alone would make an always-fail classifier look roughly 70% accurate on the Hard set. The real diagnostic is therefore recall direction and error composition.
+Failures make up roughly 70% of OSReward-Hard, so a judge that always predicts failure would score about 70% accuracy. Compare success and failure recall separately to see which mistakes it makes.
 
 ### A worked example: the agent says a file was saved
 
@@ -143,13 +143,13 @@ In **Figure 3** and §3.3, every trajectory that survives preprocessing receives
 
 **Figure 4** summarizes 1,019 trajectories across four platforms, with a roughly 43%/57% success/failure split and runs as long as 100 steps. Reasoning-and-planning errors appear in 86% of failed trajectories. Failed runs are also substantially longer, making the task sequence-level evidence integration rather than simple screenshot classification.
 
-OSReward-Hard selects 284 genuinely ambiguous trajectories and shifts the mix to roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
+OSReward-Hard selects 284 difficult trajectories from the full set and shifts the mix to roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
 
 ### Table 1: Nearly 90% on the full set, about 70% on the hard set
 
 The full-set numbers in **Table 1** initially look reassuring: Claude-Opus-4-8 reaches 89.7%, while GPT-5.5 and Claude-Opus-4-6 each reach 89.5%. On OSReward-Hard, however, they fall to 69.7%, 67.3%, and 67.3%. The authors therefore use the hard set as the primary diagnostic instead of relying on the easier aggregate.
 
-The split between success recall and failure recall matters even more. Qwen3-VL-8B, for example, has 99.8% success recall but only 59.9% failure recall on the full set; on the hard set, failure recall falls to 8.2%. If such a judge supplies reinforcement-learning rewards, it does not merely miss occasional failures—it systematically rewards false success.
+Table 1 separates success recall from failure recall. Qwen3-VL-8B, for example, has 99.8% success recall but only 59.9% failure recall on the full set; on the hard set, failure recall falls to 8.2%. If such a judge supplies reinforcement-learning rewards, it does not merely miss occasional failures—it systematically rewards false success.
 
 This is OSReward's central finding: judges share a **leniency bias**. When the textual trajectory confidently narrates completion, the judge tends to follow the story without adequately verifying the screen or final environment state.
 
@@ -182,28 +182,28 @@ Accepting an incomplete task accounts for roughly two-thirds of all errors and i
 
 *Figure 7 | Mean judge binary accuracy on OSReward-Hard, grouped by platform on the left and failure type on the right. Failure types are multi-label, so their counts exceed the number of failed trajectories. Source: [Sun et al., OSReward Figure 7](https://arxiv.org/html/2607.28609v1#S4.F7), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-The failure-type split has the same structure: memory reaches 49.5% ($n=20$), planning 49.0% ($n=187$), action 43.5% ($n=62$), and perception 41.6% ($n=51$). Perception and action failures that require reading visual evidence are the hardest to catch. Planning failures dominate the data but leave more clues in thought and action text. This explains why retaining text history raises aggregate accuracy without proving that a judge has learned to verify environment state.
+Figure 7 reports mean judgment accuracy by failure type on OSReward-Hard. Memory errors score 49.5% ($n=20$), planning 49.0% ($n=187$), action 43.5% ($n=62$), and perception 41.6% ($n=51$). Perception and action failures that require reading visual evidence are the hardest to catch. Planning failures dominate the data but leave more clues in thought and action text. This explains why retaining text history raises aggregate accuracy without proving that a judge has learned to verify environment state.
 
 ### Figure 8: Is the judge reading the screen or the agent's story?
 
-The ablations in §5 sharpen the diagnosis. Changing the number of trailing screenshots or removing the click marker moves aggregate accuracy by less than 0.5 percentage point. Yet these apparently harmless visual changes still flip 5–7% of individual verdicts, which is substantial label noise when each verdict becomes a training reward.
+Section 5 measures how individual judgments change when the visual inputs change. Changing the number of trailing screenshots or removing the click marker moves aggregate accuracy by less than 0.5 percentage point. Yet these apparently harmless visual changes still flip 5–7% of individual verdicts, which is substantial label noise when each verdict becomes a training reward.
 
-By contrast, **Figure 8** shows that removing per-step thought and action text costs 7.2 pp on average and flips 22.7% of verdicts. Removing only chain-of-thought while keeping actions is milder: a 1.8 pp loss with 11.6% flipped. Action history carries real evidence, but it also creates a vulnerability: a judge may trust what the agent says it did more than whether the environment actually changed.
+By contrast, **Figure 8** shows that removing per-step thought and action text costs 7.2 percentage points on average and flips 22.7% of verdicts. Removing only chain-of-thought while keeping actions is milder: a loss of 1.8 percentage points with 11.6% flipped. Action history carries real evidence, but it also creates a vulnerability: a judge may trust what the agent says it did more than whether the environment actually changed.
 
 ### §5.3–§5.4: Why more thinking and more votes are not enough
 
 The paper tests the most obvious inference-time remedies:
 
-- **Higher reasoning effort** adds several points for weaker judges, but the gain shrinks toward the frontier; GPT-5.5 also improves only modestly as effort rises.
+- **Higher reasoning effort** adds several points for weaker judges, but higher-scoring judges gain less; GPT-5.5 also improves only modestly as effort rises.
 - **Sampling and self-consistency** do not stabilize individual labels. Re-running the same judge on the same input at $T=0.7$ flips 6–9% of verdicts even when aggregate accuracy barely changes.
-- **Multi-judge majority voting** is limited because top judges have pairwise Cohen's $\kappa\approx0.71$ and fail on many of the same hard cases. A top-three vote improves by only about 1 pp at several times the cost.
+- **Multi-judge majority voting** is limited because top judges have pairwise Cohen's $\kappa\approx0.71$ and fail on many of the same hard cases. A top-three vote improves by only about 1 percentage point at several times the cost.
 - **The oracle pool** reaches 99.2% if one can choose the correct pooled verdict after the fact, but a deployed system does not know which judge is correct on each trajectory. The oracle motivates soft labels or confidence routing; it is not a deployable result.
 
-Cost makes the trade-off sharper. In **Figure 1, §5.4, and Appendix Table 14**, judging all 1,019 trajectories costs roughly \$86 with Claude-Opus-4-8 and \$45 with GPT-5.5. The best sub-\$3 judge reaches only about 57% on the Hard set. The full set makes a 42-fold price reduction look like a loss of only about 3 pp, but the cheap tier's failure-catching ability collapses on difficult trajectories. At tens of thousands or millions of reward calls, this determines whether an RL design is economically viable.
+Cost makes the trade-off sharper. In **Figure 1, §5.4, and Appendix Table 14**, judging all 1,019 trajectories costs roughly \$86 with Claude-Opus-4-8 and \$45 with GPT-5.5. The best sub-\$3 judge reaches only about 57% on the Hard set. The full set makes a 42-fold price reduction look like a loss of only about 3 percentage points, but the cheap tier's failure-catching ability collapses on difficult trajectories. At tens of thousands or millions of reward calls, this determines whether an RL design is economically viable.
 
 ### Table 2: Grading quality is harder than judging success
 
-OSReward-Multi adds alignment and efficiency labels to 440 successful trajectories. In **Table 2**, even GPT-5.5 reaches only 63.5% Multi macro-recall; Claude-Opus-4-8 reaches 60.8%. AUC is stronger than direct level prediction, suggesting that models can rank two runs more reliably than they can calibrate an absolute quality grade.
+OSReward-Multi adds instruction alignment and efficiency labels to 440 successful trajectories. In **Table 2**, even GPT-5.5 reaches only 63.5% Multi macro-recall; Claude-Opus-4-8 reaches 60.8%. AUC is stronger than direct level prediction, suggesting that models can rank two runs more reliably than they can calibrate an absolute quality grade.
 
 Binary success, alignment, and efficiency should therefore not be collapsed into one vague score. A production harness should record at least whether the task completed, whether actions matched the user's intent, whether the path was efficient, and whether side effects remained acceptable.
 
@@ -227,7 +227,7 @@ The authors perform a contamination check: no training trajectory comes from ben
 
 ### Table 4: What does OS-Shepherd improve?
 
-The authors assemble roughly 100K reasoning-annotated judgments, apply SFT to 96.6K agreement-filtered samples, and then use GRPO to target false success. In **Table 4**, OS-Shepherd-9B improves from its base model's 76.7% to 86.1% on the full set and from 39.4% to 60.2% on the hard set. Hard-set failure recall rises from 14.1% to 57.6%. The 35B reaches 62.7% on the hard set, only about 2.5 pp above the 9B.
+The authors assemble roughly 100K reasoning-annotated judgments, apply SFT to 96.6K agreement-filtered samples, and then use GRPO to target false success. In **Table 4**, OS-Shepherd-9B improves from its base model's 76.7% to 86.1% on the full set and from 39.4% to 60.2% on the hard set. Hard-set failure recall rises from 14.1% to 57.6%. The 35B reaches 62.7% on the hard set, 2.5 percentage points above the 9B.
 
 This supports targeted de-biasing over parameter scaling, but it does not make the learned judge equivalent to ground truth. Even after correcting false success, hard-set accuracy remains too low to serve as an unquestioned production gate.
 
@@ -244,7 +244,7 @@ The division of labor between the two training stages is more specific than “S
 
 **Figure 13** shows that RL does not primarily add aggregate discrimination. It relocates the operating point, sacrificing some success recall for higher fail recall. SFT performs most of the accuracy improvement; RL changes which side the model errs on. For asymmetric risk, two judges with similar balanced accuracy can therefore have very different production safety profiles.
 
-OS-Shepherd-9B's API-equivalent cost for the full set is about \$1.36. The paper's illustrative online-RL run—200 updates × batch 16 × 16 rollouts—requires 51,200 judge calls: roughly \$4,000 with Claude-Opus-4-8, \$2,300 with GPT-5.5, and \$68 with OS-Shepherd-9B, a 30–60× difference. Self-hosting turns that marginal API cost into local GPU time. The paper claims 30–60× lower cost, not merely 30–60% lower cost.
+OS-Shepherd-9B's API-equivalent cost for the full set is about \$1.36. The paper's illustrative online-RL run—200 updates × batch 16 × 16 rollouts—requires 51,200 judge calls: roughly \$4,000 with Claude-Opus-4-8, \$2,300 with GPT-5.5, and \$68 with OS-Shepherd-9B, a 30–60× difference. Self-hosting turns that marginal API cost into local GPU time. These are estimates for that training setup.
 
 ### Figure 10: Cross-benchmark transfer is agreement, not accuracy
 

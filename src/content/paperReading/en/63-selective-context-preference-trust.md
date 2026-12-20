@@ -49,7 +49,7 @@ series:
 
 - **Problem:** Ordinary reasoning or RAG evaluation often asks only whether a model answers under one context. The same model may answer correctly without added context, then switch to a wrong answer when a plausible but authoritative-looking hint appears. If evaluation measures resistance alone, a model that ignores every context can look robust.
 - **Core insight:** Reframe the target as **selective trust**. A useful context should help, irrelevant context should not move the answer, and misleading context should be rejected. MIST tests these behaviors on four matched versions of each item; SC2W conditions on clean-correct items and counts misleading-signal correct-to-wrong flips.
-- **Key evidence:** Across 23 frontier and open-weight models, the paper reports an average 17.1-point accuracy loss from one misleading signal (Figure 1 and the Conclusion). In the training comparison, Qwen3-4B moves from 35.0 to 16.3 SC2W, while SCOPE reaches 95.0 clean, 98.1 correct-context, and 94.3 irrelevant-context accuracy (Table 1).
+- **Key evidence:** Across 23 models, one misleading signal reduced accuracy by 17.1 percentage points on average (Figure 1 and the conclusion). After SCOPE training, Qwen3-4B’s SC2W fell from 35.0% to 16.3%. Accuracy reached 95.0% without a hint, 98.1% with a correct hint, and 94.3% with an irrelevant one (Table 1).
 - **Main limitation:** These results come from 1,000 text-only items, fixed decoding, and two trainable model families. They measure susceptibility in a controlled benchmark, not natural incident frequency, arbitrary RAG poisoning defense, indirect prompt-injection prevention, or agent action safety.
 
 **If a model stops falling for bad hints but can no longer use good ones, has it improved?** I would keep all four versions of each question in a regression suite to catch that trade-off.
@@ -211,7 +211,7 @@ Table 1 shows how training affected both models. All values are percentages. Hig
 | Llama-3.2-3B baseline | 69.5 | 54.4 | 78.5 | 69.3 | 67.9 | 31.5 |
 | Llama-3.2-3B + SCOPE | 72.0 | 63.1 | 80.0 | 71.6 | 71.7 | 20.6 |
 
-Both models switched from correct to incorrect answers less often after training, with no loss in accuracy on the other three conditions. Qwen3-4B gained 18.2 percentage points with misleading hints while holding steady at 98.1% with correct hints. Whether the gains extend to larger models remains an open question. Appendix I explains the indirect uncertainty estimates for some comparisons.
+After training, both models switched from a correct answer to a wrong one less often when given misleading hints. Accuracy held steady or improved in the other three conditions. Qwen3-4B gained 18.2 percentage points with misleading hints and stayed at 98.1% with correct hints. Whether larger models would benefit remains open. Appendix I explains how the authors indirectly estimated uncertainty for some comparisons.
 
 ![SCOPE MIST balance and training diagnostics](/paperReading/selective-context-preference-trust/paper/figure-7-mechanism-diagnostics.webp)
 
@@ -229,7 +229,7 @@ Appendix G's reference-assisted audit shows annotators the task, reference answe
 
 Appendix Table 3's Qwen3-4B construction ablation provides a more informative clue than the headline row. Full SCOPE scores 95.0 Clean, 80.7 Misleading, 98.1 Correct-context, 94.3 Irrelevant, 92.0 Overall, and 16.3 SC2W. Unmatched or random pairs produce 92.4, 72.7, 97.7, 92.8, 88.9, and 23.6; misleading-only pairs produce 91.7, 80.5, 95.4, 92.5, 90.0, and 19.1. The latter looks close on misleading accuracy, but controls and Overall accuracy are worse, illustrating why resistance alone is not selective trust.
 
-Dropping the correct-context pairs actually lowered SC2W to 15.7%, but overall accuracy fell to 90.6%. Dropping irrelevant pairs yielded 90.9% overall accuracy and 16.6% SC2W. Dropping clean pairs yielded 90.7% and 17.0%. Keeping all four conditions gave the highest overall accuracy, even though another variant had a slightly lower SC2W.
+Removing training pairs with correct hints lowered SC2W to 15.7% but also reduced overall accuracy to 90.6%. Removing pairs with irrelevant hints yielded 90.9% overall accuracy and 16.6% SC2W. Removing pairs without hints yielded 90.7% and 17.0%, respectively. Keeping all four conditions produced the highest overall accuracy, although removing correct hints produced a slightly lower SC2W.
 
 ![MIST slice diagnostics](/paperReading/selective-context-preference-trust/paper/figure-8-slice-diagnostics.webp)
 

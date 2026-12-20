@@ -112,7 +112,7 @@ NDCG@10 會考慮相關文件在前十名裡排第幾。Recall@100 看的是所�
 
 ![論文 Figure 1：NDCG@10 與 Recall@100 的方法兩兩顯著勝率矩陣。](/paperReading/72-when-is-complex-chunking-worth-it/figures/figure-1-dominance-scores.png)
 
-*Figure 1（Methods §3.2，原圖錨點 [S3.F1](https://arxiv.org/html/2608.16586v1#S3.F1)）：上下兩個 panel 分別是 NDCG@10 與 Recall@100；每格表示跨報告設定中，列方法顯著勝過欄方法的比例。NDCG panel 的 0.71 代表 Enriched (Summary) 在 71% 的設定中顯著勝過 Late，不是品質提高 71 個百分點，也不是新 query 有 71% 機率獲益。這是 Caspari et al. 的 arXiv v1 原圖，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 重用；保留原始圖檔，未裁切或重繪。*
+*[圖 1](https://arxiv.org/html/2608.16586v1#S3.F1) 上圖比較 NDCG@10，下圖比較 Recall@100。每一格都在問，換過模型和資料集後，有多少比例的實驗設定是橫列的方法顯著勝過直欄的方法？上圖的 0.71 表示，在 71% 的設定中，Enriched (Summary) 顯著勝過 Late。這個比例既不代表分數提高 71 個百分點，也不能拿來預測下一筆查詢有 71% 的機會改善。原圖出自 Caspari 等人論文第 3.2 節，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，未裁切或重繪。*
 
 這張矩陣回答的是「跨多少比較設定觀察到顯著勝出」，不是哪個方法在所有流量上的絕對勝率。Enriched (Summary) 在 NDCG@10 對多種方法較有利，顯示文件層級脈絡有時能改善前段排序；但它很少勝過 Enriched (Title)，換成 Recall@100 後優勢也較弱。Token 與 Sentence 因而在第一階段候選檢索中仍有競爭力。
 
@@ -147,7 +147,7 @@ NDCG@10 會考慮相關文件在前十名裡排第幾。Recall@100 看的是所�
 
 ![Chunking 評估 Figure 3：不同模型與語料規模下，Token、Sentence、Enriched Title 與 Enriched Summary 的 Recall@100 對比。](/paperReading/72-when-is-complex-chunking-worth-it/figures/figure-3-recall-comparison.svg)
 
-*Figure 3，依據論文 Section 4、Table 2 數據整理之 Recall@100 跨模型分佈示意：呈現各切分策略分數高度密集於 1–2 個百分點區間，簡單 Token 策略在多個設定中勝出或持平複雜生成式摘要，顯示昂貴策略缺乏穩定的召回優勢。[原論文 Table 2 anchor](https://arxiv.org/html/2608.16586v1#S4.T2)。依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 重用與整理公開數據。*
+*圖 3 比較不同模型與語料規模下的 Recall@100。在圖中選取的 CoRE 資料集實驗裡，同一設定下各方法的最高分和最低分相差不到 2 個百分點。直接按 token 切分的召回率在多組比較中都不低於生成摘要的做法。數據取自[原文 §4 表 2](https://arxiv.org/html/2608.16586v1#S4.T2)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 整理。*
 
 ## Bloss0m 工程判斷：什麼時候適合用？
 

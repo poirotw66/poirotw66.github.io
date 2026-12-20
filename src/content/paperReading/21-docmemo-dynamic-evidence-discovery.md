@@ -119,11 +119,11 @@ DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的準確率分別為 71.3�
 
 ### Figure 3：漏掉的頁面後來找到了嗎？
 
-從第一輪到第三輪，系統找到的相關頁面比例（evidence recall）從 28.32% 升至 69.56%。找齊所有必要頁面的題目比例（all-hit rate）也從 12.90% 升至 58.05%。這兩條曲線直接反映系統補找了多少頁。找齊頁面以後，模型仍可能答錯或引錯資料。
+論文第 4.4 節圖 3 比較 DocMemo 各輪找到的證據頁。從第一輪到第三輪，相關頁面的召回率從 28.32% 升至 69.56%，找齊全部必要頁面的題目比例則從 12.90% 升至 58.05%。這兩項指標都只看頁面是否找齊。即使找到所有證據，模型仍可能答錯或引錯資料。
 
-![DocMemo Figure 3：iterative evidence discovery 與 relative efficiency。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
+![DocMemo Figure 3：逐輪找到的證據頁與相對效率。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 
-*Figure 3，論文 Section 4.4 的 central result：左側呈現 evidence recall／all-hit rate 隨 retrieval–reasoning rounds 上升，右側比較 relative efficiency。[原始 figure](https://arxiv.org/html/2608.07067v1#S4.F3)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x4.png)。DocMemo source 標示 CC BY 4.0；本文保留 attribution 並依 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) 使用。*
+*圖 3（論文第 4.4 節）左側顯示每一輪的證據頁召回率與找齊所有證據的題目比例，右側比較相對效率。[原始 figure](https://arxiv.org/html/2608.07067v1#S4.F3)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x4.png)。DocMemo source 標示 CC BY 4.0；本文保留 attribution 並依 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
 ### Table 4：移除哪些元件會影響答題表現？
 

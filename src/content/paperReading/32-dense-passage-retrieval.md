@@ -206,7 +206,7 @@ Figure 1：1,000 個訓練例的 DPR 已超過 BM25；從 1k 加到 59k 曲線�
 
 觀察：NQ 上 DPR 41.5 超過 ORQA 33.3 與 REALMNews 40.4，而且作者強調不必額外預訓練、也不必靠 joint training 取勝——Appendix 的 joint 方案在 NQ dev 只有 39.8，低於隔離訓練的 reader。小資料 WQ／TREC 在 Multi 下跳很大（WQ 34.6→42.4；TREC 25.9→49.4）。SQuAD 上 BM25 reader 仍較高。Hybrid 在 TriviaQA／TREC Multi 取表內最高，但 NQ 上純 DPR 更高——不要把「有時融合更好」讀成「必須上 hybrid 平台」。
 
-Reader 可一次吃 100 篇、單卡 32GB、延遲約 20ms；$k=50$ 對 NQ 最佳，$k=10$ 時 EM 40.8 vs 41.5。
+論文測試的閱讀模型能在一張 32 GB 顯示卡上一次處理 100 段文字，延遲約 20 毫秒。在 NQ 上，取回 50 段時完全相符分數（EM）最高，達到 41.5。若只取回 10 段，EM 則為 40.8。
 
 這些結果顯示，找到更多含有答案的段落，通常也有助於閱讀模型抽出正確答案。Lewis 等人的 RAG-Sequence 則直接生成答案，兩篇論文的 Exact Match 衡量的是不同系統。
 

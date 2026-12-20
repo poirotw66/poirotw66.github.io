@@ -76,7 +76,7 @@ Once you can train AlexNet/ResNet-scale CNNs, how do you build a deployable **mu
 
 ## Why the previous approach is insufficient
 
-Sections 1 and 3 set the stage. **DPM** uses sliding windows with a disjoint feature/classification pipeline. **R-CNN** runs Selective Search for about 2000 boxes, then CNN features, SVM, box refinement, and NMS—each stage tuned separately, **over 40 seconds per image** at test. **Fast R-CNN** speeds classification but still needs Selective Search (**about 2 seconds per image** for proposals), landing at **0.5 FPS** (Table 1). **Faster R-CNN** neural proposals reach **7 FPS and 73.2% mAP** with VGG-16—still not real-time.
+Sections 1 and 3 compare earlier detectors. DPM uses sliding windows and separates feature extraction from classification. R-CNN uses Selective Search to propose about 2,000 boxes, extracts CNN features, classifies them with an SVM, refines the boxes, and applies NMS. The stages train separately, and inference takes over 40 seconds per image. Fast R-CNN speeds up classification, but Selective Search still takes about 2 seconds per image, limiting throughput to 0.5 FPS. Faster R-CNN uses a neural network for proposals. Its VGG-16 version reaches 7 FPS and 73.2% mAP on VOC 2007 (Table 1).
 
 [ResNet](/en/paper-reading/37-resnet-deep-residual-learning/) fixes **ImageNet classification** depth; its COCO table is a Faster R-CNN **backbone swap**, not one-stage regression. The AlexNet pair teaches a **large CNN classification system**; it does not address multi-box detection with latency as a first-class metric.
 
@@ -90,10 +90,10 @@ Ignore the 24-layer laundry list for a moment. A street scene with people, dogs,
 
 At inference the network emits up to **98 candidates** (7×7×2), thresholds class×confidence scores, and optionally applies NMS for **+2-3% mAP** (Section 2.3)—far less pipeline than R-CNN.
 
-Later accounts often blur these three approaches. Here’s how the next step differs in each one.
+Table 1 compares speed and accuracy on the VOC 2007 test set.
 
-- **Faster R-CNN (two-stage):** RPN proposals plus RoI classification; **73.2% mAP, 7 FPS** (Table 1)—accurate but slow.
-- **YOLO (this paper):** single-network regression; **63.4% mAP, 45 FPS**—trades some mAP for real-time throughput.
+- **Faster R-CNN** proposes regions with an RPN and then classifies them. The VGG-16 version reaches 73.2% mAP at 7 FPS.
+- **The original YOLO** predicts locations and classes in a single network. It reaches 63.4% mAP at 45 FPS.
 - **Later YOLO product lines:** anchors, FPN, COCO training, and more—**numbers outside the 2016 PDF**.
 
 ## A worked example
@@ -138,7 +138,7 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 
 ### Table 1: mAP and FPS together (Section 4.1)
 
-**Question:** Is there a detector above **30 FPS** with much higher mAP than prior real-time systems? **Controls:** PASCAL VOC **2007** test; YOLO/Fast YOLO trained on **2007+2012**. **Observation:** Fast YOLO **52.7% mAP at 155 FPS**; YOLO **63.4% mAP at 45 FPS**—the authors report Fast YOLO at roughly **twice** other real-time mAP. **Boundary:** Faster R-CNN VGG-16 is **~10 mAP higher at 73.2%** but only **7 FPS**; Fast R-CNN is **70.0% mAP at 0.5 FPS**. This is a **speed-accuracy tradeoff table**, not a COCO contract.
+The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them on the VOC 2007 test set. Fast YOLO reached **52.7% mAP at 155 FPS**, and YOLO reached **63.4% mAP at 45 FPS**. Both exceeded 30 FPS. The authors report that Fast YOLO roughly doubled the mAP of earlier real-time detectors. Faster R-CNN with VGG-16 scored 73.2% mAP, 9.8 percentage points above YOLO, at just 7 FPS. Fast R-CNN reached 70.0% mAP at 0.5 FPS.
 
 ### Figure 4: complementary error profiles (Section 4.2)
 
@@ -155,9 +155,9 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 ## Design choices and diagnostics
 
 - **Coarse grid:** S=7 forces spatial specialization and caps objects per cell (Section 2.4).
-- **$\lambda_{\text{coord}}$ / $\lambda_{\text{noobj}}$:** balance empty-cell confidence gradients (Section 2.2).
+- **Loss weights.** YOLO gives greater weight to coordinate errors and less to confidence errors for boxes without objects, so background boxes do not dominate training (Section 2.2).
 - **$\sqrt{w}, \sqrt{h}$:** make the same width/height deviation matter less for large boxes than small boxes (Section 2.2).
-- **NMS:** +2-3% mAP, unlike R-CNN-level dependence (Section 2.3).
+- **Non-maximum suppression (NMS).** The authors report that removing duplicate boxes improves the original YOLO’s mAP by 2–3% (Section 2.3).
 - **YOLO VGG-16** (Table 1): **66.4% mAP at 21 FPS**—more accurate but the paper focuses on faster models afterward.
 
 ## Limitations and threats to validity
@@ -175,9 +175,9 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 
 **When not to copy it wholesale:**
 
-- You need **SOTA mAP** and can pay two-stage cost—Table 1 still favors Faster R-CNN on mAP.
+- If accuracy matters more than speed, Faster R-CNN achieves a higher mAP on VOC 2007 in Table 1.
 - **Small or crowded objects**—read Section 2.4 and VOC 2012 per-class slices first.
-- You embed **63.4% VOC 2007** in a COCO or YOLOv8 product SLA.
+- The **63.4% mAP** result applies to the original YOLO on VOC 2007. Measure again if you switch to COCO or YOLOv8.
 - You confuse the **Ultralytics repo** with the **2016 paper**—the latter is the historical starting point, not a deployment contract.
 
 > **Huahua's judgment**
@@ -186,13 +186,13 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 
 ## Artifacts and reproducibility
 
-As of **2026-10-30**:
+As of 2026-10-30, the paper and Darknet source code were publicly available. I could not confirm access to the original pretrained weights.
 
 - **Paper:** [arXiv abs](https://arxiv.org/abs/1506.02640) and [PDF](https://arxiv.org/pdf/1506.02640v5) are readable; [CVF open-access HTML](https://openaccess.thecvf.com/content_cvpr_2016/html/Redmon_You_Only_Look_CVPR_2016_paper.html) opens.
 - **Code/models:** the paper uses Darknet (Section 2.2), and [pjreddie/darknet](https://github.com/pjreddie/darknet) remains publicly readable. The historical `pjreddie.com/yolo/` URL currently displays the author homepage, so it does not establish access to original pretrained weights. Reproduction still requires the original configuration, weights, and VOC split; modern PyTorch implementations are downstream ports, not original training logs.
 - **Data:** PASCAL VOC 2007/2012 are obtainable; ImageNet pretraining uses a different split.
 
-A minimal useful reproduction: run **single forward plus 7×7×30 decode** on a VOC subset and compare **FPS versus localization/background error rates**—validate the mechanism, not 63.4%.
+For a quick check, run inference on a subset of VOC images. Decode the **7×7×30** output and measure frame rate, localization errors, and background false positives. Testing a subset cannot reproduce the full VOC 2007 result of 63.4% mAP.
 
 ## Three things to remember
 

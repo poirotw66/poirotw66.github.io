@@ -147,7 +147,9 @@ retriever 有三種：以 BM25 為主的 sparse、以 embedding + HNSW/FAISS 搜
 
 *Figure 2，取自 [arXiv v1 Figure 2](https://arxiv.org/html/2608.24753v1#S5.F2)，位於 Section 5.3。它比較 Qwen 與 Apertus 在 HotpotQA + hybrid retrieval、100 筆完整 baseline labels、不同追加 budget、abstention 以字串觀察且 500 次 subsampling 下的 MAE；重點是 $G$ 與 $T$ 的最佳標註方向不同，不是「只標 retrieval 永遠更好」。原圖依 v1 頁面 CC BY 4.0 重用；SVG 以原始圖檔提供，沒有改動資料或軸。*
 
-每次 annotation experiment 的起點為 100 筆同時具有 retrieval 和 task labels 的 base samples；abstention 假設可由輸出字串直接觀察。追加 60、100、200 或 500 筆資料，分配成 all-joint、half-joint-R、half-joint-T、all-R 或 all-T 五種策略。作者從各 10,000 筆任務資料中重抽 500 次，對完整資料 point estimate 計算 MAE 和 95% credible interval width；該子實驗只用 HQA、hybrid retriever、Apertus 和 Qwen，而不是全部 27 組模型設定。
+這組標註實驗只測 HotpotQA 搭配混合檢索，使用 Apertus 和 Qwen 兩個模型，沒有涵蓋全部 27 種設定。每次先取 100 筆樣本，分別標註檢索和任務是否成功。作者假設從輸出文字就能判斷模型是否拒答。
+
+接著，作者分別追加 60、100、200 或 500 筆樣本，比較五種分配標註預算的方式（all-joint、half-joint-R、half-joint-T、all-R、all-T）。他們從 10,000 筆任務資料中反覆抽樣 500 次，以完整資料的點估計為基準計算平均絕對誤差（MAE），並記錄 95% 可信區間的寬度。
 
 在這個固定 target 下，估計 policy adherence $P(G=1)$ 時，偏 retrieval labels 的策略通常比只追加 task labels 更快降低 MAE；估計 $P(T=1)$ 時，方向相反，task labels 最直接。all-joint 在兩種 estimand 上都相對穩健，因為事前不知道最終要估哪個指標時，它沒有依賴只對特定 target 有利的省略資訊。這是標註設計線索，不是宣稱 retrieval annotation 普遍比 task annotation 便宜或更有價值。
 
@@ -187,11 +189,15 @@ HQA + hybrid 的 conditional values 也使同一點更具體：Apertus 在 $R=0$
 
 在 HQA，retrieval judge 的 TPR 為 0.77，FPR 依 retriever 為 0.17–0.19；task judge 的 TPR 為 0.88–0.94，FPR 卻達 0.32–0.43。由於真實 task success 約 0.21，較高的 false-positive rate 會把 judge-observed success 明顯推高：Table 4 的 $P(T)$ 0.21 對應 $P(T_J)$ 約 0.52–0.57。這是 base-rate-sensitive 的重要實務點：只報 judge accuracy 或 TPR 會漏看低 prevalence 下的 false positives。
 
-Table 5 進一步只以 200 筆完整人工 labels 作 baseline，再加入 0、500、5,000 個自動 judge annotations。對 HQA + hybrid + Apertus，$P(G=1)$ 的 95% interval width 從 0.0941 降至 0.0802，MAE 則約維持 0.017；$P(T=1)$ 的 interval width 從 0.1246 到 0.1150，MAE 約為 0.023。五千筆 noisy annotations 有些區間變窄，卻沒有帶來相應的明顯 MAE 改善。這是單一 judge 和校準設定的作者實驗，不等於所有 judge 都無用；它支持的工程問題是：先量 calibration 和 false-positive behavior，再決定擴大自動標註。
+表 5 先取 200 筆由人工完整標註的樣本，再分別加入 0、500 或 5,000 筆模型標註。以 HotpotQA 搭配混合檢索和 Apertus 為例，從不加到加入 5,000 筆，$P(G=1)$ 的 95% 可信區間寬度從 0.0941 縮到 0.0802，MAE 仍約為 0.017。$P(T=1)$ 的區間寬度從 0.1246 縮到 0.1150，MAE 仍約為 0.023。
+
+區間變窄了，估計值卻沒有明顯更接近基準。作者只測了一個評審模型和一套校準方式。要擴大自動標註規模前，值得先檢查模型校準得如何，以及多常誤判為成功。
 
 ## 附錄 C：只找到部分文件，該算檢索失敗嗎？
 
-The RAT 主模型把 retrieval success 定義為「所有必要文件都在 context」，所以部分取得必要文件也被二元化成 $R=0$。作者知道這個處理可能隱藏 multi-hop evidence，於 Appendix C 另外將 $R$ 設為 fail / partial / success 三值。HotpotQA 每題有兩個 relevant paragraphs，partial retrieval 比率在 dense、hybrid、sparse 下分別是 47.24%、56.47%、52.33%；FEVER 為 3.00%–4.53%；NQ 是 0%，因為每題只有一個 relevant paragraph。
+RAT 的主模型要求系統找齊所有必要文件，才算檢索成功。只找到一部分和完全沒找到都記為 $R=0$。為了看出兩者的差別，作者在附錄 C 把結果分成失敗、部分成功和成功三類。
+
+HotpotQA 每題需要兩段證據。只找到其中一段的比例，在稠密檢索、混合檢索和稀疏檢索下分別為 47.24%、56.47% 和 52.33%。FEVER 的部分成功率介於 3.00% 和 4.53% 之間。NQ 每題只需要一段，因此部分成功率為 0%。
 
 這項 appendix analysis 看見 HQA 中 abstention 隨 retrieval quality 增加而下降、task success 上升，和主文方向一致。但它沒有把三值版本發展成全套的新 policy model，也沒有解決 relevance labels 未能表達「哪些 passages 個別足夠、哪些必須合用」的問題。因此 partial retrieval 是主模型 external validity 的警訊與補充切片，不應被當成已完成的細粒度 retrieval quality solution。
 

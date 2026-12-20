@@ -159,7 +159,7 @@ Matched-depth ResNets reverse the picture (Figure 4 right): ResNet-34 training e
 
 ### Tables 3–4: depth variants and single-model classification
 
-**Question:** Beyond 34 layers, do bottleneck ResNets keep improving? **Observation** (10-crop validation, Table 3): ResNet-50 top-1 **22.85%**, 101 **21.75%**, 152 **21.43%**; top-5 errors **6.71% / 6.05% / 5.71%**. Table 4's best single model: ResNet-152 top-1 **19.38%**, top-5 **4.49%**.
+On ImageNet validation with ten crops per image (Table 3), top-1 error falls from **22.85%** for ResNet-50 to **21.75%** for ResNet-101 and **21.43%** for ResNet-152. Top-5 errors are **6.71%, 6.05%, and 5.71%**, respectively. Under Table 4’s separate single-model evaluation, ResNet-152 achieves **19.38%** top-1 and **4.49%** top-5 error.
 
 **Boundary:** these are **ILSVRC 2012 validation** classification errors under 10-crop and multi-scale protocols—not COCO detection mAP, not ViT numbers on JFT.
 
@@ -179,7 +179,7 @@ Figure 7: ResNet layer response standard deviations are smaller than plain nets,
 
 ### Tables 7–8: detection transfer (secondary, not the headline)
 
-With **Faster R-CNN**, swapping the backbone gives COCO val mAP@[.5,.95] **27.2%** for ResNet-101 versus **21.2%** for VGG-16 (**+6.0** absolute, 28% relative, Section 4.3). The authors argue representations improved, but the experiment is a **detection baseline**, independent of the classification tables.
+On the COCO validation set, replacing VGG-16 with ResNet-101 as the Faster R-CNN backbone raises mAP@[.5,.95] from **21.2%** to **27.2%**, a gain of 6.0 percentage points or about 28% relative (Section 4.3). These numbers measure object detection separately from the ImageNet classification experiments.
 
 **Bloss0m judgment:** Use Tables 2–4 to assess the effect of depth on classification. Tables 7–8 address a separate question about how well the features transfer to detection.
 

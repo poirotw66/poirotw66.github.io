@@ -197,12 +197,12 @@ Analyzing ERM requires examining evaluation protocols, absolute denominators, an
 
 However, two critical patterns qualify these figures:
 
-1. **Extreme Relative Gains on Low Baselines:** BM25 on AoPS rises from 0.9 to 20.7 (+2200%), and on TheoremQA-T from 7.9 to 37.8 (+378%). These spikes reflect severe vocabulary mismatch in mathematical reasoning that expansion helps bridge; they do not indicate a 23-fold increase in production accuracy.
+1. **Low baselines magnify relative gains.** In Table 1, BM25 nDCG@1 rose from 0.9 to 20.7 (+2200%) on AoPS and from 7.9 to 37.8 (+378%) on TheoremQA-T. The 23-fold ratio applies only to the AoPS retrieval score.
 2. **Performance Regressions on Strong Retrievers:** Strong dense retrievers exhibit measurable declines in domains where baseline performance was already high. BGE-Large drops in Biology (95.1 to 91.3), StackOverflow (43.4 to 40.4), and Sustainable Living (79.1 to 75.9); GTE-Base experiences minor dips in multiple domains. When query and document representations are already well-aligned, injecting additional expansion terms introduces noise.
 
 ### Downstream Generation Evaluation (Table 2)
 
-[Table 2](https://arxiv.org/html/2602.05152v1#S5.T2) couples retrieval with downstream QA generation across 7 StackExchange domains:
+[Table 2](https://arxiv.org/html/2602.05152v1#S5.T2) compares mean answer quality before and after ERM across seven StackExchange domains. Percentages show relative changes:
 
 - BM25 average answer score improves from 72.6 to 76.6 (+6%)
 - BGE-Large improves from 74.5 to 77.6 (+4%)
@@ -215,7 +215,7 @@ While aggregate gains are positive, regressions appear in specific domains (such
 
 ![ERM Figure 3: Inference latency comparison across Native Retrieval, ERM, and HyDE on multiple benchmark domains.](/paperReading/05-RAG-without-Forgetting/image_3.webp)
 
-*Figure 3, Section 5.1 of the paper (inference latency diagnostic): Native and ERM maintain pure vector retrieval speeds of 150–180 ms, whereas HyDE incurs 7–15 seconds per query due to online LLM generation, proving that ERM successfully amortizes expansion latency offline. See the [original Figure 3 anchor](https://arxiv.org/html/2602.05152v1#S5.F3) and [arXiv HTML figure endpoint](https://arxiv.org/html/2602.05152v1/bar_aops.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
+*Figure 3 (Section 5.1) reports query latency of 150–180 ms for Native and ERM versus 7–15 seconds for HyDE, which generates text at query time. ERM updates the index offline. See the [original Figure 3 anchor](https://arxiv.org/html/2602.05152v1#S5.F3) and [arXiv HTML figure endpoint](https://arxiv.org/html/2602.05152v1/bar_aops.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
 
 - **Serving Latency (Figure 3):** [Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) compares Native Retrieval, ERM, and HyDE. Native and ERM maintain latency of **150–180 ms**, whereas HyDE requires **7–15 seconds**. This demonstrates ERM's primary operational advantage: shifting expensive LLM generation to offline adaptation while serving repeated queries at native vector search speeds. It does not eliminate total compute, but amortizes it.
 - **Adaptation Budget Scaling (Figure 4):** [Figure 4](https://arxiv.org/html/2602.05152v1#S5.F4) demonstrates that increasing adaptation data from 30% to 80% yields monotonic improvements in nDCG@10 on AoPS, Psychology, TheoremQA-T, and SciDocs. This confirms offline benefits from accumulated data, but key resets between splits mean the test does not measure stability over months of live production traffic.
@@ -231,7 +231,7 @@ To assist engineering evaluations, the paper's claims and experimental results a
 - **Architecture Definition (Figures 1–2, Sections 4.1–4.3):** Defines the training-free adaptation loop uniting correctness gating, selective attribution, and norm-bounded key evolution.
 - **Retrieval Performance (Table 1):** Validates nDCG@1 gains across 13 domains, with BM25 gaining 46% and dense models gaining 11–15% on average, alongside documented regressions in Biology, StackOverflow, and Sustainable Living.
 - **Downstream Generation Quality (Table 2):** Establishes average QA score gains of 2–6% across 7 StackExchange domains under Claude-3.5-sonnet evaluation.
-- **Serving Latency (Figure 3):** Confirms ERM operates at 150–180 ms native retrieval latency, achieving orders-of-magnitude speedups over HyDE (7–15 s).
+- **Query latency (Figure 3).** Native retrieval and ERM took 150–180 ms per query, compared with 7–15 s for HyDE. The timing excludes offline index updates.
 - **Adaptation Budget Scaling (Figure 4):** Demonstrates monotonic nDCG@10 increases as historical adaptation data scales from 0.3 to 0.8.
 - **Cross-Domain Isolation (Section 5.2):** Verifies that non-target document retrieval performance remains within ±3% across disjoint subsets.
 

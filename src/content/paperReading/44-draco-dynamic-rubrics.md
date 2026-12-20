@@ -45,7 +45,7 @@ series:
 
 - **問題**：無法直接驗證結果時，要怎麼給分？有了總分之後，又怎麼判斷哪幾步最需要調整？
 - **核心洞見**：針對同一任務的多次執行，先產生一組共用的評分準則。評分模型除了判定是否通過，還要指出判斷依據來自哪些步驟。DRACO 再用公式把整段紀錄的優勢值分配到各步驟。
-- **關鍵證據**：Qwen3.6-27B 的 AppWorld test-normal TGC/SGC 從 base 的 69.4/41.1 到 DRACO 的 85.3/70.6；在相同 base 與 budget 的 outcome-reward reference 上，DRACO 高 5.3/11.3 個百分點（Table 2、Section 4.2）。零樣本 tau-bench Banking SR 也由 15.8 到 20.4。
+- **關鍵證據**：在 AppWorld test-normal 上，Qwen3.6-27B 使用 DRACO 後，TGC 從 69.4 升到 85.3，SGC 從 41.1 升到 70.6。與訓練預算相同、只按任務結果給獎勵的版本相比，兩項指標分別高出 5.3 和 11.3 個百分點（表 2、第 4.2 節）。在 tau-bench Banking 零樣本測試中，成功率也從 15.8 升至 20.4。
 - **主要限制**：任務分數提高，仍無法確認評分正確、錯誤找對了地方。作者沒有請人類評審校準分數，同一個模型可能反覆犯同樣的評分錯誤。
 
 **如果懷疑模型學得慢是因為每一步都收到相同的回饋，可以用 DRACO 做對照實驗。** 但在確認評分是否可靠、換一類任務後能否維持效果，以及工具操作可能造成哪些後果之前，仍要保留獨立的結果驗證機制。
@@ -194,7 +194,7 @@ Table 2 與 Section 4.3 的四-way ablation 是機制 evidence。Qwen3.6 的 App
 
 ![DRACO Figure 4：static 與 dynamic rubric 的 pass rate 隨 training steps 變化](/paperReading/44-draco-dynamic-rubrics/paper/figure-4-rubric-passrate.svg)
 
-*Figure 4，論文 Section 4.4 的 training-signal analysis：static rubric 的 aggregate pass rate 約在 25 steps 到 mid-90% 後飽和；dynamic settings 留在較低但持續變動的區域。虛線是把 DRACO rollout 用未參與訓練的 static rubric 重評。[原始 Figure 4](https://arxiv.org/html/2609.04094v1#S4.F4) · [原始圖片端點](https://arxiv.org/html/2609.04094v1/rubric_passrate.svg)。原始 arXiv HTML 標示 CC BY 4.0；本文保留 attribution，直接使用轉存的 SVG。*
+*圖 4（論文第 4.4 節）顯示，使用固定評分標準時，整體通過率在大約 25 個訓練步驟後達到約 95%，之後趨於平穩。使用動態標準時，通過率較低，仍持續變動。虛線顯示用未參與訓練的固定標準重新評估 DRACO 執行紀錄的結果。[原始 Figure 4](https://arxiv.org/html/2609.04094v1#S4.F4) · [原始圖片端點](https://arxiv.org/html/2609.04094v1/rubric_passrate.svg)。原始 arXiv HTML 標示 CC BY 4.0；本文保留 attribution，直接使用轉存的 SVG。*
 
 static rubric 很快接近 ceiling，表示它不再提供有區分力的 learning signal；dynamic criteria 會依 policy 的 evolving failures 重新出題。DRACO 用 static held-out rubric 重評自己的 rollout 可回到 91.3%，接近 static runs 的曲線，支持「dynamic criteria 包含了 static criteria 的可用部分」這個作者解讀。可是這不代表 dynamic rubric 的 pass rate 越低越好：它只代表 generator 與 discriminative dropout 還在找到 policy 尚未穩定的檢查點。
 

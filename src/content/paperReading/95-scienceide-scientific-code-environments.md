@@ -136,7 +136,7 @@ $$r_{\mathrm{repair}}=\max\left(0,\frac{r-f}{1-f}\right), \quad 0\le f<1.$$
 
 評測比較 15 個模型、8 個供應者，使用 Codex、Claude Code 或 Gemini CLI；每個 Agent 得到相同任務容器與指示，沒有額外 localization hints，每個 episode 上限一小時。結果是 model–harness 系統的比較，不是只測底層模型本身。任務等權，同一題的有效重複先平均，才形成 task-balanced 比率；統計區間描述固定題集內的重複執行變異，不代表重新抽樣一個全新的科學題庫（Sections 3.1、9）。
 
-![ScienceIDE-Hard 上同一個 85 題 cohort 的觀察成功率，突顯前四名與未達 40% 的其他十一個系統。](/paperReading/95-scienceide-scientific-code-environments/figure-7-hard85.svg)
+![15 套系統在 ScienceIDE-Hard 同一批 85 道測試題上的成功率。除了前四名，其餘 11 套都低於 40%。](/paperReading/95-scienceide-scientific-code-environments/figure-7-hard85.svg)
 
 *Figure 7（Bloss0m 依論文報告值重新繪製）：Fable 5.1 為 67.1%、Opus 5 為 64.6%、Astra 為 63.1%、Sol 為 55.0%，另有十一個系統低於 40%。原數據見 [ScienceIDE v1 Figure 7 與 Sections 3.1–3.2](https://arxiv.org/html/2609.19134v1)。本篇使用原創向量重繪，只取用作者報告的數值，沒有複製原圖；arXiv v1 採非專屬散布授權，未明示授予原圖再利用權。*
 
@@ -152,7 +152,7 @@ $$r_{\mathrm{repair}}=\max\left(0,\frac{r-f}{1-f}\right), \quad 0\le f<1.$$
 
 ## Figure 13：失敗也要看時間、部分進度和重複穩定性
 
-只報最終 success rate，會把「跑了很久仍超時」、「很快結束但回到 baseline」和「有部分進度但未達滿分」混在一起。Figure 13 把 budget exhaustion、partial credit、baseline-level return、失敗 episode 時長與前三次執行的結果不穩定分開。舉例來說，Qwen 有 37.3% 的選定嘗試耗盡預算，失敗 episode 平均約 48.5 分鐘；Haiku 沒有記錄到 budget timeout，但 74.9% 的嘗試落在 baseline 或更低，未成功 episode 平均只花 7.7 分鐘；MiniMax 同時有 31.6% budget exhaustion，失敗時平均 34.1 分鐘。這些是可觀察的結束狀態，不是對模型「為什麼失敗」的因果診斷。
+只看成功率，分不出一套系統是耗盡預算、很快就交出和原來一樣的結果，還是已經拿到部分分數。在 ScienceIDE-Hard 的測試中，Qwen 有 37.3% 的受測紀錄耗盡預算，失敗時平均花了 48.5 分鐘。Haiku 沒有因超時而中止，但有 74.9% 的嘗試得分不高於原始版本，失敗時平均只花 7.7 分鐘。MiniMax 有 31.6% 的嘗試耗盡預算，失敗時平均花 34.1 分鐘。圖 13 也比較前三次執行的結果有多穩定。這些數字能描述任務怎麼結束，無法解釋失敗的原因。
 
 ![三種不同的失敗行為：長時間耗盡預算、短時間低於基線，以及兩者並存。](/paperReading/95-scienceide-scientific-code-environments/figure-13-failure-outcomes.svg)
 
@@ -230,7 +230,7 @@ PhAI-IDE-4B、PhAI-IDE-9B 與 PhAI-IDE-72B 的模型 collection 另見 [Hugging 
 ## 三個重點
 
 1. **技術想法**　把程式來源、模組範圍和科學檢查一起保存在環境裡。即使換一道題，判斷計算結果是否正確的標準也能沿用。
-2. **證據**　作者從 27 個程式庫建立 64 個環境、2,812 道題。排行榜比較 15 套系統在 18 個環境中解 85 題的表現，最高成功率為 67.1%。失敗原因包括用錯數值慣例、改錯位置和漏交結果。
+2. **證據**　作者從 27 個程式庫建立 64 個環境、2,812 道題。ScienceIDE-Hard 排行榜比較 15 套系統在 18 個環境中解 85 道測試題的表現，最高成功率為 67.1%。失敗原因包括用錯數值慣例、改錯位置和漏交結果。
 3. **邊界**：private verifier 可使科學輸出成為訓練訊號，也會把專家的觀測選擇與容差帶進 reward；局部正確、同程式庫留出或公開一部分環境，都不能自動證明跨域科學能力。
 
 ## 延伸閱讀

@@ -196,7 +196,7 @@ Under the primary comparison setting (Qwen3-4B-Base + SFT), Tables 3–5 report 
 | $\tau^2$-Bench overall Pass@4 | 20.50% | 28.06% | +7.56 pp |
 | MCP-Universe overall pass | 1.68% | 5.03% | +3.35 pp |
 
-Multi-turn performance also improved: BFCL multi-turn accuracy increases from 15.50% to 26.63%, indicating enhanced robustness when handling missing arguments or extended multi-step dialogues.
+In Table 3, both Qwen3-4B-Base variants receive SFT on the same 100,000 TOUCAN examples. Adding MidTool-Mix during mid-training raises the average BFCL multi-turn score from 15.50% to 26.63%. These tasks include resolving missing arguments over several turns.
 
 Evaluating performance across both 4B and 8B scales illustrates broader trends:
 
@@ -211,7 +211,7 @@ Evaluating performance across both 4B and 8B scales illustrates broader trends:
 | Qwen3-8B-Base | SFT + RL | 45.79% | 38.13% | 5.03% |
 | Qwen3-8B-Base + MidTool-Mix | SFT + RL | **55.12%** | **39.57%** | **9.50%** |
 
-These results indicate that while 4B models benefit across all metrics directly after SFT, the 8B model exhibits smaller initial gains on MCP-Universe (3.35% → 3.91%), with larger divergences manifesting primarily after RL training. This confirms that scaling preserves positive trends, though sensitivity varies across benchmark formats.
+On MCP-Universe, adding MidTool-Mix to Qwen3-8B-Base raises the pass rate from 3.35% to 3.91% after SFT. After both variants also undergo RL, the gap widens to 5.03% versus 9.50%.
 
 ![MidTool Figure 4: SFT loss convergence on the same downstream tool-use corpus.](/paperReading/23-midtool-agentic-tool-use/paper/figure-4-sft-loss.webp)
 
@@ -225,7 +225,7 @@ These results indicate that while 4B models benefit across all metrics directly 
 
 Figures 4 and 5 illustrate the underlying mechanism: mid-training improves downstream **optimization efficiency**, providing a lower initial loss surface during SFT and accelerating early reward acquisition during RL.
 
-### Critical Failure Mode: 0.00% on Web Search
+### Why did none of the web-search tasks pass?
 
 Across MCP-Universe evaluations, while browser automation, finance, and location tools demonstrated clear gains, the **web-search subset recorded 0.00% across both overall score and pass rate**.
 
@@ -274,7 +274,7 @@ To maintain clear boundaries between empirical findings and downstream engineeri
 
 ### Author causal claims
 
-1. **Prior Placement:** The authors argue that schema grounding and workflow planning represent fundamental world knowledge that belongs in mid-training rather than being treated merely as conversational style alignment during post-training.
+1. **When to teach tool use.** The authors argue that models can start learning what tool schemas mean and how to plan a sequence of calls during mid-training.
 2. **Functional Division:** Context-grounded augmentation is claimed to teach models to discern tool boundaries in unstructured texts, while native trajectory synthesis establishes interface calling precision.
 3. **Search Failure Diagnosis:** The authors attribute the 0.00% web-search performance to the structural gap between general tool invocation and iterative, exploratory deep-search control loops.
 
@@ -321,9 +321,9 @@ Mid-training is often counterproductive under the following conditions:
 
 ## Three things to remember
 
-1. **Prior Placement Matters:** MidTool demonstrates that tool affordance understanding and execution planning can be established during mid-training, framing tool use as a foundational cognitive capability rather than superficial post-training formatting.
+1. **When to teach tool use.** In the Qwen3 experiments, training on tool examples before SFT helped models select tools and plan calls.
 2. **Complementary Data Branches Are Critical:** Context-grounded augmentation provides textual understanding, while native trajectory synthesis ensures execution precision; neither branch alone matches the performance of the integrated mixture.
-3. **Recognize Structural Limits:** Successful tool calling does not guarantee grounded final answers, and general tool-use priors fail to support deep exploratory search (0.00% on web search).
+3. **Limits.** A successful call does not guarantee that a model uses the result in its answer. The MCP-Universe web-search pass rate stayed at 0.00% in these experiments.
 
 
 

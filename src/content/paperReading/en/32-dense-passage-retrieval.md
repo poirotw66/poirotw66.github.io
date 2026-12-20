@@ -49,7 +49,7 @@ For the reading method itself, pair this with the [three-pass approach](/en/blog
 
 - **Problem:** Open-domain QA depends on efficient passage retrieval; in practice the first stage is almost always sparse TF-IDF or BM25. Sparse matching struggles with synonyms and paraphrases, and it cannot learn a task-specific space from question–passage pairs.
 - **Core insight:** Replace that first stage with two independent BERT-base encoders: a passage encoder embeds Wikipedia passages offline into 768-d vectors and builds a FAISS index; a question encoder embeds the query online and retrieves with maximum inner product search (MIPS). Training uses gold positives plus in-batch negatives (and BM25 hard negatives), without ORQA/REALM-style expensive extra pretraining or periodic index rebuilds.
-- **Key evidence:** Table 2 top-20 / top-100 retrieval accuracy—on NQ, Single DPR reaches 78.4% / 85.4% versus BM25 59.1% / 73.7% (about +19.3 points at top-20); the abstract states a 9%–19% absolute gain. Table 4 end-to-end Exact Match: DPR 41.5 on NQ, above ORQA 33.3 and REALMNews 40.4. Figure 1: DPR trained on only 1,000 examples already beats BM25.
+- **Key evidence:** Table 2 top-20 / top-100 retrieval accuracy—on NQ, Single DPR reaches 78.4% / 85.4% versus BM25 59.1% / 73.7% (about +19.3 percentage points at top-20); the abstract states a 9%–19% absolute gain. Table 4 end-to-end Exact Match: DPR 41.5 on NQ, above ORQA 33.3 and REALMNews 40.4. Figure 1: DPR trained on only 1,000 examples already beats BM25.
 - **Main limitation:** Memory is the 20 Dec 2018 English Wikipedia dump split into about 21.015 million 100-word passages; evaluation is English open-domain / extractive QA; similarity is dual-encoder dot product without late interaction; this is not a production hybrid, not citation faithfulness, and not agentic search / read / final.
 
 Core engineering takeaway: **DPR's most useful contribution is replacing sparse first-stage retrieval with a learnable dense dual encoder. It does not define a production RAG platform or generative answers, and it should not be compared directly with later embedding leaderboards.**
@@ -173,7 +173,7 @@ This table asks: on the same Wikipedia passages, how do BM25, DPR, and linear fu
 | Multi | DPR | **79.4** | 78.8 | **75.0** | **89.1** | 51.6 |
 | Multi | BM25+DPR | 78.0 | **79.9** | 74.7 | 88.5 | 66.2 |
 
-Top-100 (same table): on NQ, BM25 73.7, Single DPR 85.4, Multi DPR **86.0**. Observation: except on SQuAD, DPR beats BM25 throughout; the Single NQ top-20 gap is 78.4−59.1＝19.3 points, matching the abstract’s “9%–19% absolute.” Multi helps the small TREC set most (70.9→89.1@20); TriviaQA Multi is slightly below Single. On SQuAD, BM25 stays strong—the authors cite high lexical overlap from writing questions after seeing the passage, plus bias from only 500+ articles.
+Top-100 (same table): on NQ, BM25 73.7, Single DPR 85.4, Multi DPR **86.0**. Observation: except on SQuAD, DPR beats BM25 throughout; the Single NQ top-20 gap is 78.4−59.1＝19.3 percentage points, matching the abstract’s “9%–19% absolute.” Multi helps the small TREC set most (70.9→89.1@20); TriviaQA Multi is slightly below Single. On SQuAD, BM25 stays strong—the authors cite high lexical overlap from writing questions after seeing the passage, plus bias from only 500+ articles.
 
 This table **supports** “a dense dual encoder can replace the sparse first stage on open-domain Wikipedia QA.” It **does not** support “dense always beats BM25,” and it **does not** turn the hybrid row into a shipped production stack.
 

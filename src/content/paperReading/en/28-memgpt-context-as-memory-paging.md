@@ -157,7 +157,7 @@ Implementation details (Section 3): unless noted otherwise, `GPT-4 Turbo` = `gpt
 
 **Controls:** Same MSC personas; baselines see lossy summaries of the past five sessions; MemGPT may search the full history via pagination but must load hits into main context; scoring uses an LLM judge for accuracy plus ROUGE-L recall (model answers are typically more verbose than gold).
 
-**Observation (Table 2):**
+**Table 2 compares summary-only baselines with MemGPT on DMR questions after five MSC sessions.**
 
 | Model | Accuracy ↑ | ROUGE-L (R) ↑ |
 | --- | ---: | ---: |
@@ -170,7 +170,7 @@ Implementation details (Section 3): unless noted otherwise, `GPT-4 Turbo` = `gpt
 
 **Explanation:** The lift comes from “full history is searchable + the model chooses what to load,” not from a longer single prompt. Fixed-context baselines still fail precise back-reference even with summaries.
 
-**Boundary:** LLM judge; generated QA pairs; not open-domain chit-chat. Do not read this as “GPT-4 became sixty points stronger in one sample”—the experiment measured an agent with access to memory tools.
+**Scope.** In DMR, a language model grades generated question–answer pairs. Adding MemGPT to GPT-4 raises accuracy from 32.1% to 92.5%, a difference of 60.4 percentage points. The comparison measures the effect of memory tools in this task and does not establish how well the system handles open-ended conversation.
 
 ### Conversation opener: engagement
 
@@ -246,7 +246,7 @@ When not to treat it as a construction blueprint:
 
 Here’s what was available when I checked the links on **2026-08-27**.
 
-- **Paper:** [arXiv abs](https://arxiv.org/abs/2310.08560), [v2 PDF](https://arxiv.org/pdf/2310.08560v2), and [HTML](https://arxiv.org/html/2310.08560v2) are readable under CC BY 4.0.
+- **Paper:** [arXiv abs](https://arxiv.org/abs/2310.08560), [v2 PDF](https://arxiv.org/pdf/2310.08560v2), and [HTML](https://arxiv.org/html/2310.08560v2) were accessible at the time of review. The paper is licensed under CC BY 4.0.
 - **Project page:** [research.memgpt.ai](https://research.memgpt.ai) opens and links paper, Discord, GitHub, and Hugging Face.
 - **Code:** The printed `github.com/cpacker/MemGPT` currently **301 →** [letta-ai/letta](https://github.com/letta-ai/letta) (Apache-2.0). The repository now tracks Letta. Reproducing the 2023 experiments requires identifying the original version and settings.
 - **Data:** The paper claims release of augmented MSC, Nested KV, and ~20M Wikipedia embeddings; the HF org [huggingface.co/MemGPT](https://huggingface.co/MemGPT) opens. Which snapshot mirrors Table 2 still needs a per-card check—do not equate “org page exists” with “Table 2 is one-click reproducible.”

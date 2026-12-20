@@ -51,7 +51,7 @@ series:
 - **關鍵證據**：HumanEval (PY) Reflexion pass@1 **91.0** vs GPT-4 單次生成 **80.1**（Table 1）；ALFWorld heuristic 設定解出 **130／134**（Section 4.1）；HotPotQA 報告相對強基線約 **+20%**（Section 4 開頭）。Rust 消融：完整 Reflexion 0.68，缺反思或只反思不測都會掉到 0.60／0.52（Table 3）。
 - **主要限制**：需要可用的評測訊號；反思可以寫錯；多次 trial 有算力成本；記憶是滑動窗口（通常 1–3 條），不是企業級治理。WebShop 幾乎不提升（Figure 6）；MBPP (PY) 甚至掉到 77.1。這不是權重學習，也不是可部署 runtime。
 
-核心工程結論：**Reflexion 最值得保留的貢獻，是在凍結權重的情況下，把失敗經驗寫成短期語言記憶，供下一次 trial 使用。91% 是多次嘗試後的結果，不代表 GPT-4 單次生成提高 11 個百分點，也不代表模型完成了參數學習。**
+**Reflexion 把失敗經驗寫成簡短的文字筆記，讓模型下次嘗試時參考，過程中模型權重保持不變。** 在 HumanEval 的 Python 題目上，多次嘗試後的通過率為 91%，GPT-4 單次生成則為 80.1%。這兩個設定相差 10.9 個百分點。
 
 > **花花的一句話**
 >
@@ -165,7 +165,7 @@ Algorithm 1 把每次嘗試分成五步：
 
 **控制**：100 題樣本；CoT 6-shot、ReAct 2-shot、反思 2-shot；CoT (GT) 提供 ground-truth context 以隔離推理；溫度 0.7 下，基線幾乎無法在後續 trial 偶然解對先前失敗題。
 
-**觀察**：作者報告相對基線約 **+20%**（Section 4）。CoT (GT) 仍有 39% 錯，Reflexion 在無 ground-truth 答案的條件下再改善約 **14%**。Figure 4(c) 的消融：只加最近軌跡的 episodic memory（EPM）有幫助，但完整 Reflect 再給約 **+8%** absolute。
+在這 100 題 HotPotQA 樣本中，作者報告 Reflexion 比基準方法改善約 **20%**（第 4 節）。即使提供正確的參考段落，CoT（GT）仍答錯 39% 的題目。Reflexion 在看不到標準答案的情況下，又改善了約 **14%**。圖 4(c) 顯示，只記住最近一次的執行過程（EPM）就有幫助，加入完整的反思步驟後，正確率再提高約 **8 個百分點**。
 
 Appendix Table 5 補上 backbone 切片（仍是 100 題設定）：例如 CoT (GT)+GPT-4 從 0.68→0.80；ReAct+text-davinci-003 從 0.30→0.55。數字隨模型變，但方向一致。
 

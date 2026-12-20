@@ -187,7 +187,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 
 ## 消融與設計選擇 / Ablations
 
-- **$M_q$ 大小**（Table 2–3）：$\alpha$ 隨 $M_q$ 變大而升，但 $c$ 亦升；T5-small 在 T5-XXL 上 **balance 最佳**。
+- **草稿模型的大小**：表 2、3 顯示，較大的草稿模型通常能提高接受率 $\alpha$，但每次產生草稿的相對成本 $c$ 也會增加。在表 2 的 T5-XXL 實驗中，T5-small 帶來最大的加速幅度。
 - **$\gamma$**（Figure 3、Section 3.5）：依 $\alpha,c$ 數值最佳化；$\alpha$ 高時可用更大 $\gamma$。
 - **取樣溫度**（Table 2）：**temp=0（argmax）** 的 $\alpha$ 與 speedup **高於** temp=1——分佈越尖銳，草稿越易與 $M_p$ 一致。
 - **Negligible-cost draft**（Section 3.6）：EnDe bigram $M_q$ 仍有 $\alpha \approx 0.2$，理論 **1.25X**（$\gamma=3$）——低但 **非零**。
@@ -225,12 +225,12 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 - **程式**：論文使用 T5X 實作（Section 4.1），但未在原文提供獨立實驗套件的下載連結。公開 [T5X](https://github.com/google-research/t5x) 是模型訓練與推論框架，不能據此推定可直接重現 Table 2 的全部設定。
 - **模型**：[T5X 官方模型目錄](https://github.com/google-research/t5x/blob/main/docs/models.md) 提供 T5 v1.1 checkpoint 位置；預訓練 checkpoint 不等於論文全部下游任務微調 checkpoint，T5-XXL 11B 仍需相應資源。
 
-先用小型 GPT 或 T5 實作 Algorithm 1。多跑幾輪，記錄每輪連續接受的草稿長度 $n$，再測目標模型能否一次驗證多個位置。這樣能檢查演算法的運作方式，還不能算重現了 3.4 倍的加速。
+先用小型 GPT 或 T5 實作演算法 1。多跑幾輪，記錄每輪連續接受的草稿長度 $n$，再測目標模型能否同時驗證多個位置。若要重現表 2 在 WMT 英德翻譯上測得的 3.4 倍加速，還得用相同的 T5-XXL、T5-small、單顆 TPU-v4 和 T5X 基準，將批次大小設為 1、溫度設為 0。
 
 ## 三個重點 / Three things to remember
 
-1. **技術想法**：$M_q$ 打草稿、$M_p$ 平行驗證、**speculative sampling** 保證 **與 $M_p$ 相同分佈**；控制點是 **無損推論加速**，不是新架構。
-2. **證據**：Table 2——T5-XXL + T5-small，EnDe **3.4X/2.6X**、CNNDM **3.1X/2.3X**；Figure 2 與 Theorem 3.8 解釋 $\alpha,\gamma,c$ 權衡。
+1. **技術想法**：小模型 $M_q$ 先寫草稿，目標模型 $M_p$ 一次驗證多個位置。推測取樣的接受與修正規則能保留 $M_p$ 原本的輸出分布。
+2. **證據**：表 2 在單顆 TPU-v4 上以 T5X 為基準，批次大小為 1。T5-XXL 搭配 T5-small 時，在溫度 0 和 1 下，英德翻譯分別加速 3.4 倍和 2.6 倍，CNN/DM 摘要則為 3.1 倍和 2.3 倍。圖 2 和定理 3.8 解釋了接受率、草稿長度和相對成本如何影響速度。
 3. **邊界**：方法需要 draft model 與並行算力，且不是 GPTQ／vLLM／Medusa。基礎方法主線從 CV、序列轉換、對齊走到本篇，這裡處理的是**推論效率**。
 
 ## 延伸閱讀

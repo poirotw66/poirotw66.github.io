@@ -5,7 +5,7 @@ pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
   - "Transformer 用自注意力讓句子中相隔很遠的詞直接交換資訊。訓練時，可以同時處理多個位置，再用位置編碼保留詞序。"
-  - "Base 設定 N=6、d_model=512、h=8 heads、d_ff=2048；8×P100 上 base 訓練約 12 小時（100K steps）。Table 2：Transformer (big) WMT 2014 newstest2014 EN-DE 28.4 BLEU、EN-FR 41.8 BLEU，訓練 FLOPs 低於 GNMT／ConvS2S ensemble。"
+  - "Base 設定 N=6、d_model=512、h=8 heads、d_ff=2048；8 張 P100 上 base 訓練約 12 小時（100K steps）。Table 2：Transformer (big) WMT 2014 newstest2014 EN-DE 28.4 BLEU、EN-FR 41.8 BLEU，訓練 FLOPs 低於 GNMT／ConvS2S ensemble。"
   - "原論文主要測試英德、英法翻譯。後來 BERT、GPT、T5 和 ViT 的訓練目標不同，評測成績也要分開看。"
 audience:
   - "讀過 AlexNet、ResNet 和 YOLO，想從影像分類與偵測轉向序列模型的開發者。"
@@ -49,7 +49,7 @@ series:
 
 - **問題**：2017 年以前，常見的翻譯模型以 RNN、LSTM 或 GRU 組成編碼器和解碼器。每個位置得等上一個位置算完，長句尤其難以平行處理。Bahdanau 等人雖然加入注意力機制，仍保留了這種循序計算（Sections 1–2）。
 - **核心洞見**：**Transformer** 的編碼器和解碼器都由多頭自注意力與逐位置前饋網路（FFN）組成，另用正弦和餘弦函數編碼位置。即使兩個詞相隔很遠，資訊也能在一層自注意力中直接傳遞，路徑長度為 $O(1)$（Table 1）。
-- **關鍵證據**：WMT 2014 newstest2014（Table 2）：**Transformer (big) EN-DE 28.4 BLEU**（超越先前含 ensemble 的最佳結果）、**EN-FR 41.8 BLEU**；big 在 8×P100 上訓練 **3.5 天**（300K steps）。Base 模型 EN-DE **27.3 BLEU**，訓練 FLOPs **$3.3\times10^{18}$**，低於 GNMT+RL 的 **$2.3\times10^{19}$**。硬體段落：base **12 小時**／100K steps、每 step **0.4 秒**（Section 5.2）。
+- **關鍵證據**：WMT 2014 newstest2014（Table 2）：**Transformer (big) EN-DE 28.4 BLEU**（超越先前含 ensemble 的最佳結果）、**EN-FR 41.8 BLEU**；big 在 8 張 P100 上訓練 **3.5 天**（300K steps）。Base 模型 EN-DE **27.3 BLEU**，訓練 FLOPs **$3.3\times10^{18}$**，低於 GNMT+RL 的 **$2.3\times10^{19}$**。硬體段落：base **12 小時**／100K steps、每 step **0.4 秒**（Section 5.2）。
 - **主要限制**：主要實驗使用成對的原文與譯文，評估的是**監督式機器翻譯**。這些成績無法預測後來的 BERT、GPT、ViT 或 ChatGPT 在其他任務上的表現。
 
 **自注意力讓相隔很遠的詞直接交換資訊，也讓訓練可以平行進行。** 實際能省多少時間，仍取決於輸入長度、模型大小和硬體。
@@ -179,7 +179,7 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 
 1. **任務邊界**：監督式 **MT**；不是 zero-shot LLM、不是檢索增強生成。
 2. **$O(n^2)$ attention**：長文／高解析度輸入需別的近似（論文自述 future work）。
-3. **硬體年代**：8×**P100**、12 小時／3.5 天——今日需重測你的叢集與模型規模。
+3. **訓練硬體**：作者使用 8 張 P100，訓練基本版花了約 12 小時，大型版花了約 3.5 天。換用其他硬體或改變模型規模，都要重新測量。
 4. **不要混入後續結果**：BERT、GPT-2／3、T5、ViT、LLaMA、ChatGPT 的 benchmark **不屬於本 PDF**。
 5. **與 CV foundations 分開記**：ResNet/YOLO 的 ImageNet／VOC 數字 **不能** 寫進 MT 證據表。
 
@@ -211,7 +211,7 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 ## 三個重點 / Three things to remember
 
 1. **技術想法**：seq2seq transduction 用 **stacked self-attention + FFN** 取代 recurrence；positional encoding 補順序；控制點是 **並行 global attention**。
-2. **證據**：Table 2——Transformer (big) **EN-DE 28.4**、**EN-FR 41.8 BLEU**；base **12 小時**／big **3.5 天**（8×P100）；訓練 FLOPs 低於多數 RNN/CNN SOTA。
+2. **證據**：Table 2——Transformer (big) **EN-DE 28.4**、**EN-FR 41.8 BLEU**；base **12 小時**／big **3.5 天**（8 張 P100）；訓練 FLOPs 低於多數 RNN/CNN SOTA。
 3. **邊界**：這是 **MT encoder–decoder**，不是 BERT／GPT／ViT。AlexNet→ResNet→YOLO→Transformer 這條基礎方法主線，依序處理 CV 訓練、殘差網路、即時偵測與序列轉換。
 
 ## 延伸閱讀

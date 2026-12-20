@@ -141,7 +141,7 @@ where:
 - $sw_i$ and $dw_j$ represent importance weights assigned to the respective rubrics;
 - If the model output violates the structured document ID syntax (e.g., `[1] [3] [2]`), the reward defaults to **-1**.
 
-Policy parameters are optimized using Group Relative Policy Optimization (GRPO). The RL training set contains 14,624 queries, trained over 150 optimization steps with 8 rollouts per sample on an 8 × NVIDIA H20 GPU cluster. Calling GPT-5.1 on every rollout incurs substantial offline computational and API overhead.
+The authors trained the policy with Group Relative Policy Optimization (GRPO) using 14,624 queries, 150 optimization steps, and eight rollouts per sample on eight NVIDIA H20 GPUs. Each rollout required a GPT-5.1 call to score the result, adding to offline training costs.
 
 ## How to read the evidence
 
@@ -247,7 +247,7 @@ As of August 7, 2026, the official [GitHub repository](https://github.com/8421BC
 
 The experimental metrics cited in this reading reflect author-reported results; full benchmarks were not independently rerun on separate compute clusters.
 
-For a small initial test using Qwen3-8B as generator and BGE as retriever on a small HotpotQA subset, teams can compare selected sets and EM across BGE-Reranker-Large, Rank4Gen, and RubricRanker. However, full training reproduction entails high operational barriers, requiring Serper API access, substantial GPT-5.1 API reward budgets, an 8 × NVIDIA H20 GPU environment, and extensive dataset pre-processing.
+For a small HotpotQA test, fix Qwen3-8B as the generator and BGE as the retriever. Give BGE-Reranker-Large, Rank4Gen, and RubricRanker the same top 30 candidates, then compare their selections and exact-match scores. Reproducing the full training setup requires Serper API access, GPT-5.1 reward calls, eight NVIDIA H20 GPUs, and preprocessing several datasets.
 
 ## Bloss0m’s engineering assessment: when does this approach fit?
 

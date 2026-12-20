@@ -151,9 +151,9 @@ This campaign addresses RQ1–RQ3: can the model represent governance concepts, 
 
 This campaign combines three frameworks with three change scopes—local, intermediate, and global—into nine cases, each repeated five times. It measures impact size, impact depth, impact ratio, fixed-point convergence/reproducibility, and residual configuration-inspection scope (Section 7.5; Table 12).
 
-Table 12 reports identical metrics across the three frameworks in the controlled graph: local and intermediate changes each affect 2 ACIs, while a global model update affects 5 ACIs; all three scopes converge in 3 fixed-point iterations. Inspection-scope reduction is `0.846` for local, `0.692` for intermediate, and `0.615` for global changes.
+Table 12 reports identical metrics across the three frameworks in the controlled graph: local and intermediate changes each affect 2 ACIs, while a global model update affects 5 ACIs; all three scopes converge in 3 fixed-point iterations. Inspection scope shrinks by 84.6% for local changes, 69.2% for intermediate changes, and 61.5% for global changes.
 
-Read these numbers precisely: **reduction means protocol-defined residual configuration-inspection scope, not human time, operational cost, or engineer productivity.** The evidence supports a smaller set of elements to re-check in the controlled cases; it does not justify saying that change-review cost fell by 84.6%.
+For a local change, reviewers have 84.6% fewer elements to recheck. Those elements could still take a long time to review. The study measured neither labor nor operating expenses, so it cannot establish an 84.6% reduction in review costs.
 
 ### What can each framework expose directly?
 

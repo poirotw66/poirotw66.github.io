@@ -105,7 +105,7 @@ series:
 
 Figure 2 所對應的結果是「成長很快，但不是均勻長大」。12 月的提交次數 約 2,151，3 月出現 16,832 peak，6 月回落到 7,124；issues 與 PRs 在 3 月的 peak 分別為 11,211 與 16,859。重建的 stock 在 91.11 天由 33,399 增至 65,175，增加 95.14%；March／April 新增量為 41,223，佔研究窗累計的 63.25%。這是 activity burst 與 stock growth 的描述，不等於每一個新 artifact 都低品質。
 
-下載分布則更偏斜：研究 corpus 的總 downloads 為 62,342,228，median 是 515；前 1% 取得 21.36%，前 10% 取得 46.93%，底下 50% 只有 18.79%，Gini 為 0.528。這個結果對 registry UX 的含義是，少數 artifact 會成為大多數使用者接觸到的入口，但 visibility 會放大檢查負擔：top downloaded skill 一旦 provenance、version pin 或 capability metadata 不完整，影響面不只是一個 repository。
+樣本中的技能合計下載了 62,342,228 次，每項技能的下載次數中位數為 515。下載量前 1% 的技能占總下載量的 21.36%，前 10% 占 46.93%，後半數只占 18.79%，吉尼係數為 0.528。平台若要安排審查順序，可以先確認熱門技能是否有清楚的來源、固定的版本與完整的權限說明。這些技能一旦出問題，可能波及更多使用者。
 
 ### RQ2：association 能不能跨 cohort 與 age？
 
@@ -127,7 +127,7 @@ Full cohort 中七個 sign 有六個方向重現，但只有三個達到顯著�
 
 RQ3 的 June snapshot 有 65,175 個 skill；其中 64,324 個可評估，851 個因所有欄位都 unknown 而被排除。owner evidence 約 99.82%，auto status 99.51%，multiple versions 41.32%，moderation 35.19%，comments 只有 1.72%。最醒目的 reviewability 結果是 77.86% 沒有 stars 或 comments；在 97.79% 的治理狀態中，使用者 feedback 沒有形成可見紀錄，只有 1.71% 被歸類為 complete record。
 
-Privilege evidence 以 present／absent／unknown 表示，不等於作者宣告的 YAML key。由 regex 從 153,536／153,986 個 present results 抓到的 evidence，顯示至少一項 privilege 的 skill 佔 85.06%；至少四項佔 25.25%；平均 2.39、median 2。shell 約 58.08%，network 約 57.06%，destructive 約 1.61%。這些比例描述 artifact surface 的可觀測 evidence，不是 runtime invocation rate。
+作者根據檔案內容，將每種權限的線索分為「有」「沒有」和「未知」，不要求作者在 YAML 中主動宣告。153,986 筆判定為「有」的結果中，有 153,536 筆是透過正規表示式找到的。在可評估的技能中，85.06% 至少出現一種權限線索，25.25% 至少出現四種。每項技能平均出現 2.39 種，中位數為 2 種。約 58.08% 涉及執行指令，57.06% 涉及連網，1.61% 涉及破壞性操作。這些都是檔案中可見的線索，無法據此判斷實際執行頻率。
 
 feedback 與 privilege 的交叉更能呈現 reviewability gap：zero-feedback 且可評估的項目中，42,160 個有 privilege evidence，佔 84.34%。有 commenter 的 skill 平均 privilege dimension 是 2.92；沒有 feedback 的 group 是 2.32；至少四項的比例則為 36.46% 對 23.46%。這裡不能推論「有留言就安全」，只能說 review input 與 capability evidence 並沒有均勻覆蓋。
 
@@ -141,7 +141,15 @@ feedback 與 privilege 的交叉更能呈現 reviewability gap：zero-feedback �
 
 作者從 eligible pool 276 個項目做 stratified sample，seed 42，抽出 180 個（80 flagged、100 clean）。兩位 annotator 有 7 年與 5 年經驗，先各自判斷，再 adjudicate 成 69 個 flag 與 111 個 do_not_flag。這個 reference label 的 flag 含義比 maliciousness 更寬，包含 suspicious、privilege、prompt injection 或需要 review 的 evidence，所以不應把 precision 叫成「惡意偵測準確率」。
 
-以這個小型 reference set 與 bootstrap intervals 為界，LLM scanner 的 sensitivity 為 61.06%、specificity 81.28%、precision 67.40%；static 是 sensitivity 21.67%、specificity 95.38%、precision 74.84%；VirusTotal 是 sensitivity 25.11%、specificity 84.54%、precision 50.74%。這些數字支持「coverage 與錯誤型態不同」；它們不支持任一 scanner 在 production 取代 human review，也沒有提供 LLM 與 static precision 的統計排名結論。
+在這組小型人工審查樣本上，作者用自助抽樣法估計各項指標的區間。下表列出三種掃描器的點估計。
+
+| 掃描器 | 敏感度 | 特異度 | 精確率 |
+| --- | --- | --- | --- |
+| 大型語言模型 | 61.06% | 81.28% | 67.40% |
+| 靜態掃描器 | 21.67% | 95.38% | 74.84% |
+| VirusTotal | 25.11% | 84.54% | 50.74% |
+
+大型語言模型找出較多人工標記的項目，靜態掃描器則較少誤報。這些結果不足以判定兩者的精確率差異是否有統計意義，也無法證明任何一種工具能取代人工審查。
 
 ## 實驗證據怎麼讀：數字、缺失與不確定性
 
@@ -149,7 +157,7 @@ feedback 與 privilege 的交叉更能呈現 reviewability gap：zero-feedback �
 
 RQ2 的 cohort、age、missingness 與 BH correction 必須一起看。若只挑 full June 的正向 association，會忽略 pre-cutoff 全部負向的結果；若把缺少 latestVersion 的項目直接刪除，也會把 outcome-differential missingness 隱藏起來。研究者用 Mann–Whitney、rank-biserial effect、Spearman 與 odds ratio 表達不同層次的關聯，這不是一個可以被單一 correlation 替代的 analysis。
 
-RQ3 的 privilege features 也要和 parser quality 一起看。missing SKILL.md、invalid UTF-8、malformed frontmatter 進入 unknown；因此 absent 只表示在可解析 artifact surface 中沒有被該 detector 找到。這個 semantics 比把 unknown 塞進 absent 更保守，但也表示 85.06% 只能讀成「至少出現 static privilege evidence 的可評估比例」。
+如果找不到 SKILL.md、UTF-8 編碼有誤，或檔頭格式不正確，研究者就會標記為「未知」。只有順利解析檔案而且沒找到線索，才會標記為「沒有」。所以 85.06% 的分母是可評估的技能，分子是至少出現一項權限線索的技能。
 
 RQ4 的 reference sample 規模小，而且 annotator 的 label 不等同於 malware ground truth。三個 scanner 的 raw flags 多數是 suspicious 而不是 malicious：LLM 約 22,862 suspicious 對 1 malicious，VirusTotal 約 4,643 suspicious 對 210 malicious。因而 scanner overlap 是 triage evidence，不是 severity truth。
 
@@ -157,13 +165,13 @@ RQ4 的 reference sample 規模小，而且 annotator 的 label 不等同於 mal
 
 paper 的 failure modes 具有可操作性：
 
-- **snapshot drift**：registry policy、host feature、withdrawn item 與 downloads 會變，舊 correlation 不能直接當新 gate。
-- **cohort confounding**：早期項目有較長 age，後期項目承受不同 discovery policy；age adjustment 不能保證消除所有 confounders。
-- **schema missingness**：latestVersion、SKILL.md、frontmatter 或 Git source 缺失時，分析的 denominator 會變。
-- **static/runtime gap**：shell、network、destructive evidence 是可能 capability，不是 actual effect。
-- **scanner label gap**：沒有 perfect ground truth，reference set 的 flag 定義較寬；precision／sensitivity 只適用於該抽樣與 label contract。
-- **review cost**：65,175 項目的 full manual review 不現實；但「自動掃過」也不代表 review queue 已被解決。應把 flags、unknown 與高影響 exposure 分層排序。
-- **transfer failure**：作者明確提醒 rates 不應原封不動搬到其他 registry；較能轉移的是 measurement protocol、欄位語義與 audit trail，而不是 85.06%、61.06% 或 0.528。
+- **資料會過時**：平台政策、主機功能、上架項目與下載量都會變。把過去的相關性用來制定新審查規則前，應先用近期資料重新檢查。
+- **上架時機不同**：較早上架的技能有更多時間累積下載，後來上架的技能可能遇到不同的推薦規則。即使校正上架時間，也未必能排除所有干擾。
+- **資料缺漏**：缺少 latestVersion、SKILL.md、檔頭資訊或 Git 來源時，可納入分析的項目數會改變。
+- **執行時的行為**：在原始碼中找到執行指令、連網或刪除資料的線索，並不能證明技能實際做過這些事。
+- **標記標準**：人工標記的範圍比惡意行為更廣，也可能出錯。精確率和敏感度只適用於這套抽樣與標記方式。
+- **審查成本**：逐一人工審查 65,175 個項目並不實際。自動掃描後，仍要依照警示內容、未知風險和潛在影響安排複查順序。
+- **能否套用到其他平台**：其他平台可以沿用測量方法、欄位定義和稽核紀錄格式。至於 85.06%、61.06% 或 0.528 這些數值，則要用各自的資料重新估計。
 
 ## 資料與可重現性：論文列出的資料能下載嗎？
 
@@ -193,7 +201,7 @@ paper 的 failure modes 具有可操作性：
 
 這篇研究的 internal validity 受 missing latestVersion、缺少 SKILL.md、invalid encoding、malformed metadata 與 withdrawn data 影響；RQ1 的 June endpoint 也有 right-censoring。external validity 更窄：案例是 OpenClaw／ClawHub，一個短期且高速成長的 registry；activity、policy、publisher 行為與 scanner coverage 在另一個 ecosystem 可能不同。RQ3 的 privilege regex 會錯過語意型、間接型或 runtime-only capability；RQ4 的 reference sample 太小，且 annotator labels 不是 maliciousness truth。研究沒有執行 sandbox runtime、沒有建立全 registry 的 independent ground truth，也沒有證明某個 static flag 會造成真實 harm。
 
-所以，不應從本文推出以下結論：OpenClaw 的 85.06% 就是實際危險率；前 10% downloads 就是風險集中率；沒有 scanner flag 就 clean；有 owner 或 auto status 就 accountable；或所有 agent-skill registry 都會重現同樣的 91.11-day curve。可轉移的是「如何把 unknown 留在資料模型裡、如何固定 snapshot 與 cohort、如何把 artifact evidence 和 runtime evidence 分開」。
+OpenClaw 樣本中的 85.06% 反映檔案裡有權限線索的比例，無法用來估計實際危險程度。同樣地，下載量前 10% 的技能占多少下載量，也不能告訴我們風險有多集中。掃描器沒發出警示，技能仍可能有問題。填了負責人或自動狀態欄位，也未必有人承擔責任。其他平台在 91.11 天內的成長速度可能不同，但仍可沿用這套做法，保留「未知」的分類、固定觀測時間與樣本，並分開記錄檔案線索與實際執行結果。
 
 ## 三個重點
 

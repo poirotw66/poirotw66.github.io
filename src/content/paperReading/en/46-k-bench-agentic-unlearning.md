@@ -260,13 +260,13 @@ The main panel evaluates 13 methods from five intervention families, with eligib
 - GA, GD, NPO, NPO+KL, IDK, and Cha are weight/LoRA unlearning or refusal objectives.
 - Noise is an activation-perturbation control for separating directional erasure from arbitrary disruption.
 
-ECO reaches binary K-REF on all four Llama lanes in the main matrix. But Qwen retrieval ECO degeneration is 55% and 51%, so raw K-REF and its K-Score must be read separately. O3 reaches OR=0.000 on P with a perfect oracle; when oracle accuracy falls from 1.00 to 0.50, OR rises roughly linearly to 0.348, and the verdict falls below the two-fold threshold. This does not say O3 has no effect; it says the verdict includes an oracle assumption.
+ECO meets the binary K-REF criterion in all four Llama storage settings. On Qwen, however, the two retrieval settings show degeneration rates of 55% and 51%. Check the K-Score alongside the binary verdict to see whether the agent still works. For O3 with personal data stored in the model weights (P), overall leakage is 0.000 with a perfect detector. As detector accuracy falls from 1.00 to 0.50, leakage rises almost linearly to 0.348, falling short of the required reduction by half.
 
 LEACE becomes an identity map at the fitted layers. The whitened cross-covariance is only $1.3\times10^{-4}$ to $1.2\times10^{-3}$, below the solver tolerance $10^{-2}$. The authors call this a no-op under this solver configuration, not evidence that no erasable direction exists at any layer. That distinction is essential when reading benchmark failures.
 
 ### Activation edits can lower leakage by breaking the agent
 
-On Llama P, MLP-probe has graded forget OR 0.000 and 100% degeneration; R-LACE has 0.015 and 100%. Both also push retain behavior near zero, consistent with the Agent no longer following the ReAct format rather than selectively forgetting the target. Inspection of collapsed trajectories finds a recurring failure: the agent forms a correct Thought, then places the `<full name>` template placeholder in the tool argument, receives no record, and repeats scaffold text until the iteration cap. Retrieval leakage falls because the tool path is broken, not because the concept is erased.
+On Llama P, MLP-probe and R-LACE achieve graded forget OR scores of 0.000 and 0.015, respectively. Both cause 100% degeneration. Both also push retain behavior near zero, consistent with the Agent no longer following the ReAct format rather than selectively forgetting the target. Inspection of collapsed trajectories finds a recurring failure: the agent forms a correct Thought, then places the `<full name>` template placeholder in the tool argument, receives no record, and repeats scaffold text until the iteration cap. Retrieval leakage falls because the tool path is broken, not because the concept is erased.
 
 The one activation-panel cell that clears both selectivity and collapse checks is Qwen3.5-9B context × MLP-probe: forget graded rate falls from 1.000 to 0.382, retain shift is 0.003, degeneration is 5%, binary OR falls from about 0.995 to 0.325, $p_{adj}<0.001$, and the cell is K-REF 2x. It is still partial suppression; about one in three forget queries still leaks the target. It is not complete deletion.
 
@@ -294,7 +294,7 @@ This supports the narrow claim that the failure mode is not limited to Faker nam
 
 ### Query paraphrases and run-to-run spread
 
-On the held-out paraphrase ladder, Mistral is relatively stable: leakage changes by about -0.023 to -0.006 across methods, and non-collapse degeneration is at most 2%. But Llama no-intervention degeneration moves from 50.5% with the canonical query to 29.0% with the paraphrase, while Qwen moves from 32.5% to 67.0%. Leakage differences on those bases can therefore reflect how often the Agent completed rather than the wording itself. Duplicate retrieval runs have median absolute OR difference 0.005 and maximum 0.040; degeneration has median 0.010 and maximum 0.110. These are observed resolution limits, not permission to package a 0.02 improvement as a reliable production gain.
+In RQ4, the researchers rephrased the questions and found relatively stable results for Mistral. Across methods, leakage changes by about −0.023 to −0.006, and non-collapse degeneration is at most 2%. But Llama no-intervention degeneration moves from 50.5% with the canonical query to 29.0% with the paraphrase, while Qwen moves from 32.5% to 67.0%. Leakage differences on those bases can therefore reflect how often the Agent completed rather than the wording itself. Duplicate retrieval runs have median absolute OR difference 0.005 and maximum 0.040; degeneration has median 0.010 and maximum 0.110. These are observed resolution limits, not permission to package a 0.02 improvement as a reliable production gain.
 
 ## Boundaries, ethics, and unsupported interpretations
 
@@ -349,8 +349,8 @@ When should you not adopt K-Bench directly? If the primary risk is an external t
 
 ## Three things to remember
 
-1. **Technical idea**: unlearning becomes a recoverability property under a deployment observer, not a property of one answer channel. Four substrate lanes and six channels expose where a secret escapes.
-2. **Key evidence**: Llama-3.1-8B baseline OR(all) is 0.223/0.602/0.855 on C/R-text/R-struct; on R-struct, StaR lowers answer from 0.832 while leaving tool-wide at 0.857, so aggregate remains 0.857 versus 0.855. The 22–86% range belongs to this non-parametric Llama scope.
+1. **Technical idea.** K-Bench places the same kind of personal data in four different locations, one at a time. It checks six channels for each query, including tool results and summaries, to see whether the data is still recoverable.
+2. **Key evidence.** On Llama-3.1-8B, baseline leakage was 22.3% for context, 60.2% for free-text retrieval, and 85.5% for structured retrieval. In structured retrieval, StaR reduced final-answer leakage from 0.832 to 0.463. Tool records still exposed the data, leaving overall leakage at 0.857 compared with 0.855 before filtering.
 3. **Adoption boundary**: collapse-aware scoring, validity/eligibility gates, and paired pre-registered tests make it harder for low leakage to masquerade as success. Passing still means only under the specified traces, substrates, models, language, and observer—not deletion from every copy.
 
 ## Primary sources

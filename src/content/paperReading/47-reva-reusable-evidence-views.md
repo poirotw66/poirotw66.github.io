@@ -194,7 +194,7 @@ Table I 是 full-split、B=512、三個 generator 平均的 any-seen coverage �
 
 ## 證據二：品質與線上成本的 trade-off
 
-Table II 在同一個 B=512 比較 12 個 generator–dataset settings 的平均。Trunc-local 是 34.11 F1、24.10 EM、30.43 ROUGE-L、512.0 context tokens、17.0 ms OO；REVA-local 是 37.83、26.98、33.65、502.3 tokens、27.5 ms。REVA-local 相對 Trunc-local 提升 3.72 F1、2.88 EM、3.22 ROUGE-L，而 OO 多 10.5 ms。這個多出來的 materialization cost 與 request-time compressor 的尺度不同：SelCtx-local 822.6 ms、LLM-L2-local 343.0 ms、RECOMP-e 120.0 ms、LongLLM 598.9 ms。
+表 II 固定輸入上限為 512 個詞元，列出 12 組生成模型與資料集搭配的平均結果。Trunc-local 的 F1、EM 和 ROUGE-L 分別是 34.11、24.10 和 30.43，平均輸出 512.0 個詞元，線上壓縮耗時 17.0 毫秒。REVA-local 的三項分數分別為 37.83、26.98 和 33.65，平均輸出 502.3 個詞元，耗時 27.5 毫秒。多花 10.5 毫秒，換來 F1、EM 和 ROUGE-L 各提高 3.72、2.88 和 3.22 分。其他方法在收到請求後才壓縮文字，耗時更長。SelCtx-local 需 822.6 毫秒，LLM-L2-local 需 343.0 毫秒，RECOMP-e 需 120.0 毫秒，LongLLM 則需 598.9 毫秒。
 
 REVA-local 的 F1 距離 LLM-L2 variants 與 LongLLM 約 0.44–0.81 points，但距離 RECOMP-e 仍有 2.36 points；所以作者的「near-frontier」比「uniformly best」準確。若你的 KPI 是每毫秒多拿到的 answer quality，REVA 的主張很強；若只挑最高 F1，Table II 的 RECOMP-e 仍是較高的一列，但付出更高 OO。
 

@@ -157,7 +157,7 @@ Table 1 比較三個平台的結果，Table 2 檢驗加上文件檢索是否有�
 
 1. **問什麼**：在 holdout 指令上，各 LLM 在 0-shot／BM25／GPT-Index／Oracle 下，能否發出 AST 可核對的正確 API？幻覺與選錯如何拆開？
 2. **控制**：同一 APIBench 切分；基線用固定 checkpoint；檢索時 top-1 文件串到同一句式。
-3. **觀察**：Gorilla (0-shot) overall 59.13／71.68／83.79，hallu 6.98／10.95／5.40。GPT-4 (0-shot) overall 38.70／19.80／18.20，hallu 36.55／37.16／78.65。作者正文寫 Gorilla zero-shot 相對 GPT-4 約好 20.43 個百分點、相對 ChatGPT 約 10.75、相對 LLaMA 可達約 83（其表述依表內對照）。GPT-Index 下 Gorilla 在 TorchHub 61.82（hallu 0）、HuggingFace 47.46、TensorFlow Hub 64.96。
+3. **觀察**：Gorilla (0-shot) overall 59.13／71.68／83.79，hallu 6.98／10.95／5.40。GPT-4 (0-shot) overall 38.70／19.80／18.20，hallu 36.55／37.16／78.65。以 TorchHub 為例，Gorilla 的零樣本整體準確率比 GPT-4 高 20.43 個百分點（59.13 減去 38.70）。作者另報告，相較 ChatGPT 提高約 10.75 個百分點，相較 LLaMA 最多提高約 83 個百分點。GPT-Index 下 Gorilla 在 TorchHub 61.82（hallu 0）、HuggingFace 47.46、TensorFlow Hub 64.96。
 4. **可能機制**：專為 API 呼叫微調，比通用對話模型更對準 AST 契約；文件不在場時，Gorilla 仍可依微調記憶呼叫，故 0-shot 很強。
 5. **未建立**：生產 REST 閘道；多步工具；把 HuggingFace 上「只檢查 domain」的基線列，直接當與 Gorilla 完全同嚴的比較。
 

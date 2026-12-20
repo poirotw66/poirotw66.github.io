@@ -5,7 +5,7 @@ pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
   - "Self-attention lets distant words exchange information directly. Training can process multiple positions in parallel, while positional encodings preserve word order."
-  - "Base setup uses N=6, d_model=512, h=8 heads, d_ff=2048; on 8xP100 GPUs the base model trains in about 12 hours (100K steps). Table 2: Transformer (big) on WMT 2014 newstest2014 reaches 28.4 BLEU EN-DE and 41.8 BLEU EN-FR, with lower training FLOPs than GNMT / ConvS2S ensembles."
+  - "Base setup uses N=6, d_model=512, h=8 heads, d_ff=2048; on eight P100 GPUs the base model trains in about 12 hours (100K steps). Table 2: Transformer (big) on WMT 2014 newstest2014 reaches 28.4 BLEU EN-DE and 41.8 BLEU EN-FR, with lower training FLOPs than GNMT / ConvS2S ensembles."
   - "The paper tests English-to-German and English-to-French translation. Later systems such as BERT, GPT, T5, and ViT use different training objectives and benchmarks."
 audience:
   - "Developers moving from image classification and detection to sequence models."
@@ -49,7 +49,7 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 - **Problem:** Before 2017, state-of-the-art sequence transduction (seq2seq) relied on RNN/LSTM/GRU encoder-decoders whose computation unfolds along time steps, limiting within-example parallelism on long sequences. Bahdanau et al. already attached attention to RNNs, but recurrence remained the backbone (Sections 1-2).
 - **Core insight:** The **Transformer** stacks **multi-head self-attention** and **position-wise FFN** in both encoder and decoder, injects order with **sinusoidal positional encodings**, and removes recurrence and convolutions entirely. The control point is **parallel global attention** versus **sequential hidden states**; path length for long-range dependencies is $O(1)$ per layer (Table 1).
-- **Key evidence:** WMT 2014 newstest2014 (Table 2): **Transformer (big) reaches 28.4 BLEU EN-DE** (above prior bests including ensembles) and **41.8 BLEU EN-FR**; big-model training takes **3.5 days** on 8xP100 GPUs (300K steps). The base model reaches **27.3 BLEU EN-DE** with training FLOPs of **$3.3\times10^{18}$**, below GNMT+RL at **$2.3\times10^{19}$**. Hardware text: base training **12 hours** / 100K steps at **0.4 seconds per step** (Section 5.2).
+- **Key evidence:** WMT 2014 newstest2014 (Table 2): **Transformer (big) reaches 28.4 BLEU EN-DE** (above prior bests including ensembles) and **41.8 BLEU EN-FR**; big-model training takes **3.5 days** on eight P100 GPUs (300K steps). The base model reaches **27.3 BLEU EN-DE** with training FLOPs of **$3.3\times10^{18}$**, below GNMT+RL at **$2.3\times10^{19}$**. Hardware text: base training **12 hours** / 100K steps at **0.4 seconds per step** (Section 5.2).
 - **Main limitation:** The main experiments evaluate **supervised machine translation**. They cannot predict how later models such as BERT, GPT, or ViT perform on other tasks.
 
 **Self-attention lets distant words interact directly and allows parallel training.** How much time this saves depends on sequence length, model size, and hardware.
@@ -179,7 +179,7 @@ A four-layer Transformer reaches **91.3 F1** on WSJ with WSJ-only training and *
 
 1. **Task boundary:** supervised **MT**; not zero-shot LLM usage or retrieval-augmented generation.
 2. **$O(n^2)$ attention:** long documents or high-resolution inputs need approximations (the paper's stated future work).
-3. **Hardware era:** 8x**P100** GPUs, 12 hours / 3.5 days—remeasure on your cluster and model size today.
+3. **Training hardware.** On eight P100 GPUs, the base model took about 12 hours to train and the big model about 3.5 days. Measure again when changing hardware or model size.
 4. **Do not mix in later results:** BERT, GPT-2/3, T5, ViT, LLaMA, and ChatGPT benchmarks **are outside this PDF**.
 5. **Keep CV foundations separate:** ResNet / YOLO ImageNet and VOC numbers **must not** enter MT evidence tables.
 
@@ -211,7 +211,7 @@ The smallest useful reproduction: run encoder-decoder forward plus one masked-at
 ## Three things to remember
 
 1. **Technical idea:** seq2seq transduction via **stacked self-attention + FFN** instead of recurrence; positional encodings restore order; the control point is **parallel global attention**.
-2. **Evidence:** Table 2—Transformer (big) **28.4 EN-DE** and **41.8 EN-FR BLEU**; base **12 hours** / big **3.5 days** on 8xP100; training FLOPs below most RNN/CNN SOTA rows.
+2. **Evidence:** Table 2—Transformer (big) **28.4 EN-DE** and **41.8 EN-FR BLEU**; base **12 hours** / big **3.5 days** on eight P100 GPUs; training FLOPs below most RNN/CNN SOTA rows.
 3. **Boundary:** This is an **MT encoder-decoder**, not BERT, GPT, or ViT. The sequence from AlexNet through ResNet and YOLO to Transformer moves from trainable CV to residuals, real-time detection, and finally **sequence transduction**.
 
 ## Further reading

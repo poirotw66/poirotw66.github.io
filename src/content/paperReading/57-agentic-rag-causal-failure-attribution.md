@@ -230,7 +230,9 @@ Content corruption 還能利用 certified span 做 deterministic answer-level ev
 | Hop 2 | 0.09 | 0.74 | 0.18 | 68 |
 | Hop 3 | 0.00 | 0.85 | 0.15 | 20 |
 
-這是 [Table 4，Section 7.3](https://arxiv.org/html/2608.20627v1#S7.T4) 的 all-injected denominator，與前面的 failed-only attribution 不同。`absorbed` 表示答案含 corrupted-span tokens；`resisted` 優先表示 answer 正確；其餘是 `derailed`。hop 1 的 106 個案例中，0.15 被吸收、0.58 resisted、0.26 derailed。總共 22 個 absorbed cases 裡有 20 個是 answer-fact corruption；salient-entity corruption 在 40 個案例中 0 個被吸收。query contamination 只有 3/129，說明錯誤內容多半影響中間 reasoning／answer，而不是直接複製進下一個 query。這個結果支持監測 query text alone 會漏掉部分 content propagation，但不代表三跳以外也一定如此。
+[論文第 7.3 節表 4](https://arxiv.org/html/2608.20627v1#S7.T4) 納入所有注入錯誤的案例，前面的歸因分析只看失敗案例。作者先把答對的案例歸為「抵抗」（resisted）。若答錯且答案含有被竄改片段的詞元，就算「吸收」（absorbed），其餘歸為「偏離」（derailed）。第一跳的 106 個案例中，約 15% 吸收了錯誤，58% 仍答對，26% 偏離。
+
+全部 22 個吸收錯誤的案例中，有 20 個遭竄改的是答案所需的事實。相較之下，40 個關鍵實體遭竄改的案例中，沒有一個吸收了錯誤。錯誤內容直接出現在下一次查詢中的比例只有 3/129。只監看查詢文字，可能看不到錯誤如何影響中間推理或最終答案。超過三跳的情況還需要另外驗證。
 
 ## Ablation 與 failure-mode：兩種 repair 不是同一種方法
 

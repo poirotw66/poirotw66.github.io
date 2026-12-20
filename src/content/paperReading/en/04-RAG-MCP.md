@@ -160,7 +160,7 @@ Section 4.2 evaluates performance on the web-search subset of MCPBench using `qw
 - **Actual Match (keyword pre-filtering):** Lexical keyword matching filters candidate tools prior to prompting.
 - **RAG-MCP:** Vector search ranks candidates semantically, injecting only the top-1 winning schema into the executor.
 
-The paper reports the core results in [Table 1](https://arxiv.org/html/2505.03275v1#S4.T1):
+The authors report top-1 tool selection accuracy and mean token counts per request on the MCPBench web-search subset in [Table 1](https://arxiv.org/html/2505.03275v1#S4.T1):
 
 | Condition | Selection Accuracy | Avg. Prompt Tokens | Avg. Completion Tokens |
 | :--- | :---: | :---: | :---: |
@@ -182,7 +182,7 @@ To separate established facts from interpretations, Bloss0m organizes the paper'
 
 - **Direct paper evidence:**
   - Section 3.2 defines the Retrieve $\rightarrow$ Validate $\rightarrow$ Invoke pipeline; Figure 2 illustrates the three stages.
-  - Section 4.1 and Figure 3 demonstrate that scaling candidate tools from 1 to 11,100 causes severe non-linear retrieval degradation, failing predominantly beyond 100 tools.
+  - In the stress test in Section 4.1 (Figure 3), the candidate pool grew from 1 to 11,100 tools. Retrieval precision dropped sharply beyond roughly 100 tools.
   - Section 4.2 and Table 1 report 43.13% tool selection accuracy and 1,084.00 average prompt tokens on the MCPBench web-search slice, outperforming all-schema prompting at 13.62%.
 - **Author causal claims:**
   - Decoupling tool discovery into an external vector index mitigates prompt bloat and allows dynamic registration of new tools without model retraining.
@@ -235,7 +235,7 @@ Production agent gateways should avoid brittle "vector top-1 directly into execu
 ## Three things to remember
 
 1. **Technical core:** RAG-MCP decouples tool discovery from execution to mitigate prompt bloat, but it operates as a candidate filter rather than a full tool governance framework.
-2. **Empirical boundary:** While Table 1 shows clear gains over all-schema prompting (43.13% versus 13.62%), Figure 3 demonstrates that retrieval precision breaks down severely when candidate registries exceed roughly 100 tools.
+2. **Results.** On the MCPBench web-search subset (Table 1), top-1 tool selection accuracy was 43.13% with retrieval and 13.62% with all schemas. In a separate stress test (Figure 3), retrieval precision fell sharply beyond about 100 candidates.
 3. **Production reality:** Vector similarity is not authorization. Top-1 semantic routing without deterministic security filters, contract validation, and abstention branches creates an unrecoverable single point of failure.
 
 ## What to read next

@@ -102,7 +102,7 @@ SWE-bench divides this process into four parts:
 3. **Model output:** a `.patch` that names which lines to change.
 4. **Judge:** apply the test patch $T$ and the predicted patch $\hat{\delta}$, then run tests. Every FAIL_TO_PASS and PASS_TO_PASS test must pass before the instance is resolved.
 
-Gold patches edit 1.7 files, 3.0 functions, and 32.8 lines on average. Forty percent of instances have at least two fail-to-pass tests; the median number of pass-to-pass tests is 51. Success is therefore not only “make the new tests green,” but also “do not break prior behavior.”
+Gold patches edit 1.7 files, 3.0 functions, and 32.8 lines on average. In SWE-bench, 40% of issues have at least two tests that must go from failing to passing. The median issue also has 51 tests that already pass and must keep passing.
 
 This is not [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/): ReAct changes which next move is legal inside a prompt. It is not [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/): Toolformer changes whether a training string should insert one API call. SWE-bench **is not a new agent loop**; it is the substrate on which later loops get measured.
 
@@ -152,7 +152,7 @@ Problem statement $P$ concatenates issue titles, bodies, and comments from **bef
 
 Section 4 admits that repositories do not fit in context (438K lines on average), so the baseline is **not an agent loop**. It is “retrieve files, then generate one patch”:
 
-- **BM25:** the issue text is the query; file paths are prepended to documents. As many files as fit are retrieved under 13k / 27k / 50k token caps. Table 3: at 27k, all-recall versus oracle files is 39.83% and any-recall is 51.27%; about half the instances retrieve none of the gold files.
+- **BM25 retrieval.** SWE-bench uses the issue text as the query and prepends each file’s path to its contents. It takes ranked files up to a limit of 13k, 27k, or 50k tokens. At 27k, BM25 finds all files edited in the reference patch for 39.83% of issues and at least one for 51.27% (Table 3).
 - **Oracle:** give the files edited by the gold patch (excluding test files). The authors say this is less realistic and not comprehensive—unedited files may still be required to understand behavior.
 
 Prompt order: instructions, issue, retrieved files and docs, a patch example, then a request for a patch (Appendix D.3). Decoding is greedy, one generation per instance, aligned with Pass@1.
@@ -191,7 +191,7 @@ This table asks: under BM25, does a longer context raise resolve by retrieving m
 | SWE-Llama 7b | 0.70 | 0.31 | 0.00 |
 | SWE-Llama 13b | 0.70 | 0.48 | 0.00 |
 
-Observation: the shortest window is best. Table 3 shows all-recall rising to 45.90% at 50k while the score falls to 1.22%. The authors' explanation is that unrelated code distracts the model from the lines that need editing. This **supports** “extra context is not free recall”; it **does not support** “Claude 2's true ability is 1.22%”—that cell is the 50k BM25 protocol.
+All three models perform best with the 13k BM25 limit. At 50k, retrieval finds every file that needs editing for 45.90% of issues (Table 3), yet Claude 2 resolves only 1.22% (Table 2). The authors suggest that irrelevant code makes the lines needing changes harder to find.
 
 The abstract, Section 1, and the opening of Section 5 all treat 1.96% as the headline. This article follows that line.
 

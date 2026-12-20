@@ -181,7 +181,7 @@ Paper **Table 1** presents primary benchmark outcomes on GPT-5.5 xhigh across th
 
 ![ContextWeave Figure 3: Trade-off between downstream Workspace/Preference score improvements and memory-induced failure rates across six memory frameworks.](/paperReading/09-contextweave-workflow-benchmark/figure-3-downstream-results.svg)
 
-*Figure 3, based on Section 5, Table 1 of the paper and Bloss0m's synthesis: compares downstream Workspace and Preference scores across No-recall, mem0, memos, MemoryBank, LangMem, and A-Mem, highlighting the trade-off where top-scoring A-Mem (78.20 workspace, 72.7% win rate) introduces a severe 7.39% memory-induced failure rate. See [original Table 1 anchor](https://arxiv.org/html/2608.04830v1#S5.T1). Reused under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).*
+*Figure 3 redraws Table 1 (Section 5) to compare Workspace and Preference scores with five memory systems and without recall. A-Mem led on Workspace score (78.20) with a 72.7% win rate, but 7.39% of tasks failed because of memory. See [original Table 1 anchor](https://arxiv.org/html/2608.04830v1#S5.T1). Reused under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).*
 
 Three critical observations emerge from Table 1:
 1. **Significant outcome gains**: Compared to the No-recall baseline (68.08 Workspace, 41.50 Preference), all memory components improved performance. A-Mem achieved the highest scores (78.20 Workspace, 70.60 Preference, 72.70% win rate), demonstrating that cross-session memory substantially enhances agent execution quality in sequential workflows.
@@ -205,9 +205,9 @@ To maintain analytical rigor, we separate ContextWeave's findings into four dist
 
 ### Direct paper evidence
 
-1. **Benchmark scale and coverage**: The benchmark provides 1,005 executable tasks across 14 real participants, with 568 core evaluation tasks. Of these, 541 depended on earlier tasks, with 8,084 links in total;
+1. **Benchmark scale and coverage**: The benchmark provides 1,005 executable tasks based on the work of 14 participants, with 568 core evaluation tasks. Of these, 541 depended on earlier tasks, with 8,084 links in total;
 2. **Measured downstream improvement**: In controlled evaluations, memory components consistently improved Workspace Scores (up to +10.12 points for A-Mem) and Preference Scores (up to +29.10 points);
-3. **Quantified misleading recall**: Components that aggressively inject historical trajectories (A-Mem and LangMem) exhibit substantial memory-induced error rates (7.39% and 5.11%), directly causing avoidable task failures;
+3. **Failures attributed to memory.** Table 1 reports rates of 7.39% for A-Mem, 5.11% for LangMem, and 0.35% each for mem0 and memos.
 4. **Cross-model transferability**: Memory augmentation reliably improved performance across five distinct foundation models, yielding Workspace Score improvements ranging from +2.19 to +5.61 points.
 
 ### Author causal claims
@@ -272,7 +272,7 @@ For teams implementing enterprise agent memory, we recommend structuring evaluat
 ## Three things to remember
 
 1. **Technical idea**: Agent memory must be evaluated as a causal intervention ($\Delta R_M(T_i)$) on downstream workspace state and user preference adherence, not as a static retrieval hit rate.
-2. **Core evidence**: Across 568 core workflow tasks, memory components elevated Workspace Scores from 68.08 to 78.20, but the strongest component introduced a 7.39% memory-induced failure rate; reduced exploration can easily disguise a failure to verify ground truth.
+2. **Results.** Across 568 core tasks, the Workspace score rose from 68.08 without recall to 78.20 with A-Mem. The same comparison showed a 7.39% memory-induced failure rate. Fewer exploratory steps can mean the agent skipped verification.
 3. **Engineering boundary**: Headline benchmark gains never justify unrestricted memory recall; production systems require strict provenance tracking, staleness detection, error-rate gating, and mandatory ground-truth verification before action execution.
 
 To investigate an irrelevant memory, trace what gets selected at each layer of [xMemory retrieval](/en/paper-reading/06-beyond-rag-for-agent/).

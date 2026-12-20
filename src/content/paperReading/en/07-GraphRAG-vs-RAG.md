@@ -168,9 +168,9 @@ Table 1 presents F1 scores (%) using Llama-3.1-8B-Instruct on single-hop NQ and 
 | **HippoRAG2 (Text-centric graph-guided)** | 61.03 | **63.01** |
 
 **Key observations:**
-- **Standard RAG leads on single-hop:** Standard RAG achieves 64.78% F1 on NQ, outperforming every graph variant. Pure triplets collapse to 34.28%.
+- **Standard RAG leads on single-hop:** Standard RAG achieves 64.78% F1 on NQ, outperforming every graph variant. KG-GraphRAG scored 34.28% with triplets alone and 50.27% with the source text added.
 - **Knowledge graph coverage bottleneck (Appendix C):** Across the constructed graphs, only **65.8%** of answer entities in HotpotQA and **65.5%** in NQ were successfully captured during extraction. Information loss during relation extraction creates a hard ceiling for pure KG methods.
-- **Text-centric graph excels on multi-hop:** HippoRAG2 achieves 63.01% F1 on HotpotQA, outperforming RAG (60.04%) and Community-Global (45.16%) because it routes via graph topology but feeds unfragmented text chunks to the LLM.
+- **Multi-hop questions.** On HotpotQA, HippoRAG2 scored 63.01% F1, ahead of standard RAG (60.04%), Community-Local (61.66%), and Community-Global (45.16%). It uses the graph to find relevant passages and passes the full text to the model.
 
 ### 2. MultiHop-RAG fine-grained breakdown (Table 2)
 
@@ -216,7 +216,7 @@ Using Llama-3.1-70B on MultiHop-RAG, the authors evaluate how construction LLM c
 | GPT-4o-mini | 92.03 | 60.16 | 49.06 | 71.17 |
 | **GPT-4o** | 93.63 | **66.59** | **58.49** | **75.08** |
 
-Temporal accuracy surges from 25.73% (no graph) to 49.06% (GPT-4o-mini) and 58.49% (GPT-4o). GraphRAG's reasoning ceiling is strictly bounded by the capability of the construction model. Building a graph with weak models introduces corrupted relations that degrade retrieval.
+On MultiHop-RAG temporal questions with Llama-3.1-70B answering, accuracy was 25.73% without a graph, 49.06% with GPT-4o-mini building the graph, and 58.49% with GPT-4o. This comparison cannot isolate how much of the difference came from extraction errors.
 
 ### 6. Efficiency and cost trade-offs (Section 4.6, Table 4)
 
@@ -228,7 +228,7 @@ Resource consumption measured on the MultiHop-RAG dataset:
 | KG-GraphRAG | 7,702 (57×) | **14,434** (8.3×) | **117** |
 | Community-GraphRAG | 5,560 (41×) | **1,249** | 165 |
 
-- **Construction is expensive:** Building graph indexes takes 41x to 57x longer than embedding chunks for vector RAG.
+- **Indexing time.** On MultiHop-RAG (Table 4), vector indexing took 135 seconds. Community-GraphRAG took 5,560 seconds and KG-GraphRAG took 7,702 seconds, about 41 and 57 times as long, respectively.
 - **KG retrieval latency is prohibitive:** KG-GraphRAG requires 8.3x longer to query than standard RAG due to iterative LLM entity extraction and multi-hop expansion.
 - **Community retrieval efficiency:** Community-GraphRAG retrieval is faster than standard RAG (1,249s vs 1,724s) because matching high-level summaries sharply restricts candidate evaluation.
 
@@ -288,7 +288,7 @@ We summarize the adoption criteria and negative indicators into an actionable de
 
 | Use Case & Query Characteristics | Architectural Decision | Key Evidence & Rationale |
 | :--- | :--- | :--- |
-| **FAQ, definition lookups, and specific fact retrieval** | **Maintain Standard Dense RAG** | Table 1 proves RAG leads on single-hop NQ (64.78% F1); building graphs introduces 40x indexing overhead without performance gain. |
+| **FAQs, definitions, and fact lookup** | **Test dense RAG first** | Standard RAG led on single-hop NQ at 64.78% F1 (Table 1). In the separate MultiHop-RAG test (Table 4), graph indexes took 41–57 times as long to build. |
 | **Strict hallucination prevention / unanswerable query safety** | **Avoid relying on Community-Global alone** | Table 2 shows Community-Global drops to 19.27% accuracy on Null questions (RAG: 96.01%), so test abstention on your own unanswerable queries. |
 | **High-frequency updates (Freshness < 1 hour)** | **Defer Full GraphRAG** | Re-indexing graphs requires hours (Table 4); the study did not measure incremental update times. |
 | **Dense cross-document entity relationships (fraud, medical)** | **Adopt HippoRAG2 (Text-centric Graph)** | Table 2 shows 70.27% overall accuracy, combining graph path discovery with unfragmented raw passage context. |

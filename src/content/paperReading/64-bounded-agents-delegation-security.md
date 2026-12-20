@@ -192,7 +192,9 @@ Figure 3 將四個 AgentDojo domain 的 compromised-model result pooled：exfilt
 
 ### Formal validation：有 theorem，也有可執行的 reference checks
 
-Repository 的 README 與 paper 都記錄 99 個 delegation-chain scenarios，深度 2–8，涵蓋 20 個 attack categories；99/99 產生預期 outcome。Reference implementation 約 2,500 LOC source、3,000 LOC tests，README 宣稱 215 tests 與 90% statement coverage。Latency appendix 在 idle host 上報告 full six-condition admissibility 的 p50 0.05 ms、p99 0.24 ms，最高 observed repeated p99 0.35 ms；這只量 authorization path，不含 model inference、network round trip 或整個 agent runtime。
+論文與專案 README 都記載了 99 個委派鏈情境，深度從 2 層到 8 層，涵蓋 20 類攻擊。所有情境都得到預期結果。參考實作約有 2,500 行原始碼和 3,000 行測試程式。README 列出 215 項測試，敘述覆蓋率為 90%。
+
+作者在閒置主機上量測完整六項授權檢查的延遲，中位數為 0.05 毫秒，第 99 百分位數為 0.24 毫秒，重測時最高達 0.35 毫秒。這只涵蓋授權檢查，不含模型推理、網路往返或代理執行其他工作的時間。
 
 這些 checks 支持「有一個可執行的 APC semantics 對照物」，也支持 theorem 不是只有 prose；但它們不等於對 distributed deployment、concurrent admission、persistent policy store 或 real production tool graph 的驗證。論文未用 machine-checked proof 完成兩個 theorem，Conclusion 將此列為 future work。
 

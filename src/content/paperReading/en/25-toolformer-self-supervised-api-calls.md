@@ -191,7 +191,7 @@ The three tool-free GPT-J rows are similar. Toolformer is 11.7 / 5.2 / 18.6 poin
 
 The table **supports** “a single factoid QA insertion can let a small model beat larger tool-free models on LAMA’s lenient metric.” It **does not support** “Toolformer is already a better knowledge base”: the metric is first-five-word hit, Wikipedia search is off, and Atlas is itself another retrieval-augmented model.
 
-### Table 4: on math, the calculator is almost always invoked
+### Table 4: Toolformer used the calculator on 97.9% of the math problems
 
 This asks whether four-function arithmetic can close GPT-J’s arithmetic gap on zero-shot word problems. The metric is the first number, not a full reasoning trace.
 

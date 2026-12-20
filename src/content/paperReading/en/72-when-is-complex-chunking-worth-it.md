@@ -112,7 +112,7 @@ On the cost side, the authors measure documents indexed per second, query throug
 
 ![Paper Figure 1: Pairwise significant-win-rate matrices for NDCG@10 and Recall@100.](/paperReading/72-when-is-complex-chunking-worth-it/figures/figure-1-dominance-scores.png)
 
-*Figure 1 (Methods §3.2; original anchor [S3.F1](https://arxiv.org/html/2608.16586v1#S3.F1)): The two panels show NDCG@10 and Recall@100. Each cell is the proportion of reported settings in which the row method significantly beats the column method. The 0.71 in the NDCG panel means Enriched (Summary) significantly beats Late in 71% of settings; it is neither a 71-percentage-point quality gain nor a 71% chance of improvement on a new query. This is the original figure by Caspari et al., reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the image is retained without cropping or redraw.*
+*Figure 1 (Methods §3.2; original anchor [S3.F1](https://arxiv.org/html/2608.16586v1#S3.F1)): The two panels show NDCG@10 and Recall@100. Each cell is the proportion of tested combinations of model, dataset, and corpus size in which the row method significantly beats the column method. The 0.71 in the NDCG panel means Enriched (Summary) significantly beats Late in 71% of settings; it is neither a 71-percentage-point quality gain nor a 71% chance of improvement on a new query. This is the original figure by Caspari et al., reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the image is retained without cropping or redraw.*
 
 The matrix answers “across how many comparison settings was a significant win observed?” It is not an absolute probability of winning on all traffic. Enriched (Summary) fares better against several methods under NDCG@10, suggesting that document-level context can sometimes improve top-rank ordering. But it rarely beats Enriched (Title), and its advantage is weaker under Recall@100. Token and Sentence therefore remain competitive for first-stage candidate retrieval.
 
@@ -147,7 +147,7 @@ Figure 2 is one runtime slice, not a universal cost curve for eight methods or a
 
 ![Chunking evaluation Figure 3: Recall@100 comparison for Token, Sentence, Enriched Title, and Enriched Summary across models and scales.](/paperReading/72-when-is-complex-chunking-worth-it/figures/figure-3-recall-comparison.svg)
 
-*Figure 3 (Results §4; summary derived from Table 2, original anchor [S4.T2](https://arxiv.org/html/2608.16586v1#S4.T2)): Visualizes Recall@100 across models and scales. Strategy scores cluster within 1–2 percentage points, with simple Token matching or outperforming complex generative summaries in several settings, demonstrating that expensive chunking lacks a consistent recall advantage. Reused and formatted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+*Figure 3 compares Recall@100 across models and corpus sizes. In the CoRE dataset examples shown here, the spread between the highest and lowest scores within each setting is under 2 percentage points. Simple Token chunking matches or beats generated summaries in several settings. Adapted from [Table 2, Section 4](https://arxiv.org/html/2608.16586v1#S4.T2) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 ## Bloss0m’s engineering assessment: when does this approach fit?
 

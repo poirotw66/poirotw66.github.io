@@ -59,7 +59,7 @@ To evaluate the system architecture rigorously, we must first establish why prio
 1. **Why prior methods are insufficient:**
    - **Post-hoc outcome evaluation:** Frameworks such as OSReward assess trajectories only after task termination. While valuable for offline benchmarking, they cannot arrest cascading errors mid-flight or protect external systems from unauthorized actions.
    - **Step-level LLM auditor:** Prompting a 7B or larger language model to evaluate every intermediate action adds hundreds of milliseconds to seconds of latency per step and doubles API spend, making it economically unviable for high-throughput production workloads.
-   - **Memoryless anomaly detection:** Classical anomaly detectors (such as single-step Mahalanobis distance) inspect steps in isolation without temporal context. They struggle to detect gradual goal drift or compound retry cascades, achieving only ~0.374 detection at a 5% false-alarm budget.
+   - **Memoryless anomaly detection:** Classical anomaly detectors (such as single-step Mahalanobis distance) inspect steps in isolation without temporal context. They struggle to detect gradual goal drift or repeated retries. On the synthetic test at a 5% false-alarm budget, the best memoryless baseline ($\Delta$-Mahalanobis) achieved a detection rate of about 0.374.
 
 2. **Core prerequisite concepts:**
    - **Echo State Network (ESN):** A reservoir computing architecture maintaining a fixed, randomly initialized sparse recurrent reservoir. Because recurrent weights remain untracked during gradient updates, only a linear ridge regression readout layer is fitted, enabling inference in roughly 200 microseconds per step.

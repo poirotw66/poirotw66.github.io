@@ -228,7 +228,7 @@ Appendix G 的 reference-assisted human scoring audit 讓 annotators 看到 task
 
 Appendix Table 3 的 Qwen3-4B construction ablation 提供比 headline 更重要的因果線索。完整 SCOPE 為 Clean 95.0、Misleading 80.7、Correct 98.1、Irrelevant 94.3、Overall 92.0、SC2W 16.3。把 pairs 做成 unmatched/random 後，結果變成 92.4、72.7、97.7、92.8、88.9、23.6；只訓 misleading-only pairs 則 91.7、80.5、95.4、92.5、90.0、19.1。後者的 misleading accuracy 看似接近 full SCOPE，但 controls 與 Overall 較差，正好說明 resistance alone 不是 selective trust。
 
-移除 control pairs 的結果也不是「少一個就一定全部壞掉」的簡單故事：without correct pairs 的 Overall 90.6、SC2W 15.7；without irrelevant pairs 的 Overall 90.9、SC2W 16.6；without clean pairs 的 Overall 90.7、SC2W 17.0。SC2W 某些 variants 可能略低，卻同時犧牲其他 controls。因此正確解讀是：**matched construction 與四 condition balance 讓整體 trade-off 更穩定**，不是每個 control 都單獨提供一個必要 theorem。
+拿掉提示正確的訓練配對後，模型從答對變成答錯的比例（SC2W）降到 15.7%，但整體正確率也降到 90.6%。拿掉提示無關的配對，整體正確率為 90.9%，SC2W 為 16.6%。拿掉沒有提示的配對，兩者分別為 90.7% 和 17.0%。保留四種情境時，整體正確率最高，但 SC2W 並非最低。
 
 ![MIST slice diagnostics](/paperReading/selective-context-preference-trust/paper/figure-8-slice-diagnostics.webp)
 

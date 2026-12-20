@@ -33,7 +33,7 @@ test('Studio update center exposes its current follow mechanisms honestly', () =
   const source = readRepo('src', 'components', 'pages', 'NowContent.astro');
   assert.match(source, /FOLLOW THE WORK|持續追蹤/);
   assert.match(source, /Use RSS for new writing, GitHub for source changes, or email for the small digest pilot/);
-  assert.match(source, /透過 RSS 追蹤新文章、GitHub 查看程式變化，或加入小規模 Email 摘要測試/);
+  assert.match(source, /用 RSS 訂閱新文章，或到 GitHub 查看程式更新。想用 Email 收到文章摘要，也可以報名參加小規模試閱。/);
   assert.match(source, /Follow RSS|訂閱 RSS/);
   assert.match(source, /Email pilot|Email 測試名單/);
   assert.match(source, /https:\/\/github\.com\/poirotw66/);

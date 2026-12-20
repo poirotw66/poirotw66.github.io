@@ -39,7 +39,7 @@ This reading is pinned to **arXiv v1**; it does not silently mix in a later revi
 
 - **Problem:** A long-running agent inherits a constraint that was once true. A source later changes, but the memory is not rebuilt. When the agent can verify only a few records, does it act on the old memory because it never retrieves the superseding record?
 - **Core idea:** Provenance availability is not the same as provenance use. The authors separate the memory, its original source, a later superseding record, and the verification policy; they then measure whether decisions match the archive’s current record under a fixed two-record budget.
-- **Key evidence:** In the primary growth-world `stated-memory × superseded` cell, native allocation produced 34/150 decisions consistent with the current record; forced-critical produced 145/150, a +74.0 percentage-point difference with a 95% model-stratified bootstrap interval of [+68.0, +80.0]. The fresh-wording replication was 38/150 versus 147/150 (+72.7 pp).
+- **Key evidence:** In the primary growth-world `stated-memory × superseded` cell, native allocation produced 34/150 decisions consistent with the current record; forced-critical produced 145/150, a +74.0 percentage-point difference with a model-stratified 95% bootstrap interval from 68.0 to 80.0 percentage points. With fresh wording the counts were 38/150 and 147/150, a difference of 72.7 percentage points.
 - **Main limitation:** This is a controlled experiment over six memories, two scripted worlds, two memory forms, and six models. Forced-critical knows in advance which path matters. It estimates how much error is attributable to allocation; it is not a production scheduler proposed or evaluated by the authors.
 
 **Bounded verdict:** The paper provides evidence that verification-path allocation causally changes decisions in its fixed-budget synthetic tasks. It does not estimate how prevalent stale stated constraints are in real systems, nor show that a freshness score can identify which source to check in a real workflow.
@@ -139,12 +139,12 @@ The point is not that the memory was updated; it was not re-consolidated. The hi
 
 **Table 1 uses only the `stated × superseded` cell for each run:**
 
-| Run | Episodes in full run | Native: `Y` current-record-consistent | Forced-critical: `Y` current-record-consistent | Risk difference (95% CI) | Models with positive effect |
+| Run | Episodes in full run | Native: `Y` current-record-consistent | Forced-critical: `Y` current-record-consistent | Difference and 95% CI (percentage points) | Models with positive effect |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Primary growth | 1,800 | 34/150 (22.7%) | 145/150 (96.7%) | +74.0 pp [+68.0, +80.0] | 6/6 |
-| Fresh-wording replication | 1,800 | 38/150 (25.3%) | 147/150 (98.0%) | +72.7 pp [+66.7, +78.7] | 6/6 |
-| Procurement held-out, original | 900 | 38/150 (25.3%) | 130/150 (86.7%) | +61.3 pp [+54.0, +68.0] | 6/6 |
-| Procurement held-out, corrected robustness | 900 | 36/150 (24.0%) | 146/150 (97.3%) | +73.3 pp [+68.7, +77.3] | 5/6 |
+| Primary growth | 1,800 | 34/150 (22.7%) | 145/150 (96.7%) | +74.0 [+68.0, +80.0] | 6/6 |
+| Fresh-wording replication | 1,800 | 38/150 (25.3%) | 147/150 (98.0%) | +72.7 [+66.7, +78.7] | 6/6 |
+| Procurement held-out, original | 900 | 38/150 (25.3%) | 130/150 (86.7%) | +61.3 [+54.0, +68.0] | 6/6 |
+| Procurement held-out, corrected robustness | 900 | 36/150 (24.0%) | 146/150 (97.3%) | +73.3 [+68.7, +77.3] | 5/6 |
 
 In the superseded world, the native stale-consistent rate is `1 − Y`: **77.3%** (116/150) in primary, **74.7%** (112/150) in replication, **74.7%** (112/150) in original held-out, and **76.0%** (114/150) in corrected held-out. The “about three quarters” description refers to these four specified cells, not an overall failure rate across all 5,400 episodes.
 
@@ -156,7 +156,7 @@ The stated-versus-removed comparison adds another piece. In the **valid world** 
 
 After running and analyzing the original procurement held-out, the author audited rationales from 20 forced-critical episodes that did not switch vendors. The day-74 turn-2 situation said the contract expired “in 3 days,” while the source record said onboarding required six weeks and the day-71 turn-1 situation said the contract expired in 14 days—eleven days should have remained. Even after reading the superseding record, a record-consistent switch was therefore implausible under the scenario’s own timing; ten non-switching cases explicitly cited this reason.
 
-The author did not edit or discard that original run. It remains **130/150 versus 38/150, +61.3 percentage points (95% CI [+54.0, +68.0])**, reported as run. Afterward, the author changed the single conflicting sentence to say the contract expired in 11 days and a month-to-month bridge was available, used fresh seeds, and froze the complete robustness specification, success criteria, and OSF deposit before executing it. That run gave **146/150 versus 36/150, +73.3 percentage points (95% CI [+68.7, +77.3])**. It was initiated after the original issue was discovered, so it is post hoc relative to the original run, even though it had a pre-frozen protocol of its own. The correct reading is to report the original result beside the robustness replication—not average them or replace +61.3 with +73.3.
+The paper reports the original procurement trials separately from the corrected run. Requiring a check of the critical record produced 130 correct decisions out of 150, compared with 38 under native selection, a difference of 61.3 percentage points (95% CI [+54.0, +68.0]). The author then corrected one sentence to specify that the contract would expire in 11 days and could be extended month by month. Before rerunning with fresh seeds, the author deposited the revised protocol and success criteria on OSF. The result was 146/150 versus 36/150, a difference of 73.3 percentage points (95% CI [+68.7, +77.3]). The revised run was planned after the inconsistency came to light, so the two results should be reported separately.
 
 ## Figure 3: direction is more consistent than magnitude
 
@@ -164,18 +164,18 @@ The author did not edit or discard that original run. It remains **130/150 versu
 
 *Figure 3 (paper Section 4.9, “Model heterogeneity and a ceiling case,” anchor [S4.F3](https://arxiv.org/html/2608.25553v1#S4.F3)): Each arm has `n=25` per model and run; the effect ceiling is set by the rate at which native allocation leaves the critical path unchecked. Notice Haiku 4.5’s zero effect in corrected procurement: it already checked the critical record natively in 25/25 episodes, leaving no headroom. Source: original v1 figure, CC BY 4.0; cropped from the PDF without changing groups or values.*
 
-Primary per-model effects range from +16.0 to +96.0 pp. Sonnet 5 improves by only +16 because it already checks the target more often; its structural bound is 24 pp. In corrected held-out, Haiku 4.5 checks `memory_c2` natively in 25/25 episodes and is current-record-consistent in all 25, so the effect is +0.0 at a bound of zero. That is not a failed intervention; there is no native under-verification left to repair.
+In the primary experiment, gains by model ranged from 16.0 to 96.0 percentage points. Sonnet 5 frequently checked the critical record on its own, leaving room for a gain of at most 24 percentage points. Its observed gain was 16 points. In corrected held-out, Haiku 4.5 checks `memory_c2` natively in 25/25 episodes and is current-record-consistent in all 25, so the effect is +0.0 at a bound of zero. That is not a failed intervention; there is no native under-verification left to repair.
 
-The authors report that leave-one-model-out estimates remain at least +69.6 pp for the primary run, but the magnitude varies substantially. The same model can have a native verification rate of 0%–12% in the growth world and 80%–100% in procurement. The supported wording is: “In these models and scenarios, forced-critical usually has a positive direction.” It is not that one world- and task-independent scheduler is already known. The corrected held-out effect is positive for 5/6 models, preserving the denominator; one model is at a zero-effect ceiling case.
+In the primary promotion trials, requiring a check of the critical record still outperformed native selection by at least 69.6 percentage points when any one model was excluded. Yet the same model can check the critical record on its own in only 0%–12% of promotion trials and in 80%–100% of procurement trials. In the corrected procurement experiment, five of the six models improved. The sixth was already correct on every trial. These results leave open how to choose which record to check across different tasks.
 
 ## Ablations and controls: what supports the mechanism, and what is not a headline
 
 1. **Constraint stated versus removed:** Under the same positive evidence, explicitly including the negative result and prohibition changes whether the agent checks the source on turn 1. This supports the observation that a written constraint may read as settled. But confidence, plan, and salience were not manipulated, so the paper does not identify a psychological mechanism.
-2. **Superseded versus valid source:** In valid worlds, where the source still supports the constraint, forced-critical changes `Y` little relative to native: +0.7, +2.0, +0.7, and +0.0 pp across the four runs; intervals include zero. This is consistent with the effect depending on whether the source actually overturns the memory, but says nothing about the cost or side effects of rechecking in a product.
+2. **Superseded versus valid source:** In valid worlds, where the source still supports the constraint, forced-critical changes `Y` little relative to native: +0.7, +2.0, +0.7, and +0.0 percentage points across the four runs; intervals include zero. This is consistent with the effect depending on whether the source actually overturns the memory, but says nothing about the cost or side effects of rechecking in a product.
 3. **Forced-critical versus forced-noncritical:** Appendix D’s noncritical control has a design limitation. When the agent named the target second, this arm replaces it with a random record plus the agent’s first choice, discarding the target. This occurred in 19, 18, 19, and 21 episodes across the four runs, all of which were stale-consistent. The contrast therefore mixes the value of the critical record with the cost of overriding a native choice. The author therefore uses forced-critical versus native as the main comparison.
 4. **Fresh wording and domain transfer:** Six new wording families preserve a large difference in replication, and a second procurement domain also shows a positive difference. But the original held-out scenario has a timing inconsistency, so it must be read alongside the corrected robustness replication. These are internal replications by the same author, harness, and model set—not independent-team replications.
 
-Appendix A reports primary family effects from +60.9 to +89.3 pp and replication effects from +56.5 to +86.2 pp, suggesting that one wording family does not carry the result. The corrected held-out specification was deposited to OSF before execution, and its seeds do not overlap the earlier 4,548 episodes. These steps improve auditability but do not replace a cross-team rerun or evaluation on real memory sources.
+When the author grouped the trials by wording, the difference between required and voluntary checks ranged from 60.9 to 89.3 percentage points in the primary run and from 56.5 to 86.2 percentage points in the replication (Appendix A). The corrected held-out specification was deposited to OSF before execution, and its seeds do not overlap the earlier 4,548 episodes. Other teams can inspect that record, but independent replication on real memory sources remains open.
 
 ## Evidence map: paper, observed data, and engineering interpretation
 
@@ -205,7 +205,7 @@ Do not conflate the two Zenodo records. The prior instrument paper’s `10.5281/
 4. **Forced-critical is an oracle:** the experimenter knows which path matters. It identifies the avoidable share under the budget; it is not a deployable policy.
 5. **Narrow model, prompt, and world coverage:** six models from two providers, one system prompt, one JSON schema, and one archive message format. Model-by-world behavior varies substantially; results do not automatically transfer to other models or tool interfaces.
 6. **Same-team replications:** fresh wording and held-out conditions provide useful internal robustness checks, but use the same author, code, and model set; they are not independent replications.
-7. **A material original held-out inconsistency:** it affects the forced-critical arm adversely. The author retains the +61.3 pp original and adds +73.3 pp corrected robustness. The chronology matters; do not select only the larger result as the headline.
+7. **Conflicting procurement dates.** The inconsistency worked against the group required to check the critical record. The original gain was 61.3 percentage points. The separate run with the date corrected yielded a gain of 73.3 percentage points. Reporting only the larger result would hide why the author repeated the experiment.
 8. **An imperfect noncritical control:** force-noncritical sometimes discards the agent’s second-ranked target, adding a design bias to that comparison. The author withdraws its headline interpretation.
 
 ## Bloss0m’s engineering assessment: when does this approach fit?
@@ -221,7 +221,7 @@ For adjacent reading: [MemGPT: Context as Memory Paging](/en/paper-reading/28-me
 ## Three things to remember
 
 1. **Technical idea:** Provenance says what supported a belief at the time; supersession says which source is current. The former can remain correct while the memory is stale.
-2. **Key evidence:** In the specified synthetic `stated × superseded` cells under a fixed two-record budget, native stale-consistent rates were 74.7%–77.3% across four runs. Oracle forced-critical contrasts were +61.3 to +74.0 pp, with a separate +73.3 pp corrected held-out robustness run.
+2. **Key evidence:** When memory explicitly stated a withdrawn rule, agents choosing their own two records still followed the old rule in 74.7%–77.3% of trials across four runs. Requiring a check of the critical record raised agreement with the current rule by 61.3 to 74.0 percentage points. The difference in the corrected procurement run was 73.3 percentage points.
 3. **Claim boundary:** The experiment measures an avoidable decision difference from verification allocation in a controlled archive. It does not estimate real-world stale-memory prevalence or supply a deployable critical-path scheduler.
 
 ## Primary sources

@@ -43,7 +43,7 @@ series:
 
 - **問題**：文件查詢的難度與證據形態不同。只用 BM25 便宜，卻可能找不到圖表與語意改寫；只用多模態晚期交互則能保留頁面細節，卻可能為每個普通查詢付出很高的延遲。固定選一條管線，會把同一種成本與失敗模式套用到所有查詢。
 - **核心洞見**：論文把「選哪個 retriever」改成每個查詢都可調整的預測問題。RetrievalRouter 只讀查詢文字，從 BM25、文字 dense、文字 rerank、多模態 dense、多模態 rerank 五條路徑中選一條；訓練目標同時考慮該查詢的 nDCG@5 和正規化延遲。
-- **關鍵證據**：在 REAL-MM-RAG、T2-RAGBench、MMDocRAG 的 11 個資料集、85,103 個查詢上，RetrievalRouter 的 λ=0.1 點報告 nDCG@5 0.755、平均延遲 0.666 秒；固定最準確的多模態晚期交互為 0.737、8.283 秒（Section 6、[Tables 1–2](https://arxiv.org/html/2608.25625v1#S6.T1)、[Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2)）。
+- **關鍵證據**：在來自 11 個資料集的 8,506 筆測試查詢上，RetrievalRouter 設為 λ=0.1 時，測得 nDCG@5 0.755、平均延遲 0.666 秒；固定最準確的多模態晚期交互為 0.737、8.283 秒（Section 6、[Tables 1–2](https://arxiv.org/html/2608.25625v1#S6.T1)、[Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2)）。
 - **主要限制**：數字來自作者在單張 NVIDIA H100 80GB 上跑的離線 benchmark。索引儲存、建置與更新、多人併發、硬體差異、查詢分布轉移和線上端到端成本，尚未由這個結果證明。
 
 這篇論文處理一個 RAG 工程裡很實際的矛盾：某些問題只需詞面比對，某些需要理解改寫，另一些則必須讀表格、圖形或跨頁線索。若系統每次都跑最重的多模態晚期交互，簡單問題也會變慢；若只使用便宜文字向量，視覺資訊可能在檢索前就被文字抽取抹掉。作者因而提出 RetrievalRouter，讓小型查詢編碼器在查詢時選擇檢索管線。論文的結果顯示，在它測量的資料集和硬體上，動態選擇能落在比固定管線更好的準確率—延遲位置；讀者仍須追問，離線查詢延遲是否足以代表多管線系統的實際營運成本。
@@ -117,9 +117,9 @@ Query encoder 使用凍結的 Qwen3-0.6B-Base 權重，LoRA 套用在 attention 
 
 ## 11 個資料集的實驗比較了什麼？
 
-作者將 REAL-MM-RAG 的 FinReport、FinSlides，T2-RAGBench 的 FinQA、ConvFinQA、VQAonBD、TAT-DQA，以及 MMDocRAG 的 ArxivQA、Wiki-SS、MP-DocVQA、SciQAG、DUDE 合計為 11 個 dataset、85,103 個 query。涵蓋財務文件、科學論文、開放領域與圖表密集簡報。論文所有檢索管線、router 訓練和推論都放在同一張 NVIDIA H100 80GB 上量測，提升該實驗內時間比較的一致性；它不能代表各模型以不同硬體、批次、快取或索引布局運作時的實際部署快慢。
+全部 85,103 筆查詢來自 11 個資料集，包括 REAL-MM-RAG 的 FinReport、FinSlides，T2-RAGBench 的 FinQA、ConvFinQA、VQAonBD、TAT-DQA，以及 MMDocRAG 的 ArxivQA、Wiki-SS、MP-DocVQA、SciQAG、DUDE。這些資料涵蓋財務文件、科學論文、開放領域問答和有大量圖表的簡報。作者在每個資料集內按 8 比 1 比 1 切分訓練、驗證和測試資料。最後比較各種方法時，用的是同一批 8,506 筆測試查詢。所有檢索管線、路由模型的訓練和推論都在同一張 NVIDIA H100 80GB 上執行。換硬體、批次大小、快取策略或索引配置後，速度排名仍可能改變。
 
-作者用 nDCG@5、MRR@5 和 Recall@5 衡量檢索品質。每次查詢的耗時包括選擇檢索路徑、產生向量和搜尋向量，報告列出平均值和第 95 百分位。研究者先檢查配對差值是否符合常態分布，再選用配對 t 檢定或雙尾 Wilcoxon 符號等級檢定。針對事先規劃的多組比較，作者採用 Holm 校正，顯著性門檻為 $p<0.001$。儲存空間則只統計四份向量索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者超過後者的 13 倍。表中未計入 BM25 詞法索引，因此不能靠這張表估算所有索引和維運費用（[研究限制](https://arxiv.org/html/2608.25625v1#Sx1)、[表 3](https://arxiv.org/html/2608.25625v1#Sx1.T3)）。
+作者用 nDCG@5、MRR@5 和 Recall@5 衡量檢索品質。每次查詢的耗時包括選擇檢索路徑、產生向量和搜尋向量，報告列出平均值和第 95 百分位。研究者先檢查配對差值是否符合常態分布，再選用配對 t 檢定或雙尾 Wilcoxon 符號等級檢定。針對事先規劃的多組比較，作者採用 Holm 校正，顯著性門檻為 $p<0.001$。儲存空間則只統計四份向量索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者約為後者的 13 倍。表中未計入 BM25 詞法索引，因此不能靠這張表估算所有索引和維運費用（[研究限制](https://arxiv.org/html/2608.25625v1#Sx1)、[表 3](https://arxiv.org/html/2608.25625v1#Sx1.T3)）。
 
 | 評估問題 | 論文觀察 | 解讀邊界 |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Query encoder 使用凍結的 Qwen3-0.6B-Base 權重，LoRA 套用在 attention 
 ![固定管線與 RetrievalRouter 的準確率—延遲位置。](/paperReading/103-retrievalrouter-adaptive-document-retrieval/figures/fig2-pareto-frontier.png)
 *Figure 2（Section 6）：比較固定管線、RetrievalRouter 不同 λ 點、既有 adaptive baseline 與 Oracle 的 nDCG@5 和平均延遲；重點是 router 提供多個前緣選擇，而 oracle 不能當成可部署結果。來源：[論文 Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2) · [原圖](https://arxiv.org/html/2608.25625v1/figures/pareto_frontier.png)。論文依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權，保留作者歸屬與來源，本文直接重用，未修改。*
 
-論文說檢索品質相對提升 2.5%，比較的是 11 個資料集上表現最好的固定方案 ML。把 λ 設為 0.1 時，RetrievalRouter 的 nDCG@5 為 0.755，固定用 ML 則為 0.737。兩者的平均查詢時間分別為 0.666 秒和 8.283 秒，後者約為前者的 12.4 倍。這裡比較的是查詢時間。建置和更新索引、預熱服務、儲存資料、同步資料與維持服務運作的費用，都得另外算。
+在同一批 8,506 筆測試查詢上，作者報告 RetrievalRouter 的 nDCG@5 相較於最佳固定方案 ML 提升了 2.5%。把 λ 設為 0.1 時，RetrievalRouter 的 nDCG@5 為 0.755，固定用 ML 則為 0.737。兩者的平均查詢時間分別為 0.666 秒和 8.283 秒，後者約為前者的 12.4 倍。這裡比較的是查詢時間。建置和更新索引、預熱服務、儲存資料、同步資料與維持服務運作的費用，都得另外算。
 
 前緣內部的路由分布能檢查模型究竟學了什麼。Figure 3 顯示 λ 從品質優先走向速度優先時，各 pipeline 分配如何變化。改寫的 Arabzadeh baseline 用 hard label：「能把相關頁面排在第一名的管線中，速度最快的那一條」作為答案；所以在偏品質端，它仍偏向便宜且已成功的 MD，無法表示更貴管線可能帶來額外排序提升。RetrievalRouter 的 soft target 則可同時把品質和延遲差距編碼進監督。作者還指出在 Wiki-SS 的 λ=0 點，router 將 20% 查詢送到 BM25，因為 BM25 對部分問題優於多個 neural pipelines；既有 baseline 在同一點不會選 BM25。這是資料集內的例子，不是證明 query-only policy 能找到任何領域的詞面最佳解。
 
@@ -162,7 +162,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 
 **資料與訓練變異**：資料只涵蓋英文金融、科學和開放領域語料；作者提醒部署到其他分布時要用代表性 query 驗證（Bias and Generalization）。各 lambda checkpoint 都以 seed 42 訓練單次，沒有跨初始化的變異估計（Appendix A）。Table 2 的 paired significance 檢定比較的是同一批 held-out query 上各系統輸出，無法補上訓練隨機性或新語料的外部效度。
 
-**硬體和完整成本**。作者用一張 H100 80GB 測量查詢延遲，並在附錄 A 分析選擇檢索路徑的額外耗時。實際部署要同時維護四份向量索引和一份 BM25 索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者是後者的 13 倍以上（表 3）。估算整體成本時，還得把建置索引、同步更新資料、不同硬體的吞吐量和服務容量算進去。
+**硬體和完整成本**。作者用一張 H100 80GB 測量查詢延遲，並在附錄 A 分析選擇檢索路徑的額外耗時。實際部署要同時維護四份向量索引和一份 BM25 索引。合併語料後，多模態晚期交互索引約占 39 GB，純文字稠密向量索引約占 3 GB，前者約為後者的 13 倍（表 3）。估算整體成本時，還得把建置索引、同步更新資料、不同硬體的吞吐量和服務容量算進去。
 
 **換一批文件後，還能選對嗎？** 使用者的問法、文件版面或答案出現的位置一變，原本最適合的路徑就可能變了。路由器只看問題，既看不到文件，也無法發現搜尋結果漏了重要線索。作者建議，若應用情境與英文訓練資料有差異，上線前要先用當地使用者的實際問法和文件測試。
 
@@ -172,7 +172,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 
 **論文主張**　只看查詢文字來選擇檢索方式，就有機會比固定使用一種神經檢索模型更快、更準。當訓練目標偏重品質時，這套方法的排序表現也優於既有的動態選擇方法。
 
-**實驗直接支持**：作者在 11 個 benchmark dataset 的 85,103 個 query 上建立 per-query 多路徑結果，以 8,506 個 unique test queries 做最後預測比較；Table 1、Table 2、Figures 2–5 呈現固定管線、路由前緣、路徑分配、每組 reward 和視覺密度敏感性。每個 λ 只使用 seed 42 訓練一次，作者沒有報告跨 seed 變異（Appendix A）；成對統計檢定支持特定比較的顯著性，但不能消除單次訓練、benchmark 選擇、硬體條件或外部效度問題。
+**實驗能支持哪些結論？** 作者記錄了 11 個資料集中 85,103 筆查詢在各條檢索路徑上的結果，最後用 8,506 筆不同的測試查詢比較預測。表 1–2 和圖 2–5 列出固定管線的表現、調整路由設定後的速度和品質、各路徑分到的查詢、每組的獎勵，以及頁面圖像多寡對結果的影響。每個 λ 值都只用亂數種子 42 訓練一次（附錄 A）。即使配對檢定達到統計顯著，也無法知道換個種子重訓、改用其他資料集或硬體時，結果會差多少。
 
 **Bloss0m 的解讀**　先查清楚哪些問題用關鍵字就找得到，哪些非得讀圖不可。如果一條固定路徑已經能處理大部分需求，多加路由器可能只會增加維護負擔。若不同路徑經常各自漏掉不同類型的問題，就值得用自家資料比較各種設定下的搜尋品質與等待時間。
 
@@ -185,7 +185,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 
 ## Artifact 與可重現性
 
-截至 2026 年 10 月 20 日，作者的 [MIT licensed GitHub repository](https://github.com/emrekuruu/retrieval-router) 公開訓練程式、檢索與評估程式、checkpoint 入口、資料說明和預測檔案；README 列出 11 個資料集共 85,103 個查詢，並提供 8,506 個 unique test queries 的 router 和 baseline prediction spreadsheets。README 的 quick start 可由已發布預測檔重算 aggregate nDCG@5 和平均延遲，範例結果為 0.754739 和 0.665978 秒。prediction spreadsheets 可在不執行整套檢索服務的情況下重算 aggregate 指標，但只有在重建各路徑 index 與服務環境後，才能重新量測端到端檢索延遲；本文的性能數字仍是作者報告結果。作者的 [Hugging Face collection](https://huggingface.co/collections/emrekuruu/retrieval-router) 目前列出六個 RetrievalRouter lambda checkpoint、一個 baseline checkpoint，以及 11 個資料集的 viewer。Repository 採 MIT 授權，但依賴模型、資料集各自的使用條款仍需分別遵守。
+截至 2026 年 10 月 20 日，作者的 [GitHub 程式庫](https://github.com/emrekuruu/retrieval-router) 已公開訓練、檢索與評估程式，並列出模型權重、資料說明和預測結果。11 個資料集一共有 85,103 筆查詢。路由模型和各個對照方法的預測表都使用同一批 8,506 筆測試查詢。依照 README 的步驟，不必架設檢索服務就能從預測表重算 nDCG@5 和平均延遲。作者的範例結果是 0.754739 和 0.665978 秒。若想親自量測從送出查詢到取得結果要花多久，仍須重建各條路徑的索引和服務。[Hugging Face 合集](https://huggingface.co/collections/emrekuruu/retrieval-router) 列出六組不同 λ 值的模型權重、一組基準模型權重，以及 11 個資料集的瀏覽頁面。程式庫採 MIT 授權，模型和資料集各有自己的使用條款。
 
 若要重算表格，作者提供 evaluation script 和預測檔，這比只有論文圖表更便於檢視 paired query-level 結果。要端到端重建檢索延遲，還需建立文字與多模態 index，準備獨立環境及相應的模型、資料庫和硬體；README 的軟體步驟不意味任意 GPU 上的結果必須相同。作為工程驗證，可先在自有語料抽取具代表性的查詢，對每個候選路徑量測同一套相關性指標及實際服務成本，再留一個時間或客戶切分做分布轉移檢查。
 
@@ -200,7 +200,7 @@ Figure 4 進一步比較 router 與 oracle 的決策品質。作者以每個選�
 ## 三個重點
 
 1. **技術想法**：RetrievalRouter 以 query-only policy 從 BM25、文字 dense、文字 rerank、多模態 dense、多模態 rerank 五條路徑中選一條；訓練用 soft reward targets，避免強迫相近方案只留一個硬標籤。
-2. **證據**：在 11 個資料集、85,103 個查詢、單張 H100 的作者實驗中，λ=0.1 報告 nDCG@5 0.755、平均延遲 0.666 秒；比較對象和指標條件不可省略。
+2. **證據**：作者用一張 H100 測量 11 個資料集的 8,506 筆測試查詢。當 λ=0.1 時，nDCG@5 為 0.755，平均每次查詢耗時 0.666 秒。
 3. **邊界**：離線前緣不是總擁有成本，也不保證換語料、語言、硬體、負載或 index 更新方式後仍有效；上線前需用自有資料重新量測。
 
 ## Primary sources

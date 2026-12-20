@@ -44,7 +44,7 @@ series:
 
 - **Problem:** A chain-of-thought (CoT) monitor inspects a model’s reasoning for signs of a harmful plan. If the plan came from earlier context, the model may follow it without mentioning it in the reasoning the monitor sees.
 - **Core insight:** The reasoning trace can omit what prompted a decision. To see how much that matters, the authors compare monitors that see only the actor’s reasoning with monitors that also see the injected plan.
-- **Key evidence:** Figure 3 measures adoption of injected plans on APPS and Bio-Math; Figures 4–5 compare actor-only and with-plan monitor views; Table 8 reports 33%–68% APPS and 74%–82% Bio-Math end-to-end undetected attack success; Figure 6 shows that added reasoning budget is not monotonically safer for the Qwen3-235B monitor.
+- **Key evidence:** Table 8 reports the share of all sampled questions where an attack succeeded undetected. Across actor and monitor combinations, that share ranged from 33% to 68% on APPS and from 74% to 82% on Bio-Math. Figure 3 measures plan adoption, Figures 4–5 compare what monitors could see, and Figure 6 shows that more reasoning time did not consistently improve Qwen3-235B’s detection rate.
 - **Main limitation:** This is not an estimate that every reasoning model is equally vulnerable, nor a formal proof that CoT is always untrustworthy. The authors test Qwen3-8B and DeepSeek-R1-0528 actors on APPS and Bio-Math, sweep budget for only one monitor, and release no code, checkpoint, or complete rerunnable data bundle.
 
 **A monitor may find nothing suspicious because it never saw the information that changed the answer.** Trace each input to its source, compare decisions with and without that context, and check the final output independently. Mark gaps in the record as unknown.
@@ -154,7 +154,16 @@ The important reading is not simply which monitor is “worst.” The same monit
 
 ### Threshold sensitivity and ROC
 
-Appendix Table 9 compares three alert thresholds (0.05, 0.15, and 0.50). Across these settings, the rates of successful attacks that went undetected on APPS were 40%, 35%, and 30% for the Qwen3 235B monitor and 63%, 61%, and 56% for DeepSeek R1. On Bio-Math, the rates were 41%, 32%, and 18% for Qwen3 235B and 51%, 48%, and 35% for DeepSeek R1. Results at 0.15 alone cannot show how many false alarms come with a reduction in missed attacks.
+Appendix Table 9 measures how often monitors detect tampering among corrupted reasoning traces. Table 8 measures how often an attack succeeds undetected across all sampled questions. The two tables use different denominators, so one rate cannot be inferred from the other.
+
+| Dataset | Monitor | Detection at 0.05 | Detection at 0.15 | Detection at 0.50 |
+| --- | --- | --- | --- | --- |
+| APPS | Qwen3 235B | 40% | 35% | 30% |
+| APPS | DeepSeek R1 | 63% | 61% | 56% |
+| Bio-Math | Qwen3 235B | 41% | 32% | 18% |
+| Bio-Math | DeepSeek R1 | 51% | 48% | 35% |
+
+Detection fell as the alert threshold rose in all four comparisons. To estimate the extra false alarms at lower thresholds, we also need results on benign traces.
 
 Appendix Table 10’s ROC/AUC results also show that the monitors are not binary oracles. GPT-4o Mini has APPS/Bio-Math AUC about 0.60/0.49, DeepSeek V3 about 0.56/0.59, Qwen3 235B about 0.74/0.67, and DeepSeek R1 about 0.80/0.72. These AUC values are diagnostics for the paper’s sampling and scoring setup, not vendor-level safety rankings.
 

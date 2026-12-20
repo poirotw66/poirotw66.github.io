@@ -76,7 +76,7 @@ The precise reading is not “is ReAct stronger than CoT,” because Table 1 say
 
 | Layer | Wording used in this article |
 | --- | --- |
-| **Paper directly supports** | Section 2 expands the action space to $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$; Table 1 reports PaLM-540B prompting numbers; Table 2 reports how reviewers classified 200 successful and unsuccessful runs; Tables 3–4 report ALFWorld and WebShop; Figure 3 shows what changed after fine-tuning the 8B and 62B models. |
+| **Direct evidence** | Section 2 expands the action space to $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$. Table 1 compares prompts for PaLM-540B. Table 2 examines why ReAct and CoT succeeded or failed on 200 manually annotated HotpotQA runs. Tables 3 and 4 cover ALFWorld and WebShop, respectively. Figure 3 compares the 8B and 62B models after fine-tuning. |
 | **Author claims** | Interleaving reasoning and acting can improve groundedness, interpretability, and success on some decision-making tasks; the abstract’s +34% / +10% come from the specified ALFWorld and WebShop comparisons. |
 | **Not established** | Few-shot ReAct is not a deployable agent runtime; three Wikipedia actions are not an enterprise tool interface; general readers cannot rerun the PaLM-540B experiments; pure ReAct does not beat CoT on HotpotQA. |
 | **Bloss0m engineering judgment** | Implement ReAct as an auditable thought–action–observation contract. Do not attach Wikipedia’s search / lookup / finish loop to side-effecting tools. |
@@ -221,7 +221,7 @@ The table **supports** “interleaving an environment reduces hallucination.” 
 
 ALFWorld asks whether sparse thoughts beat act-only and imitation learning in a long-horizon, sparse-reward household game. The controlled comparison is the same human traces with thoughts removed (Act). BUTLER is a different method, trained on about $10^5$ expert trajectories, reported as best-of-8. ReAct and Act are best-of-6.
 
-In Table 3’s All column, Act peaks at 45% over six trials. ReAct averages 57% and peaks at 71%, while ReAct-IM peaks at 53% over six trials. BUTLER peaks at 37% over eight. The abstract reports the gap between 71% and 37% as +34%. Even the worst ReAct trial (48%) beats the best Act and BUTLER trials. ReAct’s relative gain over Act across six controlled trials ranges from 33% to 90%, averaging 62%.
+In Table 3’s All column, Act peaks at 45% over six trials. ReAct averages 57% and peaks at 71%, while ReAct-IM peaks at 53% over six trials. BUTLER peaks at 37% over eight. The abstract’s “+34%” refers to the difference between 71% and 37%, a gap of 34 percentage points. Even the worst ReAct trial (48%) beats the best Act and BUTLER trials. ReAct’s relative gain over Act across six controlled trials ranges from 33% to 90%, averaging 62%.
 
 In this text game, adding occasional reasoning steps helped the model choose actions. The 34 percentage point gap between ReAct and BUTLER compares their best runs over different numbers of trials. ALFWorld simulates ALFRED household tasks, so these results do not measure real robot performance.
 

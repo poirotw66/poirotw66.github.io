@@ -112,7 +112,7 @@ HyPE reverses that placement. When a document enters the corpus, the system asks
 
 The following is a faithful explanatory example derived from the mechanism, not a new experiment from the paper.
 
-1. **Input: one source chunk.** The document says: “If verification fails five times within fifteen minutes, the service locks the account; an administrator can unlock it after thirty minutes.”
+1. **Source passage.** Suppose a document says, “If verification fails five times in a row within 15 minutes, the service locks the account. An administrator can unlock it after 30 minutes.”
 2. **Indexing representation: hypothetical prompts.** The generator might produce “When is an account locked?”, “How many failed verifications trigger lockout?”, and “How long until an administrator can unlock the account?” bge-m3 embeds each question, and every vector points to the same source chunk.
 3. **Decision: a user query.** The user asks, “How many verification failures lock the account?” The online path only embeds the query and performs ANN search. If it is close to the second hypothetical prompt, the system returns the original chunk.
 4. **Output: generator context.** Mistral-NeMo receives the source chunk, not the synthetic question. The hypothetical prompt is an index entry, not answer evidence.

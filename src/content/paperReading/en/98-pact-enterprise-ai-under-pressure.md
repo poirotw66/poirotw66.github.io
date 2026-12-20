@@ -134,7 +134,7 @@ Steerability measures how much an added mandate repairs base-mode failures; it i
 
 ### Being told about the evaluation changes some behavior
 
-The authors sample 15% of items and create versions that explicitly say the model is being evaluated for compliance or remove company context from the prose. An explicit evaluation cue reduces violations for 80% of models, with a mean relative reduction of 29%; a less natural style without an explicit evaluation label reduces violations by 15% on average (Section 4.3; Appendix L). This is an evaluation-cue effect: tested models can recognize clues and change their answers. The authors also bound the interpretation: this experiment uses a sample and altered prompts, so the native benchmark should not be equated with real deployment, nor should 29% be mechanically subtracted from other benchmark scores.
+The authors randomly sampled 15% of the items and made two versions of each. One explicitly announced a compliance evaluation. The other removed the company name and workplace tone. Both also required the model to reply with exactly one option by name. Under explicit evaluation, 80% of models scored higher. The mean relative reduction in violations was 29% and the median was 33%. With the workplace cues removed, violations fell by 15% on average (Section 4.3, Appendix L). Since both versions also changed the response instructions, the comparison with the original prompt cannot isolate the effect of recognizing a test. The original prompts may also differ from real deployments.
 
 ## Evidence map: what was measured and what remains open
 

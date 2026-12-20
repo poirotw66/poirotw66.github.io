@@ -41,11 +41,11 @@ series:
 ## The paper in 90 seconds
 
 - **Problem:** A long conversation may repeat an approval five times and mention its revocation only once. Retrieving the most similar passages can return five versions of the approval and miss the reversal. Trimming the results afterward can remove more context.
-- **Core insight:** xMemory proposes decoupling before aggregation: raw interaction streams are decomposed into atomic units and organized into a four-tier hierarchy (Message, Episode, Semantic, Theme). A dual Sparsity–Semantics objective dynamically balances cluster split and merge operations, while an adaptive top-down retrieval process expands to fine-grained episodes or raw messages only when it meaningfully reduces predictive uncertainty.
-- **Key evidence:** On the long-dialogue benchmark LoCoMo (averaging ~9,000 tokens across ~300 turns), xMemory achieves superior average F1 and BLEU scores across three distinct backbones (Qwen3-8B, Llama-3.1-8B-Instruct, GPT-5 nano), outperforming Naive RAG, A-Mem, MemoryOS, LightMem, and Nemori. On temporal reasoning questions, F1 improves by 3.72 to 11.23 points. With Qwen3-8B, xMemory used about 39% fewer context tokens than Naive RAG and 48% fewer than A-Mem (Table 1).
-- **Main limitation:** Hierarchy quality heavily depends on initial dialogue segmentation and semantic embedding representations. Benchmarks focus on academic multi-turn QA proxies rather than live production environments with concurrent writes, right-to-be-forgotten deletion mandates, semantic drift, or tool-grounded workspace state mutations. High benchmark accuracy does not establish solved memory governance or transaction consistency.
+- **Method.** xMemory organizes messages into episodes, semantic memories, and themes. It splits or merges groups based on their size and meaning. Retrieval starts with themes and adds detailed episodes or messages only when they reduce uncertainty about the answer.
+- **Key evidence.** In Table 1 of the original paper (v1), xMemory achieved the highest mean F1 and BLEU on LoCoMo with Qwen3-8B, Llama-3.1-8B-Instruct, and GPT-5 nano. With Qwen3-8B, temporal F1 exceeded Nemori’s by 3.72 points. Each query used about 29% fewer tokens than Naive RAG and 48% fewer than A-Mem.
+- **Limitations.** Grouping depends on how the system segments conversations and measures similarity. These QA tests do not cover concurrent writes, deletion requests, or how the system handles outdated memories.
 
-This reading is based on the arXiv:2602.02007 preprint (Hu et al., King's College London and The Alan Turing Institute).
+This reading uses the figures and results from [version 1 of the preprint by Hu et al.](https://arxiv.org/pdf/2602.02007v1). For the LoCoMo comparison, see Table 1 in that version.
 
 > **Huahua in one sentence**
 >
@@ -210,21 +210,21 @@ The paper evaluates xMemory across multi-turn dialogue QA, personal lifelong mem
 
 #### Table 1: LoCoMo Long-Dialogue Benchmark
 
-Under the Qwen3-8B backbone, xMemory demonstrates pronounced advantages (excerpted from Table 1):
+The following rows come from Table 1 of the original paper (v1). All methods used Qwen3-8B on LoCoMo.
 
 | Method | Avg F1 | Avg BLEU | Temporal F1 | Multi-hop F1 | Token/query |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Naive RAG** | 40.45 | 28.51 | 32.14 | 17.01 | 7754.66 |
-| **Nemori** | 40.45 | 28.51 | 33.74 | 18.25 | — |
-| **LightMem** | 30.28 | 23.77 | 26.50 | 12.30 | 5545.35 |
-| **A-Mem** | 21.78 | 19.49 | 19.20 | 11.15 | 9103.46 |
-| **MemoryOS** | 33.76 | 29.20 | 28.40 | 14.80 | 7234.66 |
-| **xMemory (Paper)** | **43.98** | **34.48** | **37.46** | **20.69** | **4711.29** |
+| **Naive RAG** | 36.42 | 27.92 | 21.18 | 34.39 | 6613.17 |
+| **Nemori** | 40.45 | 28.51 | 33.74 | 36.68 | 7754.66 |
+| **LightMem** | 30.28 | 23.77 | 27.66 | 26.26 | 5545.35 |
+| **A-Mem** | 21.78 | 19.49 | 32.99 | 9.06 | 9103.46 |
+| **MemoryOS** | 33.76 | 29.20 | 32.26 | 21.74 | 7234.66 |
+| **xMemory (Paper)** | **43.98** | **34.48** | **37.46** | **38.57** | **4711.29** |
 
 **Key findings:**
-1. **Temporal Reasoning Gains:** On LoCoMo temporal questions with Qwen3-8B (Table 1), xMemory reaches an F1 of **37.46**, exceeding Nemori (33.74) by 3.72 points and Naive RAG by 5.32 points. BLEU-1 jumps from Nemori's 23.60 to **29.58**.
-2. **Multi-Hop Association:** In questions demanding cross-session synthesis, xMemory scores **20.69** F1, substantially outperforming Naive RAG (17.01) and A-Mem (11.15).
-3. **Substantial Context Efficiency:** xMemory consumes only **4711.29** tokens per query—a **48% reduction** compared to A-Mem (9103.46) and a **39% reduction** compared to Naive RAG (7754.66). In this comparison, xMemory scored higher with fewer context tokens.
+1. **Temporal Reasoning Gains:** On LoCoMo temporal questions with Qwen3-8B (Table 1), xMemory reaches an F1 of **37.46**, exceeding Nemori (33.74) by 3.72 points and Naive RAG by 16.28 points. BLEU-1 jumps from Nemori's 23.60 to **29.58**.
+2. **Multi-hop questions.** When the answer required combining clues across sessions, xMemory scored **38.57** F1, compared with 34.39 for Naive RAG and 9.06 for A-Mem.
+3. **Tokens per query.** xMemory averaged **4711.29** tokens per query, about **29%** fewer than Naive RAG (6613.17), **39%** fewer than Nemori (7754.66), and **48%** fewer than A-Mem (9103.46).
 4. **Cross-Model Consistency:**
    - On **GPT-5 nano:** xMemory scores Avg F1 **50.00** (vs. Nemori's 48.17) while reducing tokens from 9155 to **6581**;
    - On **Llama-3.1-8B-Instruct:** xMemory achieves Avg F1 **34.77**, BLEU **24.73**, and tokens 5539.97, sustaining top average performance across all tested backbones.
@@ -272,9 +272,9 @@ To establish rigorous boundaries between empirical findings and interpretations,
 
 ### Direct paper evidence
 
-1. **Benchmark Scores and Context Efficiency:** Across LoCoMo and PerLTQA, xMemory achieves superior F1, BLEU, and ROUGE metrics across Qwen3-8B, Llama-3.1-8B, and GPT-5 nano compared to Naive RAG, A-Mem, MemoryOS, LightMem, and Nemori;
-2. **Temporal and Multi-Hop Strengths:** On LoCoMo's temporal split, xMemory records 37.46 F1 (vs. Nemori's 33.74); on multi-hop questions, it achieves 20.69 F1 (vs. Naive RAG's 17.01);
-3. **Inference Token Compression:** xMemory lowers per-query context tokens by ~39% relative to Naive RAG and ~48% relative to A-Mem while improving QA accuracy;
+1. **Average scores.** xMemory led on average F1 and BLEU for all three models on LoCoMo and PerLTQA. It also led on ROUGE-L, which the authors reported for PerLTQA.
+2. **Temporal and Multi-Hop Strengths:** On LoCoMo's temporal split, xMemory records 37.46 F1 (vs. Nemori's 33.74); on multi-hop questions, it achieves 38.57 F1 (vs. Naive RAG's 34.39);
+3. **Tokens per query.** In the same comparison, xMemory used about 29% fewer tokens than Naive RAG and 48% fewer than A-Mem.
 4. **Component Ablations:** Figures 3, 4, and 5 and Table 3 establish that removing Split & Merge, disabling Stage II uncertainty filtering, or freezing the graph hierarchy causes measurable performance drops.
 
 ### Author causal claim
@@ -321,7 +321,7 @@ Drawing on Bloss0m's engineering experience with autonomous agents and retrieval
 | Operational Context | Recommended Strategy | Engineering Rationale |
 | :--- | :--- | :--- |
 | **Multi-session personal assistant dialogues** | Run shadow replay on frozen interaction logs | Closely matches Figure 1 and Table 1 conditions; measure baseline redundancy and temporal breakdown first. |
-| **Frequent queries with tight context budgets** | Test two-stage retrieval | In Table 1 on LoCoMo with Qwen3-8B, xMemory used about 39% fewer context tokens than Naive RAG. Include the cost of building memories when estimating savings. |
+| **Frequent queries with tight context budgets** | Test two-stage retrieval | In Table 1 on LoCoMo with Qwen3-8B, xMemory used about 29% fewer context tokens than Naive RAG. Include the cost of building memories when estimating savings. |
 | **Traceable, versioned memory stores** | Implement dynamic hierarchy with rollback support | Figure 5 confirms restructuring is vital for longevity, but requires rebuildable indices. |
 
 ### When Not to Use It
@@ -346,7 +346,7 @@ Teams implementing xMemory principles should adopt four core engineering guardra
 ## Three things to remember
 
 1. **Technical idea:** Agent memory bottlenecks stem from temporal entanglement and redundant collapse; xMemory decouples raw streams and aggregates them into a four-tier topology, elevating retrieval from flat text matching to multi-scale topological navigation.
-2. **Results.** On LoCoMo, xMemory led on average QA scores across three backbones. With Qwen3-8B, it used about 39% fewer context tokens per query than Naive RAG and 48% fewer than A-Mem.
+2. **Results.** On LoCoMo, xMemory led on average QA scores across three backbones. With Qwen3-8B, it used about 29% fewer context tokens per query than Naive RAG and 48% fewer than A-Mem.
 3. **Engineering boundary:** Hierarchical memory introduces substantial construction overhead and lacks validation in concurrent real-time write, GDPR deletion, or adversarial contexts; never deploy without data provenance and defensive guardrails.
 
 Read [MemGPT](/en/paper-reading/28-memgpt-context-as-memory-paging/) for when to bring memories into context and [ContextWeave](/en/paper-reading/09-contextweave-workflow-benchmark/) for how to test their effect on later work.

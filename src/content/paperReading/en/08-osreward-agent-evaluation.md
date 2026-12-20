@@ -64,10 +64,10 @@ When an agent says “task completed,” what exactly are we trusting? Its compl
 
 [OSReward](https://arxiv.org/abs/2607.28609) measures this failure directly. The authors construct a human-gold benchmark across web, mobile, Windows, and Ubuntu, evaluate 27 VLM judges, and train OS-Shepherd to identify failures more reliably. **Check the resulting state directly whenever possible. Use a model to assess qualities that are harder to test in code.**
 
-- **Previous approach's limitation:** Traditional model judges infer success from compressed screens and text histories, making them vulnerable to an agent's completion narrative.
-- **Core insight:** Use a human-gold benchmark to expose false-success bias, then separate verifiable state, model judgment, and human arbitration into distinct evidence layers.
+- **Problem.** A judge that sees only screenshots and text may accept an agent’s claim that a task is complete without checking the result.
+- **Method.** The authors compare model judgments with human labels and count missed failures and rejected successes separately.
 - **Key evidence.** In Table 1 and Figures 5–7, some judges scored close to 90% accuracy on the full OSReward set but around 70% on the Hard subset. They often counted unfinished tasks as successes.
-- **Main limitation:** OS-Shepherd improves cost and some accuracy, but its labels still come from strong-judge agreement and the full artifact and production-verifier stack is incomplete.
+- **Limitation.** OS-Shepherd costs less to run and improves on some metrics. Its training labels may preserve biases shared by the models that supplied them.
 
 > **Huahua's engineering note**
 >
@@ -98,7 +98,7 @@ OSReward does not merely rescore rollouts from an existing benchmark. It rebuild
 
 Here is how the team selected the final records.
 
-1. Annotators wrote about 1,500 instructions for actual environments. Peer review retained about 800 for the OSReward collection.
+1. Annotators wrote about 1,500 instructions for real environments. About 800 passed peer review.
 2. One to three agents execute each instruction, with Claude, Gemini, Kimi, and Qwen backbones. An automatic pre-filter removes environment failures, persistent anti-bot blocks, and frozen runs.
 3. The remaining 1,128 trajectories receive three independent labels. 75% are unanimous, pairwise agreement is 83.3%, and Krippendorff's $\alpha=0.797$.
 4. The 282 disputed cases go to joint meta-review by two senior reviewers. Another 109 trajectories are discarded for residual quality problems instead of being forced into a label.
@@ -114,7 +114,7 @@ This funnel matters because the paper does not assume human labels are perfect. 
 
 Under the common protocol in **§4.1 and Appendix C.2**, every judge receives the task instruction, the last $N=5$ states or screenshots, and the corresponding reasoning and action text. Decoding is greedy. The judge has no task-specific tool, live-environment access, step-level supervision, or deterministic verifier. It emits a short justification and success/fail verdict; OSReward-Multi additionally asks for alignment and efficiency.
 
-Table 1 therefore measures inference from a compressed trajectory record, not re-execution or direct inspection of files and databases. That protocol matches offline trajectory curation, but it narrows the conclusion: the paper establishes the unreliability of VLM autoraters, not the unreliability of live-state verification.
+Table 1 tests whether a judge can infer an outcome from a compressed record. This matches the task of screening training data offline. The experiment does not establish how well a verifier with direct access to files or databases would perform.
 
 The metrics must be read separately:
 
@@ -143,7 +143,7 @@ In **Figure 3** and §3.3, every trajectory that survives preprocessing receives
 
 **Figure 4** summarizes 1,019 trajectories across four platforms, with a roughly 43%/57% success/failure split and runs as long as 100 steps. Reasoning-and-planning errors appear in 86% of failed trajectories. Failed runs are also substantially longer, making the task sequence-level evidence integration rather than simple screenshot classification.
 
-OSReward-Hard selects 284 difficult trajectories from the full set and shifts the mix to roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
+OSReward-Hard contains 284 difficult runs from the full set, with roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
 
 ### Table 1: Nearly 90% on the full set, about 70% on the hard set
 
@@ -182,11 +182,11 @@ Accepting an incomplete task accounts for roughly two-thirds of all errors and i
 
 *Figure 7 | Mean judge binary accuracy on OSReward-Hard, grouped by platform on the left and failure type on the right. Failure types are multi-label, so their counts exceed the number of failed trajectories. Source: [Sun et al., OSReward Figure 7](https://arxiv.org/html/2607.28609v1#S4.F7), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-Figure 7 reports mean judgment accuracy by failure type on OSReward-Hard. Memory errors score 49.5% ($n=20$), planning 49.0% ($n=187$), action 43.5% ($n=62$), and perception 41.6% ($n=51$). Perception and action failures that require reading visual evidence are the hardest to catch. Planning failures dominate the data but leave more clues in thought and action text. This explains why retaining text history raises aggregate accuracy without proving that a judge has learned to verify environment state.
+Figure 7 (Figure 8 in the PDF) reports mean judgment accuracy by failure type on OSReward-Hard. Memory errors score 49.5% ($n=20$), planning 49.0% ($n=187$), action 43.5% ($n=62$), and perception 41.6% ($n=51$). Perception and action failures that require reading visual evidence are the hardest to catch. Planning failures dominate the data but leave more clues in thought and action text. That may help explain why text history improves overall accuracy.
 
 ### Figure 8: Is the judge reading the screen or the agent's story?
 
-Section 5 measures how individual judgments change when the visual inputs change. Changing the number of trailing screenshots or removing the click marker moves aggregate accuracy by less than 0.5 percentage point. Yet these apparently harmless visual changes still flip 5–7% of individual verdicts, which is substantial label noise when each verdict becomes a training reward.
+In Section 5.1, replacing the final five screenshots with the final three, or with the first and last two, changed accuracy by less than half a percentage point. Removing the click marker did not hurt accuracy. Yet 5–7% of individual verdicts changed relative to the main setting. Each of those changes matters when a verdict becomes a training reward.
 
 By contrast, **Figure 8** shows that removing per-step thought and action text costs 7.2 percentage points on average and flips 22.7% of verdicts. Removing only chain-of-thought while keeping actions is milder: a loss of 1.8 percentage points with 11.6% flipped. Action history carries real evidence, but it also creates a vulnerability: a judge may trust what the agent says it did more than whether the environment actually changed.
 
@@ -194,7 +194,7 @@ By contrast, **Figure 8** shows that removing per-step thought and action text c
 
 The paper tests the most obvious inference-time remedies:
 
-- **Higher reasoning effort** adds several points for weaker judges, but higher-scoring judges gain less; GPT-5.5 also improves only modestly as effort rises.
+- **Reasoning effort.** Weaker judges gain several percentage points from extra reasoning. Higher-scoring judges, including GPT-5.5, tend to gain less.
 - **Sampling and self-consistency** do not stabilize individual labels. Re-running the same judge on the same input at $T=0.7$ flips 6–9% of verdicts even when aggregate accuracy barely changes.
 - **Multi-judge majority voting** is limited because top judges have pairwise Cohen's $\kappa\approx0.71$ and fail on many of the same hard cases. A top-three vote improves by only about 1 percentage point at several times the cost.
 - **The oracle pool** reaches 99.2% if one can choose the correct pooled verdict after the fact, but a deployed system does not know which judge is correct on each trajectory. The oracle motivates soft labels or confidence routing; it is not a deployable result.
@@ -203,11 +203,11 @@ Cost makes the trade-off sharper. In **Figure 1, §5.4, and Appendix Table 14**,
 
 ### Table 2: Grading quality is harder than judging success
 
-OSReward-Multi adds instruction alignment and efficiency labels to 440 successful trajectories. In **Table 2**, even GPT-5.5 reaches only 63.5% Multi macro-recall; Claude-Opus-4-8 reaches 60.8%. AUC is stronger than direct level prediction, suggesting that models can rank two runs more reliably than they can calibrate an absolute quality grade.
+OSReward-Multi covers 440 successful runs. The authors evaluated efficiency on all 440 but excluded one run over a safety concern, leaving 439 for instruction alignment. In **Table 2**, GPT-5.5 led on macro-recall at 63.5%, followed by Claude-Opus-4-8 at 60.8%. Both scored higher on AUC, suggesting they can rank two runs more reliably than they can assign a grade.
 
 Binary success, alignment, and efficiency should therefore not be collapsed into one vague score. A production harness should record at least whether the task completed, whether actions matched the user's intent, whether the path was efficient, and whether side effects remained acceptable.
 
-### Figure 9 and Table 3: OS-Shepherd-100K is not scaled-up human gold
+### Figure 9 and Table 3. Who supplied the training labels?
 
 People labeled the 1,019 benchmark items. Models supplied the training labels. In **§6.1, Figure 9, Table 3, and Appendix D.1**, the authors create 321,631 judge instances over 82K trajectories, using agreement among several strong judges and varied screenshot settings to select training data. About 85% of trajectories survive the agreement filter. The key distinction is that **agreement selects examples instead of forcing a majority label onto ambiguous examples**.
 

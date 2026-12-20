@@ -41,7 +41,7 @@ series:
 
 - **Problem.** A model may call `search`, see a snippet, and submit `final` without opening the source with `read`. A wrong answer at this point tells us little about how well it would reason after reading the evidence.
 - **Method.** The authors logged tool calls, search results, passages read, and final answers. They flagged protocol violations separately from errors after reading key evidence. The labels can overlap. Read-Gate requires at least one full read after searching and before submitting an answer. It leaves model weights, retrieval, and the reasoning budget unchanged.
-- **Key evidence:** Across 12,000 paired trajectories spanning HotpotQA, 2WikiMultiHopQA, and MuSiQue, forcing reading on the zero-read subset that otherwise skips evidence raises LLM-evaluated accuracy by 14.9–19.9 percentage points. Across all questions at minimal reasoning effort, accuracy rose by 3.2–9.4 percentage points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
+- **Key evidence:** The study covered 12,000 paired trajectories across HotpotQA, 2WikiMultiHopQA, and MuSiQue. On questions where the model originally skipped reading, requiring a read improved accuracy as judged by an LLM by 14.9–19.9 percentage points. Across all questions at minimal reasoning effort, accuracy rose by 3.2–9.4 percentage points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
 - **Main limitation:** The approach requires an observable discrete action interface (`search`, `read`, and `final`). Executing a read action enforces procedural compliance, but does not guarantee the retriever retrieved gold evidence or that downstream inference is correct. For capable models that already inspect evidence voluntarily, external gating yields zero or negative gain while adding latency and loop overhead.
 
 *Version note: This reading follows the [arXiv v1 preprint (arXiv:2608.02011v1)](https://arxiv.org/abs/2608.02011) submitted on August 3, 2026, by Daeyoung Roh and Donghee Han.*
@@ -161,7 +161,7 @@ To verify whether improvements stem merely from extra prompt tokens, the authors
 | 2WikiMultiHopQA | 64.4 | **69.7 (+5.3)** | 57.0 (−7.4) |
 | MuSiQue | 34.2 | **43.6 (+9.4)** | 38.1 (+3.9) |
 
-In Table 2, 2WikiMultiHopQA accuracy fell from 64.4% without a gate to 57.0% with context injection, a loss of 7.4 percentage points. Requiring a `read` call yielded 69.7%. Read-Gate also beat injection on MuSiQue. Extra prompt tokens alone cannot explain the difference.
+In Table 2, 2WikiMultiHopQA accuracy fell from 64.4% without a gate to 57.0% with context injection, a loss of 7.4 percentage points. Requiring a `read` call yielded 69.7%. On MuSiQue, accuracy was 43.6% with Read-Gate and 38.1% with context injection. Extra prompt tokens alone cannot explain the difference.
 
 ### 5. Why do errors after reading appear to increase?
 
@@ -173,7 +173,7 @@ Marginally, Read-Gate appears to increase post-gold-read errors (OR = 1.46). How
 
 ### 6. Diagnostic slices and ablations
 
-- **Thinking budgets do not guarantee evidence inspection (Table 5, §5.6):** In Gemini 2.5 Flash without Read-Gate, scaling thinking tokens from 0 to 1,024 increases zero-read finalization by +5.7, +24.8, and +42.6 percentage points across HotpotQA, 2Wiki, and MuSiQue, with net changes of −44, −67, and −73 correct answers, respectively.
+- **Does extra reasoning encourage reading?** In Table 5 (§5.6), the authors raised the thinking budget for Gemini 2.5 Flash from 0 to 1,024 tokens without Read-Gate. The share of answers submitted without reading rose by 5.7, 24.8, and 42.6 percentage points on HotpotQA, 2Wiki, and MuSiQue, respectively. The corresponding drops in correct answers were 44, 67, and 73.
 - **Prompt instructions do not replace execution invariants (Appendix K, Table 17):** Strict system prompts reduce zero-read rates but achieve accuracies of only 79.6, 61.6, and 37.4, failing to match Read-Gate’s 82.8, 69.7, and 43.6.
 - **Broader gate families incur high costs (Appendix F, Figure 6):** Expanding gates to enforce low-evidence coverage (`+lowev` and `full`) averages over 2 corrections per question, creating heavy loop overhead with inconsistent accuracy gains.
 - **Cross-model transfer sensitivity (Appendix D.1, Table 12):** On Qwen2.5 3B/7B, MuSiQue 3B gains +6.0 ($p=0.043$), but HotpotQA and 2Wiki show −2.0 point shifts, with most confidence intervals crossing zero.
@@ -251,7 +251,7 @@ Related reading:
 ## Three things to remember
 
 1. **Method.** Read-Gate requires the model to open a source after searching and before submitting an answer. It cannot guarantee that the model understands the evidence.
-2. **Evidence.** Of 12,000 paired trajectories, 3,807 ended in a wrong answer. Among these errors, 11.2%–13.1% met both failure criteria. Across all questions at minimal reasoning effort, Read-Gate raised accuracy by 3.2–9.4 percentage points (Table 3). Models that already read reliably had little room to improve.
+2. **Evidence.** Of 12,000 paired trajectories, 3,807 ended in a wrong answer. Among these errors, 11.2%–13.1% showed both a protocol violation and a wrong answer after reading key evidence. Across all questions at minimal reasoning effort, Read-Gate raised accuracy by 3.2–9.4 percentage points (Table 3). Models that already read reliably had little room to improve.
 3. **Boundary:** Read-Gate is a lightweight procedural invariant, not a cure for poor retrieval or flawed deductive logic. Production systems must balance retrieval coverage, procedural compliance, answer verification, and latency costs.
 
 ## Primary sources

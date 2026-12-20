@@ -188,7 +188,7 @@ Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作
 
 實驗控制的核心問題是比較 **固定模型、不同 harness** 時有沒有真的保持 prompt、工具、budget、版本、wrapper 和 task set 一致。Paper 有若干 nominal-model pair，並且在長上下文、nanoGPT、PMPP-Hard 等處描述設定；但它也將某些公開 benchmark 參照值作外部 reference，承認自家 reruns 未達 published results。這對一份 technical report 仍有資訊價值，卻不能讓所有 headline claim 都具有同等因果強度。
 
-作者認為，執行框架如果能減少狀態遺失或過早中止等錯誤，評測就更能反映模型本身的能力。以 ARC-AGI-3 為例，作者測得的 RHAE 為 95.5%，外部基準為 30.2%，相差 65.3 個百分點。由於兩組的模型、提示與測試條件沒有完全對齊，無法把整段差距歸因於代理的自我改進，也無法保證換個環境仍有同樣效果。
+作者認為，執行框架如果能減少狀態遺失或過早中止等錯誤，評測就更能反映模型本身的能力。圖 5 中，同樣使用 Opus 5，作者搭配 Prime Agent 測得的 ARC-AGI-3 RHAE 為 95.5%，ARC 官方框架公布的成績為 30.2%，相差 65.3 個百分點。後者是外部參考值，兩組並未在相同提示與設定下重測，因此無法單獨算出執行框架或自我改進帶來的效果。
 
 ## 公開程式與重現實驗的條件
 

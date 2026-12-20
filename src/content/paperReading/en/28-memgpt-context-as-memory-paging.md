@@ -155,7 +155,7 @@ Implementation details (Section 3): unless noted otherwise, `GPT-4 Turbo` = `gpt
 
 **Question:** After five MSC sessions, for a narrow question that must back-reference prior dialogue, does self-directed paging beat a lossy-summary baseline?
 
-**Controls:** Same MSC personas; baselines see lossy summaries of the past five sessions; MemGPT may search the full history via pagination but must load hits into main context; scoring uses an LLM judge for accuracy plus ROUGE-L recall (model answers are typically more verbose than gold).
+The authors used the same MSC personas for both systems. Baseline models saw summaries of five past sessions. MemGPT could search the full history one page at a time and load relevant passages into its main context. A language model judged correctness. Because responses tended to be longer than the reference answers, the authors also measured how much of each reference the response covered using ROUGE-L recall.
 
 **Table 2 compares summary-only baselines with MemGPT on DMR questions after five MSC sessions.**
 

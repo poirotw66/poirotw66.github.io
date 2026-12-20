@@ -251,7 +251,7 @@ To separate verifiable findings from engineering synthesis, the paper's claims a
 ### Unsupported claims
 
 - **No proof of recursive self-improvement (RSI):** The paper does not demonstrate agents modifying their own code, improving core learning algorithms, or exhibiting open-ended recursive self-enhancement.
-- **No validation on real-world distributions:** All 26 task families are synthetically constructed; the paper includes no telemetry from real enterprise or consumer user sessions (Appendix A.2 explicitly confirms this).
+- **Real-world use.** The authors designed all 204 episodes across 26 task families. None included data from real users (Appendix A.2). It remains unclear how well these findings carry over to everyday use.
 - **Persistence gap does not equate to pure causal effect:** While matched controls are rigorous, the authors explicitly define them as "strong design controls" rather than formal causal proofs.
 - **Deployment costs.** Frameworks manage and truncate context differently. In Table 12, Hermes+ used about 2.5 times as many tokens as Base Hermes. The paper reports a small score gain without a significance test.
 - **Mech cannot be computed on unobservable black boxes:** Appendix C.3 acknowledges that without structured persistence events and artifact logging, Mech cannot be generated.

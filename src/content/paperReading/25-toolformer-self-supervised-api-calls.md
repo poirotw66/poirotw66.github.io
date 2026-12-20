@@ -114,10 +114,10 @@ series:
 
 以下把 Figure 2 的 Pittsburgh 示意，與 Table 10 的 Nile 過濾分數合在一起走完。Pittsburgh 是論文自己的方法圖；Nile 是 CCNet 上被留下來的真實風格例子。兩者都不是獨立實驗分數。
 
-1. **輸入**：研究者先從 CCNet 子集取出一般文字，例如「匹茲堡又稱鋼鐵之城」，或表 10 的「尼羅河全長約 6,853 公里」。這時原文還沒有工具呼叫紀錄。為了減少標註量，部分工具會先篩選文件，例如找出至少含三個數字或出現 equals 的段落。
-2. **Intermediate representation**：用少量人類寫的 prompt $P(\mathbf{x})$（Figure 3／Appendix A.2）讓同一個 GPT-J 在每個位置 $i$ 估計「這裡該不該開始一次 API 呼叫」。超過門檻 $\tau_s$ 的位置最多留 $k=5$ 個，每個位置再採樣最多 $m=5$ 個候選。Pittsburgh 例子裡，一個候選問「Pittsburgh 還叫什麼」，另一個問「Pittsburgh 在哪個國家」。
-3. **Model or system decision**：真的執行 API。QA 用 Atlas（標註時 Atlas-large，推論時 Atlas-xxl，且 Atlas 在 Natural Questions 上 finetune 過）；計算機是只含 `+ - * /` 的 Python；Wikipedia 是 KILT dump 上的 BM25；翻譯是 NLLB-600M；日曆在訓練時用 URL 日期近似文件建立日。然後比較兩個損失：$L_i^{+}$ 是把 `e(c,r)`（呼叫**加上**結果）當 prefix 時，後面 token 的加權交叉熵；$L_i^{-}$ 是「完全不呼叫」與「呼叫但不給結果」兩者的較小值。只有 $L_i^{-}-L_i^{+}\ge\tau_f$ 才留下。Figure 2 裡，「Steel City」那次留下，「United States」那次丟掉，因為後者幫不上 `the Steel City`。Table 10 裡 Nile 的 QA 得到 $2.08$，標成有用；`Calculator(85 / 23)` 得到 $-0.02$，標成無用——那句「23% were hospitalised」並不是要你做 85÷23。
-4. **Output**：留下的呼叫寫回原句，得到 $\mathbf{x}^{*}$，全部合併成 $\mathcal{C}^{*}$，再用標準語言模型目標 finetune GPT-J。推論時一般解碼，直到模型產出 `→`（實作是 `->`），就中斷、呼叫 API、把結果與結束符插回去再繼續。評測另外把「開始呼叫」的 token 放寬到 top-$k=10$，且**每個輸入最多一次 API 呼叫**，避免模型陷入一直呼叫、不寫答案。
+1. **輸入**：研究者先從 CCNet 子集取出一般文字，例如「匹茲堡又稱鋼鐵之城」，或表 10 的「尼羅河全長約 6,853 公里」。這時原文還沒有工具呼叫紀錄。為了減少標註量，研究者會先挑出可能需要計算機的文件。例如，若文件中有「equals」後接數字，就會保留。若只符合「至少有三個數字」這項條件，則隨機保留 1%（附錄 A）。
+2. **產生候選呼叫**：用少量人類寫的 prompt $P(\mathbf{x})$（Figure 3／Appendix A.2）讓同一個 GPT-J 在每個位置 $i$ 估計「這裡該不該開始一次 API 呼叫」。超過門檻 $\tau_s$ 的位置最多留 $k=5$ 個，每個位置再採樣最多 $m=5$ 個候選。Pittsburgh 例子裡，一個候選問「Pittsburgh 還叫什麼」，另一個問「Pittsburgh 在哪個國家」。
+3. **篩選呼叫**：實際執行 API，檢查結果能否幫助模型預測後文。QA 用 Atlas（標註時 Atlas-large，推論時 Atlas-xxl，且 Atlas 在 Natural Questions 上 finetune 過）；計算機是只含 `+ - * /` 的 Python；Wikipedia 是 KILT dump 上的 BM25；翻譯是 NLLB-600M；日曆在訓練時用 URL 日期近似文件建立日。然後比較兩個損失：$L_i^{+}$ 是把 `e(c,r)`（呼叫**加上**結果）當 prefix 時，後面 token 的加權交叉熵；$L_i^{-}$ 是「完全不呼叫」與「呼叫但不給結果」兩者的較小值。只有 $L_i^{-}-L_i^{+}\ge\tau_f$ 才留下。Figure 2 裡，「Steel City」那次留下，「United States」那次丟掉，因為後者幫不上 `the Steel City`。Table 10 裡 Nile 的 QA 得到 $2.08$，標成有用；`Calculator(85 / 23)` 得到 $-0.02$，標成無用——那句「23% were hospitalised」並不是要你做 85÷23。
+4. **輸出**：留下的呼叫寫回原句，得到 $\mathbf{x}^{*}$，全部合併成 $\mathcal{C}^{*}$，再用標準語言模型目標 finetune GPT-J。推論時一般解碼，直到模型產出 `→`（實作是 `->`），就中斷、呼叫 API、把結果與結束符插回去再繼續。評測另外把「開始呼叫」的 token 放寬到 top-$k=10$，且**每個輸入最多一次 API 呼叫**，避免模型陷入一直呼叫、不寫答案。
 5. **Likely failure point**：問錯問題仍可能通過篩選（Table 10 的 `WikiSearch(Fast train success)` 分數 $0.92$，作者標無用但仍降了 perplexity）；日曆加 QA 這種需要串接的題，訓練裡根本沒有（TempLAMA 上日曆只用了 0.2%）；搜尋結果差也不能改寫 query。Section 7 還寫模型對輸入用詞很敏感。
 
 同一個 Table 10 也說明：高分通常看起來「直觀有用」，低分通常沒有提供預測後面 token 的資訊。作者認為 $\mathcal{C}^{*}$ 裡留一點噪音，反而能避免 finetune 後盲從每一次呼叫。
@@ -144,7 +144,7 @@ $$
 
 權重在大約五個 token 後掉到 0，強迫呼叫發生在「資訊真正被用到」的附近。$L_i^{+}$ 把 $e(c_i,r_i)$ 當 **prefix** 而不是插在句中，因為還沒 finetune 的 $M$ 若在句子中間插入從未見過的 API 字串，會打斷 pretraining 分布、反而傷害 perplexity。$L_i^{-}$ 取「空 prefix」與「有呼叫無結果」的較小值，是為了丟掉那些「模型只是喜歡寫 API 格式、結果沒幫忙」的呼叫。
 
-$\tau_s$、$\tau_f$ 依工具而設。預設 $\tau_s=0.05$、$\tau_f=1.0$；計算機與翻譯因啟發式後資料少，改 $\tau_s=0$、$k=20$、$m=10$、$\tau_f=0.5$。Table 2 在 $\tau_f=1.0$ 時：QA 18,526、Wikipedia 60,974、計算機 994、日曆 20,587、翻譯 1,034。計算機特別少，對應 Section 7 的 sample-inefficient。Appendix B：每個 API 最多用 25k 筆，所以 Wikipedia／日曆還會再裁；batch 128、lr $1\cdot 10^{-5}$、最長 1,024、最多 2k step；8 張 A100 40GB、BF16、DeepSpeed ZeRO-3。
+$\tau_s$、$\tau_f$ 依工具而設。預設 $\tau_s=0.05$、$\tau_f=1.0$；計算機與翻譯因啟發式後資料少，改 $\tau_s=0$、$k=20$、$m=10$、$\tau_f=0.5$。Table 2 在 $\tau_f=1.0$ 時：QA 18,526、Wikipedia 60,974、計算機 994、日曆 20,587、翻譯 1,034。計算機特別少，對應 Section 7 的 sample-inefficient。Appendix B：每個 API 最多取 25,000 筆。表中只有維基百科超過上限，日曆的 20,587 筆仍在上限內。訓練時每批 128 筆，學習率為 $1\cdot 10^{-5}$，序列最長 1,024 個 token，最多訓練 2,000 步。作者使用 8 張 40 GB 的 A100，搭配 BF16 和 DeepSpeed ZeRO-3。
 
 五個工具的介面（Table 1／Section 3）全部是「文字進、文字出」：
 

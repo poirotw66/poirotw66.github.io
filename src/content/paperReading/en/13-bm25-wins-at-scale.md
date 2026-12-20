@@ -207,10 +207,10 @@ Table 4 compares retrieval tools on the smallest corpus and the full 511,959-doc
 | Raw File-System Agent | 87.1 | 36.9 | 36.8% | 36.12 | 895K |
 | **Agent + BM25 Candidate Tool** | **90.1** | **69.4** | **72.4%** | **5.79** | **101K** |
 
-This comparison highlights crucial architectural dynamics:
-- In the matched 150-question test on 511,959 documents (Table 4), switching from file exploration to BM25 raised the score from 36.9 to 69.4 and document recall from 36.8% to 72.4%. Query tokens per question fell from 895K to 101K, about 89% fewer.
+Two comparisons help explain the gap.
+- In the matched 150-question test on 511,959 documents (Table 4), switching from file exploration to BM25 raised the score from 36.9 to 69.4 and document recall from 36.8% to 72.4%. Query tokens per question, including retries, fell from 895K to 101K, about 89% fewer.
 - On questions where systems retrieve at least one gold document, the raw File-System Agent scores 85.9 versus 73.8 for BM25. However, the raw agent's full-scale any-gold hit rate plummets to 39.0%, whereas BM25 achieves 71.6%.
-- This demonstrates that **agentic reasoning and synthesis capabilities remain strong at scale; the primary failure mode is failing to discover relevant documents initially.**
+- **Missing relevant documents accounts for much of the gap at scale.** The systems may find evidence on different questions, so the conditional scores alone cannot tell us whether reasoning quality stayed constant.
 
 ## Evidence map
 

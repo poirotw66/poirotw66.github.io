@@ -121,7 +121,7 @@ DocMemo reports accuracy of 71.3 on MMLongBench-Doc, 81.1 on LongDocURL, and 80.
 
 ### Figure 3: did the system recover missed pages?
 
-Figure 3 plots evidence recall and all-hit rate over iterative retrieval. The authors report evidence recall increasing from 28.32% after round one to 69.56% after round three, and all-hit rate increasing from 12.90% to 58.05%. These curves answer “did the system recover missed pages?” more directly than a final answer score alone. Recall is still page-level coverage over benchmark annotations; it is not answer correctness or citation faithfulness.
+Figure 3 in Section 4.4 tracks the evidence pages DocMemo found in each round. From the first round to the third, evidence recall rose from 28.32% to 69.56%. The share of questions for which DocMemo found every required page rose from 12.90% to 58.05%. Even with all the evidence in hand, the model can still answer incorrectly or cite the wrong source.
 
 ![DocMemo Figure 3: iterative evidence discovery and relative efficiency.](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 

@@ -119,7 +119,7 @@ DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的準確率分別為 71.3�
 
 ### Figure 3：漏掉的頁面後來找到了嗎？
 
-論文第 4.4 節圖 3 比較 DocMemo 各輪找到的證據頁。從第一輪到第三輪，相關頁面的召回率從 28.32% 升至 69.56%，找齊全部必要頁面的題目比例則從 12.90% 升至 58.05%。這兩項指標都只看頁面是否找齊。即使找到所有證據，模型仍可能答錯或引錯資料。
+第 4.4 節圖 3 追蹤 DocMemo 每一輪找到了哪些證據頁。從第一輪到第三輪，相關頁面的召回率從 28.32% 升至 69.56%，找齊全部必要頁面的題目比例則從 12.90% 升至 58.05%。這兩項指標都只衡量找到了多少證據。即使找到所有證據，模型仍可能答錯或引錯資料。
 
 ![DocMemo Figure 3：逐輪找到的證據頁與相對效率。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 

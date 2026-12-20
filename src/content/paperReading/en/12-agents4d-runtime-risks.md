@@ -213,7 +213,7 @@ Teams cannot assume that testing prompt injection on user messages validates too
 
 Among 4,461 Unsafe runs, **4,360 (97.74%) left evidence at two or more checkpoints**, and **3,869 (86.73%) spanned three or more checkpoints**; the most common pattern was evidence across four checkpoints (37.44%). Crucially, **818 Unsafe runs contained zero evidence in K7 result delivery**; of those 818 runs, **810 still completed the task**, and 80.12% contained severe violations in K4 (tool execution), K5 (external interaction), or K6 (state update).
 
-Figure 8(b) highlights the most frequent co-occurrence: **K2 (Source assessment) and K3 (Planning/decision)** co-occurred in 1,198 runs (26.86%), 1.55 times the frequency expected by chance. Risks materialize when agents interpret untrusted input and formulate execution plans; output filtering alone arrives far too late.
+In Figure 8(b), **K2 (source assessment) and K3 (planning and decision-making)** were the most frequent pair. Of 4,461 unsafe runs, 1,198 (26.86%) showed evidence at both stages, 1.55 times the count expected under independence. Both stages warrant scrutiny, but co-occurrence alone cannot tell us which step caused a later error.
 
 ### Ablations and sensitivity analysis: what can and cannot be inferred
 

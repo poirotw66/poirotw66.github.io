@@ -140,7 +140,7 @@ Conventional pooling arrangements set pooling window size $z \times z$ equal to 
 
 To regularize 60 million parameters against ImageNet's training set, Section 4.1 implemented two compute-efficient augmentation forms:
 
-1. **Random cropping and horizontal reflection**: Extracting random $224 \times 224$ patches from $256 \times 256$ images alongside horizontal mirrors yields $(256 - 224 + 1)^2 \times 2 = 2,178 \approx 2,048$ potential variants. However, these spatial samples are strongly correlated and must not be misconstrued as 2,048 independent images;
+1. **Random cropping and horizontal reflection.** Training uses random $224 \times 224$ patches from $256 \times 256$ images and their horizontal reflections. Section 4.1 reports a 2,048-fold increase in training set size. Neighboring crops overlap heavily, so the resulting samples are highly correlated.
 2. **RGB PCA color perturbation**: The authors ran principal component analysis over RGB pixel values across the entire ImageNet training set. For each image, let eigenvectors be $\mathbf{p}_1, \mathbf{p}_2, \mathbf{p}_3$ with corresponding eigenvalues $\lambda_1, \lambda_2, \lambda_3$. For each training step, random Gaussian coefficients $\alpha_i \sim \mathcal{N}(0, 0.1)$ are sampled once per image, adding:
 
 $$

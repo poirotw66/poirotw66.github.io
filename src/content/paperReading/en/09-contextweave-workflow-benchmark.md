@@ -205,8 +205,8 @@ To maintain analytical rigor, we separate ContextWeave's findings into four dist
 
 ### Direct paper evidence
 
-1. **Benchmark scale and coverage**: The benchmark provides 1,005 executable tasks based on the work of 14 participants, with 568 core evaluation tasks. Of these, 541 depended on earlier tasks, with 8,084 links in total;
-2. **Measured downstream improvement**: In controlled evaluations, memory components consistently improved Workspace Scores (up to +10.12 points for A-Mem) and Preference Scores (up to +29.10 points);
+1. **Task coverage.** The authors built 1,005 tasks from the work of 14 participants. Of the 568 core tasks, 541 depended on earlier tasks, with 8,084 links in total.
+2. **Changes in task scores.** A-Mem showed the largest gains over the no-recall baseline, raising the Workspace Score by 10.12 points and the Preference Score by 29.10 points.
 3. **Failures attributed to memory.** Table 1 reports rates of 7.39% for A-Mem, 5.11% for LangMem, and 0.35% each for mem0 and memos.
 4. **Cross-model transferability**: Memory augmentation reliably improved performance across five distinct foundation models, yielding Workspace Score improvements ranging from +2.19 to +5.61 points.
 
@@ -271,9 +271,9 @@ For teams implementing enterprise agent memory, we recommend structuring evaluat
 
 ## Three things to remember
 
-1. **Technical idea**: Agent memory must be evaluated as a causal intervention ($\Delta R_M(T_i)$) on downstream workspace state and user preference adherence, not as a static retrieval hit rate.
+1. **How useful is memory?** Compare the score on the same task with and without recall. The difference $\Delta R_M(T_i)$ measures what changed in the delivered work and how closely it matched user preferences.
 2. **Results.** Across 568 core tasks, the Workspace score rose from 68.08 without recall to 78.20 with A-Mem. The same comparison showed a 7.39% memory-induced failure rate. Fewer exploratory steps can mean the agent skipped verification.
-3. **Engineering boundary**: Headline benchmark gains never justify unrestricted memory recall; production systems require strict provenance tracking, staleness detection, error-rate gating, and mandatory ground-truth verification before action execution.
+3. **Deployment.** Track where memories came from, retire stale entries, and check the current state before acting.
 
 To investigate an irrelevant memory, trace what gets selected at each layer of [xMemory retrieval](/en/paper-reading/06-beyond-rag-for-agent/).
 

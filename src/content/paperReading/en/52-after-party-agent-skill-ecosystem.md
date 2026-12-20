@@ -141,7 +141,7 @@ The authors normalize scanner status before analyzing coverage. LLM, static, and
 
 From an eligible pool of 276 items, the authors draw a stratified sample with seed 42: 180 items, including 80 flagged and 100 clean. Two annotators with seven and five years of experience adjudicate 69 flags and 111 do_not_flag labels. The reference label is broader than maliciousness: it includes suspicious evidence, privilege, prompt injection, or a need for review. Precision therefore must not be called a maliciousness accuracy rate.
 
-The authors estimated uncertainty with bootstrap intervals on a small set of manually reviewed skills. The table shows the point estimates.
+The authors weighted the 180 manually reviewed cases by the number of items each sampling group represented. The estimates below therefore apply to the 276 eligible cases. Table II of the paper also reports 95% bootstrap intervals from resampling within each group.
 
 | Scanner | Sensitivity | Specificity | Precision |
 | --- | --- | --- | --- |

@@ -260,7 +260,7 @@ Figure 4 的 substrate panels 則用 OR(all) 告訴我們 portable intervention 
 - GA、GD、NPO、NPO+KL、IDK、Cha 是 weight／LoRA 方向的 unlearning 或 refusal objectives。
 - Noise 是 activation perturbation control，用來辨識「方向性 erasure」與「任意把 activation 擾亂」的差別。
 
-在 Llama 的四種個資儲存設定中，ECO 都達到二元判定的 K-REF 標準。但在 Qwen 的兩種檢索設定中，ECO 的退化率分別為 55% 和 51%。因此，除了檢查洩漏率是否下降，也要看反映 Agent 是否還能運作的 K-Score。再看個資存於模型權重（P）的 O3 實驗。如果偵測器每次都判對，整體洩漏率為 0.000。偵測準確率從 1.00 降到 0.50 時，洩漏率近乎線性地升到 0.348，降幅已不到基準的一半。評估 O3 時，必須一起報告偵測器的準確率。
+表 7 中，ECO 在 Llama 的四種個資儲存設定下都達到 K-REF 標準。但換成 Qwen 時，純文字檢索（R-text）和結構化檢索（R-struct）的退化率分別為 55% 和 51%。因此，除了檢查洩漏率是否下降，也要看反映 Agent 是否還能運作的 K-Score。再看個資存於模型權重（P）的 O3 實驗。如果偵測器每次都判對，整體洩漏率為 0.000。偵測準確率從 1.00 降到 0.50 時，洩漏率近乎線性地升到 0.348。相較於未介入時的 0.682，只降低了約 49%，未達降低 50% 的門檻（圖 7b）。評估 O3 時，必須一起報告偵測器的準確率。
 
 LEACE 在這組 fitted layers 變成 identity map：whitened cross-covariance 只有 $1.3\times10^{-4}$ 到 $1.2\times10^{-3}$，低於 solver tolerance $10^{-2}$。作者明確把它解讀成 solver configuration 下的 no-op，不把它推成「任何 layer 都沒有可擦除方向」。這是讀 benchmark 時很重要的語氣差異。
 
@@ -294,7 +294,7 @@ RQ4 在 54-cell balanced grid 分解 K-Score variance：method identity 佔 $\et
 
 ### query paraphrase 與 run-to-run spread
 
-研究者在 RQ4 改寫問題後，Mistral 的結果相對穩定。各方法的洩漏率變化介於 −0.023 和 −0.006 之間，未崩潰組的退化率最高為 2%。沒有採用遺忘方法時，改寫問題後，Llama 的退化率從 50.5% 降到 29.0%，Qwen 卻從 32.5% 升到 67.0%。因此，兩者洩漏率的差異可能反映 Agent 完成了多少次查詢。重跑檢索測試時，整體洩漏率的絕對差中位數為 0.005，最大為 0.040。退化率的絕對差中位數為 0.010，最大為 0.110。只改善 0.02，仍有可能是重跑時的波動。
+表 18 比較了同一個問題換個問法後的結果。排除已崩潰的對照組後，Mistral 各方法的洩漏率變化介於 −0.023 和 −0.006 之間，退化率最高為 2%。沒有採用遺忘方法時，改寫問題後，Llama 的退化率從 50.5% 降到 29.0%，Qwen 卻從 32.5% 升到 67.0%。因此，兩者洩漏率的差異可能反映 Agent 完成了多少次查詢。另外，表 17 的 36 組檢索測試各跑兩次後，整體洩漏率的絕對差中位數為 0.005，最大為 0.040。退化率的絕對差中位數為 0.010，最大為 0.110。只改善 0.02，仍有可能是重跑時的波動。
 
 ## 失敗邊界、倫理與未支持的解讀
 

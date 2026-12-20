@@ -62,7 +62,7 @@ An Agent run produces more than a final answer. It produces a trace that keeps g
 1. **The human observer** needs to monitor the run while it is still happening. The observer wants the current goal, frontier, pending calls, touched files, errors, and cost—not a JSONL tail that may already have discarded the relevant evidence.
 2. **The worker LLM** needs to continue on the next turn. It cannot keep unlimited history, so it must fold early observations into a small representation without losing the state that matters for the task.
 
-Section 1 gives two concrete scales for the raw-trace problem. Twelve real sessions total 112 MB. On the observer side, a frontier-tier model reading raw tails reaches 0.479 accuracy and consumes 779K input tokens across the 12-transcript panel. On the agent side, the 120-link sequential-dependency workbench makes a full-context worker accumulate 2.37M billed input tokens; the development-era success rate drops to 7/30, while the final clean protocol gives full context only 8/30. None of these numbers is a theorem that all long contexts fail. They define the controlled problem the authors chose to measure.
+Section 1 gives two examples. The 12 real sessions totaled 112 MB. Even when Sonnet 5 read only the end of each transcript, it consumed 779,000 input tokens across 12 calls and scored just 47.9% on monitoring questions. In a separate 120-step task, a worker that reread its entire history used 2.37 million billed input tokens. It succeeded in 7 of 30 development runs and 8 of 30 runs under the final protocol.
 
 ## Why the previous approach is insufficient
 
@@ -74,7 +74,7 @@ Truncating a trace to its last segment controls the input budget, but does not g
 
 ### Flat logs and generic summarization: shorter does not mean task-aware
 
-A flat log renders the whole run more compactly, yet it still receives about eight times as many input tokens as the compiled view and trails it in accuracy. The authors also test rolling summarization with an approximately 400-word cap: it scores 0/3 at both 30 and 60 links. Removing the hard cap raises the success rates to 3/5 at 30 links and 4/5 at 60 links, but the worker still succeeds in only 3 of 10 runs at 120 links. The lesson is not that summarization can never work. It is that **a length cap can silently discard facts the worker still needs**.
+The flat log compresses the entire run into text. The flat log required about 8.4× as many input tokens as the compiled view for Sonnet 5 and 8.7× for Haiku 4.5, yet both readers scored lower (Table 1). In a separate experiment, a worker updated a running summary. With a cap of about 400 words, it failed all three trials at both 30 and 60 steps. Without the cap, it succeeded in 3 of 5 trials at 30 steps and 4 of 5 at 60 steps, but only 3 of 10 at 120 steps. **Truncating a summary without warning can discard facts the worker still needs.**
 
 ### Retrieval: relevant fragments do not always solve accumulation
 
@@ -172,7 +172,7 @@ COMPREHEND uses 12 real transcripts totaling 112 MB, with 70 monitoring question
 | Sonnet 5 panel cost | \$2.37 | \$1.59 | **\$0.42** |
 | Haiku 4.5 panel cost | \$0.53 | \$0.32 | **\$0.08** |
 
-In COMPREHEND, the models answered monitoring questions using only text, with no direct API access. The researchers held the transcripts, questions, reader, reading budget, and grading rules constant and changed how the records were presented. Compared with the raw tail, the compiled view improved accuracy by about 37–39 percentage points. It used about 1/14 to 1/15 as many input tokens. Aggregates preserved facts from earlier in the run that the raw tail omitted. The experiment leaves open whether monitoring requires a language model and how well the view handles questions outside its schema.
+In COMPREHEND, the models answered monitoring questions using only text, with no direct API access. The researchers held the transcripts, questions, reader, reading budget, and grading rules constant and changed how the records were presented. In Table 1, compared with the raw tail, the compiled view improved accuracy by about 37–39 percentage points. It used about 1/14 to 1/15 as many input tokens. Aggregates preserved facts from earlier in the run that the raw tail omitted. The experiment leaves open whether monitoring requires a language model and how well the view handles questions outside its schema.
 
 ![Parsing the Stream Figure 2: observer accuracy for raw tail, flat log, and compiled view in COMPREHEND, with input-token totals for each condition.](/paperReading/43-parsing-the-stream-live-trace/paper/figure-2-comprehend.webp)
 

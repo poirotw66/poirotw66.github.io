@@ -190,7 +190,7 @@ RAFT has the highest estimates for all three metrics at all three stages in Tabl
 
 In Appendix C.4, the authors introduced typos, dropped 40% of updates, or inserted an unrelated turn. The first two tests showed no statistically clear difference between the methods. With an unrelated turn, RAFT lost less ground than vanilla RAG. At 60% progress, the difference in Case Hit declines was 39.94 percentage points, with a confidence interval of 35.73 to 44.10 percentage points. These tests changed the queries. They leave open how RAFT handles noisy source documents, production workloads, or a change of domain.
 
-With k=3 and the same retrieval budget, graph expansion slightly improved the chances of recovering all sibling cases at 0% and 30% progress. At 60%, it made little difference. Case Hit changed by +0.22, −0.28, and −0.06 percentage points, respectively. Graph expansion diversified the evidence but contributed little to RAFT’s overall Case Hit gains.
+Appendix Table 7 considers issue groups with two correct cases in the index. The authors reserved one of five retrieval slots for graph expansion. At k=3, the rate of retrieving both cases changed by +1.94, +2.90, and −0.16 percentage points at 0%, 30%, and 60% progress, respectively. Overall Case Hit, which requires only one correct match, changed by +0.22, −0.28, and −0.06 percentage points at those stages.
 
 The authors also tested cheaper ways to build the index. Using gpt-5.4-mini or reducing reasoning effort caused modest drops in performance. Switching to gpt-5.4-nano caused a larger drop. Check extraction quality before choosing a smaller model to cut costs.
 

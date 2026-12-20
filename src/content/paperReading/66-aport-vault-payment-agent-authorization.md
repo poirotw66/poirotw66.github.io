@@ -203,7 +203,7 @@ $$
 
 ## Evidence map：哪些是 Paper、哪些是資料觀察、哪些是工程判斷
 
-- **作者如何設計實驗**：方法章第 3.1–3.10 節說明兩種架構、A 和 B 兩條測試路線、五個政策等級與五類記錄事件。作者也交代如何重播參賽者撰寫的攻擊、比對政策引擎、根據工具執行紀錄判定結果，以及按來源工作階段分群估計區間。
+- **作者如何設計實驗**：第 3.1–3.10 節說明兩種架構、A 和 B 兩條測試路線，以及五個政策等級。作者也交代如何重播參賽者撰寫的攻擊、比對政策引擎、根據工具執行紀錄判定結果，以及按來源工作階段分群估計區間。第 4.1 節另列出五類記錄事件。
 - **Evidence / 這批資料直接顯示**：Levels 2–4 model-alone 有 140/76,842 次未授權轉帳，behind layer 有 0/69,297；matched 68,970 triples 是 105 對 0；790 sessions 上的 zero-event per-session upper bound 是 0.38%；layer 後有 25,370 successful payments，25,640 個 call 中 187 個被拒（Results Sections 4.3–4.8）。
 - **作者解讀**：在 policy 定義正確且 check 位於執行路徑的條件下，模型即使被誘導提出未授權付款也不會讓模擬付款執行；層沒有透過壓制 request 達成 aggregate zero（Sections 4.3–4.5、6.2）。
 - **Bloss0m 工程判斷**：這個結果支持將可機器判斷的限制放在會產生副作用的 tool boundary，並在 benchmark 中分開 request、success、allow/deny 和 recipient-policy outcome。本文不能替具體服務背書；要移植設計，仍需驗證工具參數映射、policy completeness、旁路封閉、錯誤回復與稽核證據。

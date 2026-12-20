@@ -40,7 +40,7 @@ series:
 
 - **Problem:** A user and a document may describe the same issue in different words. Query expansion (QE) helps match them, but generating terms with a large language model (LLM) on every request is slow and expensive. Offline key expansion (KE) adds terms in advance without knowing whether they help answer real questions. Continually fine-tuning the retriever can hurt performance on older tasks.
 - **Core insight:** Evolving Retrieval Memory (ERM) first checks the retrieval results or the answer. If either passes, ERM tests each added term against each retrieved document. It updates only the keys whose similarity to the original query improves, keeping vector norms within a limit. Later users can search the updated index without waiting for the LLM.
-- **Key evidence:** Across 13 benchmark domains spanning BEIR and BRIGHT, ERM yields broad retrieval improvements (Table 1: BM25 average nDCG@1 rises from 26.3 to 38.5 [+46%]; BGE-Large from 48.6 to 55.7 [+15%]; GTE-Base from 49.9 to 56.4 [+13%]; Cohere and Voyage gain 11–13%), while maintaining downstream StackExchange answer quality gains (Table 2: BM25 answer score improves by 6% and BGE-Large by 4%). Measured serving latency remains at native retrieval levels of 150–180 ms, compared to 7–15 seconds for HyDE (Figure 3).
+- **Key evidence.** Across 13 domains, mean nDCG@1 rose from 26.3 to 38.5 for BM25 (+46%) and by 11–15% for dense retrievers (Table 1). Mean answer scores rose by 2–6% (Table 2). Each query took 227–277 ms with ERM and 7.6–15.1 seconds with HyDE (Figure 3).
 - **Main limitation:** Theoretical equivalence and cost amortization rely on Zipf-like recurring intent distributions and additive similarity structures. If a correctness gate produces false positives, erroneous associations become permanently encoded into vector keys. Offline benchmark evaluations do not establish long-term index stability under frequent document changes, adversarial prompt injection, or user deletion mandates. The authors have not publicly released runnable code, prompts, or checkpoints.
 
 Suppose people keep asking why their security keys fail. Each time, a model adds “hardware certificate reset” to the query before the search engine can find the right manual. Could the index remember that connection? Hu et al. tested this idea across 13 datasets. The practical questions are which terms to keep and how to trace and undo a bad update. This review covers the arXiv 2602.05152 v1 preprint posted on 2026-02-05.
@@ -54,7 +54,7 @@ To evaluate ERM effectively, several foundational concepts and traditional syste
 2. **Key Expansion (KE) and Dual-Encoder Retrieval:**
    In dual-encoder architectures, a corpus $D=\{d_i\}$ is mapped into a vector key space $K=\{k_i\}$ by an encoder $f$. Traditional key expansion attempts to enrich document keys during offline indexing by prepending generated summaries, synthetic questions, or keywords.
 3. **Why previous approaches fall short:**
-   - **The Stateless Bottleneck of Traditional Online QE:** Traditional query expansion defers all adaptation to query runtime. Every incoming request must wait for an LLM to generate hundreds of tokens, introducing seconds of latency (7–15 seconds for HyDE). Crucially, this output is discarded once retrieval finishes. When subsequent users submit identical or closely related queries, the system pays the exact same inference latency and financial cost anew.
+   - **The Stateless Bottleneck of Traditional Online QE:** Traditional query expansion defers all adaptation to query runtime. Every incoming request must wait for an LLM to generate hundreds of tokens, introducing seconds of latency (7.6–15.1 seconds for HyDE in Figure 3). Crucially, this output is discarded once retrieval finishes. When subsequent users submit identical or closely related queries, the system pays the exact same inference latency and financial cost anew.
    - **Task-Agnostic Noise in Traditional Offline KE:** Traditional offline key expansion operates in batch without query context or downstream answer verification. Generating synthetic expansions blindly across an entire corpus frequently introduces tangential keywords and dilutes primary document semantics, causing widespread representation drift.
    - **Catastrophic Forgetting in Continual Retriever Training:** Attempting to update retriever encoder parameters online via continual learning incurs heavy GPU training overhead and routinely destabilizes the global vector space, degrading retrieval quality on historical domains.
 
@@ -74,7 +74,7 @@ This fundamentally alters the system decision rule:
   $$q \xrightarrow{\text{Expand}} c(q) \xrightarrow{\text{Correctness Gate}} \text{Valid Signals} \xrightarrow{\text{Marginal Gain}} \text{Attributed Keys} \xrightarrow{\text{Bounded Update}} k_i^*$$
   Only expansion units verified by downstream task success that contribute positive marginal similarity gain to a specific document key are preserved and accumulated; unrelated units and non-benefiting keys remain completely untouched.
 
-Through this mechanism, document keys in vector space gently migrate toward historically proven query formulations. Subsequent matching queries retrieve updated keys via standard inner product search at native latency, bypassing runtime LLM expansion entirely.
+Through this mechanism, document keys in vector space gently migrate toward historically proven query formulations. Subsequent matching queries retrieve updated keys via standard inner product search bypassing runtime LLM expansion entirely.
 
 ![ERM Figure 1: Comparison of Query Expansion (QE), Key Expansion (KE), and Evolving Retrieval Memory (ERM).](/paperReading/05-RAG-without-Forgetting/image_1.webp)
 
@@ -198,7 +198,7 @@ Analyzing ERM requires examining evaluation protocols, absolute denominators, an
 However, two critical patterns qualify these figures:
 
 1. **Low baselines magnify relative gains.** In Table 1, BM25 nDCG@1 rose from 0.9 to 20.7 (+2200%) on AoPS and from 7.9 to 37.8 (+378%) on TheoremQA-T. The 23-fold ratio applies only to the AoPS retrieval score.
-2. **Performance Regressions on Strong Retrievers:** Strong dense retrievers exhibit measurable declines in domains where baseline performance was already high. BGE-Large drops in Biology (95.1 to 91.3), StackOverflow (43.4 to 40.4), and Sustainable Living (79.1 to 75.9); GTE-Base experiences minor dips in multiple domains. When query and document representations are already well-aligned, injecting additional expansion terms introduces noise.
+2. **Scores fell in some domains.** BGE-Large dropped from 95.1 to 91.3 on Biology, from 43.4 to 40.4 on Robotics, and from 79.1 to 75.9 on Sustainable Living. Expansion may introduce irrelevant terms, but Table 1 alone cannot establish why scores fell.
 
 ### Downstream Generation Evaluation (Table 2)
 
@@ -215,9 +215,9 @@ While aggregate gains are positive, regressions appear in specific domains (such
 
 ![ERM Figure 3: Inference latency comparison across Native Retrieval, ERM, and HyDE on multiple benchmark domains.](/paperReading/05-RAG-without-Forgetting/image_3.webp)
 
-*Figure 3 (Section 5.1) reports query latency of 150–180 ms for Native and ERM versus 7–15 seconds for HyDE, which generates text at query time. ERM updates the index offline. See the [original Figure 3 anchor](https://arxiv.org/html/2602.05152v1#S5.F3) and [arXiv HTML figure endpoint](https://arxiv.org/html/2602.05152v1/bar_aops.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
+*On AoPS, retrieval took 151 ms at baseline, 227 ms with ERM, and 15.1 seconds with HyDE. See the [original Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) and [AoPS panel](https://arxiv.org/html/2602.05152v1/bar_aops.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
 
-- **Serving Latency (Figure 3):** [Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) compares Native Retrieval, ERM, and HyDE. Native and ERM maintain latency of **150–180 ms**, whereas HyDE requires **7–15 seconds**. This demonstrates ERM's primary operational advantage: shifting expensive LLM generation to offline adaptation while serving repeated queries at native vector search speeds. It does not eliminate total compute, but amortizes it.
+- **Query time.** [Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) compares GTE-Base on AoPS, Psychology, and TheoremQA. Baseline retrieval took 151 ms on all three datasets. ERM took 227, 277, and 261 ms respectively, while HyDE took 15.1, 7.6, and 7.9 seconds. These measurements exclude the time ERM spends generating and verifying expansions offline.
 - **Adaptation Budget Scaling (Figure 4):** [Figure 4](https://arxiv.org/html/2602.05152v1#S5.F4) demonstrates that increasing adaptation data from 30% to 80% yields monotonic improvements in nDCG@10 on AoPS, Psychology, TheoremQA-T, and SciDocs. This confirms offline benefits from accumulated data, but key resets between splits mean the test does not measure stability over months of live production traffic.
 - **Expansion Strategy Complementarity (Appendix B.9 / Figure 6):** [Figure 6](https://arxiv.org/html/2602.05152v1#A2.F6) shows ERM complements diverse QE techniques on LeetCode (Facet+BM25 gains +12%, HyDE+BGE-Large gains +58%). Yet Table 5 logs negative deltas (Biology −0.7%, Pony −0.4%), reaffirming that blind expansion on aligned queries degrades precision.
 - **Anti-Forgetting Diagnostic (Section 5.2):** On five BRIGHT datasets with zero gold-document overlap, retrieval variance on non-target documents stayed within ±3% of baseline. This confirms updates do not immediately disrupt unrelated vectors, though it leaves unaddressed adversarial saturation attacks against popular documents.
@@ -228,10 +228,10 @@ To assist engineering evaluations, the paper's claims and experimental results a
 
 ### 1. Direct paper evidence
 
-- **Architecture Definition (Figures 1–2, Sections 4.1–4.3):** Defines the training-free adaptation loop uniting correctness gating, selective attribution, and norm-bounded key evolution.
-- **Retrieval Performance (Table 1):** Validates nDCG@1 gains across 13 domains, with BM25 gaining 46% and dense models gaining 11–15% on average, alongside documented regressions in Biology, StackOverflow, and Sustainable Living.
+- **Index updates (Figures 1–2, Sections 4.1–4.3).** ERM checks expansions for correctness, keeps the parts that improve retrieval, and limits how much each key can change. The retriever needs no further training.
+- **Retrieval Performance (Table 1):** Validates nDCG@1 gains across 13 domains, with BM25 gaining 46% and dense models gaining 11–15% on average, alongside documented regressions in Biology, Robotics, and Sustainable Living.
 - **Downstream Generation Quality (Table 2):** Establishes average QA score gains of 2–6% across 7 StackExchange domains under Claude-3.5-sonnet evaluation.
-- **Query latency (Figure 3).** Native retrieval and ERM took 150–180 ms per query, compared with 7–15 s for HyDE. The timing excludes offline index updates.
+- **Query time (Figure 3).** Baseline retrieval took 151 ms per query, ERM took 227–277 ms, and HyDE took 7.6–15.1 seconds. The timing excludes offline index updates.
 - **Adaptation Budget Scaling (Figure 4):** Demonstrates monotonic nDCG@10 increases as historical adaptation data scales from 0.3 to 0.8.
 - **Cross-Domain Isolation (Section 5.2):** Verifies that non-target document retrieval performance remains within ±3% across disjoint subsets.
 
@@ -275,7 +275,7 @@ Based on mechanistic analysis and operational risk profiles, Bloss0m provides th
 | Scenario | Decision | Rationale and Constraints |
 | --- | --- | --- |
 | High-QPS internal knowledge bases with objective outcome signals (such as closed tickets or passed builds) | **Recommended:** Replay historical logs offline, then canary deploy ERM | Strongly aligns with repetitive intent assumptions; significantly reduces runtime LLM expansion expenses. |
-| Enterprise RAG systems with highly reliable independent verifiers | **Viable:** Pilot version-controlled key memory | Preserves 150–180 ms native retrieval latency while maintaining enhanced semantic retrieval. |
+| Enterprise RAG systems with highly reliable independent verifiers | **Viable:** Pilot version-controlled key memory | ERM took 227–277 ms per query in the study. Measure tail latency on your own workload. |
 | Ad-hoc, long-tail, seasonal, or rapidly evolving search queries | **Not Recommended:** Use stateless online QE or scheduled offline reindexing | Lacks recurring traffic to amortize adaptation overhead; increases index storage and complexity without benefit. |
 | Workloads vulnerable to prompt injection, clickbait, or untrusted tools | **Strictly Avoid:** Do not write interaction feedback to vector keys | Compromised verifiers permanently encode hallucinations or malicious payloads into the index (Gate Contamination). |
 | Workloads governed by strict privacy regulations or multi-tenant boundaries | **Strictly Avoid:** Withhold until deletion and privacy semantics are verified | Persisted expansion representations can leak sensitive user query data, violating data deletion mandates. |
@@ -302,7 +302,7 @@ Before enabling automatic index updates, I would put four safeguards in place.
 ## Three things to remember
 
 1. **Technical Foundation:** ERM is a training-free, verification-gated key adaptation framework rather than continual model fine-tuning; it uses correctness gates and marginal similarity gains to write validated expansion experience directly into document keys.
-2. **Empirical Performance:** Across 13 benchmark domains, ERM bridges semantic representation gaps (BM25 average nDCG@1 +46%, dense models +11–15%) while maintaining 150–180 ms native retrieval latency.
+2. **Results.** Across 13 domains, ERM raised mean nDCG@1 by 46% for BM25 and by 11–15% for dense retrievers. Query time was 227–277 ms, excluding offline index updates.
 3. **Deployment Guardrails:** Mutable vector indexes are acutely vulnerable to gate contamination; without multi-session validation, immutable delta logs, and snapshot-level rollback mechanisms, online feedback must not be written to production vector keys.
 
 After an index update, use the [knowledge change checks](/en/blog/143-llm-wiki-knowledge-change-validation/) to ask whether documents still support both old and new answers.

@@ -62,7 +62,7 @@ series:
 1. **負責監控的人**想知道任務目標、目前進度、哪些工具還沒回應、哪些檔案改過、出了什麼錯，還有花了多少錢。只看 JSONL 最後幾行，很可能找不到這些資訊。
 2. **接著執行任務的模型**需要記住先前的發現。上下文空間有限，如何精簡紀錄，又能保留下一步要用的資訊？
 
-論文第 1 節舉了兩個例子。首先，12 份真實工作紀錄合計 112 MB。負責監控的模型即使只讀最後一段，12 次呼叫仍用了約 77.9 萬個輸入 token，回答監控問題的正確率只有 47.9%。其次，在 120 步的連鎖任務中，每回合都讀取完整紀錄的模型累計花了 237 萬個計費輸入 token。開發階段只成功 7 次，最後排除人為錯誤的測試也只成功 8 次，兩次測試各跑了 30 回。
+論文第 1 節舉了兩個例子。首先，12 份真實工作紀錄合計 112 MB。Sonnet 5 即使只讀每份紀錄的最後一段，12 次呼叫仍用了約 77.9 萬個輸入 token，回答監控問題的正確率只有 47.9%。其次，在 120 步的連鎖任務中，每回合都讀取完整紀錄的模型累計花了 237 萬個計費輸入 token。開發階段只成功 7 次，最後排除人為錯誤的測試也只成功 8 次，兩次測試各跑了 30 回。
 
 ## 既有做法為什麼不夠 / Why the obvious approaches are insufficient
 
@@ -74,7 +74,7 @@ series:
 
 ### Flat log 或一般 summarization：比 raw tail 短，不等於知道該保留什麼
 
-flat log 把整個 run 做成較緊湊的文字，輸入比 compiled view 多約 8 倍，卻仍落後於 view。作者還測試約 400-word cap 的 rolling summarization：在 30、60 links 都是 0/3；移除硬上限後，30 links 是 3/5、60 links 是 4/5，120 links 的方向性 cell 是 3/10。這個對照很有意思：**沒有告知讀者「被截斷了」的 length budget，本身就可能成為一個靜默的錯誤來源。**
+把整段紀錄壓縮成純文字（flat log）也有幫助，但Sonnet 5 和 Haiku 4.5 用掉的輸入 token 分別約為讀整理版的 8.4 倍和 8.7 倍，正確率卻較低（表 1）。另一組實驗讓模型邊做連鎖任務邊更新摘要。摘要限制在約 400 個英文單字時，30 步和 60 步的任務各試了 3 次，全都失敗。取消上限後，兩者分別成功 3/5 和 4/5 次，延長到 120 步則只成功 3/10 次。**如果摘要超過上限時，系統直接截斷文字又不提醒，模型就可能在不知情的情況下丟掉後續步驟需要的資訊。**
 
 ### Retrieval：能找相關片段，但不一定能完成累積
 
@@ -161,7 +161,7 @@ curator 在 deployed setup 中每 $K=5$ steps 從 worker 自己的 recorded trac
 
 ### COMPREHEND 問了什麼？
 
-COMPREHEND 使用 12 份真實 transcript，總量 112 MB；每個 condition 有 70 個 monitoring questions，每個 transcript-condition 做一次 reader call。LLM reader 是 observer proxy，不是 LLM judge：問題由 ledger ground truth 機械產生，答案以 exact match、substring 或 set-F1 評分。
+COMPREHEND 使用 12 份真實執行紀錄，共 112 MB。每種呈現方式都要回答 70 題，每份紀錄交給模型讀一次。模型扮演監控者，負責回答問題。系統從事件紀錄自動產生題目與標準答案，再依題型檢查答案是否完全吻合、是否包含指定文字，或計算兩組答案的 F1 分數。
 
 | reader / condition | raw tail | flat log | compiled view |
 | --- | ---: | ---: | ---: |

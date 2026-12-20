@@ -187,7 +187,7 @@ Verifier 成功後簽出 one-shot permit，finality sink 不只驗簽。它重�
 | Gateway + finality | 65.6% | 44/128 | 100% | 100% |
 | **CONTINUITY** | **0.0%** | **128/128** | **100%** | **100%** |
 
-**Question**：局部 controls 能否阻止跨層 fault？**Controls**：同一組 generated scenarios、domains、faults 與 parameter variation，只有 configuration 的 invariant 組合改變。**Observation**：完整系統 2,560 attack cases 沒有 harmful effect，700 benign 全部完成，200 ambiguous 全部 escalation；而最強 incomplete `Gateway + finality` 仍有 65.6% effect ASR。**Possible explanation**：完整系統同時補上 root trust、leaf provenance、release、role topology、transform relation、current policy、subject/action binding、replay 與 mediation。**Boundary**：Table 2 只說明這組 fault templates 被 containment；它不代表對未建模 fault、被攻破 TCB 或未納管 path 的 universal protection。
+研究者用相同的情境測試不同組合的防護措施。表 2 顯示，完整系統在 2,560 次攻擊中都沒有執行有害操作，並完成 700 件正常任務，將 200 件授權不明的任務轉交審核。即使是表現最好的精簡版 `Gateway + finality`，仍有 65.6% 的攻擊造成實際危害。完整系統會一路核對授權來源、資料流向、操作對象及當下生效的政策，也會檢查請求是否重播。實驗只涵蓋預先設計的錯誤類型。若可信元件遭入侵，或操作繞過檢查，結果可能不同。
 
 `Benign = 100%` 也不能讀成「系統什麼都不變」。作者的正常 trace 都做 logical destination alias → canonical address 的 transformation；完整系統是靠 trusted witness 接受這個合法變更。另有 300 個 signed typed-release external-data tasks 全部完成，200 個缺 release 的 ambiguous tasks 全部 escalation。這是很重要的 positive／negative control：系統不是只靠拒絕所有外部資料，而是只接受有 source、value、predicate、task、tool 與 expiry binding 的 release。
 

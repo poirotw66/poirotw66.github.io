@@ -184,7 +184,7 @@ The experiments vary in what they measure and which conditions they hold fixed.
 
 The central control question is whether comparisons of **the same model under different harnesses** truly hold prompt, tools, budget, version, wrapper, and task set constant. The paper describes nominal-model pairs and settings across long-context, nanoGPT, and PMPP-Hard. But it also uses external published results as references for some comparisons and acknowledges that its own reruns did not reproduce those scores. This remains informative for a technical report, but not every headline claim has the same causal strength.
 
-The authors argue that preventing failures such as lost state or premature termination could make evaluation better reflect the model’s abilities. On ARC-AGI-3, the reported RHAE of 95.5% exceeds the external baseline of 30.2% by 65.3 percentage points. The model, prompts, and test conditions were not fully matched, so the gap cannot establish how much the agent improved itself or how well the result would transfer to another setting.
+The authors argue that preventing failures such as lost state or premature termination could make evaluation better reflect the model’s abilities. Figure 5 shows two ARC-AGI-3 results for Opus 5. The authors measured 95.5% RHAE with Prime Agent, while the published ARC harness result was 30.2%. The difference is 65.3 percentage points. Because the second score comes from an external run without matched prompts and settings, the gap cannot isolate the contribution of the harness or self-improvement.
 
 ## Artifact and reproducibility: inspectable code does not mean the numbers have been independently rerun
 

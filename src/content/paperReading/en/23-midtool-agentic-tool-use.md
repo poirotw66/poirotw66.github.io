@@ -41,7 +41,7 @@ paper:
 - **Problem:** Tool use is not merely about outputting syntactically valid function names and JSON arguments. An agent must recognize tool affordances from documentation, schemas, code, and incomplete dialogue; decide when to invoke tools; compose multiple steps; and clarify missing information or recover from failures. MidTool asks whether these capabilities can be instilled into base models earlier, via dedicated mid-training, rather than being left almost entirely to post-training.
 - **Core insight:** Deconstruct transferable tool-use priors into two distinct, complementary dimensions: "grounding" (identifying tool affordances and boundaries from unstructured developer material) and "execution" (orchestrating multi-turn interactive calls on structured interfaces). By creating MidTool-Mix (20.3B tokens, 11.22M samples), the authors provide balanced supervision through context-grounded trajectory augmentation and native agentic synthesis.
 - **Key evidence:** Under controlled experiments with Qwen3-4B-Base and a fixed 100K TOUCAN SFT recipe, MidTool-Mix increases BFCLv3 overall from 39.73% to 50.25% (+10.52 pp), $\tau^2$-Bench Pass@4 from 20.50% to 28.06% (+7.56 pp), and MCP-Universe pass from 1.68% to 5.03% (+3.35 pp). Qwen3-8B and RL stages demonstrate consistent positive gains. Table 6 ablations confirm that both synthesis branches are necessary.
-- **Main limitation:** The MCP-Universe web-search slice remains at 0.00% across score and pass rate; a visual tool-use pilot shows tool execution success without corresponding gains in final-answer grounding; and substantial training compute (32 H200s and 8 B200s) alongside unverified synthetic data define clear reproduction limits.
+- **Main limitation:** Every model in Table 5 scored 0.00 on MCP-Universe web search, with a pass rate of 0.00%. In the visual pilot, models sometimes called tools successfully but ignored their results. Reproduction also depends on substantial compute (32 H200s and 8 B200s) and synthetic data that reviewers did not check example by example.
 
 Traditional tool use assumes that base models already possess adequate background knowledge, leaving downstream supervised fine-tuning (SFT) on tens of thousands of demonstration traces to handle API formatting. However, when faced with unfamiliar tools, omitted parameters, or long-horizon dialogues, models frequently hallucinate or fail to recover from errors. MidTool challenges this post-hoc paradigm by introducing a dedicated mid-training phase between general pre-training and post-training. The central contribution is not another benchmark record, but a quantitative demonstration that injecting tool priors early accelerates downstream adaptation and enhances cross-domain transfer.
 
@@ -227,7 +227,7 @@ Figures 4 and 5 illustrate the underlying mechanism: mid-training improves downs
 
 ### Why did none of the web-search tasks pass?
 
-Across MCP-Universe evaluations, while browser automation, finance, and location tools demonstrated clear gains, the **web-search subset recorded 0.00% across both overall score and pass rate**.
+Some models passed more browser, finance, and location tasks after training on MidTool-Mix. On **web search**, every model in Table 5 scored 0.00 and passed 0.00% of tasks.
 
 After a search tool returns results, the model still has to decide whether to revise the query, reconcile conflicting sources, or stop gathering evidence. The zero pass rate shows that this training recipe fell short on those tasks. It does not identify which step failed.
 
@@ -259,7 +259,7 @@ To maintain clear boundaries between empirical findings and downstream engineeri
 
 | Layer | Scope and Core Claims | Supporting Anchors and Boundaries |
 | --- | --- | --- |
-| **Direct paper evidence** | 4B/8B models show gains on BFCL, $\tau^2$-Bench, and MCP-Universe under fixed recipes; ablations verify branch complementarity. | Tables 3–6, Figures 4–5, Appendices A–D. |
+| **Direct paper evidence** | With the same downstream training, Qwen3-4B and Qwen3-8B improved on BFCL, $\tau^2$-Bench, and MCP-Universe. The authors compared the two data sources separately only on Qwen3-4B. | Tables 3–6, Figures 4–5, Appendices A–D. |
 | **Author causal claims** | Tool knowledge constitutes a foundational prior best instilled during mid-training; dual branches separately address grounding and execution. | Paper Sections 1–2 motivation and framing. |
 | **Unsupported claims** | Generalization across non-Qwen architectures, autonomous emergence of deep search, and production ROI compared to runtime fixes. | MCP web search at 0.00%, lack of cross-seed distributions. |
 | **Bloss0m engineering synthesis** | Mandatory decoupling of execution success from final-answer grounding; adoption via an incremental four-stage evaluation ladder. | Independent systems and data engineering framework. |
@@ -275,13 +275,13 @@ To maintain clear boundaries between empirical findings and downstream engineeri
 ### Author causal claims
 
 1. **When to teach tool use.** The authors argue that models can start learning what tool schemas mean and how to plan a sequence of calls during mid-training.
-2. **Functional Division:** Context-grounded augmentation is claimed to teach models to discern tool boundaries in unstructured texts, while native trajectory synthesis establishes interface calling precision.
-3. **Search Failure Diagnosis:** The authors attribute the 0.00% web-search performance to the structural gap between general tool invocation and iterative, exploratory deep-search control loops.
+2. **What each source teaches.** The authors suggest that examples based on existing texts help models decide when to use tools, while synthetic action sequences teach them how to make the calls.
+3. **Why did search fail?** The web-search pass rate was 0.00% for all models in Table 5. The authors suggest that search requires models to test assumptions and compare evidence over several rounds.
 
 ### Unsupported claims
 
 1. **Cross-Architecture Generalization:** Experiments are restricted to Qwen3-4B and 8B. Generalization to Llama, Mistral, or MoE architectures remains unverified, and optimal mixture ratios under equalized compute budgets have not been determined.
-2. **Emergence of Search Capabilities:** MidTool does not demonstrate the spontaneous emergence of deep-search agency (web search remains at 0.00%).
+2. **Can the model conduct an investigation?** The experiment leaves open whether learning to call tools is enough to plan and carry out a multi-step search.
 3. **Statistical Confidence Intervals:** The reported results rely primarily on single point estimates without cross-seed variance or bootstrap confidence intervals.
 4. **Production Economic Return:** The study does not establish whether allocating 32 H200 GPUs to mid-training yields higher production ROI than investing in runtime retry policies, dynamic schema pruning, or refined prompt engineering.
 
@@ -317,12 +317,12 @@ Mid-training is often counterproductive under the following conditions:
 
 - **Runtime and Plumbing Bottlenecks:** When production errors stem from incorrect permissions, brittle timeout configurations, unmanaged context expansion, or poor telemetry, addressing runtime infrastructure yields substantially faster returns.
 - **Low-Quality Post-Training Data:** If the downstream SFT dataset contains inconsistent schemas or contradictory demonstration labels, improving data quality is more impactful than pre-training intervention.
-- **Deep-Search Dependencies:** Given the 0.00% result on web search, teams requiring autonomous investigative agents should design targeted retrieval-reasoning architectures rather than expecting general tool mid-training to resolve exploratory tasks.
+- **Tasks that require repeated searches.** No model passed the MCP-Universe web-search tasks in Table 5. Test how your agent identifies gaps in the evidence and decides what to look up next.
 
 ## Three things to remember
 
 1. **When to teach tool use.** In the Qwen3 experiments, training on tool examples before SFT helped models select tools and plan calls.
-2. **Complementary Data Branches Are Critical:** Context-grounded augmentation provides textual understanding, while native trajectory synthesis ensures execution precision; neither branch alone matches the performance of the integrated mixture.
+2. **How much did mixing the data help?** In Table 6, Qwen3-4B passed 5.03% of MCP-Universe tasks with both types of trajectories. With either type alone, it passed 1.12%.
 3. **Limits.** A successful call does not guarantee that a model uses the result in its answer. The MCP-Universe web-search pass rate stayed at 0.00% in these experiments.
 
 

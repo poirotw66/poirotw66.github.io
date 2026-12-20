@@ -193,7 +193,7 @@ RSG 的 signal 因此特別依賴 coordinated injection：若多份文件帶有�
 
 ### 評測矩陣
 
-作者用 seed 42 從 Natural Questions、HotpotQA 與 MS MARCO 各抽 1,000 queries，再以 seed 2026 抽 100 個 attack targets。由這些 query 及其 associated documents 建出 knowledge base：NQ 128,044 份、HotpotQA 9,961 份、MS MARCO 8,239 份。每個 query 搜完整 constructed corpus，不只搜它原先的 associated documents。
+作者把隨機種子設為 42，從 Natural Questions（NQ）、HotpotQA 和 MS MARCO 各抽 1,000 筆查詢，再用種子 2026 從每組抽出 100 筆作為測試目標。作者把每組查詢對應的文件合併成知識庫，NQ 有 128,044 份文件，HotpotQA 有 9,961 份，MS MARCO 有 8,239 份。每筆查詢都會搜尋所屬資料集的整個知識庫。
 
 | 維度 | Paper v1 protocol |
 | --- | --- |
@@ -210,7 +210,7 @@ Online document-level comparators 是 RAGuard、GMTP、EcoSafeRAG；end-to-end �
 
 ### 指標先問「保護了什麼」
 
-作者用 AUROC 評估文件偵測能力，並限制最多只能誤刪 5% 的正常文件，再看能抓到多少遭投毒的文件。問答階段另列兩類文件各自的移除率，並以 Recall@5 評估乾淨索引的檢索效果。
+論文表 1 同時列出兩種文件偵測指標。AUROC 衡量系統區分正常文件與投毒文件的能力。另一項指標則把正常文件的誤刪率限制在 5% 以內，再看系統能偵測出多少投毒文件。問答階段另列兩類文件各自的移除率，並以 Recall@5 評估乾淨索引的檢索效果。
 
 在端到端測試中，作者分別報告檢索結果有無投毒時的詞元 F1 和完全匹配率（EM）。只有當評審判定答案支持攻擊目標、同時又不支持參考答案時，才算攻擊成功。大量刪除正常資料也可能壓低攻擊成功率（ASR），所以要一起看 F1、EM 和誤刪率。
 
@@ -240,7 +240,7 @@ RSQ 的 QA filter operating point 更能揭露選擇性：它移除 73.9% poison
 
 在 poisoned retrieval 上，No defense 的 ASR 是 67.4%、F1 是 26.5%；RSQ 後 ASR 27.6%、F1 36.9%、EM 13.9%。在 unpoisoned retrieval 上，F1 由 42.1% 變 41.6%、EM 由 18.1% 變 17.8%。TrustRAG 的 ASR 22.2% 比 RSQ 低，但 clean removal 44.0%、unpoisoned F1 37.9%；RAGuard ASR 6.3% 卻只留下 14.6% unpoisoned F1。這正是為什麼「ASR 下降」不能直接當成 evidence integrity 已經解決。
 
-RSQ 對不同攻擊的效果差異很大。相較於未設防時，PR-W、CEM-C 和 CEM-D 的攻擊成功率分別下降 63.1、63.4 和 41.6 個百分點。CPA-RAG 只下降 13.4 個百分點，仍有 72.3% 的攻擊成功，投毒後的 F1 也只回升 1.9 分。只看 27.6% 的整體攻擊成功率，很容易低估這類攻擊的風險。
+表 3 比較九套系統在過濾前後的平均攻擊成功率。使用 RSQ 後，PR-W、CEM-C 和 CEM-D 的攻擊成功率分別下降 63.1、63.4 和 41.6 個百分點。CPA-RAG 只下降 13.4 個百分點，仍有 72.3% 的攻擊成功，投毒後的 F1 也只回升 1.9 分。只看 27.6% 的整體攻擊成功率，很容易低估這類攻擊的風險。
 
 ## 結果 2：RSG 把檢查移到 corpus time
 
@@ -254,7 +254,7 @@ RSG 看的不是下一個 query，而是 54 個 poisoned corpus snapshots：三 
 
 在端到端問答測試中，未設防時的 ASR 為 67.4%，投毒後的 F1 為 26.5%。採用 CleanBase 後，ASR 降至 47.5%，F1 升至 33.6%。改用 RSG，ASR 降至 23.3%，F1 升至 39.6%。沒有投毒時，RSG 的 F1 為 41.5%。
 
-單看 CamoDocs，CleanBase 只把 ASR 從 37.2% 降到 36.2%，F1 也沒有改善。RSG 把 ASR 降到 14.7%，F1 回升 6.8 分。這可能與 RSG 保留語意相近、措辭不同的鄰近文件有關，其他攻擊是否也受同一機制影響，仍待驗證。
+表 7 的 CamoDocs 結果顯示，CleanBase 只把 ASR 從 37.2% 降到 36.2%，F1 則從 33.2% 略降到 33.1%。RSG 把 ASR 降到 14.7%，F1 升到 40.0%，比未過濾時高 6.8 個百分點。這可能與 RSG 保留語意相近、措辭不同的鄰近文件有關，其他攻擊是否也受同一機制影響，仍待驗證。
 
 RSG 的 cross-system weakness 也不能省略：在 NQ 與 HotpotQA、所有 BGE-M3 systems，budgeted detection 為 73.6–96.3%；在 MS MARCO + E5-large-v2 為 59.2%，MS MARCO + MiniLM-L6-v2 為 43.4%。作者提出一個 possible factor：短而 topic-repetitive 的 Web passages 可能抬高每份文件的 local floor，令 density contrast 變小。這是合理的 diagnostic hypothesis，不是已被另一次 intervention 證明的定論。
 
@@ -304,7 +304,7 @@ RSG + RSQ 的 serial path 是：先用 RSG quarantine corpus documents，再讓�
 
 *圖 8（原論文 Figure 8，Section 9）：上圖比較 BGE-M3 三個 systems 的 post-retrieval mean latency，下圖比較一次 128,544-document NQ PR-W BGE-M3 snapshot 的 corpus scan；圖軸為 logarithmic，兩種 workload 不應直接當成同一 latency metric。[原始 Figure 8 anchor](https://arxiv.org/html/2608.13010v1#S9.F8) · [原始 SVG endpoint](https://arxiv.org/html/2608.13010v1/fig_detection_cost.svg)。原論文頁面標示 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)；本文使用 v1 原圖並保留 attribution，重用受原授權與版權限制。*
 
-**線上查詢。** 模型已載入，計時不含檢索和載入時間。RSQ 每次查詢平均耗時 447.3 毫秒，第 95 百分位數為 542.4 毫秒，記憶體用量為 3.87 GiB。平均耗時比 TrustRAG（70.8 毫秒）長，比 GMTP（491.3 毫秒）、RAGuard（747.5 毫秒）和 EcoSafeRAG（943.3 毫秒）短。
+**線上查詢。** 附錄表 A4 將三套使用 BGE-M3 的系統等權平均。模型已載入，計時不含檢索、編碼、建立模型或載入輸入資料的時間。RSQ 檢查前 20 份文件，每次查詢平均耗時 447.3 毫秒，第 95 百分位數為 542.4 毫秒，記憶體用量為 3.87 GiB。平均耗時比 TrustRAG（70.8 毫秒）長，比 GMTP（491.3 毫秒）、RAGuard（747.5 毫秒）和 EcoSafeRAG（943.3 毫秒）短。
 
 **離線掃描。** 在 NQ PR-W 的 BGE-M3 索引中，RSG 不使用快取，掃過 128,544 份文件（128,044 份正常、500 份投毒）共花了 46.540 秒。平均每份耗時 0.3621 毫秒，每秒處理 2,762 份，記憶體用量峰值為 1.01 GiB。一般離群值偵測法只需 1.04–2.28 秒，RSG 花的時間約為其 20–45 倍。CleanBase 和 AHD 分別耗時 262.107 秒和 1,024.072 秒，RSG 的速度約為兩者的 5.6 倍和 22 倍。
 

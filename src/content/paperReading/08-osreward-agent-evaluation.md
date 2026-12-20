@@ -114,7 +114,7 @@ OSReward-Hard 裡有許多連受過訓練的標註者都意見不一的案例。
 
 根據 **§4.1 與 Appendix C.2**，27 個 judge 都在同一協議下執行：輸入 task instruction、最後 $N=5$ 個 states（screenshots），以及對應的 reasoning 與 action text；使用 greedy decoding，沒有 task-specific tool、live environment access、step-level supervision 或 deterministic verifier。模型要輸出簡短理由與 success／fail；OSReward-Multi 才額外輸出 alignment 與 efficiency。
 
-因此 Table 1 測量的是「從壓縮後的 trajectory record 推斷結果」，不是讓 judge 重新操作環境或直接讀取檔案內容。這個設定符合離線 trajectory curation 的需求，卻也限定了論文能回答的問題：它證明 VLM autorater 不可靠，不能直接證明 live-state verifier 同樣不可靠。
+表 1 測的是評審模型能否根據有限的畫面與文字紀錄判斷任務成敗。這和離線篩選訓練資料的情境很接近。若評審能直接讀取檔案或檢查資料庫，結果可能不同，這項實驗沒有測試這些做法。
 
 主要指標也必須拆開讀：
 
@@ -137,11 +137,11 @@ OSReward-Hard 裡有許多連受過訓練的標註者都意見不一的案例。
 
 即使換了更強的評審模型，只要它看不到存檔位置，就很難判斷 Agent 有沒有把檔案放對地方。
 
-### Figure 3、Figure 4：Gold label 為何值得信任？
+### 圖 3、圖 4 的人工標註怎麼來的？
 
-根據論文 **Figure 3** 與 §3.3，每條通過前處理的軌跡都由三人獨立標註；只有全數同意才直接定案，分歧案例不採簡單多數決，而是進入資深 reviewer 的共同審查。整體標註、重審與 hard-set verification 約耗費 800 human-hours。
+依圖 3 和第 3.3 節，每筆通過初篩的紀錄都由三人獨立標註。只有三人一致才直接採用結果。一旦有分歧，就交給資深審查者共同複核。標註、複核和困難集的再次確認總共花了約 800 個工時。
 
-**Figure 4** 顯示完整 OSReward 有 1,019 條軌跡，橫跨四個平台，成功／失敗比例約為 43%／57%，最長可到 100 steps。失敗案例中，86% 至少帶有 reasoning-and-planning error；失敗軌跡也明顯更長，因此 judge 面對的不是單張圖片分類，而是長序列證據整合。
+圖 4 顯示，完整測試集共有 1,019 筆操作紀錄，涵蓋四個平台。約 43% 的任務成功，57% 失敗。最長的紀錄有 100 步。失敗案例通常較長，其中 86% 涉及推理或規劃錯誤。評審往往得對照前後多個步驟，才能判斷哪裡出錯。
 
 OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失敗比例約為 30%／70%。這些案例多半曾讓人工標註者產生分歧：有些失敗軌跡看起來非常像完成，有些成功軌跡則繞了不尋常的路徑。
 
@@ -153,15 +153,15 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 這是 OSReward 的核心發現：judge 的共同偏誤是 **leniency bias**。Agent 的文字軌跡宣稱完成時，judge 容易跟著敘事走，而沒有充分確認畫面或最終環境狀態。
 
-### Figure 5、Figure 6：錯誤不是隨機，而是集中在 false success
+### 圖 5、圖 6 顯示，評審常把失敗判成成功
 
-**Figure 5** 把每個 judge 畫在 $(\mathrm{fRec},\mathrm{sRec})$ 平面上。多數模型落在高 sRec、低 fRec 的寬鬆區；GPT-5.2、Claude-Haiku 等少數模型較嚴格，但代價是拒絕更多真正成功的軌跡。最好的模型靠近對角線，顯示「平衡」比單一 accuracy 排名更重要。
+圖 5 的橫軸是失敗召回率（fRec），縱軸是成功召回率（sRec）。多數評審模型認得出成功案例，卻漏掉不少失敗案例。GPT-5.2、Claude-Haiku 等少數模型比較嚴格，也因此把更多成功案例判成失敗。靠近對角線代表兩項召回率接近，還要看位置是否靠近右上角，才知道兩項分數是否都高。
 
 ![OSReward Figure 5：完整集與 Hard set 上各 judge 的 success recall 與 fail recall](/paperReading/08-osreward-agent-evaluation/figure-5-judge-bias.webp)
 
-*圖 5｜Judge 在 strict–lenient plane 上的分布；多數模型在 Hard set 進一步偏向寬鬆。論文 Section 4。來源：[Sun 等人，OSReward Figure 5](https://arxiv.org/html/2607.28609v1#S4.F5)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
+*圖 5｜多數評審模型到了困難集更容易判定任務成功。來源：[Sun 等人，OSReward Figure 5](https://arxiv.org/html/2607.28609v1#S4.F5)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-作者再用強 VLM 分類並人工複核所有錯誤，得到 **Figure 6** 的六類 taxonomy：
+作者先用視覺語言模型分類錯誤，再由人工複核。圖 6 將錯誤分為六類。
 
 | 方向 | 錯誤類型 | Judge 漏看了什麼？ |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 其中「接受未完成任務」占所有錯誤約三分之二，且在每一個 judge family 都是最大宗，至少占各模型錯誤的 48%。整體 over-accept 約是 over-reject 的三倍；即使最強模型也仍約為二比一。這表示 failure recall 不是次要 metric，而是 reward safety 的核心：false success 會直接把錯誤行為當成正向訓練訊號。
 
-### Figure 7：跨平台與失敗類型，困難並不平均
+### 圖 7 中，哪些平台和失敗類型最難判斷？
 
 圖 7 按平台比較各評審模型在 OSReward-Hard 上判斷成敗的平均正確率。行動裝置為 58.3%（$n=63$）、Ubuntu 為 52.1%（$n=132$）、網頁為 51.9%（$n=60$），Windows 為 42.4%（$n=29$）。在這批紀錄中，評審最難核對 Windows 應用程式的狀態與較長的操作過程，但不能推論所有桌面任務都比較難。
 
@@ -182,11 +182,11 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 *圖 7｜OSReward-Hard 的評審模型判斷成敗的平均正確率，左圖按平台、右圖按失敗類型。同一筆紀錄可標記多種失敗類型，因此樣本數加總會超過失敗軌跡數。來源：[Sun 等人，OSReward Figure 7](https://arxiv.org/html/2607.28609v1#S4.F7)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-圖 7 按失敗類型統計 OSReward-Hard 的平均判定正確率。記憶錯誤為 49.5%（$n=20$）、規劃錯誤為 49.0%（$n=187$）、操作錯誤為 43.5%（$n=62$）、感知錯誤為 41.6%（$n=51$）。後兩類通常得直接檢查畫面才看得出來。規劃錯誤雖然最常見，文字紀錄也比較容易留下線索。
+網頁版圖 7（PDF 版圖 8）按失敗類型統計 OSReward-Hard 的平均判定正確率。記憶錯誤為 49.5%（$n=20$）、規劃錯誤為 49.0%（$n=187$）、操作錯誤為 43.5%（$n=62$）、感知錯誤為 41.6%（$n=51$）。後兩類通常得直接檢查畫面才看得出來。規劃錯誤雖然最常見，文字紀錄也比較容易留下線索。
 
-### Figure 8：Judge 看的是畫面，還是 Agent 的故事？
+### 圖 8 中，評審更依賴畫面還是操作紀錄？
 
-第 5 節的實驗改變最後提供的截圖張數，或移除點擊標記。整體正確率通常變動不到 0.5 個百分點，但有 5–7% 的紀錄判定翻轉。若每次判定都要拿來當訓練獎勵，這些變化就不能忽略。
+第 5.1 節把最後五張截圖換成最後三張，或改用第一張加最後兩張。整體正確率變動不到 0.5 個百分點，移除點擊標記也沒有降低正確率。但和原設定相比，仍有 5–7% 的個別判定改變。若每筆判定都要拿來當訓練獎勵，這些變化就不能忽略。
 
 圖 8 比較了兩種刪減文字紀錄的做法。拿掉每一步的推理與操作文字後，平均正確率下降 7.2 個百分點，22.7% 的判定改變。只刪推理、保留操作時，平均正確率下降 1.8 個百分點，11.6% 的判定改變。操作紀錄有幫助，但評審仍要核對畫面，確認操作真的生效。
 
@@ -203,13 +203,13 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 ### Table 2：成功與否都難判，品質分級更難
 
-OSReward-Multi 另為 440 筆成功紀錄評估是否符合指令，以及執行效率。表 2 中，GPT-5.5 的宏平均召回率最高，為 63.5%，Claude-Opus-4-8 為 60.8%。排序的 AUC 表現較好，表示模型可能分得出哪筆操作更好，卻未必能給出恰當的等級。
+OSReward-Multi 收錄 440 筆成功紀錄，另外評估執行效率和是否符合指令。其中一筆涉及安全疑慮，因此只有 439 筆納入指令符合度評分。表 2 中，GPT-5.5 的宏平均召回率最高，為 63.5%，Claude-Opus-4-8 為 60.8%。兩者的排序指標 AUC 都更高，顯示模型能分辨兩筆操作哪一筆較好，卻未必能給出恰當的等級。
 
 所以 binary success、alignment、efficiency 不應混成一個模糊總分。正式 evaluation harness 至少要分開記錄：是否完成、是否遵守意圖、路徑是否有效率，以及副作用是否可接受。
 
-### Figure 9、Table 3：OS-Shepherd-100K 不是人工 gold 的放大版
+### 圖 9 和表 3 的訓練標籤由誰提供？
 
-Benchmark 的 1,019 條是人工 gold，但 training corpus 不是。根據 **§6.1、Figure 9、Table 3 與 Appendix D.1**，作者先對 82K trajectories 建立 321,631 個 judge instances，再用多個強 judge、不同 screenshot settings 的高一致性結果篩選資料；約 85% trajectories 通過 agreement filter。關鍵做法是 **用 agreement 做 selection，而不是 majority vote 強迫替模糊案例定案**。
+測試集的 1,019 筆紀錄由人標註，訓練資料則由模型評分。作者把約 8.2 萬筆操作紀錄交給多個評審模型，搭配不同的截圖設定，共取得 321,631 筆評分。約 85% 的操作紀錄通過篩選。若評審意見分歧，團隊會捨棄該筆資料，避免用多數決替模糊案例定案（第 6.1 節、圖 9、表 3、附錄 D.1）。
 
 ![OSReward Figure 9：從約十萬個原始指令到 OS-Shepherd-100K 的篩選與 ensemble judging 流程](/paperReading/08-osreward-agent-evaluation/figure-9-training-pipeline.webp)
 
@@ -246,11 +246,11 @@ Label provenance 有三個值得注意的限制：
 
 作者估算，OS-Shepherd-9B 評完完整集相當於花費 1.36 美元的 API 費用。若線上強化學習更新 200 次，每批 16 題、每題執行 16 次，總共需要 51,200 次判定。Claude-Opus-4-8 約需 4,000 美元，GPT-5.5 約需 2,300 美元，OS-Shepherd-9B 約需 68 美元。前兩者約為後者的 30–60 倍。自行部署則得另外計算 GPU 使用時間。
 
-### Figure 10：跨 benchmark 泛化，應讀成 agreement 而非 accuracy
+### 圖 10 比較模型與既有驗證程式的判斷有多一致
 
-作者把相同 judges 放到 AndroidWorld、WebArena、OSWorld，和各 benchmark 的 hand-written verifier 比較。**Figure 10** 顯示 agreement 主要受 platform 影響：mobile 最接近約 90% 的替代門檻，Web 約低 6 pp，desktop 明顯更差；各 judge 的平台排序相似。OS-Shepherd 在 OSWorld 與 AndroidWorld 是最佳 open judge，在 WebArena 進入 frontier cluster，且 failure-catching 的改善能跨資料集保留。
+作者讓同一批評審模型在 AndroidWorld、WebArena 和 OSWorld 上判斷任務成敗，再與各測試集的驗證程式比對。圖 10 顯示，多數模型在行動裝置上的判斷最接近作者設定的 90% 一致率門檻。網頁約低於門檻 6 個百分點，桌面環境的落差更大。在開放權重的評審中，OS-Shepherd 在 OSWorld 和 AndroidWorld 表現最好，在 WebArena 也接近領先模型。
 
-但這裡不能說「OS-Shepherd 在三個 benchmark 的真實 accuracy 已被證明」。原 verifier 本身可能有 false positive／negative，Figure 10 測的是 agreement；論文也沒有人工重標這三個 external sets。此外，這些結果評估的是完整 SFT＋RL recipe，不能單獨歸因於 GRPO。比較合理的結論是：**去寬鬆化的 operating point 有 transfer evidence，但離可替代 ground truth 仍有距離。**
+這三個測試集都沿用原本的驗證程式，作者沒有重新請人標註。驗證程式也可能判錯，因此一致率不能直接當成正確率。OS-Shepherd 在其他測試集上也抓到了更多失敗案例，但實驗只測了完整訓練流程，無法單獨算出 GRPO 的貢獻。
 
 ### Appendix F：五種會騙過 judge 的具體案例
 

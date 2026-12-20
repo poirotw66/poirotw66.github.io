@@ -76,7 +76,7 @@ series:
 
 | 層次 | 核心主張與邊界 |
 | --- | --- |
-| **論文直接證據** | Section 2 把可選動作擴充為 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$；Table 1 列出 PaLM-540B 使用不同提示方式的表現；Table 2 給出 200 條人工標註的成功／失敗類型；Table 3–4 給出 ALFWorld 與 WebShop；Figure 3 比較 8B 和 62B 模型微調後的表現。 |
+| **論文直接證據** | 第 2 節把可選動作擴充為 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$。表 1 比較 PaLM-540B 在不同提示下的表現。表 2 分析 200 筆人工標註的 HotpotQA 作答紀錄，說明模型為何答對或答錯。表 3、4 分別列出 ALFWorld 和 WebShop 的結果。圖 3 比較 8B 和 62B 模型微調後的表現。 |
 | **作者因果解讀** | 交錯 reasoning 與 acting 能同時提升 groundedness、可解釋性與部分決策任務成功率；abstract 的 +34%／+10% 來自 ALFWorld 與 WebShop 的指定比較。 |
 | **論文未證明** | few-shot ReAct 不是可部署 Agent runtime；Wikipedia 三動作不是企業 tool 介面；PaLM-540B 的完整實驗一般讀者無法重跑；HotpotQA 純 ReAct 並未勝過 CoT。 |
 | **Bloss0m 工程化整理** | 把 ReAct 當成 auditable thought–action–observation 契約來實作；不要把 Wikipedia 的 search／lookup／finish 接到有副作用的工具。 |

@@ -42,7 +42,7 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 ## The paper in 90 seconds
 
-- **Problem:** Pre-2016 detectors (DPM, R-CNN, Fast/Faster R-CNN) split proposals, features, scoring, and post-processing into separate stages that are hard to optimize end-to-end and slow at test time (for example R-CNN over 40 seconds per image; Fast R-CNN about 0.5 FPS).
+- **Problem:** Early detectors such as R-CNN handled region proposals and classification separately, making it difficult to optimize both stages together. Section 3 reports that R-CNN took over 40 seconds per image. Even Fast R-CNN processed only 0.5 frames per second in Table 1.
 - **Core insight:** Recast detection as **single regression**: one CNN maps the full image directly to spatially separated bounding boxes and class probabilities. The same detection loss trains the whole network end to end (Sections 1–2, Figures 1–2).
 - **Key evidence:** PASCAL VOC 2007 (Table 1, train 2007+2012): **YOLO 63.4% mAP at 45 FPS** (Titan X, no batching); **Fast YOLO 52.7% mAP at 155 FPS**. Same table: Fast R-CNN **70.0% mAP at 0.5 FPS**; Faster R-CNN VGG-16 **73.2% mAP at 7 FPS**. Figure 4: YOLO's top error bucket is **localization at 19.0%**; background false positives are **4.75%** versus Fast R-CNN **13.6%**.
 - **Main limitation:** Each grid cell predicts two boxes with one shared set of class probabilities. This makes crowded scenes difficult. The model detects 20 VOC classes, cannot segment individual objects, and achieved **57.9% mAP** on the VOC 2012 test set.
@@ -61,7 +61,7 @@ The reading focuses on Section 2 unified detection and network design, Sections 
 
 ## The central question
 
-Once you can train AlexNet/ResNet-scale CNNs, how do you build a deployable **multi-object, multi-class, boxed** detector? Keep the R-CNN recipe of propose-then-classify, or encode the whole image once and regress boxes and probabilities? Redmon et al. choose the latter and report VOC mAP **and** FPS on the same table.
+Does a detector need to propose regions before it can identify the objects in a scene? Redmon and colleagues tried predicting boxes and class probabilities in a single pass over the image. They reported accuracy (mAP) and speed (FPS) side by side to show the tradeoff.
 
 **What happens to throughput and localization errors when the detector skips region proposals?**
 
@@ -76,19 +76,19 @@ Once you can train AlexNet/ResNet-scale CNNs, how do you build a deployable **mu
 
 ## Why the previous approach is insufficient
 
-Sections 1 and 3 compare earlier detectors. DPM uses sliding windows and separates feature extraction from classification. R-CNN uses Selective Search to propose about 2,000 boxes, extracts CNN features, classifies them with an SVM, refines the boxes, and applies NMS. The stages train separately, and inference takes over 40 seconds per image. Fast R-CNN speeds up classification, but Selective Search still takes about 2 seconds per image, limiting throughput to 0.5 FPS. Faster R-CNN uses a neural network for proposals. Its VGG-16 version reaches 7 FPS and 73.2% mAP on VOC 2007 (Table 1).
+Sections 1, 3, and 4 compare earlier detectors. DPM uses sliding windows and separates feature extraction from classification. R-CNN uses Selective Search to propose about 2,000 boxes, extracts CNN features, classifies them with an SVM, refines the boxes, and applies NMS. The stages train separately, and inference takes over 40 seconds per image. Fast R-CNN speeds up classification, but Selective Search still takes about 2 seconds per image, limiting throughput to 0.5 FPS. Faster R-CNN uses a neural network for proposals. Its VGG-16 version reaches 7 FPS and 73.2% mAP on VOC 2007 (Table 1).
 
 [ResNet](/en/paper-reading/37-resnet-deep-residual-learning/) fixes **ImageNet classification** depth; its COCO table is a Faster R-CNN **backbone swap**, not one-stage regression. The AlexNet pair teaches a **large CNN classification system**; it does not address multi-box detection with latency as a first-class metric.
 
 > **Huahua's engineering note**
 >
-> YOLO runs faster, while Fast R-CNN places boxes more accurately. Combining their predictions achieved **70.7% mAP on VOC 2012**, up from 57.9% for YOLO alone.
+> YOLO ran faster, while Fast R-CNN located objects more accurately. On the VOC 2012 test set, YOLO achieved 57.9% mAP and Fast R-CNN achieved 68.4%. Combining their predictions raised mAP to **70.7%** (Table 3).
 
 ## Core intuition
 
 Ignore the 24-layer laundry list for a moment. A street scene with people, dogs, and cars: **two-stage methods** ask "where might objects be?" then classify patches; **YOLO** resizes to **448×448**, runs one CNN, and outputs a **7×7 grid** where each cell owns objects whose **center** falls inside it, predicting **two boxes** (coordinates and confidence) plus **20 conditional class probabilities**, packed as **7×7×30** (Figure 2, Section 2).
 
-At inference the network emits up to **98 candidates** (7×7×2), thresholds class×confidence scores, and optionally applies NMS for **+2-3% mAP** (Section 2.3)—far less pipeline than R-CNN.
+At inference, each cell predicts two boxes, giving **98 candidates** (7×7×2) across the image. YOLO multiplies each class probability by the box confidence, filters out low scores, and uses non-maximum suppression (NMS) to remove duplicates. Section 2.3 reports that NMS improved mAP by **2–3%**.
 
 Table 1 compares speed and accuracy on the VOC 2007 test set.
 
@@ -101,7 +101,7 @@ Table 1 compares speed and accuracy on the VOC 2007 test set.
 Figure 1 shows how YOLO locates a person, a dog, and a horse in one image.
 
 1. **Input:** RGB image resized to **448×448×3** (Figure 1 step 1).
-2. **Intermediate representation:** 24 conv layers plus 2 fc layers output a **7×7×30** tensor—per cell two $(x,y,w,h,\text{conf})$ groups and 20-dimensional $\Pr(\text{class}\mid\text{object})$ (Figures 2-3, Section 2).
+2. **Network output.** After 24 convolutional layers and two fully connected layers, the network produces a **7×7×30** tensor. Each cell holds two sets of $(x,y,w,h,\text{conf})$ and one shared set of 20 class probabilities $\Pr(\text{class}\mid\text{object})$ (Section 2, Figures 2 and 3).
 3. **Model or system decision:** compute Equation (1) class scores $\Pr(\text{class}_i)\times \text{IOU}$ per box; threshold low scores; run NMS (Section 2.3).
 4. **Output:** a handful of boxes and labels on the image (Figure 1 step 3, with Person, Dog, and Horse labels in the illustration; these are example predictions, not test-set accuracy).
 5. **Likely failure point:** objects straddling cell boundaries or **small/dense groups**—only two boxes and one class vector per cell (Section 2.4); localization hurts IOU on small boxes, so Figure 4 shows **localization at 19.0%** as YOLO's dominant error.
@@ -154,7 +154,7 @@ The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them o
 
 ## Design choices and diagnostics
 
-- **Coarse grid:** S=7 forces spatial specialization and caps objects per cell (Section 2.4).
+- **Grid size.** The original YOLO divides an image into 49 cells (S=7). Both boxes in a cell share one set of class probabilities, so the detector struggles to distinguish small objects whose centers fall in the same cell (Section 2.4).
 - **Loss weights.** YOLO gives greater weight to coordinate errors and less to confidence errors for boxes without objects, so background boxes do not dominate training (Section 2.2).
 - **$\sqrt{w}, \sqrt{h}$:** make the same width/height deviation matter less for large boxes than small boxes (Section 2.2).
 - **Non-maximum suppression (NMS).** The authors report that removing duplicate boxes improves the original YOLO’s mAP by 2–3% (Section 2.3).
@@ -176,7 +176,7 @@ The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them o
 **When not to copy it wholesale:**
 
 - If accuracy matters more than speed, Faster R-CNN achieves a higher mAP on VOC 2007 in Table 1.
-- **Small or crowded objects**—read Section 2.4 and VOC 2012 per-class slices first.
+- For small or crowded objects, check the limitations in Section 2.4 and the results for individual VOC 2012 classes in Table 3.
 - The **63.4% mAP** result applies to the original YOLO on VOC 2007. Measure again if you switch to COCO or YOLOv8.
 - You confuse the **Ultralytics repo** with the **2016 paper**—the latter is the historical starting point, not a deployment contract.
 

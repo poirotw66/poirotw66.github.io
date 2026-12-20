@@ -177,7 +177,7 @@ These plots ask: against demonstrators, or against Reddit’s highest-voted answ
 
 Versus demonstrators (Figure 2a) the protocol matches reward-model training, citations included. Versus ELI5 references (Figure 2b) citations are stripped, new contractors who never saw the detailed instructions are hired, and only the minimal Appendix F rubric is used—the authors worry about ecological validity and blinding. Ties count as 50% and are not dropped.
 
-Observation: 175B best-of-64 wins **overall usefulness** 56% of the time against demonstrators and 69% against Reddit’s top answer. The authors read 56% as human-level use of the text browser, and note that imitation of demonstrations alone should not usually exceed 50%. 69% is far above Krishna et al.’s 23%, at much higher compute. Figure 2a also shows that **coherence** bars mostly sit below 50%, while factual accuracy is near a coin flip—so 56% is not “every axis beats the demonstrator.”
+In Figure 2, the 175B best-of-64 model scored 56% for **overall usefulness** against human demonstrators and 69% against top Reddit answers, counting ties as half a win. The authors interpret the first result as evidence of human-level browser use and argue that imitation alone would rarely exceed 50%. Krishna and colleagues reported 23% in the Reddit comparison with much less compute. The individual ratings in Figure 2a tell a more mixed story. Preference for model answers was generally below 50% on coherence and close to an even split on factual accuracy.
 
 The two comparisons use different instructions and handle citations differently. The gap between 56% and 69% tells us little about the relative quality of the two sets of human answers.
 

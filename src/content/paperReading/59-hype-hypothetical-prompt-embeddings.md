@@ -108,11 +108,11 @@ HyPE 則反過來。文件加入 corpus 時，就問：「未來的人可能會�
 
 以下是依照論文機制改寫的說明例，不是論文新增的實驗結果。
 
-1. **Input：一個 source chunk。** 文件包含：「服務在 15 分鐘內連續五次驗證失敗時，會鎖定帳戶；管理員可在 30 分鐘後解除。」
-2. **Indexing representation：hypothetical prompts。** generator 可能產生「什麼時候帳戶會被鎖定？」「連續幾次失敗會觸發鎖定？」「管理員多久後可以解除鎖定？」三個假設問題。每個問題各自由 bge-m3 轉成向量，並都指回同一 chunk。
-3. **Decision：使用者 query。** 使用者問「驗證錯幾次會鎖住帳戶？」線上只做 query embedding 與 ANN search；它若靠近第二個 hypothetical prompt，就把原始 chunk 拉回來。
-4. **Output：generator context。** Mistral-NeMo 看到的是原始文件 chunk，不是 synthetic question。這讓回答仍能依據 source text，而 hypothetical prompt 只作為索引入口。
-5. **Likely failure point：prompt 品質或 freshness。** 如果 generator 沒想到「驗證失敗」這種問法，或文件更新後仍沿用舊 prompt，向量可能無法覆蓋真正 query。若同一 chunk 的多個向量重複出現在 top-k，generator 也可能看到被放大的 relevant noise。
+1. **原始文件片段**。假設文件寫著「使用者在 15 分鐘內連續五次驗證失敗，系統就會鎖定帳戶。管理員可在 30 分鐘後解鎖。」
+2. **建立索引**。模型可能根據這段文件提出三個問題，像是「什麼時候帳戶會被鎖定？」「連續幾次驗證失敗會觸發鎖定？」「管理員多久後可以解鎖？」bge-m3 將每個問題轉成一個向量，三個向量都指向同一段原文。
+3. **比對問題**。使用者問「驗證錯幾次會鎖住帳戶？」系統把問題轉成向量，再用近似最近鄰搜尋（ANN）找出相近的向量。若找到第二個問題，就能取回原文。
+4. **產生答案**。Mistral-NeMo 根據取回的文件作答。索引中的假設問題只負責幫忙找資料。
+5. **可能出錯的地方**。假設問題若沒涵蓋使用者的問法，或文件更新後仍沿用舊問題，系統就可能找不到正確片段。反過來說，同一段原文也可能在前幾筆結果中反覆出現，擠掉其他有用資訊。
 
 這個例子顯示 HyPE 的改變點很窄但很清楚：**它沒有重寫 answer，也沒有改變 online generator；它改變的是 ANN search 的入口表示。**
 

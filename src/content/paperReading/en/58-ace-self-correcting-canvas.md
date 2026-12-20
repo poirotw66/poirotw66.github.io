@@ -52,7 +52,7 @@ Ask an agent to move a chart legend to the right, and several layouts could work
 
 - **Problem:** PowerPoint- and HTML-like flat, absolute-positioned documents encode objects as many coordinates. Adding one element can force an agent to recompute other positions, while a valid alternative design can be penalized by reference-diff metrics.
 - **Core insight:** ACE uses a hierarchical scene graph with parent–child relations, relative transforms, and auto-layout, then maps intent to structured operations through 98 specialized tools. CARE exposes only a relevant slide, node structure, or design token. After an edit, JsonDiff compares the original and current state, and a ground-truth-free instruction-following judge supplies the next critique.
-- **Key evidence:** On the full 94-task benchmark, GPT IF is 4.23 for ACE versus 3.81 for the HTML baseline, with paired p=.010; reported speed is about 1.75x and cost about 44% lower. On that same full set, VQ is 3.66 versus 3.57 with p=.56, so the headline is not universal visual-quality improvement.
+- **Key evidence:** Across all 94 tasks, GPT rated ACE above the HTML baseline for instruction following (4.23 vs. 3.81, paired p=.010). The difference in visual quality was not significant (3.66 vs. 3.57, p=.56). In a separate comparison on 53 of those tasks, ACE ran at about 1.75× the speed of the HTML baseline and cost about 44% less.
 - **Main limitation:** Twenty-six blind raters give ACE versus HTML a 58.7% decisive overall win rate; self-corrected output versus single-pass is 81.5%. The panel is small, ties are common, agreement is low to moderate, and judge circularity remains. The paper does not show universal creative-editing improvement or that a judge can replace a designer.
 
 **ACE lets an agent edit part of a slide, inspect the changes, and undo them if necessary.** That’s useful for structured edits across a Figma deck. Open-ended design, brand work, and other platforms still need human review and fresh tests.
@@ -220,7 +220,9 @@ The first question is: “On the same 94 automatically evaluable tasks and proto
 | Full 94-task GPT VQ | 3.66 | 3.57 | p=.56; no significant difference |
 | Full 94-task Gemini VQ | 3.93 | 3.78 | p=.57; no significant difference |
 
-Across these 94 tasks, the authors report that ACE ran about 1.75 times as fast as the HTML baseline and cost about 44% less. The cost includes judging and routing. Baseline logging gaps and provider prices can affect the comparison. ACE scored higher for following instructions, while mean visual quality scores were similar.
+Table 2 compares efficiency on a subset of 53 tasks, with both methods using Claude Sonnet 4.6. ACE averaged 115.9 seconds per task, compared with 203.0 seconds for Claude-Skill HTML. Average costs were \$0.545 and \$0.968 per task, respectively. That puts ACE at about 1.75× the speed of the HTML baseline and about 44% lower cost. The ACE estimate includes self-correction, judging, and routing.
+
+The paper gives conflicting denominators. The caption to Table 2 says cost was averaged over all 53 tasks. Appendix D says the authors averaged time and cost over logged cases, with only 50 records for HTML. The reported averages therefore cannot establish a paired comparison across all 53 tasks.
 
 ### 2. Human and out-of-loop checks are useful, not independent truth
 

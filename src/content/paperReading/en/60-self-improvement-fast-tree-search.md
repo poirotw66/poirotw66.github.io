@@ -6,7 +6,7 @@ updatedDate: 2026-09-21
 tldr:
   - "SIFT does not replace benchmarks with a judge; it inserts a cheap relative ranking signal between candidate generation and full evaluation."
   - "Each new agent is compared with a small set of strong incumbents. The win-loss matrix is aggregated with a regularized Bradley–Terry model, then combined with subset accuracy and visit count to choose parents and evaluation priority."
-  - "On Polyglot-225, SIFT reports 31.1% with Qwen3-Coder-30B and Qwen3-480B as judge, and 35.1% with o3-mini and gpt-5.4 as judge; one Qwen run used 224 CPU-hours, 6.7 hours, and $34.3."
+  - "On Polyglot-225, Qwen3-Coder-30B scored 31.1% with Qwen3-Coder-480B as judge and 32.0% with gpt-5.4 as judge. The o3-mini agent scored 35.1% with gpt-5.4 as judge."
   - "TerminalBench and SWE-60 reruns suggest judge-guided selection is more reliable than selecting by search accuracy alone, but the strongest judge is stronger than the coding backbone and no public implementation was verified."
 audience:
   - "Researchers and platform engineers building recursive self-improvement, coding agents, or agent-harness search"
@@ -48,7 +48,7 @@ The paper is not mainly asking whether an agent can modify its own code. It asks
 - **Problem:** recursive self-improvement repeatedly reruns downstream tasks for each candidate agent, so evaluation cost and wall-clock time quickly dominate patch generation.
 - **Method:** a new patch is pairwise-judged against a small set of strong incumbents; all wins and losses are aggregated with a regularized Bradley–Terry model into a judge rank.
 - **Search policy:** parent sampling combines judge rank, subset-accuracy rank, and a visit-count exploration term. The evaluation queue is also prioritized, so expansion and full evaluation can proceed asynchronously.
-- **Results:** on Polyglot-225, SIFT reaches 31.1% with Qwen3-Coder-30B/Qwen3-480B and 35.1% with o3-mini/gpt-5.4. On TerminalBench 2.1, the judge-selected agent averages 36.7% over three full evaluations, compared with 29.2% for the starting agent.
+- **Results:** On Polyglot-225, Qwen3-Coder-30B scored 31.1% with Qwen3-Coder-480B as judge, and o3-mini scored 35.1% with gpt-5.4 as judge. On TerminalBench 2.1, the agent selected by the judge averaged 36.7% over three full evaluations, compared with 29.2% for the starting agent.
 - **Boundary:** the judge is a noisy ranking oracle, not a substitute for the benchmark. Without a public implementation, the reported CPU, API cost, and model-version details remain difficult for outside researchers to reproduce independently.
 
 **The ranking tells you what to try next. The benchmark tells you whether the change helped.** Separating those decisions lets the search continue while earlier candidates are still being tested.

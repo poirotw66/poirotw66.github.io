@@ -52,7 +52,7 @@ series:
 
 - **問題**：PowerPoint／HTML 一類 flat absolute-positioned 文件把物件位置寫成大量座標。Agent 若要在一個 element 新增內容或改 layout，常得重新計算其他物件；而不同但合理的設計可能被 reference-diff 指標誤判為錯。
 - **核心洞見**：ACE 以 hierarchical scene graph 保存 parent–child 關係、相對變換與 auto-layout，再用 98 個專用工具把意圖映射到結構化操作；CARE 只取與任務相關的 slide、節點或 design token。完成 edit 後，JsonDiff 對比原始與目前狀態，由不看 ground truth 的 instruction-following judge 提供下一輪 critique。
-- **關鍵證據**：完整 94-task benchmark 的 GPT IF 是 ACE 4.23、HTML baseline 3.81，paired p=.010；速度約 1.75 倍、成本約低 44%。但同一組的 VQ 是 3.66 對 3.57（p=.56），所以 headline 不是「所有視覺品質都提升」。
+- **關鍵證據**：在完整的 94 項任務中，GPT 評審給 ACE 和 HTML 基準方法的指令遵循分數分別為 4.23 和 3.81（配對檢定 p=.010），視覺品質分數則為 3.66 和 3.57（p=.56），差異不顯著。另在 53 項任務的直接比較中，ACE 的速度約為 HTML 基準方法的 1.75 倍，成本約低 44%。
 - **主要限制**：26 位 blind raters 在 ACE 對 HTML 的 overall decisive win rate 是 58.7%，self-corrected output 對 single-pass 是 81.5%；這些結果有小樣本、tie、低至中度一致性與 judge circularity 限制。它沒有證明 ACE 能改善所有 creative editing，也沒有證明 judge 能取代設計師。
 
 **ACE 讓 Agent 能只改一部分畫布，核對修改前後的差異，必要時再還原。** 這套做法適合在 Figma 批次修改多頁簡報。涉及品牌風格、自由構圖或其他設計平台時，仍需重新校準評分方式，並請人檢查。
@@ -220,7 +220,9 @@ Human study 有 26 位 non-expert blind raters，排除兩位 rater 後留下 93
 | Full 94-task GPT VQ | 3.66 | 3.57 | p=.56，沒有顯著差異 |
 | Full 94-task Gemini VQ | 3.93 | 3.78 | p=.57，沒有顯著差異 |
 
-在這 94 項任務中，作者報告 ACE 的速度約為 HTML 基準方法的 1.75 倍，成本約低 44%。成本包含評審與路由模型的費用，基準方法的紀錄是否完整、供應商如何計價，也都會影響比較。ACE 在遵循指令方面得分較高，但兩者的視覺品質平均分數相近。
+表 2 另取 53 項任務比較效率，兩種方法都使用 Claude Sonnet 4.6。ACE 和 Claude-Skill HTML 平均每項分別耗時 115.9 秒和 203.0 秒，費用分別為 0.545 和 0.968 美元。換算後，ACE 的速度約為 HTML 基準方法的 1.75 倍，費用約低 44%。ACE 的成本包含自我修正、評審與路由費用。
+
+這裡有個分母差異。表 2 的表註說成本按 53 項任務平均，但附錄 D 說時間和費用只計入有紀錄的任務，HTML 基準方法只有 50 筆紀錄。所以這兩個平均值不能直接當成 53 項任務逐一配對比較的結果。
 
 ### 2. Human 和 out-of-loop 結果是重要的交叉檢查，但不是獨立真理
 

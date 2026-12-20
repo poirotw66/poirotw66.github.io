@@ -60,7 +60,7 @@ To evaluate AskChem's system architecture, one must first recognize the structur
 
 ### Bottlenecks of prior approaches: why traditional paper-ranking and chunk-level RAG fall short
 
-1. **Document-level granularity mismatch:** Traditional scientific search engines return full PDF papers or multi-page abstracts. The synthesis model must search through thousands of words to determine which specific sentence supports which claim. As a result, citations frequently remain at the paper-title level, making rapid sentence-level auditing difficult.
+1. **Finding a paper still leaves the evidence to find.** When a search returns a paper or abstract, the model must locate the passage that supports each claim. A citation to the paper alone makes it hard for readers to check the experimental conditions and values.
 2. **Chunk-level RAG fragmentation and phantom citations:** Splitting text into arbitrary chunks (e.g., 512 or 1024 tokens) frequently severs necessary experimental conditions from their conclusions. For instance, if an essential catalyst preparation step or an additive is isolated in one chunk while the resulting 98% efficiency appears in another, retrieval may miss the critical constraint. Furthermore, when generative models synthesize an answer, they often generate citation markers as statistical tokens rather than traceable data pointers, leading to invalid or hallucinated citations.
 
 ### AskChem's core data abstractions
@@ -136,7 +136,7 @@ The faceted taxonomy allows a single CO₂ reduction claim to be filtered simult
 
 #### 2. Cross-paper evidence graph
 
-Section 3 reports 171,342 typed relation edges across the corpus. The authors conducted a domain-expert audit on a stratified sample of 148 edges. Excluding two undecidable cases, 143 of 146 relation types were judged correct, yielding a 97.9% edge-type precision.
+Section 3 reports 171,342 typed relation edges across the corpus. The authors conducted a domain-expert audit on a stratified sample of 148 edges. Excluding two undecidable cases, 143 of the remaining 146 edges had the correct type, yielding a 97.9% edge-type precision.
 
 ![AskChem Figure 3: corpus-scale provenance and automatic quality checks](https://arxiv.org/html/2607.28618v1/x2.png)
 

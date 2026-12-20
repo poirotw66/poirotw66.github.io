@@ -181,9 +181,9 @@ A rigorous reading of Table 1 reveals several vital constraints:
 To separate established facts from interpretations, Bloss0m organizes the paper's findings into four distinct tiers:
 
 - **Direct paper evidence:**
-  - Section 3.2 defines the Retrieve $\rightarrow$ Validate $\rightarrow$ Invoke pipeline; Figure 2 illustrates the three stages.
+  - Section 3.2 and Figure 2 show how the system retrieves a candidate, validates the choice, and invokes the tool.
   - In the stress test in Section 4.1 (Figure 3), the candidate pool grew from 1 to 11,100 tools. Retrieval precision dropped sharply beyond roughly 100 tools.
-  - Section 4.2 and Table 1 report 43.13% tool selection accuracy and 1,084.00 average prompt tokens on the MCPBench web-search slice, outperforming all-schema prompting at 13.62%.
+  - On MCPBench web search (Section 4.2, Table 1), RAG-MCP selected the correct tool in 43.13% of trials and used 1,084 prompt tokens on average. Showing all tool schemas yielded 13.62% accuracy.
 - **Author causal claims:**
   - Decoupling tool discovery into an external vector index mitigates prompt bloat and allows dynamic registration of new tools without model retraining.
   - Retrieval degradation at scale is caused by semantic overlap in natural language descriptions and retriever precision loss, motivating future work in hierarchical or adaptive retrieval.

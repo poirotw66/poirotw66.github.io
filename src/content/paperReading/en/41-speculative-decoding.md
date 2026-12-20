@@ -48,7 +48,7 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 - **Key evidence:** T5-XXL **11B** as M_p and off-the-shelf T5-small **77M** as M_q versus the T5X baseline, **batch=1**, **single TPU-v4** (Table 2): WMT EnDe **3.4X** (temp=0, gamma=7, alpha=0.75) and **2.6X** (temp=1, alpha=0.62); CNN/DM **3.1X** and **2.3X**. The abstract and Section 4 also report a **2X-3X** band relative to T5X.
 - **Main limitation:** You need a **task-aligned draft model** and **hardware that can evaluate the draft positions concurrently**; total **arithmetic operations can rise** (Sections 3.4 and 6). The authors measured speed on Google’s T5X. Other frameworks and hardware require their own tests.
 
-Core engineering takeaway: **Speculative Decoding's lasting contribution is using a draft model to reduce wall-clock decoding time without changing the target distribution. Table 2's 3.4X applies to the paper's setup and cannot guarantee performance for every 2026 LLM serving stack.**
+**Speculative decoding preserves the target distribution, but it can still slow generation down.** Drafting takes time. If the target often rejects the first proposed token, that cost can outweigh the savings.
 
 > **Huahua's one-liner**
 >
@@ -187,7 +187,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 
 ## Ablations and design choices
 
-- **Draft model size.** A larger draft model tends to raise both the acceptance rate $\alpha$ and the relative cost $c$ (Tables 2–3). T5-small delivered the largest speedup with T5-XXL in Table 2.
+- **Draft model size.** A larger draft model tends to raise both the acceptance rate $\alpha$ and the relative cost $c$ (Tables 2–4). T5-small delivered the largest speedup with T5-XXL in Table 2.
 - **gamma** (Figure 3, Section 3.5): optimize numerically from alpha and c; higher alpha permits larger gamma.
 - **Sampling temperature** (Table 2): **temp=0 (argmax)** beats temp=1 on both alpha and speedup because sharper distributions agree more often.
 - **Negligible-cost drafts** (Section 3.6): an EnDe bigram M_q still has alpha about **0.2**, worth about **1.25X** at gamma=3, low but **nonzero**.
@@ -225,12 +225,12 @@ As of 2026-10-30:
 - **Code:** the paper implements its experiments in T5X (Section 4.1), but provides no download link for a standalone experiment package. Public [T5X](https://github.com/google-research/t5x) is a training and inference framework; its availability alone does not establish a complete Table 2 reproduction setup.
 - **Models:** the [official T5X model catalog](https://github.com/google-research/t5x/blob/main/docs/models.md) lists T5 v1.1 checkpoints. Pretrained weights are not the complete set of downstream task-fine-tuned checkpoints used in the paper; T5-XXL 11B still needs corresponding resources.
 
-Implement Algorithm 1 with small GPT or T5 models. Run several rounds, record the accepted draft length $n$ in each, and check whether the target verifies multiple positions in parallel. To reproduce Table 2’s 3.4× speedup on WMT English–German translation, use T5-XXL and T5-small on a single TPU-v4 with the same T5X baseline, batch size 1, and temperature 0.
+Implement Algorithm 1 with small GPT or T5 models. Run several rounds, record the accepted draft length $n$ in each, and check whether the target verifies multiple positions in parallel. To reproduce Table 2’s 3.4× speedup on WMT English–German translation, use T5-XXL and T5-small on a single TPU-v4 with the same T5X baseline, batch size 1, temperature 0, and seven draft tokens per round.
 
 ## Three things to remember
 
 1. **Technical idea:** M_q drafts, M_p verifies in parallel, and **speculative sampling** keeps the **same distribution as M_p**; the control point is **lossless inference acceleration**, not a new architecture.
-2. **Evidence:** Table 2: T5-XXL plus T5-small, EnDe **3.4X/2.6X**, CNN/DM **3.1X/2.3X**; Figure 2 and Theorem 3.8 explain the alpha, gamma, and c tradeoff.
+2. **Evidence.** In Table 2, T5-XXL with T5-small ran 3.4× and 2.6× as fast as the T5X baseline on English–German translation at temperatures 0 and 1, respectively. The corresponding CNN/DM speedups were 3.1× and 2.3×. All four tests used one TPU-v4 and a batch size of 1. Figure 2 and Theorem 3.8 explain how acceptance rate, draft length, and relative cost affect speed.
 3. **Boundary:** The method needs a draft model plus parallel compute and is not GPTQ, vLLM, or Medusa. In the foundations sequence, this note's specific topic is **inference efficiency**.
 
 ## Further reading

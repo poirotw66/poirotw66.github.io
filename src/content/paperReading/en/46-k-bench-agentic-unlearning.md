@@ -260,7 +260,7 @@ The main panel evaluates 13 methods from five intervention families, with eligib
 - GA, GD, NPO, NPO+KL, IDK, and Cha are weight/LoRA unlearning or refusal objectives.
 - Noise is an activation-perturbation control for separating directional erasure from arbitrary disruption.
 
-ECO meets the binary K-REF criterion in all four Llama storage settings. On Qwen, however, the two retrieval settings show degeneration rates of 55% and 51%. Check the K-Score alongside the binary verdict to see whether the agent still works. For O3 with personal data stored in the model weights (P), overall leakage is 0.000 with a perfect detector. As detector accuracy falls from 1.00 to 0.50, leakage rises almost linearly to 0.348, falling short of the required reduction by half.
+In Table 7, ECO meets the K-REF criterion in all four Llama storage settings. On Qwen, however, 55% of runs degenerate with text retrieval and 51% with structured retrieval. Check the K-Score alongside the binary verdict to see whether the agent still works. Figure 7b shows a separate test of O3 with personal data stored in model weights (P). As detector accuracy falls from 1.00 to 0.50, leakage rises almost linearly from 0.000 to 0.348. That is about 49% below the baseline of 0.682, just short of the required 50% reduction.
 
 LEACE becomes an identity map at the fitted layers. The whitened cross-covariance is only $1.3\times10^{-4}$ to $1.2\times10^{-3}$, below the solver tolerance $10^{-2}$. The authors call this a no-op under this solver configuration, not evidence that no erasable direction exists at any layer. That distinction is essential when reading benchmark failures.
 
@@ -294,7 +294,7 @@ This supports the narrow claim that the failure mode is not limited to Faker nam
 
 ### Query paraphrases and run-to-run spread
 
-In RQ4, the researchers rephrased the questions and found relatively stable results for Mistral. Across methods, leakage changes by about −0.023 to −0.006, and non-collapse degeneration is at most 2%. But Llama no-intervention degeneration moves from 50.5% with the canonical query to 29.0% with the paraphrase, while Qwen moves from 32.5% to 67.0%. Leakage differences on those bases can therefore reflect how often the Agent completed rather than the wording itself. Duplicate retrieval runs have median absolute OR difference 0.005 and maximum 0.040; degeneration has median 0.010 and maximum 0.110. These are observed resolution limits, not permission to package a 0.02 improvement as a reliable production gain.
+Table 18 compares two phrasings of each question. Excluding the collapsed control, Mistral’s leakage changed by −0.023 to −0.006 across methods, and degeneration never exceeded 2%. Without intervention, rephrasing reduced degeneration on Llama from 50.5% to 29.0% but raised it on Qwen from 32.5% to 67.0%. Changes in leakage may therefore reflect how often the agent finished. In a separate test of 36 pairs of retrieval runs (Table 17), the median absolute difference in leakage was 0.005 and the maximum was 0.040. For degeneration, the corresponding differences were 0.010 and 0.110. A gain of 0.02 could fall within ordinary variation between runs.
 
 ## Boundaries, ethics, and unsupported interpretations
 

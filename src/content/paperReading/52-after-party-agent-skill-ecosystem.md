@@ -141,7 +141,7 @@ feedback 與 privilege 的交叉更能呈現 reviewability gap：zero-feedback �
 
 作者從 eligible pool 276 個項目做 stratified sample，seed 42，抽出 180 個（80 flagged、100 clean）。兩位 annotator 有 7 年與 5 年經驗，先各自判斷，再 adjudicate 成 69 個 flag 與 111 個 do_not_flag。這個 reference label 的 flag 含義比 maliciousness 更寬，包含 suspicious、privilege、prompt injection 或需要 review 的 evidence，所以不應把 precision 叫成「惡意偵測準確率」。
 
-在這組小型人工審查樣本上，作者用自助抽樣法估計各項指標的區間。下表列出三種掃描器的點估計。
+作者按各組樣本所代表的項目數加權，用 180 筆人工審查結果估計全部 276 個合格項目的掃描表現。下表列出點估計。原論文表 II 另列各組內重抽樣得到的 95% 區間。
 
 | 掃描器 | 敏感度 | 特異度 | 精確率 |
 | --- | --- | --- | --- |

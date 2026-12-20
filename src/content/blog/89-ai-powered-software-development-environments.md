@@ -30,7 +30,7 @@ InfoWorld 的 Martin Heller 在 2026 年 8 月的 [AI-powered software developme
 
 > **花花的一句話**
 >
-> AI 開發環境不是「更會寫程式的編輯器」，而是替 agent 安排上下文、權限、隔離與驗證的執行面。
+> 挑選 AI 開發環境時，先看 agent 能讀到什麼、能改哪些檔案、在哪裡執行程式，以及誰來驗證結果。
 
 ## 從補全程式碼到委派軟體工作
 
@@ -42,13 +42,13 @@ InfoWorld 的 Martin Heller 在 2026 年 8 月的 [AI-powered software developme
 
 ## Vibe coding 與結構化開發不是二選一
 
-InfoWorld 文章把目前的拉扯描述得很準：vibe coding 很快，但缺少對最終結果的控制；specification-driven development（SDD）提供單一真實來源，卻可能對小任務過重。這不是要在兩者之間選一個永遠正確的答案，而是要依任務的失敗成本選擇足夠的結構。
+InfoWorld 文章把目前的拉扯描述得很準：vibe coding 很快，但缺少對最終結果的控制；specification-driven development（SDD）讓團隊有一份共同依據，但對小任務來說可能太費工。這不是要在兩者之間選一個永遠正確的答案，而是要依任務的失敗成本選擇足夠的結構。
 
 | 工作方式 | 主要優勢 | 常見風險 | 適合的任務 |
 | --- | --- | --- | --- |
-| Vibe coding | 啟動快、探索成本低 | 需求漂移、不可追溯、技術債累積 | 一次性 prototype、低風險 spike |
+| Vibe coding | 啟動快、探索成本低 | 需求漂移、不可追溯、技術債累積 | 一次性原型、低風險的技術試驗 |
 | Specification-driven development | 需求、設計與任務可追蹤 | 文件成本高，規格也可能過時 | 跨模組功能、多人協作、需要驗收的工作 |
-| Behavior／facts first | 讓行為或 executable invariant 成為檢查點 | 測試覆蓋不足時會產生虛假的安全感 | 可明確定義輸入、輸出與不變條件的功能 |
+| Behavior／facts first | 用測試檢查預期行為或必須一直成立的條件 | 測試覆蓋不足時會產生虛假的安全感 | 可明確定義輸入、輸出與不變條件的功能 |
 | Intent-driven workflow | 保留意圖、上下文與期待，減少完整規格負擔 | 方法仍在演進，團隊語意不一定一致 | 需要人機共同釐清、但不想先寫完整設計的任務 |
 
 文章提到的 behavior-driven development、facts first 與 intent-driven software development（IDSD）比較適合被看成設計空間，而不是已經有統一標準的產品功能。工程團隊可以借用它們的思想，但仍要自己定義產物、審查點與成功條件。
@@ -67,16 +67,16 @@ InfoWorld 文章把目前的拉扯描述得很準：vibe coding 很快，但缺�
 | [Google Antigravity](https://antigravity.google/product/antigravity-2) | agent-first desktop、IDE、CLI 與 SDK 生態 | agent manager、browser subagent、skills 與 terminal／browser action | 長任務權限、瀏覽器副作用、session 可觀測性與模型成本 |
 | [JetBrains Air](https://air.dev/) | 可選 agent provider 的任務執行環境 | Local Workspace、Git Worktree、Docker、Cloud 與 plan／permission mode | 隔離是否真的生效、provider／model 能否替換、cloud task 的資料邊界 |
 | [Kiro](https://kiro.dev/ide/) | 以 specs、steering 與 hooks 建立結構化 agentic development | requirements、design、tasks、EARS 與 property-based tests | 規格產出是否降低返工、steering 是否可維護、規格與實作是否同步 |
-| [Zed](https://zed.dev/) | 速度快、可 BYOK 的編輯器與 agentic editing surface | inline edit、code review skill、模型 provider、collaboration、remote development | 延遲、模型成本、review gate 與本地／遠端 workspace 的差異 |
+| [Zed](https://zed.dev/) | 支援 Agent 編輯的快速編輯器，可自備 API 金鑰 | inline edit、code review skill、模型 provider、collaboration、remote development | 延遲、模型成本、review gate 與本地／遠端 workspace 的差異 |
 | [Zenflow](https://zencoder.ai/zenflow) | 以 workflow orchestration 協調多個 coding agent | Quick Change、Fix Bug、Spec and Build、Full SDD、平行 worktree | 任務分解、重試、測試閘門、cross-agent review 與失敗恢復 |
 
 ### GitHub Copilot：廣度與整合，不等於治理完成
 
 Copilot 的優勢是進入點多：VS Code、Visual Studio、Vim、Neovim、JetBrains IDE、CLI 與 GitHub 網站都能使用不同形式的 coding assistance。官方文件也持續擴充支援模型；在 VS Code 內，還可以透過 AI Toolkit 或本地 Ollama 接上額外模型。
 
-更重要的是它把 agent 工作拆成 Plan、Ask 與 Agent 等模式：先研究和規劃、只對話不修改，或直接在 workspace 編輯檔案。接上 MCP server 與 plugin 後，工具數量會快速增加，便利性也同時帶來 permission surface。
+更重要的是它把 agent 工作拆成 Plan、Ask 與 Agent 等模式：先研究和規劃、只對話不修改，或直接在 workspace 編輯檔案。接上 MCP server 與 plugin 後，工具數量會快速增加，需要管理的權限也隨之增加。
 
-因此 Copilot 的評估重點不是「支援幾個模型」，而是企業能否回答：哪個 agent 可以使用哪些工具？政策在哪一層生效？token 或 request 的成本如何觀察？[GitHub 的 agent mode 與 MCP 文件](https://docs.github.com/en/copilot/tutorials/enhance-agent-mode-with-mcp) 已說明能力與政策入口，但團隊仍需在自己的 client matrix 上測試 enforcement。
+因此 Copilot 的評估重點不是「支援幾個模型」，而是企業能否回答：哪個 agent 可以使用哪些工具？政策在哪一層生效？token 或 request 的成本如何觀察？[GitHub 的 agent mode 與 MCP 文件](https://docs.github.com/en/copilot/tutorials/enhance-agent-mode-with-mcp) 已說明能力與政策入口，但團隊仍需逐一測試各種用戶端能否確實執行這些規則。
 
 ### Google Antigravity：把 agent manager 推到桌面、CLI 與瀏覽器
 
@@ -92,7 +92,7 @@ Air 的特色不是單一模型或單一 IDE，而是讓你把 provider、permis
 
 這對平台團隊很有價值，因為「agent 做得好不好」和「agent 在哪裡改檔案」可以分別測量。不過隔離名稱不等於隔離證據：要驗證 secrets、網路、檔案系統、Git branch、artifact 與 cloud logs 的實際邊界，並為每一種 environment 建立清除與回復流程。
 
-### Kiro：用 spec artifact 對抗上下文漂移
+### Kiro：用規格檔讓團隊與 Agent 追蹤同一份需求
 
 Kiro IDE 把 spec-driven development 變成明確的檔案流程：`requirements.md` 描述使用者故事與 acceptance criteria，`design.md` 描述架構與實作考量，`tasks.md` 把工作拆成可追蹤項目。Kiro 的官方文件也以 EARS 形式整理可測試的需求，並支援由需求產生 property-based tests。
 
@@ -104,7 +104,7 @@ Zed 以 Rust 寫成、主打速度與多模型整合，並採用相當程度的 
 
 但速度不是驗證。InfoWorld 的測試流程是先讓 Zed review 一個 C++ π 計算程式，再由人審查建議、准許修改，最後要求它執行驗證。這個流程本身比「讓 agent 自己改完就算完成」更值得複製：人仍保留批准點，測試結果才是變更是否落地的依據。
 
-### Zenflow：把規格、平行任務與驗證串成 orchestration
+### Zenflow：從規格分工到平行開發與驗證
 
 Zenflow 將自己定位為協調 AI agent 的 workflow platform，提供 Quick Change、Fix Bug、Spec and Build、Full SDD 等不同結構層級。
 
@@ -128,7 +128,7 @@ Agent 能讀哪些檔案、寫哪些檔案、呼叫哪些工具、是否能上�
 
 任務是在目前工作樹、Git worktree、Docker、遠端 container 還是 cloud 執行？失敗時能否丟棄整個環境、回復 branch、保留 log 與重跑同一個任務？隔離是降低 blast radius 的手段，不是對輸出品質的保證。
 
-### 4. 驗證與人類閘門
+### 4. 測試與人工核准
 
 環境是否自動編譯、測試、lint、做 code review 或要求人工批准？驗證應在 agent 產生 side effect 之前和之後都存在：先限制它能做什麼，再檢查它做了什麼。
 
@@ -156,7 +156,7 @@ Agent 能讀哪些檔案、寫哪些檔案、呼叫哪些工具、是否能上�
 
 這樣測到的是整個 development environment，而不是單一模型在一個 demo prompt 上的漂亮輸出。若只比較生成速度，很容易選中一個讓 prototype 很快、卻讓維護和事故處理更慢的工具。
 
-## 文章 snapshot 的限制
+## 這次比較有哪些限制？
 
 這篇 InfoWorld 文章是第一人稱的產品導覽與實作觀察，不是同一任務、同一模型、同一成本條件下的標準化 benchmark。因此，以下邊界應該保留：
 

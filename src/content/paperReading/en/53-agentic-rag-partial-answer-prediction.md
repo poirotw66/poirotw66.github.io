@@ -43,16 +43,16 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** An agentic RAG system may execute several query, retrieve, read, and reasoning rounds before it produces a final answer. Running every instance to natural stopping wastes cost after the answer has saturated, while continuing after a failure pattern may only repeat the failure. The paper asks whether each partial answer can provide a prediction of quality and utility.
+- **Problem:** An agent can keep searching long after it has enough evidence, or repeat the same mistake for several rounds. Can we tell from an intermediate answer when another search is unlikely to help?
 - **Core insight:** Partial quality and incremental utility are different targets. Quality asks how close the current answer is to the gold answer; utility asks how much quality changed from the previous round. Quality is easier to predict, while the sign and magnitude of utility depend more strongly on trajectory, retrieval noise, and task.
-- **Strongest evidence:** On Search-R1 and R1-Searcher over HotpotQA, 2WikiMultiHopQA, and MuSiQue, the authors compare supervised and unsupervised predictors. Search-R1 reaches about 0.438 at the best quality Pearson correlation and about 0.321 for utility; with thetaP=0.3 and thetaU=0.2, the controller reduces average iterations from 3.21 to 2.86 and preserves 97.60% of natural-stopping quality.
-- **Main boundary:** Partial answer quality is probed with F1 against a gold answer. That is not open-ended answer quality, and it does not show that a threshold transfers to a new retriever, model, corpus, answer format, or controller. Probing itself has generation cost.
+- **Key evidence:** On Search-R1 and R1-Searcher over HotpotQA, 2WikiMultiHopQA, and MuSiQue, the authors compare supervised and unsupervised predictors. Search-R1 reaches about 0.438 at the best quality Pearson correlation and about 0.321 for utility; with thetaP=0.3 and thetaU=0.2, the controller reduces average iterations from 3.21 to 2.86 and preserves 97.60% of natural-stopping quality.
+- **Main limitation:** Partial answer quality is probed with F1 against a gold answer. That is not open-ended answer quality, and it does not show that a threshold transfers to a new retriever, model, corpus, answer format, or controller. Probing itself has generation cost.
 
-Core engineering takeaway: **the paper moves agentic RAG stopping from a fixed round cap toward trajectory-aware control. The valuable artifact is not the isolated 10.89% saving; it is the decision contract that puts current quality, next-round gain, natural stopping, and probe cost in the same record.** This remains a benchmark-bound predictor/controller study, not a universal early-stopping guarantee for production RAG.
+**How much money does a 10.89% reduction in search rounds actually save?** To find out, count the cost of generating intermediate answers and compare the result with letting the agent stop on its own. I would log each quality estimate, estimated gain, stopping decision, and cost to see which questions the agent cut short too soon.
 
 > **Huahua's engineering note**
 >
-> Early stopping is not simply “stop when the predictor says good enough.” If the predictor cannot see missing evidence, query rewrite quality, retriever recall, abstention, downstream risk, or policy constraints, the system may save tokens while leaving correctness debt for the next layer.
+> Suppose the question asks for a comparison of two companies’ revenues, but the agent has found only one figure. Even a high-confidence estimate for that figure leaves half the question unanswered. Check whether the evidence covers every part of the question before stopping.
 
 ## Version, sources, and the reader question
 
@@ -60,7 +60,7 @@ This article reads [Predicting Partial Answer Quality and Utility in Agentic Ret
 
 The reader question is: **For an agentic RAG loop that keeps searching, when is another round worth its cost, and when does it only disturb an answer that has stabilized?** This follows [VikingRAG’s structured evidence navigation](/en/paper-reading/48-vikingrag-structured-document-retrieval/), [DocMemo’s dynamic evidence discovery](/en/paper-reading/21-docmemo-dynamic-evidence-discovery/), and [EvoOntology’s self-evolving retrieval structure](/en/paper-reading/50-evoontology-self-evolving-ontology/): this paper shifts the focus from how to search toward when to stop.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this reading says |
 | --- | --- |
@@ -69,7 +69,7 @@ The reader question is: **For an agentic RAG loop that keeps searching, when is 
 | **Not established by the Evidence** | Transfer to open-ended long-form answers, a different corpus, LLM, retriever, tool failure pattern, or adversarial retrieval; and equivalence between an F1 probe and real user utility. |
 | **Bloss0m engineering judgment** | Store a stopping decision as a replayable controller event: trajectory prefix, predicted P／U, threshold version, evidence gap, probe cost, natural-stop comparator, and human or policy override. |
 
-### Paper Essence Contract
+### Six questions about the study
 
 1. **What problem does it solve?** It predicts partial answer quality and utility while an agentic RAG trajectory is forming, so the system can stop before spending another retrieval round unnecessarily.
 2. **Why are previous approaches insufficient?** A fixed iteration cap does not know each instance’s saturation point. Looking only at the final answer is too late for control, while quality alone cannot answer whether another round will add value.
@@ -80,7 +80,7 @@ The reader question is: **For an agentic RAG loop that keeps searching, when is 
 
 ## Core intuition: separate “answer quality now” from “value of another round”
 
-An ordinary agentic RAG loop often collapses “can we find more evidence?” and “do we already have enough answer?” into one continue heuristic. This paper separates them:
+Finding another source may be easy even when the answer is already complete. To decide when to stop looking, it helps to distinguish four concepts.
 
 - **Partial quality P_i:** the quality of answer a_i against the gold answer a*, measured with F1 as the benchmark probe.
 - **Utility U_i:** the quality added by the current round, defined as U_i = P_i − P_{i−1}; it can be positive, negative, or close to zero.
@@ -124,7 +124,7 @@ The controller turns thetaP and thetaU into states. In the paper’s semantics:
 
 This reveals two implementation risks. First, rollback must retain the answer, evidence, and trajectory pointer rather than rewrite one string. Second, thresholds are model, dataset, probe, and metric specific. thetaP=0.3 does not automatically transfer to another F1 definition, answer length, or open-ended judge.
 
-## Experimental setup: two agents, three benchmarks, and a fixed retrieval world
+## Experimental setup: two agents, three benchmarks, and a fixed retrieval setup
 
 The authors use Qwen2.5-7B Search-R1 and R1-Searcher. Retrieval uses E5 over 2018 Wikipedia passages with top-3 results; the tool and evaluation environment is based on PyTerrier and FlashRAG. Datasets are HotpotQA, 2WikiMultiHopQA, and MuSiQue. Metrics include answer F1, partial quality, utility, Pearson and Kendall correlations, average iterations, and relative quality preservation. The training setup combines multiple training splits, while evaluation follows each benchmark’s dev or evaluation protocol.
 
@@ -175,7 +175,7 @@ Large trajectory dumps, retrieval results, dense and sparse indexes, model check
 
 The [10.1145/3799682.3840904 DOI](https://doi.org/10.1145/3799682.3840904) identifies the CIKM 2026 record. I independently checked the DOI endpoint on 2026-09-17 and received HTTP 404, so this reading preserves it as a publication identifier rather than calling the current endpoint a downloadable artifact. It does not replace the missing data and checkpoint bundle in the repository. A credible rerun would also need fixed Qwen2.5-7B checkpoint, retriever version, 2018 Wikipedia snapshot, top-3 index, probe prompt and decoding policy, threshold configuration, evaluation split, and hardware or generation accounting.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 This section is a Bloss0m engineering judgment, not a paper claim. I would store every controller decision as an immutable event:
 
@@ -188,7 +188,7 @@ This section is a Bloss0m engineering judgment, not a paper claim. I would store
 | Probe latency, tokens, model, provider, and cache state | Include evaluator cost in TCO | Probing may consume the stopping savings |
 | Policy override, abstention, and rollback pointer | Give high-risk queries a safety exit | A predictor error leaves only the final answer |
 
-The contract also needs an explicit evidence gap. If a query has not covered a necessary entity, the retriever returns conflicting passages, citations are incomplete, a tool returns unknown, or a policy rule is unresolved, the controller cannot inspect predicted P alone. It should hand control to continue, abstain, human review, or a deterministic verifier. This is an engineering extension from the paper’s evidence, not a safety mechanism evaluated by the paper.
+The log should also identify any missing evidence. If a query has not covered a necessary entity, the retriever returns conflicting passages, citations are incomplete, a tool returns unknown, or a policy rule is unresolved, the controller cannot inspect predicted P alone. A separate rule can decide whether to continue, abstain, ask for human review, or run an automated check. This is an engineering extension from the paper’s evidence, not a safety mechanism evaluated by the paper.
 
 ### When is this worth using?
 
@@ -204,7 +204,7 @@ The first limitation is task and metric. F1 is useful for short-answer multi-hop
 
 There is also probe cost and controller simplicity. In-trajectory probing gives more direct partial-answer evidence but consumes generation latency; non-probing lowers cost while relying on existing signals. The controller is a simple heuristic state machine, not an uncertainty-aware optimal stopping policy. The paper identifies advanced agentic RAG and open-ended long-form settings as future work. Therefore 97.60% is not a quality guarantee, and 10.89% is not a fixed cost saving.
 
-Finally, the artifact boundary matters. The repository does not include large data, indexes, or checkpoints and has no clear license; missing confidence intervals for transfer cannot be invented by this reading. A clean clone can validate control flow without reproducing every table on the same corpus, model, and hardware. These are artifact, cost, and transfer diagnostics, not a dismissal of the work.
+The public code lets readers inspect the controller, but reproducing the tables requires external data, indexes and model checkpoints. The repository also lacks a clear license, and the reported results provide no confidence intervals for performance in new settings.
 
 ## Three things to remember
 

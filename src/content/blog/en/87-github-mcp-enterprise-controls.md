@@ -50,7 +50,7 @@ The control surface is easier to reason about as three connected questions:
 
 This is the same control-plane direction described in the [Enterprise Agentic AI governance guide](/en/blog/39-enterprise-agentic-ai-governance/): governance is not one more guardrail. It is the connection between identity, policy, enforcement points, and evidence.
 
-## The matcher semantics matter more than the JSON shape
+## How Copilot matches a server against the allowlist
 
 GitHub's managed-settings reference defines three matcher types for `allowedMcpServers` and `deniedMcpServers`. They represent different identity strengths:
 
@@ -121,7 +121,7 @@ Build a small policy test suite covering at least:
 
 The point is not to prove that GitHub's implementation has no bugs. It is to make your own assumptions visible when you upgrade a client, change a registry, or change deployment methods.
 
-### 3. Canary by client and team
+### 3. Pilot the policy with one team across its clients
 
 Start with read-only or low-risk servers and a team that can recover quickly. For each client, verify that the same policy is actually active, recording policy version, client version, server identity, and test result. A settings page showing “saved” is not the same as verified enforcement.
 
@@ -151,7 +151,7 @@ For the broader threat model, continue with [Enterprise AI agent security](/en/b
 3. Use `agent_id` to align reports across periods, and build separate quality, risk, cost, and human-handoff metrics.
 4. Add an expiry, review owner, and revocation test to every exception. Re-run precedence and fail-closed tests whenever the client or policy schema changes.
 
-The next mature phase of MCP is not another server list. It is the ability to explain the identity, policy, outcome, and ownership behind every agent tool access. GitHub's two updates provide the implementation entry points; the teams using them still have to close the loop.
+GitHub provides server controls and usage reports. To explain who authorized each tool call, which policy applied, and what happened, teams still need to compare those records with actual tool activity.
 
 ## Primary sources
 

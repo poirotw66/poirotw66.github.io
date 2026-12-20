@@ -1,14 +1,13 @@
 ---
-title: "軟硬體協同優化實戰：AWS 自研晶片 × Tomofun Furbo 如何砍掉 82% AI 推理成本"
-description: "整理 AWS Howard 與 Tomofun（Furbo）Ricky 的演講，並補充 AWS 官方技術文：從 Trainium／Inferentia／Graviton／Nitro 垂直整合，到 Furbo 將 BLIP 移植至 Inferentia 2、兩層 Auto Scaling 與 AMI 冷啟動優化，成功節省 81.6%–83% AI 運算成本。"
+title: "Furbo 如何把 BLIP 推論成本降低約八成？從 GPU 遷移到 AWS Inferentia2"
+description: "Tomofun 將寵物攝影機的影像模型搬到 Inf2，保留 GPU 備援、分開調整 API 和推論容量，並把 Docker 映像預先放進 AMI。"
 pubDate: 2026-07-16
 updatedDate: 2026-08-06
 tldr:
-  - "整理 AWS Howard 與 Tomofun（Furbo）Ricky 的演講，並補充 AWS 官方技術文：從 Trainium／Inferentia／Graviton／Nitro 垂直整合，到 Furbo 將 BLIP 移植至 Inferentia 2、兩層 Auto Scaling 與 AMI 冷啟動優化，成功節省 81.6%–83% AI 運算成本"
-  - "AWS × Tomofun — Hardware-Software Co-Optimization from Custom Silicon to 82% Inference Cost Savings"
+  - "演講報告的成本降幅為 81.6%，AWS 技術文章則為 83%。兩者談的是特定推論工作的成本，不能套用到 Tomofun 的整張雲端帳單。"
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["架構模式","AWS","Platform Engineering"]
 kind: "article"
@@ -16,50 +15,19 @@ showToc: true
 subtitle: "AWS × Tomofun — Hardware-Software Co-Optimization from Custom Silicon to 82% Inference Cost Savings"
 image: "/blog/59-aws-inferentia-tomofun-furbo/title_image.webp"
 ---
-這場由 **AWS 的 Howard** 與 **Tomofun（Furbo）的 Ricky** 聯手帶來的分享，從硬體底層的自研晶片設計，一路貫穿到企業應用的巨額成本優化實戰。
+Furbo 寵物攝影機要隨時留意狗狗在做什麼。據 Tomofun 的 Ricky 分享，光是跑影像描述模型 BLIP，每月就要花近 **10 萬美元**，約占公司 AWS 帳單的 **20%**。
 
-核心命題只有一句：
-
-> **AI 時代的算力瓶頸，往往不是「有沒有 GPU」，而是軟硬體能否協同優化。**
-
-亦可對照本站 [FinOps × Agent 治理](/blog/58-ecloudvalley-omifin-maiah-governance/) 與 [HoyaBit Bedrock AgentCore](/blog/56-aws-hoyabit-bedrock-agentcore/)——前者談成本治理平台，本篇則談「換對晶片、寫對程式、架對基礎設施」如何直接砍掉帳單。
-
-## 原文出處
-
-本場演講整理之外，Tomofun 與 AWS 亦在官方技術部落格發布完整架構與程式碼說明：
-
-- **AWS Machine Learning Blog**：[Cost effective deployment of vision-language models for pet behavior detection on AWS Inferentia2](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)
-- **共同作者**：Tomofun 林正信（Tibo）、Ray；AWS Howard
-
-以下內容已依該文補充 **兩層 Auto Scaling 架構**、**GPU／Inf2 混合路由**、**Wrapper 程式碼範例** 與 **壓測方法**。
+Tomofun 把這項工作從 GPU 搬到採用 Inferentia2 晶片的 Inf2 執行個體。Ricky 在演講中報告的成本降幅是 **81.6%**，AWS 技術文章則記載 **83%**。兩份資料都指向約八成的降幅，但沒有足夠資訊解釋兩個數字的差異。
 
 > **花花的一句話**
 >
-> 喵～狗狗的攝影機 Furbo 變聰明又變省錢了！選對晶片、寫對程式，就像花花找到最舒適的紙箱一樣，直接把運算成本砍掉八成，太厲害啦！
->
-> **花花的工程提醒**
->
-> AI 推理成本優化不僅是應用層的問題。透過軟硬體協同優化（如將模型移植至 Inferentia 晶片），搭配 AMI 冷啟動優化與自動擴展策略，能顯著降低巨額算力成本。
+> 假設一項服務占總帳單兩成，這項服務省下八成，其他費用都不變，整張帳單就會少約 16%。
 
-## 議程快速摘要
+本文整理自 AWS 的 Howard 與 Tomofun 的 Ricky 合講的場次。架構、程式片段與壓測方法另參考 Tomofun 的林正信（Tibo）、Ray 和 AWS 的 Howard 合寫的 [Cost effective deployment of vision-language models for pet behavior detection on AWS Inferentia2](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)。關於如何拆分帳單與共用部署環境，可參考[FinOps × Agent 治理](/blog/58-ecloudvalley-omifin-maiah-governance/)和[HoyaBit Bedrock AgentCore](/blog/56-aws-hoyabit-bedrock-agentcore/)。
 
-| 主軸 | 內容 | 關鍵數字 |
-| --- | --- | --- |
-| **AWS 策略** | 自研晶片（Trainium 訓練、Inferentia 推理、Graviton CPU、Nitro 虛擬化）+ Neuron SDK 軟體棧 | Llama 2 Token 成本降 55%、吞吐量 4× |
-| **Tomofun 實踐** | Furbo AI 訂閱服務將 BLIP 移植到 Inf2，並優化 Auto Scaling | 演講現場 **81.6%**；[AWS 官方技術文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) 記載 **83%** 成本降幅 |
+## AWS 的晶片和開發工具怎麼配合？
 
-## 議程總覽
-
-| 階段 | 主講 | 核心主題 | 關鍵亮點 |
-| --- | --- | --- | --- |
-| 上半場 | Howard（AWS） | AWS 自研晶片生態系與未來藍圖 | Annapurna Labs、Nitro 6、Graviton 5、Trainium 2/3、Inf2、Neuron SDK |
-| 下半場 | Ricky（Tomofun） | Inferentia 2 降本實戰 | Furbo 寵物保姆、BLIP 移植、AMI 冷啟動優化 |
-
-## 上半場：AWS AI 自研晶片深度剖析（Howard）
-
-Howard 深入探討 AWS 十多年來深耕自研晶片的歷程，核心研發來自內部 **Annapurna Labs**。AWS 的晶片哲學是：
-
-> **不只看晶片本身，而是從基礎設施、伺服器、虛擬化到晶片進行整體垂直優化。**
+Howard 介紹了 AWS 旗下 Annapurna Labs 十多年來的研發工作。從伺服器的網路、虛擬化，到模型訓練與推論，各有不同的晶片負責。
 
 ```mermaid
 flowchart TB
@@ -77,64 +45,37 @@ flowchart TB
   Neuron --> Inf2
 ```
 
-### 1. AWS 自研晶片家族進展
+### 演講中提到的晶片
 
-| 產品 | 定位 | 重點 |
+以下時程與效能數字依演講當時的說法整理。不同模型和硬體設定的結果不能直接互相比較。
+
+| 產品 | 用途 | 講者提到的重點 |
 | --- | --- | --- |
-| **Nitro 6** | 虛擬化／網路／安全卸載 | 將底層 IO 卸載至自研晶片，保留 **100%** CPU 資源給用戶 |
-| **Graviton 5** | ARM CPU | 2026 年 6 月正式 GA（C9、M9 系列家族） |
-| **Trainium 3 (Trn3)** | 訓練晶片 | 預計 2026 下半年推出；台積電 **3 奈米（TSMC N3）** 製程；單機高達 **20TB** HBM 頻寬與容量 |
-| **NeuronLink & NeuronSwitch（第 3 代）** | 晶片互聯 | 可將上百顆 Trainium 融合成單一超大型虛擬運算機；大模型訓練中被評為「最被低估的技術」 |
-| **Inferentia 2 (Inf2)** | 推理晶片（2022 發表） | 極高性價比；ByteDance、Airbnb、Autodesk 等為活躍客戶 |
+| Nitro 6 | 虛擬化、網路與安全 | 將底層 I/O 移到專用晶片，讓 CPU 留給使用者的工作 |
+| Graviton 5 | Arm CPU | C9、M9 系列於 2026 年 6 月正式推出 |
+| Trainium 3（Trn3） | 模型訓練 | 採台積電 3 奈米製程，講者當時預期於 2026 年下半年推出 |
+| 第三代 NeuronLink 與 NeuronSwitch | 晶片互連 | 讓數百顆 Trainium 協同運算 |
+| Inferentia2 | 模型推論 | 2022 年發表，案例包括 ByteDance、Airbnb 和 Autodesk |
 
-#### Inferentia 2 實測亮點
+演講也提到，Llama 2 測試的每個 token 成本降低 55%，吞吐量達原來的 4 倍。Autodesk 案例的預估降幅為 25%。這些數字與 Furbo 的測試分開計算。
 
-- **Llama 2**：Token 成本降低 **55%**，吞吐量提升 **4 倍**
-- **Autodesk**：預測成本節省 **25%**
+### Neuron SDK 如何協助移植
 
-### 2. Neuron SDK 軟體生態
+Neuron SDK 支援 PyTorch Lightning、vLLM 和 Hugging Face。演講當時，原生 PyTorch 整合仍在測試，預計 2026 年下半年正式推出。
 
-為降低開發者門檻，AWS 提供 **Neuron SDK**（類似 NVIDIA CUDA 生態）：
+若需要進一步調校，工程師可以用 Neuron Kernel Interface（NKI）控制記憶體存取和算子編譯，或在 VS Code 中使用 Neuron Explorer，檢查晶片之間是否花太多時間等待同步。
 
-| 面向 | 內容 |
-| --- | --- |
-| **框架整合** | 支援 PyTorch Lightning、vLLM、Hugging Face |
-| **原生 PyTorch** | 與 PyTorch 深度原生整合進入 Beta，預計 2026 下半年正式釋出 |
-| **Neuron Kernel Interface (NKI)** | 類似 Triton/CUDA 的 Kernel 介面，讓效能工程師直接控制底層記憶體存取與算子編譯 |
-| **Neuron Explorer** | 與 VS Code 整合的效能分析工具，剖析晶片間同步狀態 |
+## Tomofun 怎麼把 Furbo 的推論搬到 Inf2？
 
-硬體再強，若軟體棧門檻太高，企業仍會卡在 POC。Neuron SDK 的價值，就是把「自研晶片」變成開發者能接得住的推理平台。
+### 1. 先找出最花錢的模型
 
-## 下半場：Tomofun（Furbo）AI 降本實戰（Ricky）
+台灣公司 Tomofun 的 Furbo Dog Nanny 是一項訂閱服務，透過影像和聲音辨識進食、喝水、嘔吐、嚎叫等行為，也會提醒飼主留意疑似癲癇發作或火災警報等狀況。據講者說法，Furbo 在美國智慧寵物攝影機市場占有率超過 90%，服務曾協助救援超過一萬隻寵物。
 
-**Tomofun** 總部位於台灣，旗下 **Furbo** 寵物攝影機在美國智慧寵物相機市佔率超過 **90%**。為解決百萬用戶產生的龐大即時運算費用，團隊進行將 AI 推理移轉至 Inf2 的嘗試。
+負責描述影像的 BLIP 原本在 G4dn 等 GPU 執行個體上運作。團隊想降低數十萬台裝置全天候監控的費用，又希望保留已針對 PyTorch 調整過的模型程式碼。
 
-### 1. AI 運算痛點
+### 2. 讓 API 和推論服務分別擴充
 
-**Furbo Dog Nanny（寵物保姆服務）** 是訂閱制服務，利用 AI 影像與聲音偵測狗的行為：
-
-- 吃喝、嘔吐、癲癇、哭嚎、火災警報等
-- 累計拯救超過 **萬隻** 寵物
-
-但成本壓力極大：
-
-| 項目 | 數據 |
-| --- | --- |
-| 核心模型 | **BLIP**（AI Caption 影像描述） |
-| 原運行環境 | 傳統 GPU 實例（如 G4dn） |
-| 成本佔比 | 佔公司 **20%** AWS 總成本 |
-| 月費規模 | 近 **10 萬美元** |
-
-單一模型吃掉兩成雲端帳單，這正是 FinOps 與架構優化必須正面對決的場景。
-
-AWS 官方文亦指出，Tomofun 面臨的挑戰是雙重的：
-
-1. 在數十萬台裝置規模下，維持 **always-on、即時** 的寵物行為監控成本效率
-2. 在不大幅重寫已針對 PyTorch 優化的 **BLIP** 程式碼前提下完成遷移
-
-### 2. 生產架構：兩層 Auto Scaling 與 GPU／Inf2 混合路由
-
-依 [AWS 技術部落格](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)，Furbo 的寵物行為偵測服務採 **兩層 Auto Scaling** 設計：
+依 [AWS 技術部落格](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)，Furbo 的寵物行為偵測服務採 **兩層自動擴縮** 設計：
 
 ```mermaid
 flowchart TB
@@ -153,22 +94,18 @@ flowchart TB
   CW -->|依請求量擴縮| Inf
 ```
 
-**流程重點：**
+1. 攝影機擷取的影像經過 CloudFront 和負載平衡器（ELB），進入第一層 API 伺服器。
+2. API 把影像送到第二層推論伺服器。Inf2 容器會載入用 Neuron SDK 編譯的 BLIP 元件。
+3. 遷移期間，API 可以在 GPU 和 Inf2 之間切換。團隊能逐步把正式流量交給 Inf2，攝影機端和後續警報流程都不必改寫。
+4. CloudWatch 追蹤延遲、吞吐量與錯誤率。團隊先壓測每種機型能處理多少張影像，再依實際請求量增減兩層伺服器的數量。
 
-1. **Webcam 互動**：攝影機擷取畫面後，經 CloudFront 與 ELB 進入第一層 API Auto Scaling Group
-2. **模型推理**：API 層處理請求後，將影像轉送至第二層推理 Auto Scaling Group；容器內載入以 Neuron SDK 編譯的 BLIP 元件
-3. **混合後端**：早期僅路由至 GPU 容器；遷移後 API **可在 GPU 與 Inf2 後端之間即時切換**，上游 API 與下游告警邏輯無需改動
-4. **指標驅動擴縮**：CloudWatch 監控延遲、吞吐量、錯誤率；因各實例類型吞吐量已透過壓測建立基準，擴縮可直接依 **影像請求量** 驅動
+### 3. 分開編譯 BLIP 的三個元件
 
-這種設計讓 Tomofun 能在維持高可用性的同時，把成本較低的 Inf2 推理納入正式流量，而不必一次性切斷 GPU 路徑。
+在這個案例裡，Neuron 編譯時需要先固定輸入和輸出張量的形狀。Tomofun 把 BLIP 拆成影像編碼器、文字編碼器與文字解碼器，分別調整輸入輸出格式，保留預訓練模型的邏輯。以下程式片段以文字編碼器為例。
 
-### 3. 核心技術：BLIP 模型移植到 Inf2
+#### 先取出主要張量
 
-Inf2 是專用 ASIC 晶片，不像 GPU 那麼「寬容」——**輸入與輸出形狀（Shape）需要預先固定**。依 AWS 官方文，BLIP 由 **Image Encoder、Text Encoder、Text Decoder** 三元件組成；Tomofun 採 **模組化拆分 + 輕量 Wrapper**，不改動預訓練邏輯，僅調整 I/O 介面以符合 Neuron 要求。
-
-#### ① 隔離原始子模組（以 Text Encoder 為例）
-
-先以薄封裝包住原始子模組，讓 `forward` 只回傳主要 tensor，便於 trace 與編譯：
+用一層封裝讓 `forward` 只回傳第一個張量，方便追蹤和編譯。
 
 ```python
 class TextEncoder(torch.nn.Module):
@@ -187,9 +124,9 @@ class TextEncoder(torch.nn.Module):
         return output[0]
 ```
 
-#### ② Wrapper 適配 Neuron I/O
+#### 把結果轉回原本的格式
 
-`torch_neuronx.trace()` 需要 **tensor tuple** 作為輸入與輸出。Wrapper 扮演適配層，盡量不重寫模型本體：
+下面的 `TextEncoderWrapper` 會把輸出包成只含一個元素的 tuple，讓原本呼叫模型的程式能繼續使用相同的介面。
 
 ```python
 class TextEncoderWrapper(torch.nn.Module):
@@ -208,18 +145,9 @@ class TextEncoderWrapper(torch.nn.Module):
         return (output,)
 ```
 
-**編譯與部署分工：**
+#### 追蹤運算並儲存編譯結果
 
-- **Compile**：直接用原始子模組 `model.text_encoder.model`
-- **Deploy**：用 `TextEncoderWrapper` 載入編譯後的 `.pt` 檔並格式化 I/O
-
-#### ③ 編譯與追蹤（`torch_neuronx.trace`）
-
-AWS 文示範的三步驟流程：
-
-1. 以預期 shape／dtype 準備 pseudo input
-2. 呼叫 `torch_neuronx.trace()` 編譯
-3. 以 `torch.jit.save()` 儲存 Neuron 優化後的 TorchScript artifact
+先準備形狀與資料型別符合預期的測試輸入，再用 `torch_neuronx.trace()` 編譯 `model.text_encoder.model`，最後以 `torch.jit.save()` 儲存 TorchScript 檔案。
 
 ```python
 inputs = (
@@ -244,17 +172,15 @@ models.text_encoder = TextEncoderWrapper.from_model(
 )
 ```
 
-> 編譯過程需花費約 **2–3 小時**——這是 ASIC 推理的「前期投資」，換取運行期大幅降本。Vision Encoder、Text Decoder 亦採相同模組化流程獨立編譯，再串接成完整推理管線。
+據講者估計，編譯約需 **2 到 3 小時**。影像編碼器與文字解碼器也分別編譯，部署時再把三個元件接起來。
 
-#### ④ 壓測與並發調校
+#### 用攝影機常見問題做壓測
 
-Tomofun 模擬真實 Furbo 工作負載，對每段影像串流發送如「狗是否在吠叫？」「是否在玩耍？」「是否在啃家具？」等查詢。AWS 文指出：
+團隊針對每段影像詢問「狗在吠叫嗎？」「牠在玩嗎？」「牠在啃家具嗎？」等問題。AWS 文章指出，一台配備一顆 Inferentia2、32 GB 記憶體的 inf2.xlarge 就能達到所需的吞吐量與延遲。
 
-- **Inf2.xlarge**（1 顆 Inferentia2、32GB 記憶體）可支撐所需吞吐量並維持低延遲
-- 比較基準為遷移前的 **GPU On-Demand** 部署成本
-- 演講現場最佳平衡為 **8 Workers × 8 Concurrency**；當 server thread 不足時，增加 client concurrency 會讓延遲快速上升，需透過壓測找出 **延遲—成本** 甜蜜點
+演講展示的設定是 8 個工作程序（worker），並行數設為 8。伺服器執行緒不足時，用戶端同時送出更多請求，只會讓延遲快速上升。這組設定適用於該次測試，換模型或改變影像大小後都要重測。
 
-**最終成果：** 演講現場 **81.6%**；[AWS 官方技術文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) 記載相較 GPU On-Demand 降幅 **83%**，且未犧牲效能。
+下圖使用演講中的 81.6%。[AWS 官方技術文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)則以 GPU 隨需執行個體（On-Demand）為比較基準，報告在維持效能的前提下節省 83%。
 
 ```mermaid
 flowchart LR
@@ -267,28 +193,17 @@ flowchart LR
   BLIP --> Wrap --> Trace --> Inf2 --> Save
 ```
 
-### 4. Auto Scaling 基礎建設優化：AMI 燒錄 Docker 鏡像
+### 4. 把 Docker 映像預先放進 AMI
 
-實際生產環境中，AI 推理流量波動大，需要 Auto Scaling。但 Tomofun 遇到另一個痛點：
+流量突然增加時，新開的 EC2 執行個體還要下載 **3.6 GB** 的 Docker 映像。團隊改把映像放進自訂的 Amazon Machine Image（AMI），開機時就能直接啟動推論服務。
 
-| 項目 | 原狀 | 優化後 |
-| --- | --- | --- |
-| Docker 鏡像大小 | **3.6GB** | 燒錄進自定義 **AMI** |
-| 冷啟動（Cold Start） | 拉取鏡像需 **9 分鐘** | 開機無需網路拉取，省下 **2 分鐘** |
-| 效能提升 | — | 冷啟動效能提升 **15%** |
+演講提到原本下載約需 9 分鐘，改用 AMI 後冷啟動省下約 2 分鐘，並另列 15% 的效能改善。這幾項數字的量測起點和基準未交代清楚，無法直接用 2 分鐘除以 9 分鐘來驗算。
 
-**做法**：將 3.6GB Docker 鏡像直接燒錄在自定義 AMI 裡。EC2 開機時不必再透過網路拉取，直接啟動推理服務。
+### 5. 下一步還能省多少？
 
-這是「神來一筆」的架構修改：降本不只來自換晶片，也來自 **縮短擴容時的時間稅**——對即時寵物警報這類場景，2 分鐘延遲可能就是產品體驗與 SLA 的差別。
+根據演講與[AWS 官方文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)，團隊當時的 CPU 使用率約 80%，NeuronCore 約 60%。講者估計繼續調校有機會再省 10% 到 15%，實際結果仍待測試。
 
-### 5. Tomofun 後續方向（依演講分享）
-
-依演講分享的後續方向，並對照 [AWS 官方文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)：
-
-- **持續壓榨晶片**：目前 CPU 使用率約 **80%**、NeuronCore 約 **60%**；若優化至極致，預計還能再省 **10%–15%** 成本
-- **擴展模型範圍**：將更多 **Multimodal（多模態）** 與 **10B 以下 LLM** 部署至 Inf2
-- **音訊事件偵測**：如吠叫辨識等音訊工作負載遷移至 Inf2
-- **AWS Deep Learning Containers（DLC）**：納入路線圖，以預建容器簡化依賴管理與推理工作流
+團隊也計畫把更多多模態模型、參數量低於 100 億的語言模型，以及吠叫辨識等音訊工作移到 Inf2，並評估用 AWS Deep Learning Containers（DLC）簡化套件管理。
 
 ## 相關資源
 
@@ -301,20 +216,15 @@ flowchart LR
 | Tomofun 技術部落格 | 更多 AI、後端與前端開發實務 |
 | Tomofun 職缺招募 | 前端、後端、App、韌體工程師 |
 
-## 可帶回團隊的檢查清單
+## 評估遷移前先量哪些數字？
 
-1. 你們最貴的單一 AI 模型，佔總雲端成本多少？是否有明確 FinOps 指標？
-2. 推理工作負載是否評估過 **Inf2／Graviton** 等 purpose-built 硬體，而不只盯 GPU？
-3. ASIC 推理是否接受 **Shape 固定、編譯前置** 的工程代價？
-4. Auto Scaling 的瓶頸是算力，還是 **鏡像拉取／冷啟動**？
-5. 是否考慮將大型 Docker 鏡像 **預燒進 AMI**，縮短擴容時間？
-6. Neuron SDK 生態（PyTorch 原生、NKI、Explorer）是否已納入技術雷達？
+1. 最貴的模型占雲端總費用多少？每處理一張影像要花多少錢？
+2. 同一批請求在 GPU、Inf2 或 Graviton 上的吞吐量和延遲有何差異？
+3. 固定輸入形狀與提前編譯會增加多少維護時間？
+4. 擴充容量時，等待機器、下載映像和載入模型各要多久？
+5. 預先把 Docker 映像放進 AMI 能省下多少啟動時間？
+6. Neuron SDK、NKI 和 Explorer 是否支援團隊需要的操作與效能分析？
 
-## 關鍵結語
-
-> **晶片決定天花板，軟體決定能不能摸到天花板，架構決定擴容時會不會掉下來。**
-
-- **AWS** 用 Nitro、Graviton、Trainium、Inferentia 與 Neuron SDK，把「從晶片到機架」的垂直整合做成可複製的 AI 計算系統
-- **Tomofun** 用 BLIP 移植、壓測調參、AMI 燒錄，把 Furbo 的 AI 訂閱服務從「GPU 燒錢」變成「Inf2 可持續營運」
-
-當百萬用戶的即時推理壓在帳單上，**八成以上的成本節省**不是小數點遊戲，而是產品能否規模化的生死線。若你想看完整架構圖與可複製的 Wrapper／編譯程式碼，建議直接閱讀 [AWS 官方技術文](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)。軟硬體協同優化，正是 AI 時代企業必須補上的一堂實戰課。
+> **花花的工程提醒**
+>
+> 計時要從提出擴充請求，一路量到新機器能處理第一張影像。只量下載速度，很容易高估預先放入映像能省下的時間。

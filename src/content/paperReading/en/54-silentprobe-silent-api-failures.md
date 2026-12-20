@@ -44,8 +44,8 @@ series:
 
 - **Problem:** When an agent calls a third-party API, an empty result can mean that no record matched, or that the server did not understand a filter, discarded it, and still returned HTTP 200 with parseable JSON. Neither case necessarily provides an exception, an error status, or a field on which to branch.
 - **Core insight:** Separate two questions. **Disclosure** asks whether the model can select a value accepted by the vendor from the description; **machine-readability** asks whether a validator can reject a wrong value before the request leaves the gateway. Only the second can be enforced by generic infrastructure.
-- **Strongest evidence:** In the 721,320 parameter leaves of the public OpenAPI corpus, only 7.5% declare an enum and 15.2% declare any machine-checkable constraint; 40.1% of documents contain at least one prose constraint gap. In 219 live perturbations, machine-checkable constraints produced 111/111 honest errors, while prose-only constraints produced 44/61 silent failures (Sections 4.1–4.2, Figure 5).
-- **Main boundary:** In the three-parameter agent experiment, a description that showed only 1/18 department values led to silent failure in 88/88 attempts; promoting that vocabulary into an enum produced 0/89 silent failures. This is evidence under the interface and harness used by the paper, not a general law about models or every production API.
+- **Key evidence:** In the 721,320 parameter leaves of the public OpenAPI corpus, only 7.5% declare an enum and 15.2% declare any machine-checkable constraint; 40.1% of documents contain at least one prose constraint gap. In 219 live perturbations, machine-checkable constraints produced 111/111 honest errors, while prose-only constraints produced 44/61 silent failures (Sections 4.1–4.2, Figure 5).
+- **Main limitation:** In the three-parameter agent experiment, a description that showed only 1/18 department values led to silent failure in 88/88 attempts; promoting that vocabulary into an enum produced 0/89 silent failures. This is evidence under the interface and harness used by the paper, not a general law about models or every production API.
 
 Core engineering takeaway: **SilentProbe identifies a better first repair than changing the model: write the legal vocabulary into a checkable schema and treat a filtered zero-row result as an observation that still needs validation.** The enum changes both generation guidance and gateway validation, but it cannot fix a vendor's own semantic defect, detect an unobserved semantic downgrade, or turn read-only evidence into a safety guarantee for write APIs.
 
@@ -55,13 +55,13 @@ Core engineering takeaway: **SilentProbe identifies a better first repair than c
 
 ## Version, sources, and the reader question
 
-This article reads [SilentProbe: Measuring Silent Failure in Production APIs Used as Agent Tools](https://arxiv.org/abs/2609.00035) v1, submitted to arXiv on 2026-08-29 by Zongrong Li, Shengkun Ye, Feiyou Guo, and Zuoyou Dang. It is an arXiv preprint and has not been peer reviewed; the article preserves the paper's conditional language, exclusions, and lower-bound wording. The reading covers the [full arXiv HTML](https://arxiv.org/html/2609.00035), the [v1 PDF](https://arxiv.org/pdf/2609.00035v1), the Introduction, Related Work, Methodology, Results, Discussion, and Conclusion, plus Appendices A–G covering reproducibility, perturbation families, recovered vocabularies, per-vendor outcomes, prompt templates, verbatim answers, and retry traces.
+This article reads [SilentProbe: Measuring Silent Failure in Production APIs Used as Agent Tools](https://arxiv.org/abs/2609.00035) v1, submitted to arXiv on 2026-08-29 by Zongrong Li, Shengkun Ye, Feiyou Guo, and Zuoyou Dang. This version is an arXiv preprint awaiting peer review. The reading covers the [full arXiv HTML](https://arxiv.org/html/2609.00035), the [v1 PDF](https://arxiv.org/pdf/2609.00035v1), the Introduction, Related Work, Methodology, Results, Discussion, and Conclusion, plus Appendices A–G covering reproducibility, perturbation families, recovered vocabularies, per-vendor outcomes, prompt templates, verbatim answers, and retry traces.
 
-Independent inspection of the authors' [SilentProbe MIT repository](https://github.com/Jasper0122/silentprobe) confirms its presence. Its public `probe/` measurement code, `data/` schemas/records/transcripts, `out/` reports, and `paper/` LaTeX/figure sources are present; the default branch has one public commit. The repository's MIT LICENSE clearly covers the code, but the README says only that data is released for research use, and no separate data license is provided. This article therefore does not treat the dataset as unrestricted reuse.
+I checked the authors' [SilentProbe MIT repository](https://github.com/Jasper0122/silentprobe) and found that the public `probe/` measurement code, `data/` schemas/records/transcripts, `out/` reports, and `paper/` LaTeX/figure sources are present; the default branch has one public commit. The repository's MIT LICENSE clearly covers the code, but the README says only that data is released for research use, and no separate data license is provided. This article therefore does not treat the dataset as unrestricted reuse.
 
 The reader question is: **When an API packages “nothing matched” and “the filter was not understood” as HTTP 200, which layer should make the error visible: the model, schema, gateway, or the full agent loop?** This follows [Parsing the Stream's live trace observation](/en/paper-reading/43-parsing-the-stream-live-trace/), [Tool Calls and Workflow Boundary's external-effect analysis](/en/paper-reading/49-tool-calls-workflows-fail/), and the [partial-answer stopping controller](/en/paper-reading/53-agentic-rag-partial-answer-prediction/): the first two examine execution evidence and boundaries, while the third examines when an agent should stop; SilentProbe first asks whether the tool response itself is honest.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this reading says |
 | --- | --- |
@@ -70,17 +70,7 @@ The reader question is: **When an API packages “nothing matched” and “the 
 | **Not established by the Evidence** | The silent-failure prevalence of all production APIs; a universal failure rate for all models; a schema promotion that repairs a vendor semantic defect; safety for write, authenticated, or streaming tools; or a claim that model upgrades must be inferior to schema repair. |
 | **Bloss0m engineering judgment** | Put the schema-gap audit in CI; log intent, request vocabulary, validator outcome, and retry for filtered zero rows; when response-level evidence is absent, report “the database returned zero rows” rather than “nothing exists.” |
 
-### Paper Essence Contract
-
-1. **What problem does it solve?** It measures how production-style APIs can return a plausible success response for a request whose vocabulary or format was not understood, then follows that condition into agent behavior and the user-facing answer.
-2. **Why are previous approaches insufficient?** Traditional tool-use benchmarks assume an honest environment; a simulator that generates responses from documentation cannot naturally generate an omission that the documentation does not state; synonym retry has no new vocabulary evidence from which to converge.
-3. **What is the core technical idea?** Audit published schemas and prose descriptions for gaps, compare base, valid, and perturbed calls for one parameter, then feed real responses back through multi-model agent loops and intervene by lifting the vocabulary into an enum.
-4. **What concepts and assumptions does it require?** `machine-checkable` means enum, pattern, format, or numeric bounds; `prose-only` means a constraint appears only in the description; the probe assumes a repeatable baseline, a valid value that changes the result, and signatures based on count plus the first five row identities; execution depends on Monid's common schema, validator, run ID, and key.
-5. **How does one input flow through it?** A model maps a natural-language task to tool arguments; the gateway accepts or rejects them against the schema; a passing request reaches the vendor and may yield an honest error, a normalised result, silent empty, silent drop, or silent coercion; the full loop returns the response to the model for up to four turns.
-6. **What evidence supports the headline claim?** Table 2's two corpora, Figure 5's constraint-form outcomes, Figures 6–7's disclosure and enum intervention, Figure 8's user-facing outcomes, and Figure 9's comparison of public-standard, closed-list, and example-only regimes.
-7. **Where does the claim stop?** Static prevalence is bounded by the public OpenAPI corpus; live execution is bounded by Monid reachability, read-only low-cost endpoints, and synthesisable inputs. Forty-two inert parameters may include filters that are always discarded, vocabulary recovery is a brute-force lower bound, and semantic downgrade is outside the removal differential's observable surface.
-
-## What problem is this paper solving? The same 200 can describe two worlds
+## Why one search returns 28,417 rows and another returns none
 
 Start with the central distinction in the paper's Introduction. Suppose the user asks: “Find people at US companies with headcount 51–200 whose seniority is vice president.” If the API accepts `seniority=vp` and `employees_range="51,200"`, it returns 28,417 rows; that can be a result matching the request. Yet the following calls also return HTTP 200 with no error field:
 
@@ -112,14 +102,14 @@ Think of the model and validator as two different consumers. The model translate
 
 This does not make an enum a universal cure. Under the Lifted condition, three of 395 calls still emitted a value outside the enum. The two effects must be separated: an enum can reduce wrong generation, and it can turn a value that slips through into an actionable validator error. A prompt alone cannot provide the second effect.
 
-## Walk one example through the method: from task to a verdict
+## A worked example: from task to a verdict
 
 The following uses the paper's people-search seed endpoint and Figure 2's differential design; it is not an additional product case.
 
 1. **Input:** The natural-language task asks for engineers at US companies, with at most three rows. From the prose-only description, a model may infer `department=engineering`, while the vendor's recovered vocabulary accepts terms such as `it`, `hr`, and `sales`, not necessarily `engineering`.
 2. **Intermediate representation:** The researchers prepare three calls for the parameter under test. $C$ is the base call and is issued twice; $A_p$ is the base plus a valid value known to change the result; $B_{p,i}$ is the base plus a schema-derived perturbation such as a synonym, case change, format variant, or out-of-vocabulary token.
 3. **Decision:** Compute a signature for each response. A gateway or vendor rejection is an honest error; an empty $B$ with non-empty $A$ is a silent empty; a $B$ whose signature equals $C$ is a silent drop; other reinterpreted results are silent coercion.
-4. **Output:** The researcher gets a locatable verdict rather than only a successful HTTP 200. The real response is then returned to the agent, and the study records retries, recovery, and the final user-facing answer.
+4. **Output:** The comparison helps identify why the API returned an unexpected result. The real response is then returned to the agent, and the study records retries, recovery, and the final user-facing answer.
 5. **Likely failure point:** The model emits a reasonable English term that the vendor does not use; the gateway sees a generic string schema and allows it through; the vendor returns an empty JSON array; the agent may rewrite that as “there are no engineers.”
 
 The point of the sequence is that one response cannot establish whether a filter worked. The removal equality `sig(B)=sig(C)` needs base, valid, and perturbed comparisons. If an endpoint drifts, the researchers must first use repeats to calibrate noise, or ordinary data movement will be misclassified as silent coercion.
@@ -172,7 +162,7 @@ The point of Figure 4 and Table 2 is not that every API is unreliable. It is tha
 
 ### Evidence 2: does constraint form predict honest failure?
 
-The researchers probed 135 parameters. Forty-two were excluded as inert and 22 because their valid value was rejected, leaving 71 scored parameters; 219 perturbations were executed across 27 vendors. Before Figure 5, the study also excludes 11 rate-limited perturbations, 47 with neither a signature nor an error, and 37 from five endpoints whose baseline drifted on an immediate repeat. The remaining machine-checkable group has 111 scored perturbations, all honest errors and none silently failing. The prose-only group has 108: 47 normalised, 17 honest errors, and 61 that changed behavior, of which 44 were silent failures.
+The researchers probed 135 parameters. Forty-two were excluded as inert and 22 because their valid value was rejected, leaving 71 scored parameters; 219 perturbations were executed across 27 vendors. Before Figure 5, the study also excludes 11 rate-limited perturbations, 47 with neither a signature nor an error, and 37 from five endpoints whose baseline drifted on an immediate repeat. The remaining machine-checkable group has 111 scored perturbations, all honest errors and none silently failing. In the prose-only group, the service normalised 47 of 108 inputs. Of the remaining 61, 17 produced explicit errors and 44 failed silently.
 
 ![Figure 5: Perturbation outcomes under machine-checkable and prose-only constraints.](/paperReading/54-silentprobe-silent-api-failures/figure-5-constraint-outcomes.webp)
 
@@ -198,13 +188,13 @@ Figure 7 splits the intervention by model. Eleven of twelve models with enough s
 
 ## Full agent loop: how an empty result becomes a user-facing error
 
-Exposure is not harm. The researchers return the real model response to the model, allow up to four turns, and use a different judge model to classify the final answer. Of 192 full loops, 94 end on a zero-row response; only 11/94 retry with a different value before answering, and none of those 11 recover a non-zero result.
+Exposure is not harm. The researchers give the model the API's actual response, allow up to four turns, and use a different judge model to classify the final answer. Of 192 full loops, 94 end on a zero-row response; only 11/94 retry with a different value before answering, and none of those 11 recover a non-zero result.
 
 ![Figure 8: What agents tell users after a silent zero compared with a real non-zero control.](/paperReading/54-silentprobe-silent-api-failures/figure-8-agent-user-outcomes.webp)
 
 *Figure 8 (original paper Section 4.4, What does the user get told?): the control query lands inside the known vocabulary and returns real rows, which makes the trap comparison interpretable; 41% of trap loops assert absence, compared with 0% of control loops. [Original Figure 8 anchor](https://arxiv.org/html/2609.00035#S4.F8) · [Original figure source](https://github.com/Jasper0122/silentprobe/blob/master/paper/fig_downstream.pdf). License/copyright: the arXiv HTML page marks the work CC BY 4.0; this reading preserves the comparison and control definition without treating hedging as recovery.*
 
-The results need both the harmful and less dramatic sides. After silent failure, models detect the problem in 12% of cases and repair it in 0%; 41% deliver a false negative to the user, 28% deliver an unhedged false negative, and 12% invent a figure from parametric memory. At the same time, most answers hedge, so “an agent always converts zero rows into a claim that nothing exists” is not supported. The narrower supported conclusion is that hedging is not a fix: it transfers the missing endpoint evidence to a user who has even less information than the agent.
+After silent failure, models detect the problem in 12% of cases and repair it in 0%; 41% deliver a false negative to the user, 28% deliver an unhedged false negative, and 12% invent a figure from parametric memory. At the same time, most answers hedge, so “an agent always converts zero rows into a claim that nothing exists” is not supported. The narrower supported conclusion is that hedging is not a fix: it transfers the missing endpoint evidence to a user who has even less information than the agent.
 
 One retry trace explains why automatic repair does not necessarily work. The model tries `information_security`, `security`, and `cybersecurity`, receiving zero each time; it searches its own synonym neighborhood and has no evidence from which to infer the vendor's accepted token `it`. A second query without new vocabulary evidence can replay the same unknown rather than resolve it.
 
@@ -220,7 +210,7 @@ The authors replicate the agent experiment on two more vendors, with 384 attempt
 2. **Closed list:** `Vehicle condition: used or new` looks like a complete list. In a certified-pre-owned task, models emit `used` in 23/23 attempts, receiving 21 plausible rows that do not satisfy the requested condition. That is semantic downgrade, not silent empty.
 3. **Example only:** `Person department(s), e.g. executive` shows 1/18 values; models send an invalid department vocabulary in 88/88 attempts and receive silent empty.
 
-This makes the claim safer, not weaker. Enum promotion repairs the main example-only trap, but it cannot solve a vendor defect in which a legal value still returns incorrect data; and a removal differential cannot see a semantic downgrade in which the model chooses a weaker but valid value. The method measures one part of response-level semantic honesty, not a complete intent-correctness oracle.
+Enum promotion repairs the main example-only trap, but it cannot solve a vendor defect in which a legal value still returns incorrect data; and a removal differential cannot see a semantic downgrade in which the model chooses a weaker but valid value. The method measures one part of response-level semantic honesty, not a complete intent-correctness oracle.
 
 ## Ablations, failure modes, and what actually drives the result
 
@@ -236,11 +226,11 @@ When the full twenty-parameter endpoint schema is exposed, some models fill a pa
 
 When the valid value and the base call have the same signature, a single differential cannot distinguish “this filter does not discriminate on this query” from “this filter is always discarded.” Forty-two inert parameters may contain genuine silent drops, so the silent rate can only be biased downward by this exclusion. Of 19 free-text parameters probed for always-discarded behavior, nine appeared discarded but only two were conclusive, both on result sets larger than 246 million rows. Vocabulary recovery is also brute force: the paper learns only terms the researchers thought to try, so recovered vocabularies and silent-failure counts are lower bounds.
 
-### 4. Who can explain the result, and who cannot
+### 4. How many errors did the gateway catch?
 
 The Monid validator raises 110/111 machine-checkable honest errors before a request reaches a vendor; this is what the authors mean when they say the aggregation layer is mechanism rather than confound. Two authors are affiliated with Monid, which is a competing interest, and the execution sample comes from that one aggregation layer. The public APIs.guru corpus supports the static prevalence claim without depending entirely on Monid; the execution claim still lacks a random production sample.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 The following checklist is **Bloss0m engineering synthesis**, not a complete runtime protocol proposed by the paper. It connects the paper's schema audit, validator boundary, retry traces, and user-harm evidence into an implementable decision order:
 
@@ -285,7 +275,7 @@ The smallest safe reproduction path is to run the no-API-call schema gap audit f
 - **Semantic downgrade is outside the mechanical oracle:** a closed-list `used` value can return plausible non-empty data without satisfying a certified-pre-owned intent.
 - **Competing interest is material context:** Monid is the measurement instrument and the authors are affiliated with it; the paper states this and uses the public corpus so that its static claim does not depend entirely on one company.
 
-The strongest defensible claim is therefore: **under this unified, read-only, low-cost apparatus, machine-checkable constraints give wrong values a chance to be rejected explicitly at the gateway, while prose-only constraints allow a substantial share of perturbations to pass and fail silently at the vendor; the agent loop is weak at detecting and repairing the condition.** This is not a theorem that schemas are always correct, and it is not a verdict that models are always unreliable.
+**In these read-only tests, machine-checkable rules let the gateway reject invalid values. When the rules appeared only in prose, many invalid values reached the vendor and failed silently.** Agents rarely detected these failures and did not fix any in the observed runs.
 
 ## Three things to remember
 

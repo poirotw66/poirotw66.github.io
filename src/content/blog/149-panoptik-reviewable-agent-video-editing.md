@@ -1,5 +1,5 @@
 ---
-title: "Panoptik：AI 剪片的提案，何時真的要等人接受？"
+title: "Panoptik：AI 剪片時，哪些修改會等你按下確認？"
 mobileLead: "要看工具在哪一步寫入時間軸。本文檢查的版本有差異確認介面，但主要批次工具和幾個預備入口會直接寫入。"
 description: "從 Panoptik 的 WebMCP 編輯介面看結構化修改的價值，並釐清 README 所說的人工接受，與固定版本實際寫入時間軸的差異。"
 pubDate: 2026-10-30
@@ -21,7 +21,7 @@ imageAlt: "原創水彩概念圖：花花在透光剪輯桌檢視底片與局部
 
 假設一段產品操作錄影裡，游標終於點到搜尋框，你想讓 AI 放大那一刻，再刪掉前面的等待。最讓人想檢查的，通常不是 AI 是否像人一樣拖動了時間軸，而是它究竟改了哪段、放大中心在哪裡、字幕是否被切斷，以及修改之後還能否繼續接手。
 
-[Panoptik](https://github.com/Panoptik-Studio/Panoptik) 把這個問題放進瀏覽器影片編輯器：Agent 透過 WebMCP 讀取專案與影格，呼叫結構化編輯操作，創作者則在同一個時間軸與預覽畫布觀看結果。這個方向值得理解。不過，文件所說「先提案、等人接受」與實際入口的行為有明顯距離。**可見的修改結果，和修改前的接受關卡，是兩件必須分開確認的事。**
+[Panoptik](https://github.com/Panoptik-Studio/Panoptik) 把這個問題放進瀏覽器影片編輯器：Agent 透過 WebMCP 讀取專案與影格，呼叫結構化編輯操作，創作者則在同一個時間軸與預覽畫布觀看結果。文件說 AI 會先提出修改，等人同意才套用。不過，沿著程式碼往下看，有些工具會直接改動時間軸。**看得到修改結果，不代表你有機會事先拒絕。**
 
 以下依據 2026-10-04 的固定原始碼版本 `e16fcb0`；這是程式碼與官方頁面的閱讀觀察，沒有剪輯效率、畫質或隱私的實測結論。GitHub 的建立時間是 2026-08-26，不能把它當成產品發布日；截至 2026-10-30，官方 repository 的 Releases 清單也沒有可對應的正式版本。[固定 README](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/README.md)
 
@@ -46,7 +46,7 @@ Bloss0m 的設計解讀是：結構化操作最有價值的地方，在於它讓
 
 影片編輯有一個容易被介面操作掩蓋的問題：原始素材的時間，和目前作品的時間會分開。刪掉前面兩秒後，原始錄影第八秒的動作，可能出現在目前時間軸第六秒；調整速度後，兩種時間的關係還會改變。
 
-Panoptik 的 `timeSpace.ts` 把儲存的原始素材秒數與工具邊界的目前時間軸秒數分開。讀取結果在邊界做換算，修改則對應回素材位置。批次路徑經過 snapping 與 rebasing，回應也會附上時間軸版本及剪切造成的位移資訊，要求 Agent 重新取得狀態。[時間轉換](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/timeSpace.ts#L1-L49)、[批次回應](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/tools-batch.ts#L421-L455)
+Panoptik 在 `timeSpace.ts` 裡處理兩套時間。專案儲存的是原始素材的時間，工具讀取時會換算成目前時間軸上的位置。工具送出修改時，程式再反過來找到對應的原始片段。批次路徑經過 snapping 與 rebasing，回應也會附上時間軸版本及剪切造成的位移資訊，要求 Agent 重新取得狀態。[時間轉換](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/timeSpace.ts#L1-L49)、[批次回應](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/tools-batch.ts#L421-L455)
 
 這說明為什麼「Agent 看得見畫面」仍不夠。它也需要知道自己的觀察對應哪個版本的作品，不能剪掉一段後繼續沿用舊時間戳。程式裡的語音邊界、轉場與縮放規則，則試圖把部分幾何和時間限制交給確定性程式處理。[snapping 實作](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/snapping.ts)
 
@@ -81,11 +81,11 @@ README 所說的 ChatGPT 內建瀏覽器與 Chrome 測試旗標，是專案描�
 
 程式有 air-gapped 模式阻擋這些 provider 請求；但這不是對瀏覽器所有網路流量、外部 Agent host、服務端保存政策的完整稽核。`probe_frames` 可回傳影格快照，摘要工具也可能提供逐字稿，因此即使原始影片沒有整檔上傳，交給外部 Agent 的內容仍可能包含敏感資訊。不能只憑「本機匯出」認定整條創作流程完全私密。[影格工具](https://github.com/Panoptik-Studio/Panoptik/blob/e16fcb090141256e1117d70a2546688c2ca22c55/apps/web/src/webmcp/tools-batch.ts#L250-L314)
 
-## 值得借走的，是能讓人接手的編輯表示
+## 如何讓創作者接手 AI 的剪輯工作？
 
 Panoptik 吸引人的地方，是把創作意圖、時間位置、工具結果與作品預覽放在同一個可討論的地方。Bloss0m 的判斷是，這比要求 Agent 只模仿人類拖曳操作，更有機會讓人指出錯誤、縮小修改範圍並延續自己的作品。這是設計價值的解讀，不是已量測的剪輯效率或使用者研究結論。
 
-同時，它也提供一個很具體的提醒：提案介面不等於提案隔離。如果產品承諾「接受前不修改」，所有能寫入專案的入口都必須遵守同一條邊界；只保留一個確認按鈕或 staged 欄位並不夠。對創作者而言，接下來最有用的問題是：這次操作已套用，還是等待我接受？拒絕或丟棄會取消哪些內容？匯出畫面是否包含仍待決定的效果？
+還有個容易忽略的細節：畫面上寫著「提案」，修改卻可能早已套用。如果產品承諾「接受前不修改」，所有能寫入專案的入口都必須遵守同一條邊界；只保留一個確認按鈕或 staged 欄位並不夠。對創作者而言，接下來最有用的問題是：這次操作已套用，還是等待我接受？拒絕或丟棄會取消哪些內容？匯出畫面是否包含仍待決定的效果？
 
 > **花花的工程提醒**
 >

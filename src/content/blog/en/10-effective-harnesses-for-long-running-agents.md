@@ -1,6 +1,7 @@
 ---
 title: "Long-Running Agent Harnesses: Handoffs, Verification, and Recovery"
-description: "A source-grounded analysis of Anthropic's initializer, progress artifacts, feature inventory, Git checkpoints, and end-to-end verification pattern for work spanning context windows."
+description: "How can a new agent session tell which features actually work? Anthropic’s web app experiment shows how startup scripts, Git history, progress files, and end-to-end tests help."
+
 pubDate: 2026-03-30
 updatedDate: 2026-10-19
 tldr:
@@ -20,7 +21,9 @@ showToc: true
 image: "/blog/10-effective-harnesses-for-long-running-agents/title_image.webp"
 ---
 
-When an agent's work expands from minutes to hours or days, failure is often not a sudden loss of coding ability. A new session cannot tell what the previous session changed, which claims are trustworthy, or where a safe recovery point exists. Anthropic's [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) frames this as an engineering shift staffed by people who arrive with no memory of the previous shift, then proposes an implementable handoff harness.
+The previous agent left a note saying “Login is done.” Which version? Did anyone try a wrong password? If those answers only exist in the previous conversation, the next session has to investigate from scratch.
+
+Anthropic's [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) frames this as an engineering shift staffed by people who arrive with no memory of the previous shift, then proposes an implementable handoff harness.
 
 The useful lesson is not that this is a universal architecture. Anthropic tested a full-stack web-app workflow. The durable principle is narrower: **move progress, completion criteria, startup instructions, and verification evidence out of model memory and into artifacts that the next session can inspect.**
 
@@ -39,7 +42,7 @@ Context compaction can summarize an earlier conversation, but it does not guaran
 1. **Attempting too much at once.** The agent tries to one-shot an application, exhausts context, and leaves an undocumented half-feature.
 2. **Declaring completion too early.** A later session sees substantial existing code and mistakes visible progress for satisfied requirements.
 
-The first failure lacks recoverable work units. The second lacks an external definition of done. A useful harness therefore governs how a session starts, how much it attempts, how completion is proven, and what must be left for the next session.
+To prevent the first failure, divide work into small changes that leave the app in a usable state. To prevent the second, write down the acceptance criteria somewhere the next session can find and check them.
 
 ## Two roles implementing one handoff protocol
 
@@ -54,7 +57,7 @@ The first session creates the shared interface subsequent sessions need:
 - An initial Git commit establishes a traceable, recoverable baseline.
 - A feature inventory decomposes requirements into individually verifiable items that begin as failing.
 
-The initializer's value is not more documentation for its own sake. It reduces the cost of reconstructing the project model in every context window. Each artifact should be concise, structured, and mechanically checkable; otherwise, context debt has merely moved from chat into the repository.
+Keep the files short, use predictable fields, and automate checks where possible. If the next agent has to read an entire development diary to find the startup command, moving the conversation into the repository has saved little time.
 
 ### Coding session: deliver a small increment and a clean state
 
@@ -67,7 +70,7 @@ Each subsequent session reads the progress record and Git history, starts the ap
 
 Every session becomes a small reviewable change instead of an undocumented transfer of half-finished work.
 
-### A handoff contract the next session can disprove
+### How to check whether login really works
 
 A handoff cannot stop at "login is done." The following is a **suggested team artifact**, not Anthropic's prescribed schema:
 
@@ -83,7 +86,7 @@ blocked:
 next: "Re-run e2e, then implement password-reset"
 ```
 
-The next session checks the `commit`, reruns evidence, and inspects `blocked` items. If a test fails, the prior `done` claim must revert to **unverified**. The agent's permission to report progress is different from its authority to rewrite acceptance criteria.
+The next session checks the `commit`, reruns the recorded tests, and inspects `blocked` items. If a test fails, the prior `done` claim must revert to **unverified**. The agent's permission to report progress is different from its authority to rewrite acceptance criteria.
 
 **Source boundary:** Anthropic's example used `init.sh`, progress records, Git, and a feature test inventory. The YAML above is a proposed enterprise adaptation, not an official format.
 
@@ -96,7 +99,7 @@ The next session checks the `commit`, reruns evidence, and inspects `blocked` it
 | Feature inventory | Which requirements remain incomplete? | Vague checks make “passing” meaningless |
 | Git and test evidence | Which changes are reproducible and reversible? | Tests can miss user-visible behavior |
 
-The correct sequence is therefore: read the narrative index, then verify it against repository and runtime evidence. A prose handoff should never outrank executable evidence.
+Read the summary first. Compare it with the code and the results of running the app. Investigate any discrepancies.
 
 ## Why end-to-end verification matters
 
@@ -120,11 +123,11 @@ Make stop conditions enforceable in the harness rather than soft prose:
 - A proposed operation touches secrets, production resources, identity, payments, or publishing beyond granted authority.
 - Repeated recovery attempts have no reproducible baseline; route the task to a human reviewer.
 
-These are **additional production-governance recommendations**. The original study demonstrated a long-running web-app development workflow, not generalized high-impact autonomy.
+These are my recommendations for production use. Anthropic tested web app development. Its experiment leaves open how well automated handoffs would work in high-risk settings.
 
 ## Limits of the evidence
 
-The source does not provide a cross-domain benchmark or prove that two prompt roles dominate every alternative. Its external-validity limits include:
+Anthropic did not compare tasks across domains or establish that splitting the work between two roles always works best. Keep three limitations in mind.
 
 - The experiment centers on full-stack web development; research, data pipelines, and operational workflows have different state models.
 - A feature list fits discretely testable requirements but may prematurely constrain exploratory work.
@@ -132,7 +135,7 @@ The source does not provide a cross-domain benchmark or prove that two prompt ro
 
 Adoption should therefore measure handoff failure rate, rework time, false-positive tests, and recovery cost per checkpoint—not merely count completed features.
 
-## A minimum viable adoption checklist
+## A checklist for your first trial
 
 1. Provide one command that reconstructs and starts the environment.
 2. Maintain an acceptance inventory whose meaning the agent cannot silently weaken.

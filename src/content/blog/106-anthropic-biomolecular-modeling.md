@@ -32,7 +32,7 @@ Anthropic 在 2026 年 9 月 17 日發表的 [How Claude is uplifting biomolecul
 >
 > 這篇最重要的產物不是「Claude 讓模型快了 4 倍」，而是把 AI 產生的最佳化包成一個仍能和 stock 對照、驗證與回退的執行契約。
 
-## 先把 claim 分成三層
+## 先分清楚 Anthropic 報告了哪些成果
 
 官方來源其實同時談了三種不同的成果，如果不拆開，很容易把它們混成一個過度寬泛的「AI 自動優化成功」：
 
@@ -42,7 +42,7 @@ Anthropic 在 2026 年 9 月 17 日發表的 [How Claude is uplifting biomolecul
 | 結構預測與 kernel | triangle attention 約 2.7–2.9 倍，triangle multiplication 約 1.7–3.2 倍，依 model configuration 而異 | 這是特定算子與設定的速度比較，不等於端到端每個模型都得到同樣倍率 |
 | 蛋白設計與大分子 | 新的設計流程以更少 GPU hours 取得接近過去 campaign 的 in-silico ipSAE；Big mode 讓部分超過 10,000 tokens 的系統在單一 GPU node 上可跑 | ipSAE 是計算指標；能跑起來也不等於預測已通過 wet-lab 或所有科學驗證 |
 
-這三層的共同點是：它們都需要一個可追蹤的 baseline。沒有 stock 版本、輸入條件、硬體、精度、模式與 downstream metric，speedup 只是一個沒有上下文的 marketing number。
+這三類結果都需要明確的比較基準。只看加速倍率，讀者無從得知原始版本、輸入、硬體、精度和執行模式是否相同，也看不出下游任務的表現有沒有改變。
 
 ## 真正的 pipeline：Agent 改程式，人類固定驗收
 
@@ -122,15 +122,15 @@ Anthropic 公開的 [uplifting-biomolecular-modeling repository](https://github.
 - 更大的 capability run 主要是在探測可執行邊界，不應被當成 accuracy benchmark；
 - 正式採用仍需 domain-specific validation、外部結構對照與 wet-lab confirmation。
 
-如果平台只記錄「job completed」，就會把 capacity expansion 誤當成 scientific validity。至少要把 mode、token count、GPU topology、recycles、reference structure、quality metric 與 confidence 一起留在 provenance record。
+平台顯示「執行完成」，只代表這個規模的工作跑得完，無法證明預測結果可信。至少要把 mode、token count、GPU topology、recycles、reference structure、quality metric 與 confidence 一起留在 provenance record。
 
-## 成本結果很有吸引力，但它是 in-silico evidence
+## 成本降了，電腦模擬的結果還要靠實驗驗證
 
 這篇文章的另一個亮點，是把 inference optimization 接到蛋白設計的資源曲線。Anthropic 回顧先前 campaign：每個 target 最多可花 USD 10,000，約等於 2,500 張 H100 GPU hours。新的實驗讓單一 Claude model 使用一張 H200、24 小時、約 1,100 字 prompt、不使用 sub-agents，也沒有人工 steering；三個 Claude models 在 16 個 targets 上執行。
 
 官方表示，新流程在 median 與 highest-scoring designs 的 ipSAE 上，平均接近先前 Mythos 5.1 campaign，同時 GPU hours 少了約兩個數量級；GPU 與 token 合計成本約 USD 150。這個結果很值得看，但必須保留三個限定：
 
-1. ipSAE 是 in-silico binding score，不是已經在 wet lab 證明的 binding result。
+1. ipSAE 是電腦預測的結合分數，實際能否結合仍待實驗確認。
 2. 這是 16 targets、特定 model、特定 hardware 與特定 tool stack 的研究實驗，不是通用成本保證。
 3. 新的 protein design competition 承諾超過 5,000 個 designs 的 wet-lab validation，那是後續驗證計畫，不應和目前的計算結果混寫。
 
@@ -140,11 +140,11 @@ Anthropic 公開的 [uplifting-biomolecular-modeling repository](https://github.
 
 成本曲線對工程團隊的啟示，不是「所有模型都應該由 Agent 重寫」，而是要把研究 budget 拆成可比較的單位：GPU hours、token spend、human review、rerun、failed experiment，以及最後通過外部驗證的 designs。只記 API cost，會漏掉 kernel review 與科學驗證的成本。
 
-## 這個 repository 還沒有證明什麼
+## 公開原始碼還不足以證明哪些事？
 
-公開 code 是很好的 evidence，卻不等於 independent validation。採用這批 kits 前，我會把限制寫在文章與 runbook 的同一頁：
+有了公開原始碼，其他人就能檢查實作細節，但研究結果仍需獨立驗證。我會在操作手冊裡把以下限制和效能數字放在一起：
 
-- repository 明確稱自己是 reference release、not maintained、not accepting contributions；
+- 專案明列這個版本僅供參考，團隊不再維護，也不接受外部貢獻；
 - 原始 code 使用 Apache-2.0，但每個 stock upstream project 仍有自己的 license；
 - 部分 kit 以 interpreter hook、sitecustomize、editable install 或 upstream code execution 改變 process 行為；
 - 需要釘住 GPU、driver、CUDA、Python、dependency lock、weights digest 與 cache root；
@@ -152,7 +152,7 @@ Anthropic 公開的 [uplifting-biomolecular-modeling repository](https://github.
 - fast mode 的「小幅數值差異」仍需由每一個 downstream scientific metric 定義可接受範圍；
 - protein design 的 ipSAE 不能替代 wet-lab validation。
 
-這些限制不會讓成果失去價值，反而讓文章的工程結論更清楚：這是一個值得研究的 acceleration reference release，不是可以直接複製到 production 的安全或科學正確性證書。
+這批套件值得研究，但公開程式碼本身無法保證部署安全，也無法證明科學預測正確。
 
 ## 如果要把 AI-assisted optimization 帶進團隊
 

@@ -1,6 +1,6 @@
 ---
 title: "Agent 寫程式的 Self-Scaffolding：Ornith 1.0 的訓練與評測邊界"
-description: "讀 Ornith 1.0 的 self-scaffolding：Agent 寫程式時自己搭鷹架解決什麼、評測能說明什麼、信任邊界在哪。Ornith 是案例，不是搜尋入口。"
+description: "以 Ornith 1.0 為例，看看程式開發 Agent 如何自行調整工具的使用方式、評測結果能說明什麼，以及部署前還要驗證哪些風險。"
 pubDate: 2026-07-23
 updatedDate: 2026-08-28
 tldr:
@@ -20,11 +20,11 @@ image: "/blog/69-ornith-1-0-self-scaffolding-llm/title_image.webp"
 ---
 **原文出處：** [Ornith-1.0: Self-Scaffolding LLMs for Agentic Coding | DeepReinforce Blog](https://deep-reinforce.com/ornith_1_0.html)
 
-2026 年 6 月，AI 開發者社群迎來了一項令人矚目的開源突破——DeepReinforce 團隊正式發布了專為 Agentic Coding（代理編程）打造的開源模型家族 **Ornith-1.0**。
+2026 年 6 月，DeepReinforce 發布了專為程式開發 Agent 設計的開源模型系列 **Ornith-1.0**。
 
-令人震驚的是，旗艦款 **Ornith-1.0-397B** 在 Terminal-Bench 2.1 達到了 **77.5** 分、SWE-Bench Verified 達到了 **82.4** 分，不僅超越了同規模的開源巨擘 MiniMax M3 與 DeepSeek-V4-Pro，更一舉超越了 Anthropic 的頂級閉源模型 **Claude Opus 4.7**（70.3 / 80.8）。
+根據團隊公布的成績，**Ornith-1.0-397B** 在 Terminal-Bench 2.1（Terminus-2）拿到 **77.5** 分，在 SWE-Bench Verified 拿到 **82.4** 分。表中 Claude Opus 4.7 的分數分別是 70.3 和 80.8。換成 SWE-Bench Pro，Claude Opus 4.7 則以 64.3 分領先 Ornith 的 62.2 分。
 
-更誇張的是，連可以在終端裝置（Edge Device）上部署的輕量版 **Ornith-1.0-9B**，其表現甚至能碾壓許多 31B 甚至 35B 規模的中型模型。
+小型的 **Ornith-1.0-9B** 在 SWE-Bench Verified 也拿到 69.4 分，接近 Qwen 3.5-35B 的 70.0 分。
 
 > **花花的一句話**
 >
@@ -38,7 +38,7 @@ Ornith-1.0 並非單一模型，而是一整套涵蓋從端側輕量化到雲端
 
 1. **Ornith-1.0-9B (Dense)**：基於 Gemma 4 / Qwen 3.5 密集模型微調，專為邊緣裝置 (Edge Devices) 與端側開發打造，具備極高的推理速度與低記憶體佔用。
 2. **Ornith-1.0-31B (Dense)**：中型密集模型，兼具強悍的單核推理能力與靈活的本地部署潛力。
-3. **Ornith-1.0-35B (MoE)**：採用混合專家 (Mixture-of-Experts) 架構，以極低的啟用參數數實現越級的程式開發表現。
+3. **Ornith-1.0-35B (MoE)** 採用混合專家架構，每次推論只啟用部分參數。
 4. **Ornith-1.0-397B (MoE)**：旗艦級超大規模 MoE 模型，專為極致的複雜軟體工程任務與多步驟 Agent 協同設計。
 
 ## 2. 核心突破：「Self-Scaffolding」讓模型自己寫腳手架 (Harness)
@@ -111,7 +111,7 @@ L_t=\min\!\bigl(r_t A_t,\; \mathrm{clip}(r_t,1-\epsilon^{-},1+\epsilon^{+})A_t\b
 
 ## 5. 戰績榜：全方位評測數據對比
 
-Ornith-1.0 在各項權威榜單上展現了恐怖的越級挑戰能力：
+以下是 DeepReinforce 公布的評測成績。比較 Terminal-Bench 2.1 時，請留意兩列使用的工具環境不同。
 
 ### 旗艦級模型對比 (397B / Frontier Class)
 | 評測基準 (Benchmark) | Ornith-1.0-397B | Qwen3.5-397B | Qwen3.7-Max | DeepSeek-V4-Pro | Claude Opus 4.7 | Claude Opus 4.8 |
@@ -126,7 +126,7 @@ Ornith-1.0 在各項權威榜單上展現了恐怖的越級挑戰能力：
 
 ### 中型與端側模型對比 (35B & 9B Class)
 * **Ornith-1.0-35B**：在 Terminal-Bench 2.1 取得 **64.2** 分，直接碾壓了 397B 參數的 Qwen 3.5-397B（53.5 分），並在 SWE-Bench Verified 達到 **75.6**。
-* **Ornith-1.0-9B**：在 SWE-Bench Verified 取得 **69.4** 分，性能追平甚至超越了 31B 規模的 Gemma 4-31B（52.0 分）與 Qwen 3.5-35B（70.0 分）。
+* **Ornith-1.0-9B** 在 SWE-Bench Verified 拿到 **69.4** 分，高於 Gemma 4-31B（52.0 分），略低於 Qwen 3.5-35B（70.0 分）。
 
 ## 6. 給企業與開發者的工程建議
 
@@ -142,8 +142,8 @@ Ornith-1.0 在各項權威榜單上展現了恐怖的越級挑戰能力：
 > 3. **採納「確定性監控 + LLM 裁判」雙重防線**：
 >    僅靠單一評測工具容易產生死角。建議以確定性代碼監控邊界行為，同時輔以獨立 LLM 進行意圖稽核。
 >
-> 4. **重視端側模型 (Edge Models) 的 CP 值紅利**：
->    Ornith-1.0-9B 的優異表現證明：經過良好腳手架優化的 9B/35B 模型，在專用 Coding 任務上完全能媲美舊世代的百億甚至千億模型，能為企業節省 80% 以上的推論算力成本！
+> 4. **用自己的任務測小模型**
+>    9B 和 35B 版本在部分程式設計題目的表現接近更大的模型。要估算能省多少錢，還要記錄實際用量、重試次數與任務成功率。
 
 ## 7. 工程判讀：評測領先不等於可以直接授權
 

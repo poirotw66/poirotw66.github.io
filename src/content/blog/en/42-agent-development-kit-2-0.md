@@ -1,6 +1,6 @@
 ---
-title: "Google ADK 2.0: Workflow Graphs, Task Collaboration, and HITL Boundaries"
-description: "A source-grounded analysis of how ADK 2.0 separates deterministic routing from LLM reasoning, with production boundaries for workflows, tasks, human approval, and durable state."
+title: "Google ADK 2.0: How to Design a Refund Workflow With Human Approval"
+description: "A refund example shows where to use fixed rules, delegate tasks, ask a model to interpret policy, and wait for human approval."
 pubDate: 2026-07-09
 updatedDate: 2026-08-09
 tldr:
@@ -22,7 +22,7 @@ image: "/blog/42-agent-development-kit-2-0/title_image.webp"
 
 Google's July 2026 explanation, [Why we built ADK 2.0](https://developers.googleblog.com/en/why-we-built-adk-20/), starts with a production problem. Asking an LLM to handle routing, scheduling, and error handling adds token cost, latency, and execution variance to decisions that conventional code can make exactly. ADK 2.0 therefore adds a structured Workflow runtime and task-collaboration model so deterministic flow and open-ended reasoning can be composed.
 
-That direction is useful, but a graph does not “perfectly contain hallucinations.” It controls which path runs next. An LLM node can still classify or extract incorrectly, and tools with side effects still require authorization, idempotency, and compensation.
+The graph decides which step runs next. An LLM node can still classify or extract incorrectly, and tools with side effects still require authorization, idempotency, and compensation.
 
 > **Huahua in one sentence**
 >
@@ -34,7 +34,7 @@ That direction is useful, but a graph does not “perfectly contain hallucinatio
 
 ## The structural problem ADK 2.0 addresses
 
-An autonomous refund agent might receive one system prompt telling it to fetch purchase history, interpret policy, issue a refund, send a message, and close the ticket. At each turn the model rereads context, selects a tool, and infers what comes next. Even a high success rate is unnecessary variance for a fixed business sequence.
+An autonomous refund agent might receive one system prompt telling it to fetch purchase history, interpret policy, issue a refund, send a message, and close the ticket. At each turn the model rereads context, selects a tool, and infers what comes next. That adds uncertainty to a sequence the team already knows.
 
 ADK 2.0 separates execution routing from language processing:
 
@@ -44,11 +44,11 @@ ADK 2.0 separates execution routing from language processing:
 - Human-in-the-loop becomes a workflow step rather than a sentence asking the model to remember approval.
 - A task model supports decomposition and collaboration without one supervisor carrying every detail.
 
-The design question is not “should everything be a DAG?” It is: if B must always follow A, why pay for the model to infer that transition again?
+If B must always follow A, why pay a model to infer that transition again?
 
 ## Composing deterministic and agentic nodes
 
-Google's refund example uses `Workflow`, `START`, Python functions, and `Agent(mode="single_turn")`. Its shape can be simplified as:
+Google's refund example uses `Workflow`, `START`, Python functions, and `Agent(mode="single_turn")`. This simplified version illustrates the branch before adding an approval step.
 
 ```python
 workflow = Workflow(
@@ -62,7 +62,7 @@ workflow = Workflow(
 )
 ```
 
-The useful property is responsibility separation. Purchase lookup and refund execution are deterministic tools. Policy exceptions and message drafting use an LLM. A routing function converts the agent result into a graph condition.
+Purchase lookup and refund execution are deterministic tools. Policy exceptions and message drafting use an LLM. A routing function converts the agent result into a graph condition.
 
 A production refund flow should not branch merely because a free-form string contains `true`. Add:
 
@@ -72,7 +72,7 @@ A production refund flow should not branch merely because a free-form string con
 - human approval above a risk threshold and a timeout policy;
 - node-level traces, input hashes, results, and error categories.
 
-## Task collaboration is not unlimited multi-agent delegation
+## When should you delegate a task?
 
 The ADK 2.0 task model supports creating, assigning, tracking, and handing off work. It fits long-running or multi-specialty processes, but more agents are not a default optimization. Every delegation adds context-transfer, wait, retry, permission, and tracing cost.
 
@@ -84,9 +84,9 @@ Prefer a single workflow node unless a subtask has at least one clear reason to 
 - a distinct model, cost, or latency profile;
 - a separate owner or audit boundary.
 
-Splitting one prompt into several personas often adds orchestration entropy without adding evidence.
+Giving several agents different job titles adds coordination work unless each has a distinct task.
 
-## The real HITL responsibility boundary
+## What should a human approval record contain?
 
 Google describes human-in-the-loop as a deterministic step that can be composed with a Workflow. This is more reliable than asking the model to decide when a human is needed, but a framework primitive is not a complete approval system.
 
@@ -98,13 +98,13 @@ An enterprise still has to define:
 4. Where state persists while waiting, when it expires, and whether it survives deployment.
 5. How rejection, timeout, duplicate callbacks, and changed source data behave.
 
-An approval represented by a replayable boolean without actor, payload, and expiry binding is not an authorization control.
+Suppose someone changes the refund amount after approval. A stored `true` alone cannot tell you which amount the reviewer approved. Record the approver, action details, version, and expiry together.
 
-## Version and artifact status
+## Choosing an SDK and deployment environment
 
 As of August 9, 2026, Google's `adk-python` repository shows a stable 2.x release line and a frequent release cadence. Java, Go, TypeScript, and Kotlin use different version numbers and do not necessarily have feature parity. ADK is open source, code-first, and deployment-agnostic, although it integrates deeply with Gemini and Google Cloud.
 
-Pin the following before adoption:
+Check these details before committing to a version.
 
 - language SDK and exact version;
 - availability of Workflow, Task, HITL, evaluation, and deployment features in that version;
@@ -114,7 +114,7 @@ Pin the following before adoption:
 
 ## When an ADK 2.0 Workflow fits
 
-It fits a process with mandatory compliance steps, a limited number of semantic decisions, node-level retry and tracing needs, and a team willing to maintain the graph contract.
+Consider a workflow when a process has mandatory checks, a few decisions that require language understanding, and steps that need independent retries or traces.
 
 It may not fit a simple one-turn tool call, an exploration-heavy task, a team with an established workflow engine, or an environment unable to operate durable state and observability. Connecting agent nodes to an existing orchestrator may be safer than a wholesale migration.
 

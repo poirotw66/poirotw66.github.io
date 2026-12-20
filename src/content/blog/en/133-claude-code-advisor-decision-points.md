@@ -6,7 +6,7 @@ updatedDate: 2026-10-04
 tldr:
   - "Advisor lets the main model consult a second model at selected decision points in a long task; the main model still owns tools, file changes, and the final response."
   - "The model chooses when to call. No setting guarantees a consultation before every completion, and Reviewed is not proof that the result is correct."
-  - "Each consultation sends the full conversation to an Anthropic-side advisor inference and adds token cost; evaluate it on your own workload."
+  - "Every consultation sends the full conversation to Anthropic’s servers and incurs extra token charges. Measure the cost on your own tasks."
 audience:
   - "Engineers designing long-running Claude Code, coding, or agent workflows"
   - "Technical leads evaluating model routing, data handling, and agent quality-cost tradeoffs"
@@ -55,7 +55,7 @@ Read the status labels literally: `Reviewed` means guidance was returned; `Decli
 
 ## A better fit for long tasks than every request
 
-Advisor fits long workflows where most turns are routine but a small number of decisions determine the outcome—for example, a large refactor, debugging after the same error repeats, or a task that deserves another look before completion. A short question has little planning surface, so a consultation may add only latency and cost. If every turn genuinely needs the strongest model, switching the main model is more direct.
+Advisor fits long workflows where most turns are routine but a small number of decisions determine the outcome—for example, a large refactor, debugging after the same error repeats, or a task that deserves another look before completion. A short question rarely calls for much planning, so a consultation may add only latency and cost. If every turn genuinely needs the strongest model, switching the main model is more direct.
 
 | Mechanism | When the second or stronger model runs | What it is for |
 | --- | --- | --- |
@@ -66,9 +66,9 @@ Advisor fits long workflows where most turns are routine but a small number of d
 
 For the wider agent lifecycle, see the [practical AI Agent guide](/en/blog/64-ai-agent-guide/). For how a durable runtime preserves sessions, history, and usage across long jobs, compare [Pydantic AI's durable MCP session design](/en/blog/109-pydantic-ai-v245-durable-mcp-sessions/). Advisor addresses when to get another model's advice; it does not replace execution or state-management design.
 
-## The full conversation goes to an Anthropic-side advisor
+## The advisor receives the full conversation on Anthropic’s servers
 
-The official guide is explicit: Advisor runs server-side on Anthropic's infrastructure, and a call receives the full conversation, including tool calls and tool results. For teams working with private source code, internal issues, customer data, or confidential documents, this is a data-flow and vendor-boundary decision—not just a model choice.
+The official guide is explicit: Advisor runs server-side on Anthropic's infrastructure, and a call receives the full conversation, including tool calls and tool results. For teams working with private source code, internal issues, customer data, or confidential documents, enabling Advisor means deciding what data they can share with Anthropic.
 
 Before enabling it, confirm that the session is allowed to send its complete context to Anthropic and whether tool results may contain secrets, personal data, or other restricted material. This statement alone does not establish a particular retention or training policy; check the terms and data-processing documentation that apply to your organization and plan. Availability also depends on the Anthropic API: the current guide lists Amazon Bedrock, Claude Platform on AWS, Google Cloud Agent Platform, and Microsoft Foundry as unsupported. Provider routing, feature flags, and model pairings can change the effective behavior.
 
@@ -76,7 +76,7 @@ Before enabling it, confirm that the session is allowed to send its complete con
 >
 > Don't ask only “Which advisor model did I choose?” Ask “What is in the full transcript this call will receive?” The advisor gets the task history, including tool activity—not an abstracted question.
 
-## “Cheaper” needs to be recalculated for the whole task
+## Compare the cost of the entire task
 
 The advisor is not a free observer. Each call makes the advisor model read the conversation and consumes additional input and output tokens at that model's rates. Claude Code's guide also says the advisor processes the full transcript anew on each call; its own reads are not reused across calls. The longer the task and the more often the advisor is called, the less useful it is to compare only the main model's per-token price. Measure latency and total tokens too.
 
@@ -108,7 +108,7 @@ claude --advisor opus
 
 Compatible model pairings and aliases change over time. An alias such as `opus` resolves to the default model built into that Claude Code version, so avoid freezing today's entire compatibility table into an internal SOP. Check the [live compatibility table](https://code.claude.com/docs/en/advisor#choose-an-advisor-model). To turn it off, use `/advisor off`; administrators can fully disable the tool with the documented `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` environment variable.
 
-## Treat Advisor as a measurable escalation path
+## Which tasks justify the cost of an advisor?
 
 Advisor's engineering value is that a stronger model need not run every turn to offer guidance at selected high-impact decision points. Its limits come from the same design: the model chooses when to ask, the main model weighs the advice, the full conversation goes to a server-side advisor, and the extra inference adds cost.
 

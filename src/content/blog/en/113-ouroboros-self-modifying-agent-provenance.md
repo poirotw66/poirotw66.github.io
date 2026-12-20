@@ -29,11 +29,11 @@ This article stays with one engineering question: **how can a self-modifying age
 >
 > For an agent that can rewrite itself, release provenance is not an extra signature file; it is the chain that connects what the agent is now to how that exact artifact was built.
 
-## Name the agent’s change surfaces first
+## What can change between releases?
 
 Ouroboros’s README presents the product as a general-purpose AI agent with continuing identity, durable memory, and history across tasks and restarts. It also claims the ability to rewrite the code, architecture, prompts, tools, and dependencies it runs, and to coordinate specialist agents. These are first-party capability claims, not independent evaluation results.
 
-The repository and documentation suggest four change surfaces that should be covered by provenance:
+The code and documentation suggest four kinds of changes worth tracking:
 
 1. **Identity and memory**: the README treats identity, memory, dialogue, knowledge, reflection, and version history as one continuing biography. `ouroboros/memory.py` shows persistent surfaces for identity, scratchpad, journals, and dialogue history. That means “the same agent” is more than a model version; a deployment review also needs to know whether the data root, memory schema, and migrations are in scope.
 2. **Self-modification**: the project describes an editable surface spanning application code, architecture, prompts, tools, and dependencies, with Git history, review evidence, protected surfaces, and restart checks making changes traceable. Git history can trace a change; it does not prove that every self-change is correct or safe.
@@ -73,7 +73,7 @@ For an agent that packages a runtime, an embedded repository bundle, and Claudex
 
 ### 4. GitHub build provenance: connect the artifact back to the workflow
 
-The release notes provide two `gh attestation verify` examples: one for GitHub build provenance and one for a CycloneDX predicate. Both specify the repository, signer workflow, source digest, and `refs/tags/v7.4.4`. The command shape turns “which workflow built which file from which source ref?” into a pre-deployment check.
+The release notes provide two `gh attestation verify` examples: one for GitHub build provenance and one for a CycloneDX predicate. Both specify the repository, signer workflow, source digest, and `refs/tags/v7.4.4`. Before deployment, these commands let reviewers check which workflow built a given file and which source revision it used.
 
 There is an important distinction here. The release page provides a verification method and a first-party release claim. This article did not re-download every large installer and independently run `gh attestation verify`, so it does not turn “verifiable” into “independently verified here.” A production pipeline should rerun these checks under its own trusted runner, permissions, and policy.
 
@@ -109,7 +109,7 @@ For self-modification, the change surfaces also need a stable evidence mapping:
 
 The goal is not to force every runtime state into one JSON file. It is to prevent a broken chain where the main repository has provenance but the execution surface being deployed does not.
 
-## What is first-party claim, and what remains unverified?
+## What does the project claim, and what remains unverified?
 
 From the public v7.4.4 material, we can responsibly say:
 
@@ -125,7 +125,7 @@ The public material is not enough to conclude that self-modification remains cor
 
 ## A minimum rollout checklist for platform teams
 
-If a team needs release provenance for an agent that can modify itself, start with a small but hard boundary:
+If a team needs release provenance for an agent that can modify itself, start with these seven checks:
 
 1. Accept only an annotated tag and one source commit per release, and write both to a machine-readable evidence manifest.
 2. Compute SHA256 for every platform artifact actually deployed. Do not hash only a source archive, and do not let packaged runtime components download unpinned execution surfaces after installation.

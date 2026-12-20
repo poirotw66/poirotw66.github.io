@@ -7,7 +7,7 @@ revisionSummary: "Added a worked example. One bad answer, three repair paths"
 tldr:
   - "TREC RAG 2026 separates Retrieval from Retrieval-Augmented Generation as complementary tasks."
   - "RAGDoll connects relevance, nuggets, citation support, and metrics into an observable evaluation workflow."
-  - "This is the entry article; the companion goes deeper into implementing a replayable RAG evaluation harness for enterprise systems."
+  - "The companion article shows how to build an enterprise RAG evaluation harness that lets you replay each run."
 audience:
   - "AI engineers who want a fast orientation to TREC RAG 2026 and Agent-first evaluation"
   - "Technical leaders planning enterprise RAG evaluation, governance, and observability"
@@ -67,7 +67,7 @@ The companion starts from data structures and execution flow, then covers:
 - using judge prompts, human sampling, version manifests, and corpus snapshots for reproducible comparison;
 - deciding when to keep a simple hybrid baseline and when agentic RAG is justified.
 
-Before the deep dive, read the [Enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) for data, permissions, versions, and retrieval architecture, then the [AI Agent guide](/en/blog/64-ai-agent-guide/) for tool calls and failure paths. The reading path is: understand the evaluation problem, study the harness design, then place it back into enterprise architecture and the agent runtime.
+Before the deep dive, read the [Enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) for data, permissions, versions, and retrieval architecture, then the [AI Agent guide](/en/blog/64-ai-agent-guide/) for tool calls and failure paths.
 
 > **Huahua's engineering note**
 >
@@ -83,7 +83,7 @@ An employee asks whether probationary staff can request training funds and whose
 | A2 and A5 | Eligible with manager approval, both citing A2 | Approval lacks support. Inspect citation mapping |
 | A2 and A5 | Eligible, cites A2 | Supported sentence, missing second answer |
 
-Answer text alone can give the second row full credit. Counting supported sentences alone can do the same for the third. Record supported sentences over all answer sentences alongside required claims addressed over two. Row three scores 1/1 and 1/2 respectively.
+Answer text alone can give the second row full credit. Counting supported sentences alone can do the same for the third. Track two fractions separately. In row three, the sole sentence has support (1/1), but it answers only one of the two questions (1/2).
 
 Supply A2 and A5 directly on the next run. If row one improves, investigate search. If row two still cites the wrong passage, carry stable passage IDs to the output and check whether reranking shifted the citation numbers. Each change now has a specific counterexample to replay.
 

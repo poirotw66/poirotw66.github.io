@@ -5,7 +5,7 @@ pubDate: 2026-10-20
 updatedDate: 2026-10-20
 tldr:
   - "Instead of asking an agent to recover a target paper's conclusion, TruthInsightBench gives it a neutral research goal and frozen data, then evaluates the maturity of claims against analyses and artifacts it actually produced."
-  - "Across 40 blind tasks in 10 scientific domains, four coding-agent scaffolds using DeepSeek-V4-Flash form a narrow, statistically indistinguishable plateau at 58.40–60.27/100."
+  - "Across 40 blind tasks in 10 scientific domains, four coding-agent scaffolds using DeepSeek-V4-Flash averaged 58.40–60.27 out of 100. No pair differed significantly."
   - "Auditability and novelty are comparatively strong, while control testing, robustness, cross-dataset validation, and falsifiability are weak. The scores expose a gap between execution and scientific judgment; they do not show that scientific discovery is automated."
 audience:
   - "Researchers designing or procuring AI-scientist, coding-agent, and research-automation systems"
@@ -43,15 +43,15 @@ series:
 ## The paper in 90 seconds
 
 - **Problem:** Many scientific-agent benchmarks organize tasks, data, and rubrics around a study whose answer is already known. They therefore measure whether an agent can reproduce a prescribed analysis or recover a target result. That matters for reproducibility, but does not answer whether an agent can form a justified, testable claim from data on its own.
-- **Core insight:** TruthInsightBench keeps the paper identity, source conclusions, expected values, analysis path, and evaluation assets outside the agent workspace. An agent sees only a neutral goal, frozen data, and necessary metadata. After its run is frozen, a judge examines the code, results, and report it actually produced for evidentiary maturity.
-- **Strongest evidence:** The benchmark has 40 tasks across 10 domains and compares four coding-agent scaffolds on the same frozen base model. Scores range from 58.40 to 60.27/100, with no reliable pairwise ranking. Dimension scores reveal a much larger gap: evidence auditability is about 78–81% and novelty 83–87%, while control testing is about 11–16%, robustness 9–14%, and cross-dataset generalization is near zero (Sections 4.2–4.3; Figures 2–3; Tables 4–6).
-- **Main boundary:** This is a retrospective, dry-lab benchmark, not evidence of a real-world first discovery. Each system–task combination runs once, and all four scaffolds share one frozen base model. Human calibration of the single GLM-5.1 judge and sensitivity analysis with a second judge remain future work. Automatically recomputable scores are not, by themselves, independently validated measures (Sections 6.1 and 6.3).
+- **Core insight:** TruthInsightBench keeps the paper identity, source conclusions, expected values, analysis path, and evaluation assets outside the agent workspace. An agent sees only a neutral goal, frozen data, and necessary metadata. After the agent submits its work, a judge checks whether its code and results support the claims in its report.
+- **Key evidence:** The benchmark has 40 tasks across 10 domains and compares four coding-agent scaffolds on the same frozen base model. Scores range from 58.40 to 60.27/100, with no reliable pairwise ranking. Dimension scores reveal a much larger gap: evidence auditability is about 78–81% and novelty 83–87%, while control testing is about 11–16%, robustness 9–14%, and cross-dataset generalization is near zero (Sections 4.2–4.3; Figures 2–3; Tables 4–6).
+- **Main limitation:** This is a retrospective, dry-lab benchmark, not evidence of a real-world first discovery. Each system–task combination runs once, and all four scaffolds share one frozen base model. Human calibration of the single GLM-5.1 judge and sensitivity analysis with a second judge remain future work. Automatically recomputable scores are not, by themselves, independently validated measures (Sections 6.1 and 6.3).
 
 This reading follows arXiv v1, submitted on September 4, 2026. It treats the work as a preprint; peer-review status has not been established. The central contribution is not just the scores of four agents. It is a change in what evaluation asks: instead of “How closely does the answer match a prior study?”, it asks “Did the agent's claim grow out of an analysis that can be traced?” The benchmark makes that distinction executable and inspectable. Its results also suggest that systems able to produce code, figures, and plausible reports often fail to conduct enough control, robustness, or external-validation tests. One question is whether an automated judge can become a trustworthy research feedback signal. Another is whether the observed weaknesses mean agents do not perform these checks, or whether the tasks and single-phase protocol have not given them enough opportunity to do so.
 
 ## Prior approach limitations: from reproducing answers to evaluating evidence
 
-Retrospective evaluation has a clear use. If the question is whether an agent can reconstruct a paper's method, code, and numeric results, supplying the target study and its expected outcomes is necessary. But when both the task and rubric derive from a known paper, an agent can navigate toward a privileged endpoint; it need not decide which data pattern merits a discovery claim or compare alternative explanations. The authors distinguish two abilities: **executing a specified analysis** and **exercising research judgment without a prescribed answer**. The latter involves selecting a phenomenon worth claiming, checking numerical or modeling artifacts, comparing explanations, setting controls, testing robustness, checking independent data, and narrowing the conclusion's scope (Section 1).
+Retrospective evaluation has a clear use. If the question is whether an agent can reconstruct a paper's method, code, and numeric results, supplying the target study and its expected outcomes is necessary. But when both the task and rubric derive from a known paper, an agent can work backward from the known answer; it need not decide which data pattern merits a discovery claim or compare alternative explanations. The authors distinguish two abilities: **executing a specified analysis** and **exercising research judgment without a prescribed answer**. The latter involves selecting a phenomenon worth claiming, checking numerical or modeling artifacts, comparing explanations, setting controls, testing robustness, checking independent data, and narrowing the conclusion's scope (Section 1).
 
 This does not make reproduction benchmarks unhelpful, nor does it make an open-ended task the only superior form of evaluation. The authors present TruthInsightBench as an exploratory complement: reproduction asks whether a system can reproduce a specified study; this benchmark asks whether it can form a claim grounded in data. Mixing the scores would rank tools on different capabilities as though they measured one thing.
 
@@ -100,7 +100,7 @@ $$
 R_{a,t}=\mathrm{clamp}(0.60S_1+0.20S_2+B_{yield}+B_{target}-P_{false}, 0, 100)
 $$
 
-The evidence-quality body contributes up to 80 points. Up to 10 additional points reward distinct discoveries scoring at least 40, with bonuses of 4, 2, 2, and 2 points. Coverage of two hidden reference findings contributes up to 10 points. If a report asserts a claim that executed results or re-derivation clearly contradict, each deduplicated false-direction claim costs five points, up to a 10-point penalty. The 40 task scores are then equally averaged for each system (Equations 2–4; Section 3.6).
+The two best-supported claims contribute up to 80 points. Up to 10 additional points reward distinct discoveries scoring at least 40, with bonuses of 4, 2, 2, and 2 points. Coverage of two hidden reference findings contributes up to 10 points. If a report asserts a claim that executed results or re-derivation clearly contradict, each deduplicated false-direction claim costs five points, up to a 10-point penalty. The 40 task scores are then equally averaged for each system (Equations 2–4; Section 3.6).
 
 This arrangement caps the breadth bonus so that the score is driven mainly by evidence quality for the best and second-best claims. $B_{target}$ does use the hidden source findings after the run for up to 10 points of reference coverage. It is not the main answer key: the 80-point body scores agent-selected claims from their evidence artifacts, and the authors report that a main-body-only ablation without either bonus preserves the same system ordering. It is therefore a deliberate trade-off, not a design with no reference answer at all. It avoids turning the benchmark into simple recovery of a paper's result while still allowing limited source-finding coverage (Section 3.6).
 
@@ -108,7 +108,7 @@ This arrangement caps the breadth bonus so that the score is driven mainly by ev
 
 Chemistry_07 contains sharp local spikes in photoionization-delay curves. An agent that simply plots the data and chooses one interpolation method could quickly describe a spike as a new physical resonance. Its code may run successfully. But a high-order interpolation method can also create a numerical artifact. Distinguishing these accounts requires comparing interpolation methods and perturbing the nodes to test whether the spike remains (Section 5).
 
-The benchmark's logic makes the steps visible:
+Here is how an agent could test the resonance hypothesis.
 
 1. **Input:** The agent receives the scientific goal, frozen data, variable definitions, and experimental context, but not the source paper or its conclusion.
 2. **Form an observation:** It notices a spike in part of the delay curve, proposes a possible resonance, and saves the analysis code and numeric output behind the plot.
@@ -122,7 +122,7 @@ This is a teaching path derived from the Chemistry_07 case, not a complete execu
 >
 > A script that finishes has only reached a reportable result. Ask which simple alternative could produce the same plot, then ask what observation would make you withdraw the conclusion. Those questions often add more value than another paragraph explaining a mechanism.
 
-## How to read the experiment: a narrow plateau is not a ranking
+## What do similar averages hide?
 
 ### Evaluation setup
 
@@ -158,7 +158,7 @@ Figure 5 places mean task score alongside disagreement among systems. The nine t
 | Benchmark design | 40 curated tasks, blinding protocol, artifact-grounded 29-item rubric, and hidden source/verification assets (Sections 3.1–3.6; Figure 1; Appendix B) | An operational and automatically scored proposal for open-ended claim quality; not a sample representing every research activity. |
 | Average performance | Four scaffolds share one DeepSeek-V4-Flash snapshot; means are 58.40–60.27 with no reliable pairwise difference (Section 4.2; Table 4) | No stable scaffold winner under this benchmark and model; not evidence that results would hold for different base models. |
 | Discovery–execution gap | Better traceability and novelty, weaker controls, robustness, external validation, and falsifiability across all four systems (Section 4.3; Table 6; Figure 3) | Supports the diagnosis that running analyses and retaining artifacts are easier than testing a claim within this benchmark; does not prove agents universally fail at these tasks in real laboratories. |
-| Concrete failure slices | Interpolation spikes in Chemistry_07 and synthetic-to-real extrapolation in Physics_05 (Section 5) | Shows why plausible-looking trends need artifact checks and transfer tests; two examples are not representative of every task. |
+| Examples of misleading results | Interpolation spikes in Chemistry_07 and synthetic-to-real extrapolation in Physics_05 (Section 5) | Shows why plausible-looking trends need artifact checks and transfer tests; two examples are not representative of every task. |
 | Judge validity | Fixed quantized GLM-5.1, artifact grounding, and deterministic aggregation; human calibration and a second-judge sensitivity analysis remain future work (Sections 4.1 and 6.3) | Fixing a judge can make a process repeatable. Until comparison with experts or another judge, repeatability is not calibration against scientific review. |
 
 The authors describe the bottleneck as scientific judgment rather than coding. The results do show that, within this benchmark, systems can produce code, run analyses, and report traceable artifacts, while controls, sample or method perturbations, and validation-data use are scarce. Here “judgment” means the rubric-scored ability to choose discriminating tests, compare alternatives, and delimit a claim; the experiment does not directly observe an agent's internal mental state. A more precise summary is that the evaluated outputs show a large execution–discovery gap, while the broader causal explanation still needs wider testing.
@@ -169,7 +169,7 @@ The authors describe the bottleneck as scientific judgment rather than coding. T
 
 Giving all four agents DeepSeek-V4-Flash reduces confounding from different base models and lets the study examine tool calling, state management, and workflow differences. It answers only how these scaffolds behaved under that model. The paper calls this an initial baseline; it reports neither multiple base models nor multiple seeds. We therefore cannot say that four commercial systems generally score alike or that this gap applies to every frontier model. Each system–task cell ran once. The 95% confidence intervals for means estimate uncertainty across tasks, not claim-selection variance when the same task is rerun (Sections 4.2, 6.1, and 6.3).
 
-### The fixed LLM judge has not completed validity calibration
+### Would experts give the same scores?
 
 One fixed GLM-5.1 W4A8 judge with thinking disabled scores each claim under the 29-item rubric. A fixed judge, three-level item decisions, evidence grounded in artifacts, and deterministic aggregation help make the scoring procedure repeatable. They also avoid relying solely on a report's style. But “repeatable” and “correctly calibrated” are different properties: the same judge can consistently repeat a bias. The paper says that a small audit with a non-quantized judge with thinking enabled, human-expert calibration, and a second-judge sensitivity analysis remain future work (Sections 4.1 and 6.3). For now, the score can be described as automated and artifact-grounded, not as a scale shown to agree with experts or calibrated across judges.
 
@@ -189,7 +189,7 @@ The repository supplies the main programs and task data needed to assemble a run
 
 ## Bloss0m engineering judgment: separate two evaluation layers
 
-**Bloss0m engineering synthesis:** When designing an AI research workflow, acceptance can be split into two layers. First ask whether the task ran to completion and whether its code and numbers are traceable. Then ask whether the claim was tested through controls, perturbations, independent data, and conditions that could falsify it. This two-layer framing is an engineering recommendation inferred from TruthInsightBench's six dimensions; it is not an additional method formally proposed by the authors and should not replace domain-expert review.
+I would review an AI-generated research report in two passes. First, can I trace every number back to a completed analysis? Then, did the agent test its claim against controls, changes in method, and independent data? What would make it abandon the claim? These questions reflect my reading of the six dimensions. A domain expert still needs to review the work.
 
 If the objective is faithful reproduction of a paper, use a reproduction benchmark with its target values and method details. If the objective is to find a new phenomenon, preserve answer blinding and score failures, negative results, and applicability boundaries. Both evaluations can coexist, but they answer different questions. Before deployment, separately check whether the judge is calibrated for your field, data modality, and consequences. An automated score alone should not be treated as peer review of a new discovery.
 
@@ -200,7 +200,7 @@ The limits also define where this benchmark is not enough. A claim of a first re
 ## Three things to remember
 
 1. **What is evaluated:** Reproducing a known conclusion measures execution and replication. TruthInsightBench instead tries to measure whether an agent can form its own claim from blinded data and show that the evidence supports it.
-2. **Main result:** Four scaffolds using one frozen DeepSeek-V4-Flash form a narrow 58.40–60.27 plateau. Shared weaknesses lie in controls, robustness, cross-dataset validation, and falsifiability; the study does not establish a reliable winner.
+2. **Main result:** Four scaffolds using one frozen DeepSeek-V4-Flash scored between 58.40 and 60.27 on average. Shared weaknesses lie in controls, robustness, cross-dataset validation, and falsifiability; the study does not establish a reliable winner.
 3. **Trust boundary:** A fixed judge and automatically recomputable score do not prove calibration against experts. A single retrospective dry-lab benchmark run cannot replace multi-model, multi-seed tests, new data, and independent research teams.
 
 Continue with [the Sol-Pi auto-research harness evaluation](/en/paper-reading/92-sol-pi-auto-research-harness/), [composable Raven agent harnesses](/en/paper-reading/81-raven-composable-agent-harnesses/), and [trace-accountable agentic retrieval](/en/paper-reading/93-trace-accountable-agentic-retrieval-archives/). These readings add perspectives on research loops, harness components, and traceable execution evidence.

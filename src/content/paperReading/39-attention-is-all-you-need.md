@@ -4,12 +4,12 @@ description: "解讀 Transformer 原始論文的多頭自注意力、位置編�
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "Transformer 改的控制點是：用可並行的 global self-attention 取代 encoder–decoder 裡的 recurrence／convolution，讓每個位置在常數步內與全序列互動；positional encoding 補回順序資訊。"
+  - "Transformer 用自注意力讓句子中相隔很遠的詞直接交換資訊。訓練時，可以同時處理多個位置，再用位置編碼保留詞序。"
   - "Base 設定 N=6、d_model=512、h=8 heads、d_ff=2048；8×P100 上 base 訓練約 12 小時（100K steps）。Table 2：Transformer (big) WMT 2014 newstest2014 EN-DE 28.4 BLEU、EN-FR 41.8 BLEU，訓練 FLOPs 低於 GNMT／ConvS2S ensemble。"
-  - "這是 MT encoder–decoder，不是預訓練 LM、不是 BERT 雙向編碼、不是 decoder-only GPT、不是 ViT。Bahdanau 等 seq2seq+attention 是先前對照；BERT／GPT-2/3／T5／LLaMA 數字不屬本 PDF。"
+  - "原論文主要測試英德、英法翻譯。後來 BERT、GPT、T5 和 ViT 的訓練目標不同，評測成績也要分開看。"
 audience:
-  - "讀完 AlexNet、ResNet、YOLO 後，要把 CV 骨幹與序列轉換控制點分開的 ML 實作者。"
-  - "需要判斷 WMT-era BLEU／訓練成本能否外推到 2026 LLM 產品 SLA 的技術負責人。"
+  - "讀過 AlexNet、ResNet 和 YOLO，想從影像分類與偵測轉向序列模型的開發者。"
+  - "想知道當年的翻譯分數與訓練成本，對評估今天的語言模型有多少參考價值的技術主管。"
 tags: ["Paper Reading", "Transformer", "Attention", "Machine Translation", "NLP", "Deep Learning"]
 image: "/paperReading/39-attention-is-all-you-need/title_image.webp"
 field: "NLP"
@@ -47,16 +47,16 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題**：2017 年前 SOTA 序列轉換（seq2seq）多靠 RNN/LSTM/GRU encoder–decoder，計算沿時間步序列展開，難以在長序列上充分並行；Bahdanau 等雖已把 attention 接到 RNN 上，但 recurrence 仍是骨幹（Section 1–2）。
-- **核心洞見**：提出 **Transformer**：encoder 與 decoder 皆由 **multi-head self-attention** 與 **position-wise FFN** 堆疊而成，以 **sinusoidal positional encoding** 注入順序，完全拿掉 recurrence 與 convolution。控制點是 **可並行的 global attention** 對 **循序 hidden state**；路徑長度對遠距依賴為 $O(1)$（Table 1）。
-- **最強證據**：WMT 2014 newstest2014（Table 2）：**Transformer (big) EN-DE 28.4 BLEU**（超越先前含 ensemble 的最佳結果）、**EN-FR 41.8 BLEU**；big 在 8×P100 上訓練 **3.5 天**（300K steps）。Base 模型 EN-DE **27.3 BLEU**，訓練 FLOPs **$3.3\times10^{18}$**，低於 GNMT+RL 的 **$2.3\times10^{19}$**。硬體段落：base **12 小時**／100K steps、每 step **0.4 秒**（Section 5.2）。
-- **主要邊界**：任務是 **監督式 MT encoder–decoder**，不是預訓練語言模型、不是 BERT 雙向編碼、不是 decoder-only GPT、不是 ViT。**BERT／GPT-2/3／T5／LLaMA／ChatGPT 的 benchmark 不屬本 PDF**；YOLO VOC mAP、ResNet ImageNet 4.49% 亦不是 MT 契約。
+- **問題**：2017 年以前，常見的翻譯模型以 RNN、LSTM 或 GRU 組成編碼器和解碼器。每個位置得等上一個位置算完，長句尤其難以平行處理。Bahdanau 等人雖然加入注意力機制，仍保留了這種循序計算（Sections 1–2）。
+- **核心洞見**：**Transformer** 的編碼器和解碼器都由多頭自注意力與逐位置前饋網路（FFN）組成，另用正弦和餘弦函數編碼位置。即使兩個詞相隔很遠，資訊也能在一層自注意力中直接傳遞，路徑長度為 $O(1)$（Table 1）。
+- **關鍵證據**：WMT 2014 newstest2014（Table 2）：**Transformer (big) EN-DE 28.4 BLEU**（超越先前含 ensemble 的最佳結果）、**EN-FR 41.8 BLEU**；big 在 8×P100 上訓練 **3.5 天**（300K steps）。Base 模型 EN-DE **27.3 BLEU**，訓練 FLOPs **$3.3\times10^{18}$**，低於 GNMT+RL 的 **$2.3\times10^{19}$**。硬體段落：base **12 小時**／100K steps、每 step **0.4 秒**（Section 5.2）。
+- **主要限制**：主要實驗使用成對的原文與譯文，評估的是**監督式機器翻譯**。這些成績無法預測後來的 BERT、GPT、ViT 或 ChatGPT 在其他任務上的表現。
 
-核心工程結論：**Transformer 最值得保留的貢獻，是以 attention 建立新的序列 inductive bias，並讓訓練能夠並行。WMT 28.4／41.8 BLEU 與 12 小時／3.5 天訓練時間，則不能直接當成 2026 LLM 產品的 SLA。**
+**自注意力讓相隔很遠的詞直接交換資訊，也讓訓練可以平行進行。** 實際能省多少時間，仍取決於輸入長度、模型大小和硬體。
 
 > **花花的一句話**
 >
-> RNN 一步一步傳 hidden state；Transformer 讓每個 token 用 attention 直接看全句——但 Table 2 的 BLEU 是翻譯競賽分數，不是 ChatGPT 的使用者契約。
+> 翻譯一句英文時，RNN 要一步步傳遞前面讀到的資訊。Transformer 的編碼器則能讓句尾的詞直接參考句首的詞。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -68,11 +68,11 @@ series:
 
 當你要做 **序列到序列** 轉換（本篇是英德／英法翻譯）時，該繼續用 RNN encoder–decoder + Bahdanau attention，還是把 recurrence 整段換成 self-attention？Vaswani et al. 選後者，並用 WMT BLEU **與** 訓練 FLOPs／牆鐘時間同時報告取捨。
 
-比較精確的讀法不是「Transformer 是不是 2026 最強 LLM」。真正的問題是：**global parallel attention 如何改寫 seq2seq 的資料流與訓練成本、WMT-era 數字支持什麼、以及哪些後來預訓練 LM 數字不能寫回這篇。**
+讀下去時，先留意一件事。**能同時計算更多位置，是否也代表整體運算量更少？** 句子變長時，這兩個問題的答案可能不同。
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接證據 / Direct paper evidence** | Figure 1 encoder–decoder 堆疊；Figure 2 scaled dot-product 與 multi-head attention；Equation (1) attention、Equation (2) FFN；Table 1 路徑長度與並行度；Table 2 WMT BLEU 與訓練 FLOPs；Table 3 base/big 消融；Table 4 句法分析 F1；附錄 Figure 3–5 attention 視覺化。 |
 | **作者因果解讀 / Author causal claim** | 完全依賴 attention 的 transduction 模型品質更好、可並行化、訓練更快；self-attention 路徑短，利於長距依賴；可泛化到 constituency parsing。 |
@@ -91,22 +91,22 @@ Section 1–2 把脈絡寫清楚。**RNN/LSTM/GRU seq2seq**（Sutskever et al.�
 
 ## 核心直覺 / Core intuition
 
-先不要背公式。想像英→德翻譯一句話：**RNN encoder** 從左到右讀完英文，壓成一條 hidden 鏈；**RNN decoder** 再一步一步生成德文，並可用 attention 回頭看 encoder 各位置。**Transformer** 則讓 encoder 每一層裡 **每個英文 subword 直接 attend 到所有英文位置**（self-attention），decoder 則 **masked self-attention**（只看已生成左側）加上 **encoder–decoder attention**（看全部英文），全程 **無 $h_{t-1}$ 遞推**。
+想像你要把一句英文翻成德文。RNN 編碼器逐步讀入英文，解碼器再逐詞產生德文，過程中可以回頭查看原句。Transformer 的編碼器則讓每個英文子詞都能直接參考整句英文。解碼器產生下一個德文子詞時，可以讀取完整的英文原句，但在德文這側，只能看到已經產生的部分。這就是遮罩自注意力（masked self-attention）的作用。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **Bahdanau seq2seq + attention**：attention 連接 encoder/decoder，但兩側仍是 RNN。
 - **Transformer（本篇）**：encoder/decoder 堆疊 **self-attention + FFN**；順序靠 **positional encoding**。
 - **後續方法**：BERT 雙向 MLM、GPT decoder-only 預訓練、T5 text-to-text、ViT patch attention——**數字與任務都不屬於 2017 PDF**。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下用簡化英→德片段走 **推論** 一步（Bloss0m 教學例，非論文表格編號）。
 
 1. **Input**：英文子詞序列，例如 `The / cat / sat`（實際為 BPE，約 37K 詞表，Section 5.1）。
 2. **Intermediate representation**：每個 token embedding（$d_{\text{model}}=512$）加上 positional encoding → 進入 **6 層 encoder**；每層先 **8-head self-attention**（每頭 $d_k=d_v=64$），再 **FFN（512→2048→512）**，殘差 + LayerNorm（Section 3.1–3.3）。
 3. **Model or system decision**：decoder 已生成 `Die / Katze`；下一步對 **masked self-attention**（只看左側已生成）與 **encoder–decoder attention**（對全部英文）輸出下一 token 分布；beam search（beam=4，$\alpha=0.6$，Section 6.1）選擇下一子詞。
-4. **Output**：完整德文假設 `Die Katze saß`（對應英文 sat）。
+4. **Output**：一種可能的譯文是 `Die Katze saß`（對應英文 sat）。
 5. **Likely failure point**：句子變長時，self-attention 的計算與記憶體成本隨序列長度呈 $O(n^2)$ 成長；罕見詞被切成多個 BPE 子詞後，翻譯也可能失準。附錄 Figure 3–5 只顯示部分 attention head 的定性模式，不能據此推論模型已可靠掌握句法或指代。
 
 ## 技術機制 / Technical mechanism
@@ -141,7 +141,7 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 
 *Figure 2，論文 Section 3.2：attention 機制。原圖見 [arXiv PDF Figure 2](https://arxiv.org/pdf/1706.03762v7#page=4)。擷取與授權說明同 Figure 1。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Table 2：BLEU 與訓練成本（Section 6.1）
 
@@ -153,7 +153,7 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 
 ### Table 3：消融（Section 6.2）
 
-**問題**：heads、層數、$d_{\text{model}}$ 誰在動 BLEU？**觀察**：base（6 層、8 頭）dev newstest2013 **25.8 BLEU**；單頭 **24.9**；$N=2$ 僅 **23.7**；$d_{\text{model}}=1024$ 升至 **26.0**。**邊界**：全在 **EN-DE dev**，不是 EN-FR test。
+**問題**：heads、層數、$d_{\text{model}}$ 如何影響 BLEU？**觀察**：base（6 層、8 頭）dev newstest2013 **25.8 BLEU**；單頭 **24.9**；$N=2$ 僅 **23.7**；$d_{\text{model}}=1024$ 升至 **26.0**。**邊界**：全在 **EN-DE dev**，不是 EN-FR test。
 
 ### 附錄 Figure 3–5：attention 視覺化（Section 4 末、Appendix）
 
@@ -170,12 +170,12 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 ## 消融與設計選擇 / Ablations
 
 - **Head 數**（Table 3A）：8 與 16 頭同為 25.8 BLEU；1 頭或 32 頭較低。
-- **$d_k$ 縮小**（Table 3B）：dot-product 相容性變難。
+- **$d_k$ 縮小**（Table 3B）：模型較難用內積分辨哪些位置比較相關。
 - **層數 $N$**（Table 3C）：6 層優於 2／4 層。
 - **Dropout／label smoothing**（Table 3D）：$P_{drop}=0.1$、$\epsilon_{ls}=0.1$ 為 base 預設。
 - **Checkpoint averaging**：base 平均最後 5 個、big 最後 20 個（Section 6.1）。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 1. **任務邊界**：監督式 **MT**；不是 zero-shot LLM、不是檢索增強生成。
 2. **$O(n^2)$ attention**：長文／高解析度輸入需別的近似（論文自述 future work）。
@@ -183,7 +183,7 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 4. **不要混入後續結果**：BERT、GPT-2／3、T5、ViT、LLaMA、ChatGPT 的 benchmark **不屬於本 PDF**。
 5. **與 CV foundations 分開記**：ResNet/YOLO 的 ImageNet／VOC 數字 **不能** 寫進 MT 證據表。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 **何時借用本篇？** 當系統需要 **序列元素之間的全域依賴**、且能接受 $O(n^2)$ attention 成本時，encoder–decoder Transformer 仍是教科書級起點。實作上先量 **單層 attention 的記憶體與延遲**，再談 BLEU 或下游分數。
 
@@ -191,12 +191,12 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 
 - 需要 **雙向上下文預訓練**（BERT 路線）或 **純 decoder 生成式預訓練**（GPT 路線）——任務與目標函數不同。
 - 需要 **影像 patch 序列**（ViT）——模態與 inductive bias 不同。
-- 把 **28.4 EN-DE BLEU** 寫進 2026 chat 產品 SLA。
-- 混淆 **tensor2tensor 歷史倉庫** 與 **2017 論文實驗契約**。
+- 想用英德翻譯的 **28.4 BLEU** 預測聊天產品的回答品質。
+- 打算直接用 **tensor2tensor** 重跑實驗，卻還沒核對套件版本與資料前處理方式。
 
 > **花花的判斷**
 >
-> YOLO 示範如何把延遲與品質放在同一張表；Transformer 則示範新的序列 inductive bias。**WMT 2017 BLEU 支持的是翻譯任務，不代表後來 LLM 的產品表現。**
+> 看 YOLO 時，我們同時看速度和偵測品質。看 Transformer 也一樣，除了翻譯得好不好，還要看花多少時間和算力才能訓練出來。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
@@ -206,9 +206,9 @@ $h=8$ 頭，$d_k=d_v=64$；各頭學不同子空間的依賴（附錄視覺化�
 - **程式**：論文指出官方訓練與評估程式碼釋出於 [tensorflow/tensor2tensor](https://github.com/tensorflow/tensor2tensor)（Section 7）。該倉庫 README 目前標示 **deprecated**；歷史程式仍可閱讀，使用時須配合原始依賴與資料處理設定。本文的 WMT 數據採作者報告，並非獨立重跑；現代框架的移植版也不等同原始訓練環境。
 - **資料**：WMT 2014 EN-DE（約 4.5M 句對）、EN-FR（36M 句）；需自行申請／下載當年預處理管線。
 
-最小有用 reproduction：在 **tiny 平行句對** 上跑通 encoder–decoder forward + 一步 masked attention，對照 **每層 attention map 是否非退化**——驗證機制，不是復現 28.4 BLEU。
+可以先拿幾組原文和譯文，讓編碼器和解碼器跑一次，再檢查解碼器能不能偷看後面的答案。這能驗證遮罩有沒有生效，離重現 28.4 BLEU 還有一段距離。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：seq2seq transduction 用 **stacked self-attention + FFN** 取代 recurrence；positional encoding 補順序；控制點是 **並行 global attention**。
 2. **證據**：Table 2——Transformer (big) **EN-DE 28.4**、**EN-FR 41.8 BLEU**；base **12 小時**／big **3.5 天**（8×P100）；訓練 FLOPs 低於多數 RNN/CNN SOTA。

@@ -1,15 +1,15 @@
 ---
 title: "FinRank 論文精讀：金融文件檢索與重排序評測"
-description: "精讀 FinRank：用公司、年度與披露邊界構造金融文件檢索測試，說明為什麼 pooled corpus、hard negatives 與 metadata filter 會改變企業 RAG 的結論。"
+description: "兩份財報的用詞幾乎一樣，檢索系統能找對公司和年份嗎？從 FinRank 看候選段落、容易混淆的負例和篩選規則如何影響金融文件檢索。"
 pubDate: 2026-08-11
 updatedDate: 2026-08-11
 tldr:
-  - "FinRank 的核心不是再提出一個 embedding，而是把金融文件檢索的錯誤邊界做得更接近真實：同一家公司、不同年度、相似披露與跨公司段落都可能是誘人的錯證據。"
-  - "在論文報告的 pooled corpus 上，e5-mistral-7b-instruct 的 Recall@10 為 44.8，BM25 為 32.1；套用 metadata filter 的 BM25 可到 55.0，但可能先把正確答案排除。"
-  - "這個 benchmark 支持的是候選證據召回與 hard-negative 鑑別的判斷，不是 answer generation、faithfulness 或生產環境效能的完整證明。"
+  - "同一家公司的舊年報、別家公司的財報附註，都可能用上問題裡的關鍵字。FinRank 測試檢索器能否分辨這些看似正確的段落。"
+  - "把不同公司的段落放在一起檢索，e5-mistral-7b-instruct 的 Recall@10 為 44.8，BM25 為 32.1。先用文件欄位篩選，BM25 可達 55.0，代價是可能把正確段落也排除。"
+  - "FinRank 測試檢索器找不找得到正確段落、能否分辨相似的錯誤段落。生成的答案是否忠於原文、系統上線後表現如何，還要另外測試。"
 audience:
   - "正在建置企業搜尋、金融 RAG 或文件問答平台的 AI 與資料工程師"
-  - "需要一起衡量 Recall、metadata policy、hard negatives 與資料切分風險的技術負責人"
+  - "負責評估召回率、文件篩選規則、負例難度與資料切分風險的技術主管"
 tags: ["Paper Reading", "RAG", "Information Retrieval", "Enterprise AI", "Benchmark"]
 image: "/paperReading/18-finrank-evidence-grounded-rag/title_image.webp"
 field: "NLP"
@@ -40,80 +40,80 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題：** 金融文件問答的錯誤不只來自「找不到相似文字」。同一個詞可能出現在不同公司、不同申報年度、不同 Note，metadata filter 也可能把真正的 supporting passage 一起裁掉。FinRank 要測的是：檢索器能否在這些近似但不正確的段落中保住正確證據。
-- **核心想法：** 建立 1,185 筆人工撰寫的金融 QA、5,230 段 pooled corpus 與 6,021 個 curated hard negatives，再用多種資料切分測試跨年份、跨公司與查詢改寫的泛化。
-- **最重要證據：** 在 pooled corpus 的 Recall@10 表中，e5-mistral-7b-instruct 為 44.8、BM25 為 32.1；metadata-filtered BM25 為 55.0，但 Section 7.1 說明 filter 可能因 first-occurrence metadata 把 gold passage 排除。Section 7.3 的 hard-negative 對比又讓 pairwise accuracy 比 random negatives 低 13.0–20.5 個百分點。
-- **主要邊界：** 論文沒有測 answer generation、citation correctness 或 faithfulness；資料主要來自 2024–2025 的美國 10-K/10-Q，且標註與資料分布仍有版本不一致。因此它是 retrieval evaluation 的好起點，不是金融 RAG 上線安全證明。
+- **問題：** 問的是今年營收，找回來的卻是去年的數字。同一個詞可能出現在不同公司、年度或財報附註裡。就算先按文件欄位篩選，也可能誤刪正確段落。FinRank 要測的是，檢索器能否從這些相似段落中找出真正支持答案的那一段。
+- **核心想法：** 作者整理了 1,185 組人工撰寫的問答、5,230 個不重複的段落和 6,021 個容易混淆的負例（hard negatives）。接著換公司、換年份、改寫問題，看看檢索器還能不能找對資料。
+- **最重要證據：** 在混合語料庫裡，e5-mistral-7b-instruct 的 Recall@10 為 44.8，BM25 為 32.1。先篩選文件再用 BM25，分數升到 55.0，但也可能因為只記錄段落第一次出現時的來源而誤刪正確段落（Section 7.1）。把隨機負例換成容易混淆的負例後，成對比較的正確率下降了 13.0–20.5 個百分點（Section 7.3）。
+- **主要限制：** 論文沒有檢查生成的答案是否正確、引用是否恰當、內容是否忠於原文。資料主要來自 2024–2025 年美國公司的 10-K 和 10-Q 文件，各版本對資料分布的描述也有出入。
 
 ## 先知道什麼 / What to know first
 
-這篇論文把「retrieval」與「generation」切開。對每個問題，先有一個 supporting passage，再從候選池中召回段落；Recall@10 問的是 gold 是否出現在前十名，而不是模型最後是否寫出了正確答案。Pairwise accuracy 則比較模型能否把 supporting passage 排在 hard negative 前面。
+每個問題都有一段能支持答案的原文。Recall@10 看的是這一段有沒有排進前十名。成對比較正確率（pairwise accuracy）則把正確段落和容易混淆的錯誤段落放在一起，看檢索器能不能把正確的排在前面。兩項指標都不檢查最後生成的答案。
 
 你也需要區分三種資料：
 
 1. **In-record candidates：** 同一份申報文件內的候選段落，較接近「在一份文件內找答案」。
-2. **Pooled corpus：** 把不同公司與文件的段落放進同一個候選池，測跨文件候選發現與 entity/year 邊界。
-3. **Hard negatives：** 與問題表面上高度相關、但不是 supporting passage 的段落；它們比隨機負例更接近生產環境的錯誤。
+2. **Pooled corpus：** 把不同公司的文件放在一起搜尋，看看系統還能不能找對公司和年份。
+3. **Hard negatives：** 用詞與問題高度相似，卻無法支持答案的段落。這類負例比隨機挑選的段落更接近實際使用時會碰到的錯誤。
 
-這和 Bloss0m 既有的 [BM25 scaling 精讀](/paper-reading/13-bm25-wins-at-scale) 與 [RubricRanker 精讀](/paper-reading/17-rubric-ranker-deep-research) 可以接起來：前者問 access layer 如何隨 corpus scale 變化，後者問 reranker 的 rubric 如何改變文件排序；FinRank 則把「錯證據為什麼難」變成可重跑的資料與切分問題。
+[BM25 精讀](/paper-reading/13-bm25-wins-at-scale)討論語料庫變大時，檢索方法的表現如何改變。[RubricRanker 精讀](/paper-reading/17-rubric-ranker-deep-research)則討論評分規則如何影響排序。FinRank 接著問：如果把最容易選錯的段落也放進來，原本的排名還站得住腳嗎？
 
 ## 既有方法為什麼不夠 / Why the previous retrieval approach is insufficient
 
-只用隨機負例或單一小型文件集，會讓 retriever 看起來已經學會 relevance，卻沒有測到跨公司、跨年度與跨 Note 的近似錯證據。只報一個 pooled score，也會把 candidate recall、metadata exclusion 與 hard-negative discrimination 混成同一個數字。FinRank 的前置限制正是這個 evaluation gap；它沒有宣稱解決 generation 或 safety 的全部問題。
+只在小型文件集裡隨機挑錯誤段落，模型可能憑關鍵字就拿到高分。換成另一家公司同一年的財報，還能答對嗎？總分也無法告訴你問題出在哪一步。可能一開始就沒收錄正確段落，也可能是篩選時誤刪了，或排序時輸給了別的段落。
 
 ## 核心直覺 / Core intuition
 
 一般相似度檢索的直覺是：問題與段落越像，段落越可能是答案。FinRank 的挑戰是把這個直覺推到它會失效的地方：
 
-- **公司邊界：** 「operating segments」可能在多家公司的 10-K 中都出現，但問的是 JNJ，不是 LLY。
-- **時間邊界：** 同一家公司不同年度的財務數字都合理，卻不一定回答當年的問題。
-- **披露邊界：** 財報 Note、風險因素與管理層討論可能共享詞彙，只有其中一段真正承載答案。
-- **查詢邊界：** 69% 的資料帶有 query rewrite；改寫可以補足口語問題，也可能改變 entity、年度或欄位語意。
+- **公司對嗎？** 「operating segments」可能在多家公司的 10-K 中都出現，但問的是 JNJ，不是 LLY。
+- **年度對嗎？** 同一家公司不同年度的財務數字都合理，卻不一定回答當年的問題。
+- **段落出處對嗎？** 財報附註、風險因素與管理層討論可能共享詞彙，只有其中一段真正承載答案。
+- **改寫後還是同一個問題嗎？** 69% 的問題有改寫版本。改寫能補充口語問句漏掉的細節，也可能不小心改了公司、年份或要查的欄位。
 
-因此工程上的決策規則不是「dense 一定勝 BM25」，而是：先問候選池是否包含正確證據，再問排序器是否能把正確證據推到前面，最後才問生成器能否忠實使用它。FinRank 主要覆蓋前兩問。
+比較向量檢索和 BM25 前，先問三件事。候選段落裡有正確答案嗎？排序器能把它排到前面嗎？生成器能忠實引用它嗎？FinRank 主要回答前兩個問題。
 
 > **花花的工程提醒**
 >
-> hard negative 不是「另一段看起來不相關的文字」。它是會讓一個看過金融語料的檢索器犯錯的對手。沒有 entity、year、document 與 passage provenance，Recall@10 的漂亮數字很容易只是資料分布的反映。
+> 把今年的財報換成同一家去年的財報，檢索器還分得出來嗎？看到很高的 Recall@10，先查查每個段落出自哪家公司、哪一年、哪份文件，再看測試裡有多少這種容易選錯的例子。
 
 ## 走一個例子 / Worked example
 
-論文 Appendix E 提供一個已去識別化的 JNJ 範例。問題詢問 J&J 在 FY2024 的 segments；supporting passage 來自 JNJ 的公司概覽，而 hard negative 來自 LLY 的 Note 19。這不是要我們背出財報內容，而是看一次完整的判斷流程：
+論文 Appendix E 的例子問的是「J&J（JNJ）在 2024 會計年度有哪些營運部門？」答案在 JNJ 的公司概覽裡，但另一家公司 LLY 的財報附註 19 也用了類似的詞。檢索器會選哪一段？
 
-1. **Input：** 將問題、公司與年度意圖送入檢索器；若 query rewrite 改寫問題，仍要保留 JNJ 與 FY2024 這些約束。
-2. **Candidate pool：** 在 pooled corpus 中同時出現 JNJ 段落與 LLY 段落。兩者可能共享 segments、year 或 business vocabulary。
-3. **Ranking decision：** 模型不只要看語意相似度，也要讓 entity、period 與 disclosure provenance 形成排序訊號。若 metadata filter 先刪除不符合 first-occurrence 的候選，正確 JNJ passage 可能在 ranking 前就消失。
-4. **Output：** 前十名應包含 supporting passage，且最好把它排在 LLY hard negative 之前；這才是 Recall@10 與 pairwise accuracy 分別在測的兩層能力。
-5. **Failure point：** 若模型只認得「segments」這個詞，它可能選中 LLY。若 filter 只信段落先出現的 metadata，則可能得到更乾淨卻錯誤的候選池。
+1. **輸入問題**：就算要改寫查詢，也得保留公司代號 JNJ 和會計年度 FY2024。
+2. **找出候選段落**：JNJ 和 LLY 的段落都可能提到「segments」，年份和業務用語也可能相同。
+3. **排序**：除了語意相似度，也要核對公司、期間和原始文件。若篩選器只看段落第一次出現時的來源，正確的 JNJ 段落可能在排序前就被刪掉了。
+4. **檢查輸出**：JNJ 那段有排進前十名嗎？這是 Recall@10 要看的。它排在 LLY 那段之前嗎？這才是成對比較要看的。
+5. **找出錯因**：只認得「segments」的模型可能選中 LLY。篩選器也可能把 JNJ 那段先排除了，剩下的選項雖少，卻沒有正確答案。
 
-這個例子也解釋為什麼本文不把 FinRank 當成 answer benchmark：文章可以先回答「找到了哪段證據」，但還沒有驗證生成器是否引用正確段落、保留數字、處理衝突或拒答。
+即使找到了 JNJ 的公司概覽，生成器還是可能引錯段落、抄錯數字，或在資料互相矛盾時硬給答案。這些都超出 FinRank 的評測範圍。
 
 ## 技術機制 / Technical mechanism
 
 FinRank 的資料與評測流程可以拆成四步：
 
-1. **Question and passage construction：** 作者從 2024–2025 年、22 家美國公司的 10-K/10-Q 建立 1,185 筆 QA，涵蓋 pharmaceuticals、oil/gas 與 automotive；資料有 6,021 個 curated hard negatives，並提供 supporting passage。
+1. **編寫問題並標註段落**：作者從 22 家美國製藥、石油天然氣和汽車公司在 2024–2025 年提交的 10-K 和 10-Q 文件中，整理出 1,185 組問答，逐題標出支持答案的原文，另挑出 6,021 個容易混淆的負例。
 
-![FinRank Figure 1：6,021 個精心策劃的 Hard Negatives 分類拓撲與實體/時序關係。](/paperReading/18-finrank-evidence-grounded-rag/figure-1-hardneg-taxonomy.svg)
+![FinRank Figure 1：依公司、文件和年度將 6,021 個容易混淆的負例分類。](/paperReading/18-finrank-evidence-grounded-rag/figure-1-hardneg-taxonomy.svg)
 
 *Figure 1，論文 Section 3.3 的 Hard Negatives 分類法：依據負例來源段落與原問題實體、申報年度及披露主題的語義關係劃分，呈現跨公司、跨年度與同文檔不同 Note 的混淆維度。[原始 Figure 1 anchor](https://arxiv.org/html/2608.07400v1#S3.F1)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07400v1/fig_hardneg_taxonomy.svg)。原論文標示為 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授權。*
 
-2. **Corpus pooling：** 先保留每筆資料的 in-record candidates，再形成 5,230 個 unique passages 的 pooled corpus。這讓「在正確文件內找」與「在跨公司候選中找」成為兩種不同難度。
+2. **合併語料**：保留每題原有的候選段落，再去除重複內容，合併成 5,230 段的語料庫。這樣就能比較兩種搜尋難度：已知正確文件時在裡面找答案，以及混合多家公司文件後再找答案。
 
 ![FinRank Figure 2：FinRank 1,185 筆問答記錄在產業、難度與推理類型上的分佈構成。](/paperReading/18-finrank-evidence-grounded-rag/figure-2-composition.svg)
 
 *Figure 2，論文 Section 4 的資料集構成分析：展示 1,185 筆金融檢索任務在 (a) 產業領域（醫療、能源、汽車等）、(b) 難度等級、(c) 推理類型（數值計算、事實對比、條款引用等）的完整分佈。[原始 Figure 2 anchor](https://arxiv.org/html/2608.07400v1#S4.F2)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07400v1/fig_composition.svg)。原論文標示為 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授權。*
 
-3. **Retriever comparison：** Section 6.1 比較 TF-IDF、BM25、all-mpnet-base-v2、cross-encoder、bge-large、finance-adapted embedder 與 e5-mistral-7b-instruct 等基線；文中也固定 512-token truncation，避免不同模型看見不同長度的輸入。
-4. **Split and contrast：** 五種 generalization splits、query-rewrite 對比、metadata-filtered BM25，以及 hard-versus-random negative 對比，分別檢查跨資料分布、規則過濾與負例難度。
+3. **比較檢索器**： Section 6.1 比較 TF-IDF、BM25、all-mpnet-base-v2、cross-encoder、bge-large、finance-adapted embedder 與 e5-mistral-7b-instruct 等基線；文中也固定 512-token truncation，避免不同模型看見不同長度的輸入。
+4. **分組比較**：作者用了五種資料切分方式，並比較改寫問題前後、BM25 加上欄位篩選前後，以及隨機負例和困難負例之間的差異。
 
-這裡沒有需要神秘化的新 loss。論文的可取之處在於把錯誤來源拆開：資料如何構成、候選如何混合、負例是否真的困難，以及 metadata policy 是否在檢索前改變了任務。
+這些比較讓人看得出，換了候選段落、提高負例難度，或在排序前先篩選文件，哪一步最影響結果。
 
 ## 如何讀證據 / How to read the evidence
 
 ### Pooled retrieval：Recall@10 到底回答什麼
 
-**問題與控制：** Section 3.6 的 pooled corpus 把不同記錄的段落放在同一候選池；同一批問題、supporting passage 與候選集合讓模型之間可比較。**觀察：** Section 7 / Figure 3 / Table 4 報告 e5-mistral-7b-instruct 的 Recall@10 為 44.8，BM25 為 32.1。**解釋：** 在這個 pool 與截斷設定下，較強的語意模型能把更多 gold passage 帶進前十名。**邊界：** 這不代表它會生成正確答案，也不代表在另一個公司分布、語言或長文件切法仍維持同一差距。
+Section 3.6 將不同文件的段落放在一起。各模型面對相同的問題、標準答案和候選段落。e5-mistral-7b-instruct 的 Recall@10 為 44.8，BM25 為 32.1（Section 7、Figure 3、Table 4）。也就是說，在相同的截斷設定下，前者更常把正確段落排進前十名。換了公司、語言或長文件的切分方式，差距可能改變。
 
 ![FinRank Figure 3：已執行的 retrieval baseline 與 hard-negative 對比](/paperReading/18-finrank-evidence-grounded-rag/figure-3-executed-baselines.png)
 
@@ -121,26 +121,26 @@ FinRank 的資料與評測流程可以拆成四步：
 
 ### Metadata filter：高分是否可能是風險訊號
 
-**問題與控制：** Section 7.1 比較普通 BM25 與 metadata-filtered BM25。**觀察：** filter 版 Recall@10 報告為 55.0。**解釋：** 如果 metadata 事先把大量不可能的候選排除，排序器面對的問題變簡單。**邊界：** 論文指出 first-occurrence metadata 可能排除 gold passage；所以 55.0 不是免費的準確率，必須與 metadata coverage、false exclusion rate 一起看。這是一個典型的「offline score 上升、任務邊界改變」問題。
+Section 7.1 中，BM25 先依文件欄位篩選，Recall@10 就升到 55.0。大量不相關的段落先被排除，排序自然容易些。但同一段文字可能出現在多份文件裡。如果系統只保留它第一次出現時的來源，後來查其他文件時就可能誤刪這一段。因此還要看兩個數字：有多少段落的來源欄位完整？多少正確段落被誤刪？
 
 ### Hard negatives：接近生產錯誤的壓力測試
 
-**問題與控制：** Section 7.3 / Table 5 把 curated hard negatives 與 random negatives 對比。**觀察：** hard-negative 條件使 pairwise accuracy 比 random 條件低 13.0–20.5 個百分點。**解釋：** 模型可能在一般語料上學會「有關鍵詞就相似」，但還不會可靠處理 entity、year 與 disclosure provenance。**邊界：** 這個差距不能直接轉成 production failure rate；它只說明負例設計會顯著改變難度。
+把隨機負例換成刻意挑選的相似段落，成對比較的正確率下降了 13.0–20.5 個百分點（Section 7.3、Table 5）。這表示關鍵字相同時，模型仍可能分不清公司、年份和段落出處。分數差距反映的是測試難度改變，不能直接拿來估算上線後的出錯率。
 
 ### Generalization 與資料品質
 
-Appendix A 的 Sections 3.2–3.5 描述資料構造與 annotation。論文主文與 artifact summary 對資料分布有約 87% / 88% 為 10-K 的差異；我把它保留為版本待釐清，而不選一個數字假裝精確。資料約 75% 來自 2025 年、質性問題約佔四分之三，且是 single-annotator，沒有正式 inter-annotator agreement。另有 442 個 hard negatives（約 7.3%）與別筆紀錄的 supporting passage byte-equal；這些都會影響你對 split leakage、難度與獨立性的判讀。
+論文主文說 10-K 約佔 87%，公開資料摘要則寫 88%，兩者的版本差異還待釐清（Appendix A、Sections 3.2–3.5）。約 75% 的資料來自 2025 年，約四分之三的問題屬於質性問題。資料只由一人標註，無法比較不同標註者的判斷是否一致。另外，442 個困難負例（約 7.3%）與其他題目的正確段落逐位元組相同。切分資料時要檢查這些段落是否橫跨訓練集和測試集，否則很難判斷測試是否獨立。
 
 ## 證據地圖 / Evidence map
 
 - **論文直接支持：** FinRank 的資料規模、pooled corpus、baseline 清單、Recall@10、pairwise accuracy、五種 split 與 hard-negative 對比；定位點是 Sections 3.6、6.1、7、7.1、7.3，以及 Appendix A。
-- **作者的解讀：** hard negatives 比 random negatives 更能暴露金融檢索器的 ranking weakness；metadata-aware retrieval 可以改善召回，但不是沒有 exclusion risk。
-- **尚未建立：** 沒有 answer generation、citation correctness、faithfulness、human preference、在線延遲或金融決策風險結果；也不能從這些 retrieval numbers 推出某個模型在生產環境最安全。
-- **Bloss0m 工程判斷：** 最值得帶走的是 evaluation contract：每次報 Recall 時，同時保存 entity/year/document provenance、候選池版本、hard-negative taxonomy 與 filter 的 false-exclusion audit。這是工程推論，不是論文實驗結果。
+- **作者的解讀：** 相似的錯誤段落更容易暴露排序問題。按文件欄位篩選雖然能提高召回率，也可能誤刪正確段落。
+- **論文未驗證：** 作者沒有測試生成答案、引用正確性、是否忠於原文、讀者偏好、線上延遲或金融決策風險。因此不能從檢索分數判斷哪個模型上線最安全。
+- **Bloss0m 工程判斷：** 我會在每次報告召回率時，一併記錄公司、年份、原始文件、候選段落版本、負例類型，以及篩選器誤刪了哪些正確段落。
 
 ### Limitations 與 unsupported interpretations
 
-這些 limitations 不是腳註，而是結論的一部分：FinRank 的 preprint 結果不能支持「某個 retriever 在所有金融資料都更好」、不能支持「metadata filter 不會漏掉答案」，也不能支持 generation faithfulness 或金融決策安全。資料的 10-K 比例、single-annotator 品質、hard-negative byte equality 與沒有正式 IAA，都應在採用前重新核對。
+FinRank 的結果只適用於這批資料和測試設定。採用前，先核對年報佔比、標註方式和重複段落，再用自己的文件測試篩選規則。任何一個模型在這裡領先，都不能保證換一批財報仍會領先。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
@@ -148,28 +148,28 @@ Appendix A 的 Sections 3.2–3.5 描述資料構造與 annotation。論文主�
 
 重跑至少要固定：repo commit、`FinRank.jsonl` 版本、五種 split、模型 checkpoint、512-token truncation、query-rewrite 狀態、metadata filter 規則，以及 raw filing 的取得方式。若缺少 SEC 原始文件、模型權重或相同 preprocessing，應報告「partial reproduction」而不是「reproduced」。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **值得使用的情境：**
 
 - 你正在做企業財報、法務或合規 RAG，需要把「候選召回」和「回答正確」拆成兩個 gate。
-- 你有多個公司、年度與文件版本，想測 metadata policy 是否誤刪 gold evidence。
-- 你希望用 hard negatives 建立 retriever/reranker regression set，而不是只用隨機負例。
+- 資料包含多家公司、年度和文件版本，想知道按欄位篩選會不會誤刪正確段落。
+- 每次更新檢索器或重排模型後，想用容易混淆的負例檢查表現有沒有退步。
 
 **不要直接套用的情境：**
 
 - 你要驗證生成答案、數字計算、引用範圍或拒答；FinRank 沒有這些結果。
 - 你的資料是多語、即時市場資料、表格與圖形密集文件；本文只把表格與圖形文字化，不能假設視覺證據已被涵蓋。
-- 你的系統只允許嚴格 metadata filter，卻沒有 false-exclusion audit；55.0 的 filter 結果反而應該先觸發風險檢查。
-- 你要比較 production latency、API cost 或金融決策安全；這篇 preprint 沒有提供完整 operational study。
+- 系統嚴格按欄位篩選，卻沒記錄誤刪情況。先查清楚篩選時漏掉了哪些段落，再解讀 55.0 這個分數。
+- 想比較上線後的延遲、API 費用或金融決策風險。這篇預印本沒有提供這些資料。
 
-一個實務 rollout 可以先把 FinRank schema 改成自己的 document provenance，再加入公司/年度/文件型別的 hard-negative matrix，最後把 top-k evidence 送進 answer-and-citation audit。不要跳過候選池覆蓋率，就直接用最終答案分數調參。
+先按自己的文件來源調整 FinRank 的欄位，再分別加入公司、年度或文件類型不同的負例。確認候選清單有收錄正確段落後，才檢查生成器如何使用前幾名的段落，以及引用是否正確。只看最終答案調參，容易錯過檢索階段的問題。
 
 ## 三個要記住的點 / Three things to remember
 
-1. **技術想法：** 金融檢索的難點不是相似文字，而是相似文字跨越了錯誤的公司、年度與披露邊界。
-2. **證據：** pooled corpus 的 Recall@10 與 hard-negative drop 說明候選池與負例設計會顯著改變排序結論；metadata filter 的高分必須搭配 exclusion audit。
-3. **邊界：** FinRank 是 retrieval benchmark，不是 generation、faithfulness、latency 或金融安全的完整驗證；artifact 可查驗，但完整重現仍有外部文件與版本條件。
+1. **技術想法：** 即使用詞完全相同，段落也可能來自別家公司、其他年度或不相干的附註。
+2. **證據：** 候選段落與負例的選法會影響排名。欄位篩選提高了 Recall@10，仍要檢查有沒有誤刪正確段落。
+3. **邊界：** FinRank 只測檢索。答案是否忠於原文、延遲和金融安全要另外驗證。要重跑實驗，也得先取得外部文件並確認版本。
 
 ## Primary sources
 

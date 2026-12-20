@@ -1,46 +1,42 @@
 ---
 title: "Efficient Academic Paper Reading: The Three-Pass Approach"
 mobileLead: "Spend five to ten minutes checking the question and conclusion. Read the evidence on a second pass and reconstruct the method before using it."
-description: "Turning the 'three-pass reading method' into an actionable workflow: 5–10 minutes for screening, 1 hour to grasp methods and evidence, and 'virtually re-implementing' to master details. This article integrates Keshav's three-pass method with Mu Li's practical tips, complete with a checklist and literature review guide."
+description: "Use S. Keshav’s three-pass approach and Mu Li’s advice on reading figures to screen papers, evaluate experiments, and plan a literature review."
+
 pubDate: 2026-03-18
 updatedDate: 2026-08-29
 tldr:
-  - "Turning the 'three-pass reading method' into an actionable workflow: 5–10 minutes for screening, 1 hour to grasp methods and evidence, and 'virtually re-implementing' to master…"
-  - "This article integrates Keshav's three-pass method with Mu Li's practical tips, complete with a checklist and literature review guide"
-  - "A practical rhythm and checklist from triage to deep reading"
+  - "Decide whether to continue on the first pass, check the method and evidence on the second, and reconstruct the experiment on the third."
+  - "For a literature review, start with 3–5 recent papers and follow recurring citations to find studies worth reading closely."
 audience:
-  - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Students and engineers reading research papers, reviewing the literature, or reproducing experiments"
+
 category: "Practice Notes"
 tags: ["AI","Research","Productivity"]
 image: "/blog/08-efficient-paper-reading-three-pass/title_image.webp"
-subtitle: "A practical rhythm and checklist from triage to deep reading"
+subtitle: "A checklist for screening papers and reconstructing experiments"
 kind: guide
 showToc: true
 ---
-Researchers often spend hundreds of hours a year reading papers, yet most are never formally taught how to read them. As a result, they spend a lot of time reading word-by-word, but still struggle to articulate what the paper contributes, whether its hypotheses hold up, and if it is worth pursuing further.
+Have you ever finished a paper, closed your laptop, and realized you couldn’t explain what the authors had solved? Next time, start with a question. Do you need to know what the paper is about, or are you planning to reproduce the work?
 
-This article merges two sets of notes into a **readily actionable** workflow: the **three-pass approach** proposed by S. Keshav in his classic "How to Read a Paper", combined with the practical pacing emphasized by Mu Li in his teaching ("grasping methods and experiments just by looking at figures and tables"). You don't need to read every paper to the third pass; what you need is to **know when to stop**, and **have usable outputs when you do stop**.
+This guide pairs S. Keshav’s three-pass approach from *How to Read a Paper* with Mu Li’s advice on reading figures and tables. At the end of each pass, decide whether to keep reading.
 
 > **Huahua in one sentence**
 >
-> Meow ~ Papers are piling up and you can’t finish reading them? Try the three-pass scanning method, just like a cat that is picky about food, just find the best part and eat it!
+> Meow! Found out on the first pass that the paper isn’t relevant? You just saved yourself an afternoon.
 >
 > **Huahua's engineering note**
 >
-> When dealing with a large number of technical documents or papers, a layered reading strategy should be adopted: first evaluate the value in a very short time (audition), and then read intensively on the core methods and evidence to avoid wasting time on unnecessary details.
+> Write down where you stopped and why. When the same citation turns up again, you can pick up where you left off.
 
-## The Core of the Three-Pass Approach: The Further You Go, The More Expensive It Gets
+## How many passes do you need?
 
-The three passes are not mandatory actions, but rather cost stratification:
+- **First pass (5–10 minutes)**. Identify the research question and decide whether it matters for your work.
+- **Second pass (30–60 minutes)**. Understand the method, experiments, and comparisons well enough to explain them without notes.
+- **Third pass (1–5 hours)**. Reconstruct the experiment step by step, looking for hidden assumptions and missing details.
 
-- **First pass (5–10 minutes)**: Screening, aiming only for a "bird's-eye view" and determining "whether it is worth continuing."
-- **Second pass (30–60 minutes)**: Selecting, grasping the methods, evidence, and comparisons without getting bogged down in derivation details.
-- **Third pass (1–5 hours)**: In-depth reading, attempting to "virtually re-implement" the work to unearth implicit assumptions and reproducible paths.
-
-> A very practical goal is: **You can decide to reject a paper by the end of the first pass**; clearly summarize it to a classmate by the end of the second pass; and start conducting research or reproducing it by the end of the third pass.
-
-## First Pass: 5–10 Minutes of "Screening" Scan
+## First pass: check relevance in 5–10 minutes
 
 The first pass involves only four tasks (Keshav's version):
 
@@ -57,21 +53,21 @@ After doing this, force yourself to answer Keshav's "Five Cs":
 - **Contributions**: What does it actually add? A new method, dataset, observation, or engineering integration?
 - **Clarity**: Is it well-written? Are the key definitions clear?
 
-### Outputs of the First Pass (Must be written down)
+### What to write down after the first pass
 
 Leave 3–5 sentences in your notes:
 
-- **One-sentence summary**: What problem is this paper solving, and in what direction?
+- **One-sentence summary**: What problem is this paper solving, and how do the authors approach it?
 - **What makes it great**: The most critical result or highlight (could be a figure or a table).
-- **Should I continue**: Do not read / Read second pass / Directly list for reproduction.
+- **Should I continue**: Stop here, read again, or plan to reproduce the experiment.
 
 > The reminder from Mu Li's version is crucial: the task of the first pass is to "judge relevance," not to "understand it completely."
 
-## Second Pass: 30–60 Minutes of "Selected" Reading
+## Second pass: check the evidence in 30–60 minutes
 
 The principle of the second pass is: **Walk through the paper from beginning to end, but deliberately ignore the most detailed proofs and derivations**, focusing your attention on the "chain of evidence."
 
-You will do two things (Fusion of Keshav + Mu Li's versions):
+Try these two exercises.
 
 - **Label what each paragraph is doing with one sentence**: The introduction sets the problem, the method proposes a solution, the experiments validate it, and related work positions it.
 - **Understand all key figures and tables**:
@@ -80,12 +76,12 @@ You will do two things (Fusion of Keshav + Mu Li's versions):
   - Are there error bars, control groups, or ablation studies?
   - How much does it differ from the baseline? Is the difference stable?
 
-At the same time, circle the "references to catch up on":
+Mark the references you need to follow up on.
 
 - Terminology, setups, or datasets you don't understand usually have sources in the references.
-- If the paper is too difficult, read its cited "precursor foundational works" first, as the barrier to entry is often lower.
+- If the paper is too difficult, try reading the earlier paper that introduced the method.
 
-### Outputs of the Second Pass (Must be written down)
+### What to write down after the second pass
 
 After the second pass, you should be able to clearly explain without looking at your notes:
 
@@ -94,11 +90,11 @@ After the second pass, you should be able to clearly explain without looking at 
 - **Evidence summary**: Which three figures or two tables best support its claims?
 - **Failures and limitations**: What limitations do the authors acknowledge? What do you think they missed?
 
-## Third Pass: Mastering Details by "Virtually Re-implementing"
+## Third pass: reconstruct the experiment
 
 Keshav's definition of the third pass is very precise: **Pretend you are going to re-implement what the authors did**. You don't necessarily have to write code, but you need to walk through it in your mind:
 
-- If I were to use the same assumptions and data, how would I produce the experiments?
+- If I were to use the same assumptions and data, how would I run the experiments?
 - Which details are not clearly written and require guessing?
 - Which parts seem obvious but are actually critical assumptions?
 
@@ -107,13 +103,13 @@ Mu Li's version is even more straightforward: the third pass requires you to "kn
 - **If I were to do it**: How would I implement it? How would I design the control group?
 - **Can it be better**: Which parts could be stronger if modified? Which parts are actually unstable?
 
-### Outputs of the Third Pass (Must be written down)
+### What to write down after the third pass
 
-It is recommended to consistently output three sections:
+Organize your notes into three sections.
 
 - **Reproducibility checklist**: Data, preprocessing, models, training details, hyperparameters, hardware, evaluation.
-- **Assumptions list**: What assumptions do each key conclusion rely on? Do the assumptions hold in your scenario?
-- **Ideas for future work**: 2–5 directions where "I can extend" (the more specific, the better).
+- **Assumptions list**: What assumptions does each key conclusion rely on? Do the assumptions hold in your scenario?
+- **Ideas for future work**: List 2–5 specific ways to extend the work.
 
 ## One-Page Checklist (Ready to Copy)
 
@@ -122,7 +118,7 @@ It is recommended to consistently output three sections:
 - [ ] I can state the problem this paper is solving in one sentence.
 - [ ] I can name its three keywords (method/data/task).
 - [ ] I can point out its main contribution (not the result).
-- [ ] I know why I should/should not read the second pass.
+- [ ] I can explain why I chose to stop or keep reading.
 
 ### Second Pass (30–60 Minutes)
 
@@ -143,24 +139,14 @@ Keshav also extends the three-pass approach to literature surveys. A simplified,
 
 - **First, find 3–5 recent and relevant papers**: Only do the first pass for each to quickly gauge the research landscape.
 - **Read their related work**: Look for repeatedly cited references and author names.
-- **Converge on a "core paper set"**: List those frequently cited papers as candidates for the second/third pass.
+- **Identify the key papers**: List those frequently cited papers as candidates for the second/third pass.
 - **Iterate when necessary**: If you find everyone is citing a work you haven't read, add it to your list and do a first pass on it.
 
-The advantage of this workflow is: you won't drown in details right at the start. Instead, you get the "map" first, then decide which hole to dig into.
+## Try a 10-minute first pass
 
-## Summary: What the Three-Pass Approach Really Solves is "Attention Allocation"
+Write a short note using the Five Cs. Finish with “I’ll keep reading because…” or “I’ll stop here because…”. A specific reason will help you remember how the paper relates to your work when you revisit it.
 
-The three-pass scanning method isn't about finishing every paper faster, but about spending time where it's worth it faster:
-
-- The first pass helps you **reject the unimportant**.
-- The second pass helps you **grasp the chain of evidence**.
-- The third pass helps you **turn it into usable research material**.
-
-If you are willing to make just one change: starting from the next paper, **spend 10 minutes on the first pass first**, and force yourself to write down the "Five Cs" and "whether to continue." You will immediately feel the resistance to reading literature drop significantly.
-
-## How Paper Readings Are Published on This Site (From 2026 Onwards)
-
-The three-pass reading is still a **thought process** (speed read to judge first, then grasp methods and evidence, and dig deep with a third pass if necessary), but the [paperReading](/en/paper-reading/) series is shifting to **one interpretation article per paper** (no splitting into "Part 1 / Part 2" or `-part-1` / `-part-2` files). For writing and acceptance thresholds, see `docs/guideline/content/content-reading-quality.md` (PRD-002 / spec-010) in the repo. The historical [AlexNet In-depth Reading (Part 1, Part 2)](/en/paper-reading/01-alexnet-paper-reading-part-1/) retains two links, but please align new drafts with the single-article format.
+For examples, browse [Paper Reading](/en/paper-reading/). Since 2026, each new article has covered one paper’s method, evidence, and limitations together. The earlier AlexNet review still has [part one](/en/paper-reading/01-alexnet-paper-reading-part-1/) and [part two](/en/paper-reading/02-alexnet-paper-reading-part-2/).
 
 ## Original Sources
 

@@ -5,7 +5,7 @@ pubDate: 2026-07-30
 updatedDate: 2026-07-30
 tldr:
   - "Running Kimi-K3 on 80 RTX 5090 GPUs (2.56 TB GDDR7) across 10 eight-card nodes with 25GbE Ethernet achieves ~20 tokens/s single-stream inference."
-  - "While theoretical pure 4-bit weights require only 44 GPUs, non-MXFP4 tensors, CUDA runtime, MoE buffers, and MLA KV Cache raise the real-world stability threshold to 80 GPUs."
+  - "While theoretical pure 4-bit weights require only 44 GPUs, non-MXFP4 tensors, CUDA runtime, MoE buffers, and MLA KV Cache require extra memory. The working configuration used 80 GPUs, but that does not establish a minimum."
   - "Despite using consumer GPUs, total hardware cost ranges from NT$15M to NT$23M (~$460K-$710K USD) with 50kW+ power requirements and NT$130K-$220K monthly electric bills."
 audience:
   - "AI Infrastructure Engineers & LLM Inference Architects"
@@ -74,7 +74,7 @@ However, "fitting in theory" differs sharply from "executing stably in practice"
 
 > **Huahua's take**
 >
-> 44 GPUs is the answer from a calculator; 80 GPUs is the answer from engineers after sleepless nights of tuning. In MoE deployments, never design hardware budgets around theoretical minimum weight boundaries.
+> The 44-card estimate assumes every weight takes four bits. The 80-card configuration actually ran the model. When sizing a cluster, leave room for the inference framework and cache.
 
 ## 3. Total Hardware Cost Breakdown (Taiwan Market Benchmark)
 
@@ -90,7 +90,7 @@ While the RTX 5090 launched with an MSRP starting at NT\$71,990 (~\$2,200 USD), 
 
 Consumer CPUs lack the PCIe lane capacity to drive eight RTX 5090 cards concurrently without severe bandwidth bottlenecks. The deployment requires enterprise AMD EPYC or Intel Xeon platforms equipped with large DDR5 ECC RAM, multiple NVMe SSDs, redundant high-wattage PSUs, and specialized GPU chassis.
 
-Excluding GPUs, single 8-card host nodes cost between NT\$370K and NT\$870K. Ten nodes total **NT\$4.0M to NT\$7.0 Million**.
+Excluding GPUs, single 8-card host nodes cost between NT\$370K and NT\$870K. The two scenarios below assume NT\$400K and NT\$700K per node, or **NT\$4 million and NT\$7 million** for ten nodes.
 
 ### 3. 25GbE Networking & Facility Infrastructure
 
@@ -108,9 +108,9 @@ Although avoiding InfiniBand saves capital, inter-node communication across 10 c
 | **25GbE Network Infrastructure** | NT\$500 K | NT\$1.50 Million |
 | **Racks, PDUs & Cabling** | NT\$300 K | NT\$1.00 Million |
 | **Power & Cooling Retrofits** | NT\$500 K | NT\$2.00 Million |
-| **Total Hardware Budget** | **~NT\$14.09 Million** | **~NT\$22.30M–NT\$25.90 Million** |
+| **Total Hardware Budget** | **~NT\$14.09 Million** | **~NT\$24.30M–NT\$25.90 Million** |
 
-A realistic turnkey budget ranges between **NT\$15 Million and NT\$23 Million** (~\$460,000 to \$710,000 USD).
+I estimate **NT\$15 million to NT\$23 million** (roughly US\$460,000–710,000) for a typical build. Choosing the more expensive option for every component pushes the total above that range.
 
 ## 4. Electrical Requirements & Monthly Utility Cost
 
@@ -168,4 +168,4 @@ The successful execution of Kimi-K3 on 80 RTX 5090 GPUs proves that frontier MoE
 However, from an operational and financial perspective, the real-world takeaway remains:
 **"Given 80 RTX 5090 GPUs, 10 server chassis, 50kW of dedicated power, a 25GbE network, and an engineering team willing to trade sleep for NCCL debugging, consumer GPUs can perform miracles."**
 
-For individual developers and most enterprise teams, the cheapest and fastest machine to run Kimi-K3 remains——**your web browser**.
+For individual developers and most enterprise teams, the cheapest and fastest machine to run Kimi-K3 is still **a web browser**.

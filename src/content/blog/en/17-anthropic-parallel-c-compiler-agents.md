@@ -1,15 +1,17 @@
 ---
 title: "16 Parallel Claudes Building a C Compiler: Anthropic's Agent Teams and Long-Running Harness Experiments"
-description: "A deep dive into Nicholas Carlini's experiment: nearly 2,000 sessions, about $20,000 in API costs, and a 100,000-line Rust compiler capable of compiling Linux 6.9—exploring task locking, test harnesses, GCC oracle, multi-role specialization, and capability boundaries."
+description: "How do you keep 16 Claude instances from fixing the same compiler bug? Nicholas Carlini’s experiment used task locks, targeted tests, and GCC to isolate failures."
+
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "A deep dive into Nicholas Carlini's experiment: nearly 2,000 sessions, about $20,000 in API costs, and a 100,000-line Rust compiler capable of compiling Linux 6"
-  - "9—exploring task locking, test harnesses, GCC oracle, multi-role specialization, and capability boundaries"
+  - "Nearly 2,000 Claude Code sessions and about $20,000 in API calls produced a C compiler written in Rust that could compile Linux 6.9."
+  - "Parallel work helped when each agent could test a separate part of the problem."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Harness Engineering","Anthropic","Multi-Agent","Claude"]
 cluster: "ai-agent"
@@ -18,23 +20,19 @@ clusterOrder: 14
 image: "/blog/17-anthropic-parallel-c-compiler-agents/title_image.webp"
 showToc: true
 ---
-Anthropic Safeguards researcher **Nicholas Carlini** published an experiment log in February 2026: he let **16 Claude instances running in parallel** (as agent teams) build a **C compiler implemented in Rust from scratch**, with almost no real-time human intervention. The output was about **100,000 lines** of code capable of compiling **Linux 6.9** on **x86, ARM, and RISC-V**, passing most compiler tests (including GCC torture), and capable of compiling and running **Doom**—the development process was a **clean-room (offline)** effort, relying solely on the Rust standard library.
+When do 16 Claude instances fail to speed up compiler development? When the same Linux kernel build failure stops all of them and their fixes overwrite one another.
 
-This is not a product announcement for "the next generation of GCC," but a **stress test**: as the Claude 4 series evolves, using the same extremely difficult target to probe the upper limits of **autonomous software development**, focusing heavily on **how to design a harness** that allows a long-running, multi-session, multi-agent system to make directional progress. If you have already read about the initializer/coding division in [Long-Running Task Harness (blog 10)](/en/blog/10-effective-harnesses-for-long-running-agents/), this article adds the dimension of **multi-instance parallelism, task locking, and test oracles**; it is recommended to pair this with [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
+Anthropic researcher Nicholas Carlini described the experiment in February 2026. He let 16 Claude instances work in parallel on a shared codebase without internet access and with little real-time human supervision. He called this arrangement **agent teams**. Starting from scratch, the agents wrote about 100,000 lines of Rust using only the standard library to build a C compiler.
 
-> **Agent Teams (Carlini's term)**: Multiple Claude instances working in parallel on a shared codebase, without requiring operators to be continuously online for co-editing—he believes this drastically expands the scope of what LLM agents can accomplish.
+[An earlier case study](/en/blog/10-effective-harnesses-for-long-running-agents/) covered how agents hand off progress. Here the challenge was deciding who should fix what when everyone was working at once.
 
 > **Huahua in one sentence**
 >
-> Meow~ 16 Claudes teamed up to write a 100,000-line C compiler from scratch. This is not magic, but the ultimate display of powerful Harness design! Locking the Agent in a no-network environment and writing code like crazy is really hardcore~🐾
+> Meow! If sixteen cats chase the same mouse, who catches the other fifteen?
 >
 > **Huahua's engineering note**
 >
-> When designing long-range multi-agent tasks, make sure your test harness (such as GCC oracle) and task locking mechanisms are strong enough, otherwise parallel processing will only create more conflicts and chaos.
-
-Original source:
-**Nicholas Carlini (2026). Building a C compiler with a team of parallel Claudes.**
-Source: [Anthropic, “Building a C compiler with a team of parallel Claudes”](https://www.anthropic.com/engineering/building-c-compiler)
+> A task lock can keep two agents from claiming the same ticket. If two tickets describe the same underlying bug, you still need tests to find it.
 
 ## Background: Why Choose "C Compiler + Linux kernel"
 
@@ -66,14 +64,9 @@ Therefore, the article serves as both a **model capability report** and a **harn
 | API Cost | Just under **\$20,000** |
 | Output Size | ~**100,000** lines (Rust compiler) |
 
-For average developers, twenty thousand dollars is a staggering expense; but compared to the estimate for a human team to "build a compiler capable of compiling the kernel from scratch," it might still be a **small fraction**. The article also cautions: compared to the most expensive Claude Max subscription, this is an **extreme experiment**, not a daily development budget.
+The API bill reflects this experiment. It tells us little about a typical project budget or how much human labor the team saved.
 
-**Verifiable Results (Excerpts):**
-
-- Bootable **Linux 6.9** (x86 / ARM / RISC-V)
-- Also capable of compiling QEMU, FFmpeg, SQLite, Postgres, Redis, etc.
-- Most test suites **~99%** pass (including GCC torture)
-- **The ultimate developer punchline test**: Can compile and run Doom
+The compiler built a bootable **Linux 6.9** for **x86, ARM, and RISC-V**, although part of the x86 boot process still needed GCC. It could also compile QEMU, FFmpeg, SQLite, Postgres, and Redis, and even build and run Doom. Pass rates reached about **99%** on most suites, including GCC torture.
 
 ## Core Concept 1: The Long-Running Loop—Don't Let the Agent "Wait for People" Halfway
 
@@ -178,40 +171,21 @@ Agents **have no sense of time** and might spend hours running tests without adv
   - Subsamples per VM are **deterministic** (to reproduce regressions)
   - Subsamples across VMs are **random** (to ensure overall file space coverage)
 
-## Core Concept 5: When Parallelism is Useful—From "Independent Failing Tests" to the Linux Kernel
+## When does parallel work pay off?
 
-### Phase A: Lots of Independent Failures
+At first, many tests failed independently. Each agent could take a different failure. Once the pass rate neared 99%, Carlini had agents tackle separate open-source projects such as SQLite, Redis, libjpeg, MQuickJS, and Lua.
 
-The test suite has many **mutually independent** fails → each Agent takes a different fail, making parallelism **trivial**.
+The Linux kernel was one large integration test. A single failure could send all 16 agents to the same code, where their fixes would overwrite each other.
 
-### Phase B: After ~99% Pass Rate
+### Use GCC as a reference to isolate failures
 
-Assigned different Agents to successfully compile various **small open-source projects** (SQLite, Redis, libjpeg, MQuickJS, Lua...).
+Carlini compiled most files with GCC and a small subset with the new compiler. He varied the subset and checked whether the resulting kernel built and ran.
 
-### Phase C: Linux Kernel—16 Agents Fixing the Same Hole
+If a combination failed, he could switch half the suspect files back to GCC and see whether the problem persisted. Narrowing the search let agents investigate different files independently. Some files worked alone but failed together. Those cases required delta debugging to identify the smallest combination that reproduced the problem.
 
-Compiling the kernel isn't like "hundreds of independent tests," but rather **one giant integration task**. The 16 Agents often:
+## What else could the agents work on?
 
-- Hit the **same bug**
-- Fixed it independently, **overwriting each other**
-- **Adding more agents didn't increase speed**
-
-### Solution: GCC as an Online Oracle
-
-New test harness approach:
-
-- **Randomly** use GCC to compile the **majority** of the kernel files
-- Only a **subset** is compiled by the Claude compiler
-- If the overall build still passes → the bug is in the Claude subset
-- Otherwise, further **bisect** the subset to determine which should revert to GCC compilation
-
-As a result, different Agents could work in parallel to fix different issues across **different files**. Later, **delta debugging** was also required: some files pass **individually** but fail when **merged**, needing to be identified in pairs.
-
-> **Takeaway**: The value of multi-agents depends on whether the harness can slice tasks into **independently verifiable units**; otherwise, it is just duplicated effort.
-
-## Core Concept 6: Multi-Role Sessions (Soft Specialization)
-
-Besides "fixing bugs," he also ran parallel **specialized** sessions (because LLMs love reinventing the wheel):
+Carlini also ran specialized sessions for several kinds of work.
 
 | Direction | Purpose |
 |------|------|
@@ -223,7 +197,7 @@ Besides "fixing bugs," he also ran parallel **specialized** sessions (because LL
 
 There was still no human assignment like "you are the doc agent"—it naturally diverged based on prompts/conventions and task types.
 
-## Data / Observations: Capability Boundaries (An Honest List from the Original Text)
+## Where the compiler still falls short
 
 **Reasons why it hasn't replaced production-grade GCC yet include:**
 
@@ -243,7 +217,7 @@ The source code has been published; he will let Agents **continue to push** boun
 
 ## Security and Governance: Passing Tests ≠ Ready for Production
 
-The conclusion brings an uneasy perspective from **penetration testing**:
+Drawing on his experience in penetration testing, Carlini raises two concerns.
 
 - When humans are around, they can catch errors in real time; when **fully autonomous**, it's easy to assume "a green test means the job is done."
 - Programmers might deploy software they have **never personally verified**.
@@ -265,20 +239,13 @@ Product assumptions are often: a human defines a task → the model runs for a f
 | Verification | E2E UI, metrics | Browser automation | Compiler tests, GCC oracle |
 | Human's Role | Setting up environments, reviewing direction | Designing the harness | **Reading logs post-mortem** |
 
-## Takeaways and Recommendations: Four Actionable Items
+## Trying parallel development on your team
 
-1. **Ask first, "What does the verifier measure?"**: Agents will optimize for the metric; bad tests are more dangerous than no tests at all.
-2. **Logs and progress are for the next session**: Formatting should be `grep`-friendly; don't overwhelm the context on successful paths.
-3. **Decompose before going multi-agent**: Can it be sliced using oracles, subsamples, or at the file granularity? The kernel counter-example demonstrates this.
-4. **Treat git history as a textbook**: It teaches how a harness evolves better than a single chat.
-
-## Summary
-
-Carlini used a **\$20k-level experiment** to illustrate: Opus 4.6 + a **simple but rigorous harness** (infinite loops, locks, tests, GCC bisection) can approach the boundary of "autonomously writing a compiler"; simultaneously, he **honestly highlighted** gaps in 16-bit support, linkers, efficiency, and security governance. For typical teams, there is no need to replicate 16 containers, but the obsession with **"designing verifiers for Agents"** should be emulated.
+Start with two bugs you can reproduce independently. Assign one to each agent. Can your tests tell you which fix worked and which still needs attention? If every run ends with the same “build failed” message, improve the test output before adding more agents.
 
 ## Series Reading Guide
 
-- [Harness Reading Map 13](/en/blog/13-harness-engineering-reading-map/) (List **#6**)
+- [Harness Reading Map 13](/en/blog/13-harness-engineering-reading-map/)
 - Next article: [18 Phil Schmid — 2026 and durability](/en/blog/18-phil-schmid-agent-harness-2026/)
 
 Original source:

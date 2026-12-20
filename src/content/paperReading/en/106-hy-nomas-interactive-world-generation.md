@@ -4,9 +4,9 @@ description: "How action timing, Prompt Enhancer and video history work together
 pubDate: 2026-10-29
 updatedDate: 2026-10-29
 essence:
-  - ["Problem", "Continue prior action consequences in interactive video without replaying completed commands."]
+  - ["Problem", "Keep the apple on the plate without making the robot repeat the command to put it there."]
   - ["Core idea", "Separate persistent descriptions from time-scoped action text, together with PE, video history and segment generation."]
-  - ["Evidence", "Author human comparisons evaluate the whole system; spatial revisitation is weaker against Genie 3, without isolating the mask contribution."]
+  - ["Evidence", "Human reviewers compared whole systems. Hy-Nomas trailed Genie 3 when revisiting scenes, and the study did not isolate the effect of masking."]
   - ["Boundary", "Visual continuity does not guarantee correct world state; interfaces, long-term memory and end-to-end resources still limit the evidence."]
 tldr:
   - "Hy-Nomas separates persistent scene descriptions from action text with bounded temporal scope; masking expired commands does not erase video history or guarantee correct world state."
@@ -102,7 +102,7 @@ Segment-wise causal attention alone leaves two errors observed by the authors: a
 | Scene continuation in later segments | Accessible current/past descriptive heads and video history; earlier action tails are masked | Past action text reissuing an instruction |
 | A new action in the next turn | The new segment's action tail during its corresponding window | Confusing a new instruction with a completed one |
 
-It is therefore misleading to summarize the method as forgetting all historical actions. **The historical action instruction loses direct visibility; its visual consequences can remain in the video cache.** Figure 6 separately depicts video-to-video, video-to-text, text-to-video and text-to-text attention. The action-tail text loses access eligibility; historical tokens are not all erased. Descriptive heads remain available downstream, while the current action tail has its corresponding temporal window.
+Figure 6 shows how video and text tokens attend to one another and to their own histories. Once an action ends, later segments can still see the scene description and the video of the apple on the plate. Only the instruction to move the apple becomes inaccessible.
 
 
 
@@ -176,7 +176,7 @@ The most transferable design is expressing effective time consistently across da
 
 > **Huahua's engineering note**
 >
-> An apple not being picked up again only shows that the old command did not visibly replay. Whether it remains on the correct plate still requires separate checks of revisitation, identity, count and layout. Test these requirements separately.
+> Watch what happens when the camera turns back. Did the arm pick up the apple twice? Is the same apple still on the same plate? Check both.
 
 The engineering inference here is to separate acceptance criteria for following new commands, preserving action consequences, returning to old locations and correctly updating off-screen state. This is Bloss0m's synthesis of the evaluation gaps, not an additional benchmark defined by the authors. Attractive clips and continuous demos can motivate research; they cannot supply evidence of stable world state on their own.
 

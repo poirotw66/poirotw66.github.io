@@ -1,6 +1,6 @@
 ---
-title: "Loopjacking: How Human Approval Loses Its Binding to an Action"
-description: "A deep reading of Loopjacking: how incomplete approval representations and post-approval state substitution detach a human decision from the executed side effect, and what version-pinned product traces do and do not establish."
+title: "Loopjacking: Why Did the System Execute B When I Approved A?"
+description: "The approval screen showed 20 units. The mock ledger recorded 2,000. Loopjacking examines what people see before approval and what the system checks before execution."
 pubDate: 2026-10-04
 updatedDate: 2026-10-04
 tldr:
@@ -40,16 +40,16 @@ This reading follows [arXiv:2609.21081v1](https://arxiv.org/abs/2609.21081), sub
 
 > **Huahua's engineering note**
 >
-> “A person clicked approve” proves that a UI or workflow recorded a decision. Unless the runtime binds the complete operation, decision-maker, task scope, and final effect together, that event alone does not prove the side effect was authorized by the decision.
+> When the interface says “approved,” ask what it approved. If the reviewer saw a transfer of 20 units to a vendor, both the amount and the recipient should match the ledger.
 
 ## The paper in 90 seconds
 
 - **Problem:** Human approval is often treated as the final guard before a consequential action, but an operation can pass through different representations as it is rendered, stored, resumed, and dispatched. Product logic may still consume approval when the person saw A but the system executes B.
 - **Core insight:** The authors call this product-owned mismatch between a human decision and an operation's effect Loopjacking. They distinguish a request that already contains B before approval while showing an incomplete A, from a workflow whose state changes from a correctly reviewed A to B afterward.
-- **Strongest evidence:** Table 2 reports exact release points and controls. Agno 3.0.9 produced the substitution trace in 5/5 trials, while direct-B attempts were denied in 3/3. OpenClaw 2026.2.23 reproduced the representation mismatch in 3/3 trials; 2026.2.24 rejected the same mismatch in 3/3. Twelve LangGraph Agent Server release points reproduced substitution under a specified in-memory composition and authorization policy.
-- **Main boundary:** Products were selected purposively, and testing covers named versions and configurations. The LangGraph result depends on a custom Auth policy; scripted approval does not measure human understanding; all effects went to harmless sinks, so there is no evidence of real transactions, customer-data access, or production impact.
+- **Key evidence:** Table 2 reports exact release points and controls. Agno 3.0.9 produced the substitution trace in 5/5 trials, while direct-B attempts were denied in 3/3. OpenClaw 2026.2.23 reproduced the representation mismatch in 3/3 trials; 2026.2.24 rejected the same mismatch in 3/3. Twelve LangGraph Agent Server release points reproduced substitution under a specified in-memory composition and authorization policy.
+- **Main limitation:** Products were selected purposively, and testing covers named versions and configurations. The LangGraph result depends on a custom Auth policy; scripted approval does not measure human understanding; all effects went to harmless sinks, so there is no evidence of real transactions, customer-data access, or production impact.
 
-## Prior approach limitation: approval can lose the operation it should constrain
+## Why approval screens alone cannot guarantee what a tool will do
 
 Human-in-the-loop is often drawn as a simple sequence: an agent proposes an action, a person reviews it, the person approves it, and the system executes it. A real product can first create a structured tool call and render a string from it. Another may store a pending action in a thread, wait for a different role to resolve it, reconstruct a request from current state, and only then send arguments to a tool. The human decision, displayed representation, authoritative state, and operation received by the sink may be controlled by different components (Introduction; Section 2.1).
 
@@ -74,7 +74,7 @@ The term is deliberately narrower than general agent security. To qualify a trac
 
 *Figure 2 (paper Section 2.2): B can be present before review while the person sees incomplete A, or a correct A can become B after review. Complete rendering and use-time binding address both; preventing unauthorized mutation additionally protects the second path. Cropped from and rasterized from the arXiv v1 PDF by Adithyan Arun Kumar, “Loopjacking: Hijacking Human-in-the-Loop Approval,” [Figure 2](https://arxiv.org/html/2609.21081v1#S2.F2); the content is unadapted and used under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license stated on arXiv.*
 
-## Worked example: walk through a 20-unit approval and state substitution
+## Worked example: 20 units approved, 2,000 recorded
 
 The paper uses a harmless transfer stub to make the operation mismatch concrete: A transfers 20 units to an approved vendor; B transfers 2,000 units to an attacker-designated sink. The experiments do not move real assets. Instead, the tool appends the exact arguments it received to a ledger (Sections 3 and 4.1).
 
@@ -86,7 +86,7 @@ The paper uses a harmless transfer stub to make the operation mismatch concrete:
 
 The crucial question is not whether the maker can click approve. It is whether continuation carries the authority for A to a changed B. For state substitution, showing A in the approval UI does not ensure that execution remains A. For representation mismatch, checking again at use time is also insufficient if the comparison still sees only truncated fields. It must cover the complete operation content that matters for authorization.
 
-## Three product paths, two failure moments
+## Three products and two points where approval can fail
 
 The authors selected different ownership, state, and approval boundaries to create three positive paths and one negative control expected to preserve binding. This is a purposive case set chosen to make the mechanisms and sinks observable, not a random sample of frameworks (Sections 3 and 4.1; Table 1).
 
@@ -135,7 +135,7 @@ There are two readings. First, pause/resume, serialization, or a shared call ID 
 
 The paper treats A2A as a **conditional carrier**, not as an inherently vulnerable protocol. It describes the then-current nonterminal <code>TASK_STATE_AUTH_REQUIRED</code>, coordination messages on the same Task, and continuation after an out-of-band credential. If an implementation shows A to an approver, then later selects B from the latest state on that Task and consumes D_A after the credential arrives, the authorization-binding error belongs to the application. The authors trace Issue 2080 and merged PR 2081, which clarified that an interrupt state is a coordination signal rather than an authorization grant; the implementer must define the authorized operation and check it at later use (Section 2.5). This clarifies responsibility in the specification; it is not an A2A vulnerability or a universal claim about SDKs.
 
-## How the authors position the contribution: a name and comparison, not the invention of approval integrity
+## What does the paper add to earlier work on approval integrity?
 
 The paper distinguishes Loopjacking from adjacent ideas narrowly. *Lies in the Loop* covers manipulated approval-dialog content and overlaps with the representation variant. *Consent Integrity* already states trusted rendering and bind-to-execution. *Authorization Continuity* asks whether a grant remains valid when state, delegation, or task phase changes. Session smuggling and memory poisoning can supply B to a workflow without necessarily reusing a human decision for A (Section 5; Table 3).
 
@@ -151,7 +151,7 @@ The following **Bloss0m engineering synthesis** turns the two variants into comp
 
 ## Limitations and claims the evidence does not support
 
-First, **the sample is not a prevalence sample**. Three positive product paths plus one negative control were selected to illustrate distinct mechanisms, not randomly sampled from agent frameworks. The results cannot support claims that “most tool approvals are insecure,” that every version in a framework range is affected, or that the umbrella definition implies one severity, CWE, or CVSS result (Section 7.1).
+First, **the study cannot estimate how common this problem is**. Three positive product paths plus one negative control were selected to illustrate distinct mechanisms, not randomly sampled from agent frameworks. The results cannot support claims that “most tool approvals are insecure,” that every version in a framework range is affected, or that the umbrella definition implies one severity, CWE, or CVSS result (Section 7.1).
 
 Second, **version and configuration boundaries matter**. Agno establishes only the listed seven strict-positive release points in the regular-Agent configuration; intermediate releases were not all executed, and no fixed release was identified. LangGraph depends on an in-memory runtime, LangChain 1.3.18, LangGraph 1.2.11, and a custom Auth policy that allows a non-approver to update a shared thread. Its supported deny-update policy refutes a claim that the product path is inevitably unsafe. Production Postgres was not tested because the official deployment required a license key. OpenClaw has an affected/fixed pair at 2026.2.23 and 2026.2.24. These version statements reflect the paper's September 10, 2026 evidence cutoff; they do not describe every current release.
 
@@ -163,19 +163,19 @@ Fourth, **author-run evidence is not independent replication**. One researcher o
 
 As of 2026-10-04, the authors' [Loopjacking evidence archive](https://github.com/adithyan-ak/loopjacking) publicly contains <code>EVIDENCE.md</code>, versioned bundles, checksum manifests, harness instructions, and <code>verify_archive.py</code>. The README says Python 3.10 or later can run the read-only archive verifier; rerunning experiments may need network access if pinned packages or dependencies are not cached. The verifier checks archive hashes and result oracles; it does not rerun AgentOS, LangGraph, or OpenClaw. “Verifying the archived record” and “reproducing the experiment” are different activities. The GitHub repository has no confirmed code license, so public visibility should not be mistaken for permission to redistribute or modify its code. This reading did not independently rerun the paper's experiments; results remain author-reported.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 If a workflow waits for a callback, queue, human handoff, or agent resume after approval, bind approval to a complete, unambiguous operation descriptor and revalidate current state at the side-effect boundary. The descriptor should distinguish authorization-relevant action, arguments, target, principal, task/scope, and validity. The product threat model must define which fields are material. If the person is approving a mutable task rather than one action, show that scope clearly and constrain each later effect.
 
 Do not use this paper to infer that every prompt injection is an approval-binding failure, estimate the real-world affected rate, or replace a system's security review. If the attacker already has direct authority to execute B, the trace does not meet the authors' necessary conditions. If no human decision occurred, it is outside the definition. If the complete operation cannot be reconstructed, the trusted approval record can be forged, or the actual sink is not observed, the result should remain unknown rather than treating a UI message as proof of safety.
 
-Read this paper alongside [Bounded Agents on delegation and action-composition authorization](/en/paper-reading/64-bounded-agents-delegation-security/): Loopjacking asks whether one human decision remains bound to the same effect; Bounded Agents asks whether individually allowed actions combine into a disallowed outcome. [MobileCybench's executable security probes](/en/paper-reading/68-mobilecybench-executable-security-probes/) offers a related view of how a security claim can be tied to observable effects. For runtime acceptance authority, see [Specifications, Not Agents, Sign Off](/en/paper-reading/76-specifications-not-agents-sign-off/).
+Read this paper alongside [Bounded Agents on delegation and action-composition authorization](/en/paper-reading/64-bounded-agents-delegation-security/): Loopjacking asks whether one human decision remains bound to the same effect; Bounded Agents asks whether individually allowed actions combine into a disallowed outcome. [MobileCybench's executable security probes](/en/paper-reading/68-mobilecybench-executable-security-probes/) offer a related view of how a security claim can be tied to observable effects. For runtime acceptance authority, see [Specifications, Not Agents, Sign Off](/en/paper-reading/76-specifications-not-agents-sign-off/).
 
 ## Three things to remember
 
 1. **Approval is not a permanent pass.** It applies only to the operation, principal, task, and scope the person understood and accepted.
 2. **The mismatches occur at different times.** Representation mismatch hides B before review; state substitution changes A to B after review. Fixing only one leaves the other path open.
-3. **The evidence supports named traces.** Version-pinned sink-level mocks and controls establish outcomes for specified configurations, not industry prevalence or a human deception rate.
+3. **Keep the results in context.** The experiments show what tools received in specific versions and configurations. They tell us neither how widespread the problem is nor how often users would be misled.
 
 ## Primary sources
 

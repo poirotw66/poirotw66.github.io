@@ -27,11 +27,11 @@ image: "/blog/71-context-engineering-claude-5/title_image.webp"
 
 Anthropic 技術團隊的 Thariq Shihipar 表示，在 Claude Opus 5 與 Claude Fable 5 等新一代模型上，團隊**刪除了 Claude Code 超過 80% 的 System Prompt**，而內部程式碼評測沒有出現可測量的品質損失。
 
-本文將深度解析 Anthropic 在開發 Claude Code 過程中所總結的最新 Context Engineering 工程經驗，幫助架構師與開發者為新一代大模型打造更精簡、高能且不綁手綁腳的 AI Agent 系統。
+他們刪了哪些規則？哪些內容仍然要讓模型知道，又該什麼時候載入？
 
 > **花花的判斷**
 >
-> 漸進式揭露（Progressive Disclosure）是 AI Agent 邁向長任務處理的核心關鍵。Context Engineering 已從「將規則填滿 System Prompt」進化為建構一套結合動態工具加載、語意參考（Artifacts / Rubrics）與自動記憶（Auto-memory）的動態 Harness 體系。
+> 我會先問，這條規則每次對話都用得上嗎？如果只有審查程式碼時才需要，就把它放進審查用的 Skill，等任務開始再讀。這就是漸進式揭露（Progressive Disclosure）。
 
 ## 為什麼舊法則失效？解除 Claude 的約束枷鎖（Unhobbling Claude）
 
@@ -39,7 +39,7 @@ Anthropic 技術團隊的 Thariq Shihipar 表示，在 Claude Opus 5 與 Claude 
 
 > *「在寫程式時：預設不寫任何註解。絕不撰寫多段落的 Docstring 或多行註解區塊——最多一行短註解。除非使用者明確要求，否則不要建立規劃、決策或分析文件——請直接在對話內容中工作，不要產生中間檔案。」*
 
-這種極端防禦性的提示詞雖然避免了早期模型的極端壞狀況，但在實際工程場景中卻帶來了嚴重的後副作用。當 Anthropic 團隊檢視內部工程師使用 Claude Code 的對話紀錄（Transcripts）時，發現情境中經常充斥著互相衝突的指令。例如，System Prompt 寫著「禁止新增註解」，但使用者的請求卻是「請補充適當的文檔說明」，或者某個載入的 Skill 要求「符合團隊文檔規範」。
+這種極端防禦性的提示詞雖然避免了早期模型的極端壞狀況，但在實際工程場景中卻帶來了另一個問題。當 Anthropic 團隊檢視內部工程師使用 Claude Code 的對話紀錄（Transcripts）時，發現情境中經常充斥著互相衝突的指令。例如，System Prompt 寫著「禁止新增註解」，但使用者的請求卻是「請補充適當的文檔說明」，或者某個載入的 Skill 要求「符合團隊文檔規範」。
 
 當這些衝突的指令同時堆疊在上下文時，Claude 必須花費額外的思考 Token（Reasoning Tokens）去權衡這些互相矛盾的提示，才能決定最終行動。
 
@@ -68,7 +68,7 @@ Anthropic 團隊將上下文工程的演進歸納為六個關鍵轉變：
 
 因此，設計重點可轉向 **Tool 介面本身**。例如在待辦事項工具中，直接將 `status` 定義為 `pending`、`in_progress` 與 `completed` 的列舉型別（Enum），讓合法狀態與轉換空間透過 schema 表達，而不是依賴多組文字範例。
 
-### 3. 前端一次性載入 → 漸進式揭露 (Progressive Disclosure)
+### 3. 預先載入全部說明 → 漸進式揭露 (Progressive Disclosure)
 早期 Claude Code 會把程式碼審查（Code Review）與測試驗證的詳細步驟直接塞入 System Prompt，導致對話開頭就佔用大量 Context。現代 Agent 應採用 **漸進式揭露** 架構：
 - **Deferred Loading（延遲加載工具）**：藉由 `ToolSearch` 機制，Agent 可以在需要時才動態搜尋並載入進階工具定義。
 - **動態技能樹**：將複雜的規範與檢驗流程拆分為獨立的 Skill 檔案，由 Agent 根據對話進度按需讀取。
@@ -77,7 +77,7 @@ Anthropic 團隊將上下文工程的演進歸納為六個關鍵轉變：
 
 ![Context Window Engineering與Prompt Pruning對比圖](/blog/71-context-engineering-claude-5/context_pruning_diagram.webp)
 
-## 1. 為什麼要對 Prompt 進行「減重 (Pruning)」？
+
 
 ### 4. 重複強調指令 → 簡潔的工具說明
 舊型模型容易遺忘開頭的指示，促使開發者在 System Prompt 與 Tool Description 中重複撰寫相同的規則。新模型具備極強的情境保持能力，重複指令只會造成 Token 浪費。開發者應將工具相關的指示統一收斂至 Tool Description，並刪除 System Prompt 中的重複說明。
@@ -87,7 +87,7 @@ Anthropic 團隊將上下文工程的演進歸納為六個關鍵轉變：
 
 ### 6. 簡單規格文字 → 豐富動態參考 (Rich References)
 除了文字 Markdown 之外，Claude 5 世代能處理更複雜的參考資源（References）：
-- **HTML Artifacts**：比起純文字描述或截圖，直接提供 HTML 介面原型能讓模型產出精確度極高前端代碼。
+- **HTML Artifacts**：比起純文字描述或截圖，直接提供 HTML 介面原型能讓模型更精確地重現前端版面。
 - **測試套件與參照 Codebase**：直接提供完整的測試案例或特定語言的範例實作，讓模型進行高品質的 Porting。
 - **動態驗證規準（Rubrics）**：定義 API 設計良莠的評估指標（Rubrics），並結合動態工作流生成專門的 Verifier Agent 進行品質把關。
 
@@ -127,4 +127,4 @@ flowchart TD
 - 本站導讀：[AI Agent 完全指南](/blog/64-ai-agent-guide/)
 - 本站導讀：[走入 Agent 時代：拆解 Cursor / Claude Code / Codex 的四大核心基石](/blog/29-agent-era-skills-subagents-commands-hooks/)
 - 本站導讀：[Anthropic 最新研究：代理寫程式 (Agentic Coding) 的現狀與領域專業的持續價值](/blog/26-anthropic-agentic-coding-expertise/)
-- 本站導读：[無知 AI Harness Playbook: AGENTS.md vs CLAUDE.md](/blog/20-ignorance-ai-harness-playbook/)
+- 本站導讀：[無知 AI Harness Playbook: AGENTS.md vs CLAUDE.md](/blog/20-ignorance-ai-harness-playbook/)

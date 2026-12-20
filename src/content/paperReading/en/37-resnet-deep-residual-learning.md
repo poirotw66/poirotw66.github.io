@@ -1,12 +1,12 @@
 ---
-title: "ResNet: Residuals Make Depth Trainable, but ImageNet 2015 Is Not a Ready-Made Detection or ViT Contract"
-description: "A source-grounded reading of He et al., CVPR 2016 / arXiv:1512.03385: identity shortcuts let stacked layers learn residual F(x)+x and fix plain-net degradation. ResNet-152 reaches 4.49% top-5 validation error on ImageNet; this is 2015 classification evidence, not a YOLO, ViT, or modern ConvNet leaderboard contract."
+title: "ResNet: How Identity Shortcuts Make Deeper Networks Easier to Train"
+description: "Why can adding layers raise training error? He et al. show how residual learning helps, then test how far depth improves classification on ImageNet and CIFAR-10."
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "ResNet changes whether stacked layers must fit an unreferenced H(x) or a residual F(x)=H(x)−x on top of identity shortcuts y=F(x)+x; matched-dimension shortcuts add no learned parameters, only element-wise addition, enabling same-depth plain/residual comparisons."
+  - "An identity shortcut passes the input x directly to the output. The stacked layers learn only the correction F(x)=H(x)−x. When dimensions match, adding x to F(x) requires no extra learned parameters."
   - "On ImageNet validation with 10-crop testing (Tables 2–3), plain-34 top-1 error is 28.54% versus plain-18 27.94% (degradation), while ResNet-34 is 25.03% and beats ResNet-18 at 27.88%. ResNet-152 single-model top-5 is 4.49% (Table 4); a six-model ensemble reaches 3.57% top-5 on test (Table 5)."
-  - "CIFAR-10 (Table 6 / Figure 6) shows depth can help again—ResNet-110 has a best test error of 6.43% (6.61±0.16% over five runs)—but the 1202-layer model tests at 7.93% (overfitting). COCO detection numbers are Faster R-CNN backbone swaps, not this note's classification teaching headline."
+  - "CIFAR-10 (Table 6 / Figure 6) shows depth can help again—ResNet-110 has a best test error of 6.43% (6.61±0.16% over five runs)—but the 1202-layer model tests at 7.93% (overfitting). The separate COCO experiment compares two backbones in Faster R-CNN."
 audience:
   - "CV practitioners who finished the AlexNet pair and need to separate deeper from more trainable."
   - "Technical leads deciding whether ResNet classification evidence transfers to detection, segmentation, or the ViT era."
@@ -44,29 +44,29 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 ## The paper in 90 seconds
 
 - **Problem:** After batch normalization and good initialization made tens of layers trainable, stacking more plain conv layers still triggers **degradation**—deeper models show **higher training error** (Figure 1, Figure 4 left), which is not ordinary overfitting.
-- **Core insight:** Recast the target mapping. Instead of asking stacked nonlinear layers to fit $\mathcal{H}(\mathbf{x})$ directly, let them fit $\mathcal{F}(\mathbf{x}):=\mathcal{H}(\mathbf{x})-\mathbf{x}$ and output $\mathbf{y}=\mathcal{F}(\mathbf{x})+\mathbf{x}$ through identity shortcuts (Equation 1). The control point is whether the solver must fit $H(x)$ from scratch or learn a correction $F(x)$ on top of identity.
-- **Strongest evidence:** On ImageNet, plain-34 top-1 error is **28.54%** versus plain-18 **27.94%**, while ResNet-34 is **25.03%** and beats ResNet-18 **27.88%** (Table 2, 10-crop validation; parameter matching applies to plain and residual models at the same depth). On CIFAR-10, plain-110 training error exceeds 60% and is omitted from Figure 6 left, while ResNet depth scans down to ResNet-110 **6.43%** (Table 6, Figure 6). ResNet-152 single-model top-5 validation error is **4.49%**; a six-model ensemble reaches **3.57%** top-5 on test (Tables 4–5).
-- **Main boundary:** The headline contract is **2012 ImageNet classification** plus **CIFAR-10 depth diagnostics**; PASCAL/COCO detection is a Faster R-CNN backbone transfer table (Tables 7–8), not a YOLO contract, not ViT, and not a modern ConvNet leaderboard.
+- **Core insight:** Recast the target mapping. Instead of asking stacked nonlinear layers to fit $\mathcal{H}(\mathbf{x})$ directly, let them fit $\mathcal{F}(\mathbf{x}):=\mathcal{H}(\mathbf{x})-\mathbf{x}$ and output $\mathbf{y}=\mathcal{F}(\mathbf{x})+\mathbf{x}$ through identity shortcuts (Equation 1). The shortcut preserves the input, so the solver only has to learn a correction.
+- **Key evidence:** On ImageNet, plain-34 top-1 error is **28.54%** versus plain-18 **27.94%**, while ResNet-34 is **25.03%** and beats ResNet-18 **27.88%** (Table 2, 10-crop validation; parameter matching applies to plain and residual models at the same depth). On CIFAR-10, plain-110 training error exceeds 60% and is omitted from Figure 6 left, while test error falls as ResNets get deeper, reaching **6.43%** (Table 6, Figure 6). ResNet-152 single-model top-5 validation error is **4.49%**; a six-model ensemble reaches **3.57%** top-5 on test (Tables 4–5).
+- **Main limitation:** The main experiments cover **ImageNet 2012 classification** and **the effect of depth on CIFAR-10**. The PASCAL and COCO experiments compare backbones in Faster R-CNN (Tables 7–8).
 
 Core engineering takeaway: **ResNet's most useful contribution is making deeper networks easier to optimize through identity shortcuts and residual mappings. The ILSVRC 2015 ensemble result of 3.57% and the COCO mAP results are not specifications for today's detection or Transformer systems.**
 
 > **Huahua in one sentence**
 >
-> AlexNet asks whether a large CNN can run on ImageNet; ResNet asks whether the solver can learn a small correction beside identity when depth increases, instead of relearning the whole mapping from scratch.
+> AlexNet asks whether a large CNN can run on ImageNet; ResNet asks whether the solver can learn a small correction to the input when depth increases, instead of relearning the whole mapping from scratch.
 
 ## Version and reading scope
 
 This note reads [He et al., CVPR 2016](https://openaccess.thecvf.com/content_cvpr_2016/html/He_Deep_Residual_Learning_CVPR_2016_paper.html) against [arXiv:1512.03385 v1](https://arxiv.org/abs/1512.03385) (first posted 2015-12-10). The PDF is marked with the [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/); the CVPR camera-ready is additionally under IEEE terms. Author order follows the v1 PDF: **Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun** at **Microsoft Research**.
 
-The reading focuses on Section 3's residual formulation and architectures, Section 3.4 training, Section 4.1 ImageNet classification (Tables 1–5, Figures 3–5), Section 4.2 CIFAR-10 (Table 6, Figures 6–7), Section 4.3 detection transfer (Tables 7–8), and the original implementation boundaries. YOLO mAP, ViT accuracy, and ConvNeXt / ResNet-RS numbers are **not** written back.
+The reading focuses on Section 3's residual formulation and architectures, Section 3.4 training, Section 4.1 ImageNet classification (Tables 1–5, Figures 3–5), Section 4.2 CIFAR-10 (Table 6, Figures 6–7), Section 4.3 detection transfer (Tables 7–8), and the limitations of the original implementation.
 
-This is a published CVPR paper, not a preprint-only story.
 
-## The question the reader actually needs
+
+## The central question
 
 Once you can train an AlexNet-scale CNN, should you keep stacking plain layers for more representational depth, or give each block an identity reference? He et al. answer: insert **parameter-free identity shortcuts** into a VGG-style plain backbone so each block learns $\mathcal{F}(\mathbf{x})+\mathbf{x}$ instead of an unreferenced $\mathcal{H}(\mathbf{x})$.
 
-The precise reading is not “is ResNet the 2026 default backbone?” The real question is: **does residual learning remove degradation, where does depth pay off, and which numbers are 2015 classification evidence versus detection transfer?**
+**Does residual learning ease degradation? How far does depth help on each dataset? Which results measure classification, and which measure transfer to detection?**
 
 ## Evidence map
 
@@ -74,7 +74,7 @@ The precise reading is not “is ResNet the 2026 default backbone?” The real q
 | --- | --- |
 | **Paper directly supports** | Figures 1 / 6 left: deeper plain nets raise training and test error; Figures 4 right / 6 middle: deeper ResNets lower error. Figure 2 defines the block; Figure 3 contrasts VGG-19, plain-34, and ResNet-34. Table 2 compares matched plain vs ResNet; Tables 3–4 depth variants; Table 6 CIFAR depth scan; Figure 7 smaller residual branch responses. |
 | **Author claims** | Residual learning eases degradation; very deep ResNets optimize and gain from depth; identity shortcuts are enough and cheap; the principle generalizes to detection/segmentation in competition narratives. |
-| **Not established** | “Deeper is always better” on every task; 1202 layers beat 110 on CIFAR test; the best modern optimizer/regularization recipe; mechanical bottleneck copying in the ViT era; detection tables as today's object-detector contract. |
+| **Not established** | “Deeper is always better” on every task; 1202 layers beat 110 on CIFAR test; the best modern optimizer/regularization recipe; whether bottlenecks suit modern architectures or the detection scores hold for other detectors. |
 | **Bloss0m engineering judgment** | Place this paper after the AlexNet pair in the sequence of foundational CV methods. COCO mAP and ILSVRC 2015 ensemble scores should not be mixed into later YOLO or ViT notes. |
 
 Later sections keep numbers, author claims, and engineering judgment apart. “SOTA” means the row in the paper's tables at writing time, not a 2026 leaderboard.
@@ -97,15 +97,15 @@ Ignore the ImageNet leaderboard for a moment. You append 16 layers after an 18-l
 
 ResNet says the new layers should output only a **correction** $\mathcal{F}(\mathbf{x})$ relative to input $\mathbf{x}$, with $\mathbf{x}$ carried by a shortcut. If the optimum is near identity, driving $\mathcal{F}$ toward zero is easier than teaching conv layers identity from scratch. Figure 7 shows residual branch response standard deviations smaller than plain nets, supporting “corrections are usually small.”
 
-Contrast three next steps that later writing often collapses:
+Later accounts often blur these three approaches. Here’s how the next step differs in each one.
 
 - **Plain deep CNN** (VGG style): each block must re-encode all of $\mathcal{H}(\mathbf{x})$ with no reference shortcut.
 - **ResNet (this paper):** block output is $\sigma(\mathcal{F}(\mathbf{x})+\mathbf{x})$; matched-dimension shortcuts add **no learned parameters, with only a negligible element-wise addition** (Section 3.2).
 - **Later methods** (ViT, ConvNeXt, and one-stage detectors): change tokenization, stage design, or task heads; Table 5's 3.57% does not belong to those systems.
 
-## Walk one example through the method
+## A worked example
 
-The walk uses Figure 2's two-layer residual block on an **ImageNet conv feature map**, not a standalone experiment ID.
+Follow an **ImageNet feature map** through the two-layer residual block in Figure 2.
 
 1. **Input:** feature map $\mathbf{x}$ with the same channels and spatial size as the previous block output (for example 28×28 with 128 channels in conv3_x).
 2. **Intermediate representation:** main path computes $\mathcal{F}(\mathbf{x})=W_2\,\mathrm{ReLU}(W_1\mathbf{x})$ (two 3×3 convs, Figure 2); the shortcut passes $\mathbf{x}$ unchanged.
@@ -128,7 +128,7 @@ When dimensions mismatch, use the projection shortcut in Equation (2). A single-
 ### Network family (Table 1, Figures 3 and 5)
 
 - **Plain baseline:** VGG philosophy—3×3 convs, constant channels per resolution, double channels when halving spatial size; 34-layer plain is about **3.6×10⁹ FLOPs**, only 18% of VGG-19.
-- **ResNet-18/34:** two 3×3 **basic blocks**.
+- **ResNet-18/34:** each **basic block** contains two 3×3 convolutions.
 - **ResNet-50/101/152:** three-layer **bottlenecks** (1×1 down → 3×3 → 1×1 up, Figure 5). The 152-layer model is about **11.3×10⁹ FLOPs**, still below VGG-16/19.
 
 ### Training and evaluation (Section 3.4)
@@ -165,7 +165,7 @@ Matched-depth ResNets reverse the picture (Figure 4 right): ResNet-34 training e
 
 ### Table 5: ensemble and competition narrative
 
-A six-model ensemble of different depths reaches **3.57%** top-5 error on test (Table 5), the ILSVRC **2015 classification** winning entry. Teach **Table 4 single-model** numbers separately: 3.57% is ensemble plus test-server reporting, not the error budget of deploying one ResNet-152.
+A six-model ensemble of different depths reaches **3.57%** top-5 error on test (Table 5), the ILSVRC **2015 classification** winning entry. Table 4 reports validation errors for individual models. A single ResNet-152 achieved 4.49% top-5 error there.
 
 ### Table 6 / Figures 6–7: CIFAR depth scan and mechanism diagnostics
 
@@ -181,11 +181,11 @@ Figure 7: ResNet layer response standard deviations are smaller than plain nets,
 
 With **Faster R-CNN**, swapping the backbone gives COCO val mAP@[.5,.95] **27.2%** for ResNet-101 versus **21.2%** for VGG-16 (**+6.0** absolute, 28% relative, Section 4.3). The authors argue representations improved, but the experiment is a **detection baseline**, independent of the classification tables.
 
-**Bloss0m judgment:** memorize Tables 2–4 first; treat Tables 7–8 as a footnote that features transfer—do not promote them to YOLO or ViT teaching evidence.
+**Bloss0m judgment:** Use Tables 2–4 to assess the effect of depth on classification. Tables 7–8 address a separate question about how well the features transfer to detection.
 
 ## Ablations and design choices
 
-- **Identity vs projection** (Table 3 A/B/C): all shortcut types crush plain nets; B slightly beats A, C slightly beats B but adds thirteen projection shortcuts and complexity. The paper mainly adopts **option B** and stresses identity for bottlenecks (otherwise FLOPs roughly double).
+- **Identity vs projection** (Table 3 A/B/C): all three shortcut types substantially outperform plain nets; B slightly beats A, C slightly beats B but adds thirteen projection shortcuts and complexity. The paper mainly adopts **option B** and stresses identity for bottlenecks (otherwise FLOPs roughly double).
 - **Matched-parameter fairness** (Table 2): compared ResNets and plain nets share **parameter counts** (option A zero-padding), ruling out “just wider” explanations.
 - **Non-bottleneck depth** (Figure 5 footnote): deeper non-bottleneck ResNets still gain on CIFAR, but bottlenecks are more economical.
 
@@ -194,17 +194,17 @@ With **Faster R-CNN**, swapping the backbone gives COCO val mAP@[.5,.95] **27.2%
 1. **Era and data:** ImageNet 2012 and CIFAR-10 are not modern data distributions or self-supervised pretraining.
 2. **Evaluation protocol:** 10-crop, multi-scale, ensemble, and competition test numbers must not be merged.
 3. **Extreme depth is not automatically better:** the 1202-layer CIFAR counterexample; the paper deliberately skips maxout/dropout-style heavy regularization (Section 4.2).
-4. **Detection/segmentation:** multi-track competition wins are narrative context; engineering still needs an independent read of the detection pipeline—classification 3.57% does not imply a detection mAP contract.
+4. **Detection/segmentation:** The 3.57% classification error tells us little about detection mAP. Evaluate the full detection pipeline separately.
 5. **Keep evidence scopes separate:** YOLO, ViT, Swin, ConvNeXt, and ResNet-RS numbers and design choices are outside this PDF's tables.
 6. **Versus Highway nets** (Section 2): Highway uses **gated, parameterized** shortcuts that can close; ResNet identity shortcuts **never close** and always pass $\mathbf{x}$ while learning residuals.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **When to borrow this paper:** you are deepening a vision backbone and see **training loss worsen with depth** (degradation). Check for missing skip/residual paths before blindly adding regularization or shaving depth. Default to **identity shortcuts when dimensions match**; use 1×1 projection only for channel/stride changes.
 
 **When not to copy it wholesale:**
 
-- Your task is **one-stage detection or ViT classification**—ResNet table numbers are not your contract; remeasure on your pipeline.
+- For **one-stage detection or ViT classification**, measure your own pipeline.
 - Your dataset is tiny (CIFAR-scale) but you chase **thousand-layer** stacks—read the 1202-layer counterexample first.
 - You embed **ILSVRC 2015 ensemble 3.57%** in a product SLA.
 - You need **minimum latency**—a 152-layer bottleneck is not free; measure FLOPs on your hardware.
@@ -225,9 +225,9 @@ A minimal useful reproduction: load ResNet-34 in torchvision or equivalent and c
 
 ## Three things to remember
 
-1. **Technical idea:** identity shortcuts rewrite layer outputs as $\mathcal{F}(\mathbf{x})+\mathbf{x}$ so the solver learns residuals instead of unreferenced maps—the control point that makes depth trainable.
+1. **Technical idea:** identity shortcuts rewrite layer outputs as $\mathcal{F}(\mathbf{x})+\mathbf{x}$ so each block only has to learn a correction to the input.
 2. **Evidence:** plain-34 is worse than plain-18 (28.54% vs 27.94% top-1) while ResNet-34 is 25.03% and beats ResNet-18; CIFAR and Figure 7 support the mechanism story; ResNet-152 single-model top-5 is 4.49%, with ensemble test 3.57% kept separate.
-3. **Boundary:** this is **2015–16 ImageNet classification plus CIFAR depth diagnostics**; COCO mAP is transfer evidence, not a YOLO or ViT contract. AlexNet teaches that large CNNs can train; ResNet teaches how to rewrite the problem when depth increases.
+3. **Boundary:** this is **2015–16 ImageNet classification plus CIFAR depth diagnostics**; The COCO results show how well features transfer to Faster R-CNN. AlexNet teaches that large CNNs can train; ResNet teaches how to rewrite the problem when depth increases.
 
 ## Further reading
 

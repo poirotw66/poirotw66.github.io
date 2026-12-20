@@ -48,14 +48,14 @@ series:
 
 - **Problem:** An agent team can use a single trace to find when one request failed, but it is harder to aggregate weeks or hundreds of runs by shared task or workflow phase. That makes questions such as “Which work consumed the most tokens?” or “Do failures keep getting stuck at the same step?” difficult to answer. Traditional profilers have a foldable function call stack; agent intent appears in varied language and has no runtime stack to attribute it to.
 - **Core insight:** Normalize each activity as an operation, infer nested semantic intervals from the trajectory, and project resources onto operation stacks so matching paths fold across sessions. The same annotations can be viewed by tokens, time, or operation count.
-- **Strongest evidence:** Across 405 CodeTraceBench trajectories and 2,948 human-annotated stages, the authors report a B³ F1 of 0.764 (0.663 for a statistical recurrence baseline and 0.541 for raw actions). Combining the profiler with each benchmark’s own diagnostic raises MAP by 0.031, 0.107, and 0.117 on three fault-localization workloads.
-- **Main boundary:** These are author-reported evaluations on specific public data and real trajectories, not an independent rerun by Bloss0m or a guarantee about production root causes. Task intervals are assumed to be contiguous and recursively segmentable; flame-graph width represents a selected additive measure, not proof that an activity caused a failure.
+- **Key evidence:** Across 405 CodeTraceBench trajectories and 2,948 human-annotated stages, the authors report a B³ F1 of 0.764 (0.663 for a statistical recurrence baseline and 0.541 for raw actions). Combining the profiler with each benchmark’s own diagnostic raises MAP by 0.031, 0.107, and 0.117 on three fault-localization workloads.
+- **Main limitation:** These are author-reported evaluations on specific public data and real trajectories, not an independent rerun by Bloss0m or a guarantee about production root causes. Task intervals are assumed to be contiguous and recursively segmentable; flame-graph width represents a selected additive measure, not proof that an activity caused a failure.
 
 This reading follows the arXiv v1 preprint submitted on September 14, 2026. The paper begins with three failed attempts at the same Git deployment task: 489 operations and about 4.6 million tokens scattered across prompts and shell commands. Reading every transcript takes time and does not readily reveal a shared problem or distinguish the amount of work from model cost. The authors change the question from “debug this trace” to “profile task intent across runs,” replace function names with semantic intervals, and emit the result in the familiar pprof format. In the three failed runs, authentication diagnosis accounts for 21% of operations but 46% of tokens. That is a useful observation to investigate, not a universal law about agent failures.
 
 > **Huahua's engineering note**
 >
-> A flame graph compresses many executions into clear areas, but it also hides how the groups were defined. Check where task labels came from and which operations they include before treating width as a lead for investigation, not a verdict about responsibility.
+> When a block looks unusually wide, check what width measures. Is it time, operation count, or token use? Then open the group to see whether the model lumped unrelated steps together.
 
 ## Why per-run traces are not enough
 
@@ -63,7 +63,7 @@ A trace, span tree, or timeline can show the model calls, tool results, and even
 
 The authors distinguish two layers. The upper layer is agent intent: prompts, LLM calls, and tool invocations. The lower layer is the processes, file reads and writes, and network requests triggered by those tools. One tool invocation can create several lower-level effects. If classification stops at API requests, responsibility labels do not naturally flow to downstream work; if engineers inspect every record, analysis returns to unscalable manual review. AgentPProf’s design problem is to connect these layers while keeping evidence traceable to source operations (Sections 1–2).
 
-## Core intuition and method mechanism: semantic responsibility stacks
+## Core intuition: group operations by the work they do
 
 A conventional function profiler treats a call path as a responsibility hierarchy, such as `main → parse → tokenize`. AgentPProf cannot read a real runtime stack, so it constructs an operation stack from fields selected at query time. An operation is a record with string fields and additive measures. A prompt, model call, tool, GUI action, file read, or process event can share the same representation. Fields may include project, agent, session, task tag, kind, model, path, domain, or status; measures may include token count, duration, or event count (Section 3.1).
 
@@ -73,7 +73,7 @@ For an operation $o$, let the selected field sequence be $[f_1,\dots,f_k]$. Its 
 
 *Original Figure 2, reused under the CC BY 4.0 license listed by arXiv v1. Segmentation runs once per trajectory; projection and folding can be repeated at query time. The diagram illustrates the data flow, not a measured profiling accuracy. Source: [arXiv v1, Figure 2, Section 3](https://arxiv.org/html/2609.20301v1#S3.F2).*
 
-## Walk one worked example through the method: a failed Git deployment
+## Worked example: three failed Git deployments
 
 The paper’s motivating case has three coding-agent sessions attempting to deploy a Git service with a password-authenticated endpoint. None delivers the requested result. The three transcripts contain 489 operations and about 4.6 million tokens. Reading each command reveals what happened locally, but different runs describe the same intent differently, so they are difficult to align directly.
 
@@ -121,7 +121,7 @@ On the released test snapshots for AgentProcessBench, TraceElephant, and HINTBen
 
 *Original Figure 4, reused under CC BY 4.0. Direct+AgentPProf is higher than Direct-only on all three workloads. This is not a result in which the profile alone replaces the benchmark judge’s full fault diagnosis. MAP includes 614, 400, and 220 queries; higher is better. Source: [arXiv v1, Figure 4, Section 5.2](https://arxiv.org/html/2609.20301v1#S5.F4).*
 
-The trade-off is clearer in the profile-guided reading study on TraceElephant. Full-trace reading reaches MAP .502 at 12.6K tokens per query. A profile-guided reader selects at most five groups, reaches .455, and opens 53% of the source. Using raw-action names opens 65% and reaches .465. Reducing inspection has a cost: without semantic expansion, ranking quality drops slightly. This makes profiling useful for triage and navigation, but it should not replace the underlying records in a high-stakes investigation (Section 5.2).
+The trade-off is clearer in the profile-guided reading study on TraceElephant. Full-trace reading reaches MAP .502 at 12.6K tokens per query. A profile-guided reader selects at most five groups, reaches .455, and opens 53% of the source. Using raw-action names opens 65% and reaches .465. Reducing inspection has a cost: both shortcuts score below reading the full trace. This makes profiling useful for triage and navigation, but it should not replace the underlying records in a high-stakes investigation (Section 5.2).
 
 ### Turning a profile into a repair to test
 
@@ -142,7 +142,7 @@ For an operations team, “profiles are fast to query” does not mean “semant
 | Question | Paper evidence | What it supports | What it does not support |
 | --- | --- | --- | --- |
 | Does semantic segmentation approach human stage labels? | 405 CodeTraceBench trajectories, Table 1; B³ F1 .764 and boundary F1 .480 | Under this dataset and protocol, Codex path groups have higher stage agreement than the listed automatic baselines | That all agent families and tasks receive equally good intent labels |
-| Does the profile reveal common failure behavior? | 440 web runs, Figure 3; recovery is .446 of failed runs and .120 of successful runs; expert-loop labels on 435 trajectories | On this benchmark, the differential profile reflects retry-like behavior and can navigate to source | That retries caused the failures, or that 44.6% is a general production failure rate |
+| Does the profile reveal common failure behavior? | 440 web runs, Figure 3; recovery accounts for .446 of steps in failed runs and .120 in successful runs; expert-loop labels on 435 trajectories | On this benchmark, the differential profile reflects retry-like behavior and can navigate to source | That retries caused the failures, or that 44.6% is a general production failure rate |
 | Can profiling improve fault ranking? | Figure 4 across three benchmarks; Direct+profile adds .031 / .107 / .117 MAP over Direct-only | In this ranking setup, profile grouping can supplement existing diagnostics | That the profile alone beats human/judge diagnostics or replaces per-run debugging |
 | Can a profile reduce cost? | A repair tested on 23 ToolSandbox confirmation scenarios; tokens fall 19% and the quality threshold holds | One profile-guided repair reduced tokens on held-out cases | That every repair or task saves 19%, or that the effect transfers |
 | Is construction lightweight? | 37 minutes to segment 405 trajectories; fixed-mark profile construction takes about a second | Segmentation dominates cost; later views can be replayed quickly | Equivalent throughput or cost for every dataset scale, model API, and deployment |
@@ -179,7 +179,7 @@ For a related threat to observability, read [How Agents Can Tamper with Their Ow
 
 ## Three things to remember
 
-1. **Technical idea:** AgentPProf supplies the stable responsibility paths missing from agent trajectories with operations and nested semantic intervals, then projects them into pprof-compatible stacks.
+1. **Group operations by task.** AgentPProf labels tasks and subtasks, combines similar work across runs, and exports the result as a pprof profile.
 2. **Evidence:** The authors report 0.764 B³ F1 on 405 CodeTraceBench trajectories. Combining profiles with existing diagnostics improves MAP on three fault-localization benchmarks, but does not replace the diagnostics.
 3. **Boundary:** Interval labels, source traces, and additive measures all require human governance. Area is not root cause, and public code does not mean the reported results have been independently reproduced.
 

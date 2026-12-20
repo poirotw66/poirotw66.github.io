@@ -35,7 +35,7 @@ AI agent 要代替使用者讀 GitHub issue、查 Slack 或操作其他 SaaS 時
 
 *圖：Bloss0m 工程化整理，將 AWS walkthrough 的 identity login、portal session binding、outbound provider consent、token lifecycle 與 CloudTrail evidence 分成不同邊界；這不是 AWS 官方原圖，也不代表已完成安全保證。*
 
-Consent Portal 的最小心智模型可以拆成五個角色：
+要了解 Consent Portal 如何運作，先看這五個角色各自負責什麼。
 
 | 角色 | 在流程中負責什麼 | 不應被誤認成什麼 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Consent Portal 的最小心智模型可以拆成五個角色：
 | AgentCore Identity | 管理 portal session binding、取得 workload access token，並完成 resource token exchange | 不是讓任意 Gateway request 自動取得 provider scope 的授權器 |
 | Outbound provider | GitHub、Slack 或其他 OAuth app 的 consent、access token 與 refresh token issuer | 不是 Consent Portal 的 primary corporate IdP |
 
-這個角色拆分很重要，因為企業常把「使用者登入 agent」和「使用者把 GitHub 權限交給 agent」想成同一個 OAuth。AWS 文件的語意是兩段不同的 delegation：先用 corporate IdP 確認 principal，再讓這位 principal 對某一個 outbound resource provider 做另一次 consent。若兩段 scope、subject、audience 或 callback 被混在一起，後續 CloudTrail 記錄也很難說明到底是哪一次授權產生了哪一顆 token。
+使用者登入 Agent，並不代表已經授權它存取 GitHub。依 AWS 文件，企業身分識別提供者（IdP）會先確認使用者是誰，再由使用者決定要授予 Agent 哪些外部服務的權限。若兩段 scope、subject、audience 或 callback 被混在一起，後續 CloudTrail 記錄也很難說明到底是哪一次授權產生了哪個權杖。
 
 ## 三條 callback：最容易接錯的地方
 
@@ -61,7 +61,7 @@ AWS 的 [Consent Portal configuration guide](https://docs.aws.amazon.com/bedrock
 
 AWS 文件也提醒，Consent Portal 的 primary IdP 要是能提供 OIDC／JWT 的 issuer，且需要 openid scope。GitHub 與 Slack 在這個 walkthrough 中是 outbound resource providers，不應被寫成 primary corporate IdP。這不是說 GitHub 或 Slack 不能有自己的 OAuth flow，而是它們在這套 AgentCore architecture 裡扮演的角色不同。
 
-## Admin flow：先把 trust boundary 建好
+## 管理員如何設定身分驗證和授權
 
 管理員流程不是「建立一個 portal」而已。依 AWS walkthrough 與 supporting docs，部署前至少要完成以下順序：
 
@@ -72,11 +72,11 @@ AWS 文件也提醒，Consent Portal 的 primary IdP 要是能提供 OIDC／JWT 
 5. **保存 secrets 與設 IAM role**：client secret 等敏感設定放在 Secrets Manager，Gateway／Identity 使用最小 execution role；role 的 trust policy、resource policy、KMS 權限與 secret read 權限要一起審。
 6. **註冊 redirect URL 與 allow-list**：把 primary IdP callback、connect callback、outbound provider callback 分別登記；不要以 wildcard redirect URI 取代明確的 environment／tenant mapping。
 
-這六步顯示 managed portal 解決的是 common plumbing，不是把 security responsibility 交給 AWS 產品名稱。當企業新增 provider、換 IdP、加 scope、開 multi-tenant Gateway 或改 callback domain，仍要重新檢查 principal、audience、token owner 與 audit events。
+AWS 代管入口網站，替團隊省下建置通用登入流程的工作。企業仍需負責自己的安全設定。當企業新增 provider、換 IdP、加 scope、開 multi-tenant Gateway 或改 callback domain，仍要重新檢查 principal、audience、token owner 與 audit events。
 
-## End-user flow：兩次同意，兩種 token
+## 使用者登入、授權後，兩種權杖各有什麼用途？
 
-實際使用者的 flow 可以寫成一個狀態機：
+從登入到更新權杖，流程如下。
 
 1. 使用者從 agent 或 Gateway target 進入 Consent Portal。
 2. Portal 將使用者導向 corporate IdP；使用者在 IdP 完成登入。
@@ -91,9 +91,9 @@ AWS 文件也提醒，Consent Portal 的 primary IdP 要是能提供 OIDC／JWT 
 
 AWS walkthrough 也包含 CompleteResourceTokenAuth 這類完成 token auth 的操作，以及 token 取得與 refresh 的注意事項。production implementation 不應只把 API call 串起來，還要保存 correlation ID、portal session、provider、user subject、scope hash、token expiry、refresh outcome 與 revoke reason。token 本體不能進 application log；若需要 debug，記 hash、metadata 與 event reference。
 
-## CloudTrail 與 session binding：可見不等於已證明
+## CloudTrail 能查到哪些授權紀錄？
 
-這套 flow 的一個好處是，AWS 文件把 session binding、token acquisition 與 identity operation 放入可以觀察的 CloudTrail／service event surface。企業可以用這些記錄回答：
+依 AWS 文件，企業可以從 CloudTrail 和服務事件追蹤工作階段的綁定、權杖取得及身分驗證相關操作。這些紀錄有助於釐清以下問題。
 
 - 哪一個 Gateway 觸發了 consent？
 - corporate IdP 回傳的 principal 是誰、在哪個 tenant？
@@ -124,14 +124,14 @@ Consent Portal 可以讓 end user 看見 provider consent page，但 scope revie
 
 ## 失敗模式：看似正常的 OAuth 也可能沒有完成授權
 
-實作時最常遇到的 failure modes 不在 happy path：
+即使使用者已經登入，下列情況仍可能讓授權失效，或讓畫面顯示錯誤的連線狀態。
 
 - **IdP callback 成功、provider consent 失敗**：登入 principal 已存在，但 resource token 尚未建立；UI 不應顯示「GitHub 已連線」。
 - **provider callback 成功、session binding 不一致**：如果 state、tenant、Gateway 或 browser session 對不上，應 fail closed，不要用最近一次 token 猜測使用者。
 - **refresh token 失效**：讓 agent 進入 re-consent／reauthorization state；不要無限重試，也不要把 refresh error 轉成 generic 500 讓使用者無法修復。
 - **scope 變更**：provider 要求新的 scope 時，視為新的 consent，而不是沿用舊 token 的成功狀態。
 - **Gateway 被複製到另一個 environment**：callback、secret、execution role 與 tenant mapping 必須 environment-bound；避免 staging token 被 production workload 讀取。
-- **使用者 revoke**：要能從 provider revoke、AgentCore Identity state、Gateway session、cache 與 downstream audit 反查並停用。
+- **使用者撤銷授權**：根據稽核紀錄追查受影響的連線，確認供應商、AgentCore Identity、Gateway 工作階段和快取都已停止使用原本的授權。
 - **CloudTrail 不完整**：event delivery delay、跨帳號查詢、retention 與 redaction 會影響 incident timeline；不能只假設 console 目前看得到就代表永久可查。
 
 這些 failure modes 也解釋為什麼「managed callback」不是「不用設計 callback」。平台少寫了一些 web server code，卻多了一個需要精確配置的 identity／Gateway contract。

@@ -4,12 +4,12 @@ description: "Convert NotebookLM and general presentation PDFs into editable Pow
 pubDate: 2026-03-24
 updatedDate: 2026-10-23
 tldr:
-  - "Convert NotebookLM and general presentation PDFs into editable PowerPoints, combining native PDF parsing, PaddleOCR, page classification, and conditional background reconstruction…"
+  - "Convert slides from NotebookLM and other PDF sources to PowerPoint. The tool reads native text first and uses PaddleOCR for scanned pages."
   - "Python · PDF extraction · PaddleOCR · OpenCV · PowerPoint Reconstruction"
   - "NotebookLM / slide-style PDF → editable PPTX"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: main
 subtitle: "Python · PDF extraction · PaddleOCR · OpenCV · PowerPoint Reconstruction"
 repoUrl: "https://github.com/poirotw66/pdf2ppt/tree/main"
@@ -23,30 +23,20 @@ image: "/projects/pdf2ppt/example_ppt.webp"
 
 ## Overview
 
-`pdf2ppt` is an open-source tool designed to convert **PDF slides into editable PowerPoint (`.pptx`) files**. It is particularly well-suited for PDFs exported from NotebookLM, course handouts, research presentations, and various presentation-style documents. Its goal is not simply to wrap each page as a background image, but to preserve **editable text, layout structure, and reusable page elements** as much as possible.
+Suppose you want to change a date in a slide deck exported from NotebookLM. If each PDF page becomes a single image, you have to cover the old date and draw a new one on top. The open-source tool `pdf2ppt` aims to put that date in an editable PowerPoint text box while preserving the surrounding layout.
 
-The core value of this project lies in handling both "visual proximity to the original" and "subsequent fine-tuning in PowerPoint" within the same pipeline. For those who need to re-edit handouts, modify slide wording, or reuse existing layouts, this is far more practical than simply exporting screenshot-style PDF presentations.
+## What can I edit after conversion?
 
-## Why This Project is Valuable
+For a PDF with selectable text, the tool can often read the text and its position directly. For a scanned handout, PaddleOCR reads the words and the converter estimates their size, color, and weight. Check those estimates before sharing the slides.
 
-The problem with many PDF-to-PPT tools isn't whether they can convert, but that **they are almost uneditable after conversion**. If an entire page is embedded as a single image, it may look close to the original, but it actually loses the editing value of PowerPoint.
-
-The design philosophy of `pdf2ppt` is more pragmatic:
-
-- If a page can have its text and layout extracted directly from the PDF, it prioritizes native parsing.
-- Scanned pages, image-based pages, or hybrid pages are then handed over to PaddleOCR for processing.
-- It first determines the page type (`digital`, `scanned`, `hybrid`), and then decides the safest conversion method.
-- Background reconstruction uses a conditional strategy rather than roughly removing text from the entire page.
-- Besides content recognition, OCR text processing also estimates font size, font color, and bold weight.
-
-This makes it not just a simple exporter, but a conversion pipeline optimized for "editable presentation reconstruction".
+If rebuilding a complex page would distort it, the converter may keep the whole page as an image. You can check the JSON report to see which method it chose for each page.
 
 ## Core Workflow
 
 The overall workflow can be summarized in five steps:
 
 1. First, determine whether native text and layout can be extracted directly from the PDF page.
-2. If the page leans towards being a scanned document or an image page, PaddleOCR is enabled for text recovery.
+2. Use PaddleOCR to recover text from scanned or image-based pages.
 3. The system categorizes pages into `digital`, `scanned`, and `hybrid` to avoid applying the same pipeline to all pages.
 4. Background reconstruction is performed only when necessary, rather than erasing text across the entire page unconditionally.
 5. Finally, editable text boxes, background images, and layout information are reconstructed into a `.pptx` file.
@@ -91,7 +81,7 @@ The image below shows the original PDF slide on the left, and the converted edit
 
 This tool is particularly suitable for the following scenarios:
 
-- **Re-editing NotebookLM exported PDFs**: Generate a PDF using NotebookLM or other tools first, then convert it to an editable PPT for secondary organization.
+- **Re-editing NotebookLM exported PDFs**: Convert a NotebookLM PDF to PowerPoint to revise the wording or rearrange slides.
 - **Reusing research presentations**: Convert thesis slides or course slides into modifiable formats.
 - **Reconstructing scanned handouts**: Convert content that is originally image-only into editable text boxes.
 - **Internal presentation workflow automation**: Batch convert PDFs and output JSON reports to easily integrate with subsequent quality checks or pipelines.
@@ -130,7 +120,7 @@ python -m pip install "numpy<2"
 python -m pip install -e .
 ```
 
-If you want to run tests, please install additionally:
+Install the test dependencies with this command.
 
 ```bash
 python -m pip install pytest
@@ -179,7 +169,7 @@ pdf2ppt input.pdf output.pptx \
 
 ## Technical Principles of `opencv-fast`
 
-`opencv-fast` is the lightweight background reconstruction pipeline used on `overlay` pages in this project. Its focus is not on pursuing the flashiest generative effects, but on supporting most presentation scenarios with **low cost, a low setup threshold, and sufficiently good background inpainting quality**.
+In `overlay` mode, moving a text box would reveal the original lettering underneath it. Before adding the new text box, `opencv-fast` fills that area with colors sampled from nearby pixels.
 
 Its design goals are:
 
@@ -325,13 +315,13 @@ The JSON report will include:
 - Page type classification
 - Background mode
 - Quality scores
-- Actually used background reconstruction engine
+- Background engine used for each page
 - OCR / native text blocks and estimated styles
 
 ## Notes and Limitations
 
 - Reconstruction of OCR pages is inherently an estimation, not a complete semantic restoration.
-- Complex charts and vector graphics currently lean towards preserving appearance, rather than being fully restored as editable chart objects.
+- Complex charts and vector graphics may look like the originals even when you can’t edit the individual elements.
 - Recovery of bold weight and colors in OCR relies on heuristic judgments.
 - Local diffusion quality is highly dependent on backend availability, GPU memory, and model selection.
 

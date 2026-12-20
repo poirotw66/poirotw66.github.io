@@ -1,6 +1,6 @@
 ---
 title: "After the Party: Governing What a Viral Agent-Skill Ecosystem Left Behind"
-description: "A deep reading of After the Party’s OpenClaw and ClawHub ecosystem study: 91 days of explosive growth, download concentration, the reviewability gap, privilege evidence, scanner disagreement, and the governance method that can transfer without pretending the rates do."
+description: "Over 91 days, the number of OpenClaw skills nearly doubled. What can downloads, reviews, permission signals, and three security scanners tell us about the risks of installing a skill?"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
@@ -43,22 +43,22 @@ series:
 
 - **Research problem:** When an agent-skill registry expands rapidly, which signals can still support governance decisions across downloads, stars, versions, comments, declared capabilities, and executable privileges? The authors study OpenClaw and ClawHub through growth, association portability, reviewability, and scanner agreement.
 - **Core insight:** A skill does not live only in its text. The same SKILL.md or package can expose a different privilege surface under a different host, tool visibility, execution context, and policy. Registry metadata therefore cannot collapse popularity, reviewability, static evidence, and runtime behavior into one trust score.
-- **Strongest evidence:** RQ1 reconstructs stock growth from 33,399 to 65,175 over 91.11 days; the top 10% receive 46.93% of downloads and the Gini coefficient is 0.528. RQ3 finds at least one privilege signal in 85.06% of evaluable skills. RQ4 shows only 446 items flagged by all three scanners; on the small adjudicated reference set, the LLM scanner has 61.06% sensitivity versus 21.67% for the static scanner.
-- **Main boundary:** This is not an insecurity prevalence estimate for every registry, nor a general scanner benchmark. It is one ecosystem, a set of snapshots, partially reconstructed history, withdrawn data, missing fields, and no perfect ground truth.
+- **Key evidence:** RQ1 reconstructs stock growth from 33,399 to 65,175 over 91.11 days; the top 10% receive 46.93% of downloads and the Gini coefficient is 0.528. RQ3 finds at least one privilege signal in 85.06% of evaluable skills. RQ4 shows only 446 items flagged by all three scanners; on the small adjudicated reference set, the LLM scanner has 61.06% sensitivity versus 21.67% for the static scanner.
+- **Main limitation:** This is not an insecurity prevalence estimate for every registry, nor a general scanner benchmark. It is one ecosystem, a set of snapshots, partially reconstructed history, withdrawn data, missing fields, and no perfect ground truth.
 
-Core engineering takeaway: **the most useful contribution is not a scanner ranking. It is the separation between discovering something and authorizing it to execute.** Popularity can guide discovery but cannot authorize an action; metadata can expose an unknown state but cannot vouch for runtime policy; a scanner flag can route review but cannot alone declare an artifact malicious.
+**Download counts help people discover skills. Deciding which skills may run requires a separate review.** Use scanner warnings to prioritize that review, then check the files and the permissions available on the intended host.
 
 > **Huahua's engineering note**
 >
-> Treat a skill registry as a supply-chain entrance, not an app store. Every installation should be able to answer provenance, version, publisher, capability, review state, host policy, runtime telemetry, and revocation conditions. If one is missing, preserve unknown instead of silently filling in safe.
+> If you found a problem in a release tomorrow, could you identify the publisher, locate each installed copy, check which privileges it used, and revoke access? Record gaps as unknown.
 
 ## Version, sources, and the reader question
 
-This article reads [After the Party: Governing What a Viral Agent-Skill Ecosystem Left Behind](https://arxiv.org/abs/2609.17274) v1, submitted to arXiv on 2026-09-15 by Yunpeng Xiong and Ting Zhang; the record identifies it as an APSEC 2026 accepted version. The arXiv record also has a v2 revised on 2026-09-16 with a broader title, “Growth, Governance, and Security Scanning in the OpenClaw Agent Skill Ecosystem.” To follow the Paper Radar brief’s sourceVersion, the reading covers the [v1 full HTML](https://arxiv.org/html/2609.17274v1), [v1 PDF](https://arxiv.org/pdf/2609.17274v1), every figure, table, appendix, limitation, and data-availability statement. The numbers below do not mix in v2 language.
+This article reads [After the Party: Governing What a Viral Agent-Skill Ecosystem Left Behind](https://arxiv.org/abs/2609.17274) v1, submitted to arXiv on 2026-09-15 by Yunpeng Xiong and Ting Zhang; the record identifies it as an APSEC 2026 accepted version. The arXiv record also has a v2 revised on 2026-09-16 with a broader title, “Growth, Governance, and Security Scanning in the OpenClaw Agent Skill Ecosystem.” The figures and results here follow the [v1 full HTML](https://arxiv.org/html/2609.17274v1), [v1 PDF](https://arxiv.org/pdf/2609.17274v1), and accompanying appendices and data-availability statement.
 
 The reader question is: **When a registry becomes a high-traffic supply chain, which observable signals belong in a governance contract, and which are only discovery hints?** This fits after [why Tool Calls can break workflows](/en/paper-reading/49-tool-calls-workflows-fail/), [Continuity Security’s context contract](/en/paper-reading/45-continuity-security-context-contracts/), and [Plan Injection’s observer blind spot](/en/paper-reading/51-plan-injection-cot-monitoring/): it brings context, tool boundaries, and supply-chain provenance into one governance question without pretending they are one metric.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this reading says |
 | --- | --- |
@@ -66,15 +66,6 @@ The reader question is: **When a registry becomes a high-traffic supply chain, w
 | **Author claims** | Hypergrowth increases governance burden without proving insecurity; feedback scarcity and privilege visibility form a reviewability gap; scanner disagreement calls for layered governance rather than one gate. |
 | **Not yet established by the authors** | Which skills caused real runtime harm; the true maliciousness rate of popular skills; scanner transfer to another registry or host; or any scanner’s ability to replace human adjudication. |
 | **Bloss0m engineering judgment** | Separate registry trust into discovery, provenance, artifact review, host policy, and runtime telemetry states. Store unknown, withdrawn, not evaluated, flagged for review, and allowed as different values. |
-
-### Paper Essence Contract
-
-1. **What problem does it solve?** It uses observable OpenClaw and ClawHub data to ask what a viral skill ecosystem leaves behind in growth, reviewability, privilege evidence, and scanner coverage.
-2. **Why are previous approaches insufficient?** Downloads and stars are skewed attention signals whose associations shift by cohort; a SKILL.md declaration cannot describe host policy or runtime effect; and scanner output has no natural perfect ground truth.
-3. **What is the core technical idea?** Build a multi-snapshot corpus around stable skill IDs, measure growth, cohort and age portability, observable feedback, and privilege features, then normalize scanner statuses and calibrate them with a small adjudicated reference set.
-4. **How does one item move through the method?** Registry crawl → stable ID and version／download／feedback normalization → Git and issue／PR context → privilege regex evidence plus unknown state → three scanner statuses → coverage and overlap → stratified sample and two-annotator adjudication → bounded interpretation.
-5. **What evidence supports the headline claim?** Figure 2’s growth, stock, and download concentration; the RQ2 association table in Section 4.2; Figure 4’s accountability and privilege evidence; Figure 5’s scanner overlap; and Tables 3–5 together, rather than one isolated number.
-6. **Where does the claim stop?** The paper measures a public artifact surface and defined static evidence, not complete execution behavior. The measurement protocol can transfer more plausibly than the reported rates.
 
 ## Core intuition: a skill has three layers, not one block of text
 
@@ -94,7 +85,7 @@ The following is a composite walkthrough faithful to the paper’s three-layer m
 4. **Host policy:** A staging host permits read-only retrieval while a production host also exposes a ticket API, shell, and outbound network. The allow decision must differ by host, and write authority cannot be derived from popularity.
 5. **Runtime telemetry:** After invocation, the agent records tool name, input hash, credential scope, destination, effect result, and policy decision. If it sees a tool response but cannot confirm an external side effect, the result remains unknown.
 6. **Scanner triage:** LLM, static, and VirusTotal flags are stored separately. Any flag routes to review; the absence of a flag cannot be treated as clean when coverage is missing.
-7. **Revocation:** If publisher, version, hash, host policy, or runtime incident is revoked, installed copies must be discoverable, isolated, and rollback-capable. Removing a listing from the registry does not prove that every cache disappeared.
+7. **Revocation:** If an incident occurs or a publisher, release, or permission is no longer trusted, installed copies must be discoverable, isolated, and rollback-capable. Removing a listing from the registry does not prove that every cache disappeared.
 
 The example exposes the gap between popular and executable: downloads are a discovery signal, content review is artifact evidence, host policy is execution authorization, and runtime telemetry is the closest layer to effect observation. The paper supports this separation; it does not require a particular product to implement these seven steps.
 
@@ -112,7 +103,7 @@ The unit is a stable skill ID, not each listing event. The authors normalize dow
 
 *Figure 2 (original paper Section 4.1, RQ1): the authors place commit, issue／PR activity, skill stock, and downloads in one growth view. The important pattern is that stock growth and attention concentration occur together. See the [original figure and caption](https://arxiv.org/html/2609.17274v1#S4.F2). License status: the paper page marks the work CC BY 4.0; this article uses the original figure without altering its content.*
 
-Figure 2 corresponds to “fast growth, not uniform growth.” Daily commits rise from about 2,151 in December to a peak of 16,832 in March and fall to 7,124 in June. Issues and PRs peak in March at 11,211 and 16,859. The reconstructed stock grows from 33,399 to 65,175 over 91.11 days, an increase of 95.14%; March and April contribute 41,223 additions, or 63.25% of the study-window accumulation. This describes an activity burst and stock growth, not low quality for every new artifact.
+Figure 2 corresponds to “fast growth, not uniform growth.” Commits rise from about 2,151 in December to a peak of 16,832 in March and fall to 7,124 in June. Issues and PRs peak in March at 11,211 and 16,859. The reconstructed stock grows from 33,399 to 65,175 over 91.11 days, an increase of 95.14%; March and April contribute 41,223 additions, or 63.25% of the study-window accumulation. This describes an activity burst and stock growth, not low quality for every new artifact.
 
 Downloads are more skewed: total downloads are 62,342,228, the median is 515, the top 1% receives 21.36%, the top 10% receives 46.93%, the bottom half receives 18.79%, and the Gini coefficient is 0.528. For registry UX, the implication is that a small set of artifacts becomes the entry point for most users. Visibility amplifies review burden: if a highly downloaded skill lacks provenance, version pinning, or capability metadata, the impact is not confined to one repository.
 
@@ -167,7 +158,7 @@ RQ4’s reference sample is small, and its labels are not malware ground truth. 
 The paper’s failure modes are operationally useful:
 
 - **Snapshot drift:** registry policy, host features, withdrawn items, and downloads change; an old correlation cannot become a new gate unchanged.
-- **Cohort confounding:** early items have more age and later items encounter different discovery policies; age adjustment cannot guarantee that every confounder is removed.
+- **Cohort confounding:** older skills have had more time to accumulate downloads and later items encounter different discovery policies; age adjustment cannot guarantee that every confounder is removed.
 - **Schema missingness:** missing latestVersion, SKILL.md, frontmatter, or Git source changes the denominator.
 - **Static/runtime gap:** shell, network, and destructive evidence are possible capabilities, not observed effects.
 - **Scanner-label gap:** there is no perfect ground truth; the reference label is broader than maliciousness, so precision and sensitivity apply only to this sampling and label contract.
@@ -180,9 +171,9 @@ The paper’s data-availability statement points to [Zenodo DOI 10.5281/zenodo.2
 
 The [OpenClaw repository](https://github.com/openclaw/openclaw) and [ClawHub repository](https://github.com/openclaw/clawhub) are reachable at their GitHub endpoints, but that only establishes that the current repositories exist. It does not guarantee that the historical crawl, withdrawn items, registry dump, issue-access snapshot, or derived tables can be rebuilt today. A rerun would need fixed commits and crawl dates, stable-ID mapping, missing-data rules, regex version, scanner versions, sample seed, annotator rubric, and adjudication labels.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
-This section is a Bloss0m engineering judgment, not a product specification proposed by the paper. It translates the paper’s evidence layers into a record contract that can be implemented:
+I would keep five separate records for each installation so a reviewer can trace the decision back to its evidence.
 
 | Control plane | Fields to retain | Question it can answer | Claim it must not make |
 | --- | --- | --- | --- |

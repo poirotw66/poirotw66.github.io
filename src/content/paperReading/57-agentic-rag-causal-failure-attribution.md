@@ -1,13 +1,13 @@
 ---
 title: "Agentic RAG 論文精讀：失敗傳播與因果歸因"
-description: "深讀 When Failures Propagate：用介入式 benchmark、三跳 MuSiQue 與 certified content corruption，拆開 Agentic RAG 的失敗偵測、因果歸因、傳播與恢復。"
+description: "三次檢索後，Agent 答錯了。問題出在哪一步？When Failures Propagate 刻意在指定步驟引入錯誤，再測試診斷工具能否追到源頭。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
-  - "這篇論文不把錯誤答案直接當成根因，而是先在指定 hop 注入可認證的 fault，再讓 Agent 真實重跑後綴，測試診斷器能否找回注入起點。"
-  - "在 80 題、三跳、MuSiQue、Claude Haiku 4.5、dense retrieval 的 strict sweep 中，coverage-based attribution 在 hop 1 是 0.91，在 hop 2 與 hop 3 都是 0.00；這是傳播後 post-hoc signal loss 的證據，不是所有 Agentic RAG 都不可能歸因。"
-  - "content-corruption arm 保持文件主題相關，只改 answer fact 或 bridge entity；hop 2 的 coverage 是 0.00，frozen-hop counterfactual 是 0.67，但 pooled denominator 只有 18 個失敗案例，屬 exploratory comparison。"
-  - "工程上應把 causal attribution 與一般 failure diagnosis 分開：前者需要 intervention label、hop-level trace 與可重播的 counterfactual；後者只回答哪一類訊號看起來有問題。"
+  - "作者先在指定的一跳加入已知錯誤，讓 Agent 接著重新查詢、推理和回答，最後核對診斷工具有沒有找對出錯的那一跳。"
+  - "Claude Haiku 4.5 搭配向量檢索，測了 80 題需要三次檢索的 MuSiQue 問題。在最後仍答錯的案例中，靠答案覆蓋率定位錯誤，第一跳的命中率是 0.91，第二、三跳都是 0.00。"
+  - "另一組實驗保留文件主題，只改答案所需的事實，或改掉串起兩次搜尋的人名、地名等資訊。在第二跳，靠覆蓋率定位的命中率為 0.00，固定其他步驟、只修正一跳則為 0.67。這組只有 18 個失敗案例。"
+  - "一般診斷能指出哪個環節看起來有問題。要驗證錯誤從哪裡開始，還得記錄改動位置、每一步查了什麼，以及改回去重跑後結果有何不同。"
 audience:
   - "設計 Agentic RAG、multi-hop retrieval 或 trajectory evaluation 的 AI 工程師"
   - "需要追蹤檢索失敗、後綴傳播、恢復與 diagnosis cost 的 RAG 平台團隊"
@@ -40,16 +40,16 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：Agentic RAG 把 retrieval、reasoning 與回答拆成多個 hop。早期拿到錯誤 evidence，可能在後面變成 query drift、錯誤 bridge 或 wrong answer；但後續 retrieval 也可能把它修回來。只看 final answer 或最後一個 trace，無法直接知道最早哪一跳造成失敗。
-- **核心洞見**：AgenticRAG-FP 在指定 hop $h$ 先注入一個可認證的 fault，再從被改過的 prefix 重新執行 suffix。診斷器不是對一條靜態錯誤 trace 猜原因，而是拿預先知道的 `injected_at_hop` 檢驗 exact-hop attribution。
-- **最強證據**：strict dense Claude Haiku 4.5 sweep 取 80 題三跳 MuSiQue；在仍然失敗的案例中，coverage-based diagnosis 的 exact-hop accuracy 為 hop 1：0.91 [0.81, 0.98]、hop 2：0.00 [0.00, 0.00]、hop 3：0.00 [0.00, 0.00]，分母分別是 43、36、21（[Table 2，Section 7.1](https://arxiv.org/html/2608.20627v1#S7.T2)）。
-- **主要邊界**：這個結果支持「在這組 strict intervention 與後綴重跑裡，coverage 的 hop-level signal 會在較深 hop 消失」，不支持「所有自然發生的 Agentic RAG 失敗都不可歸因」。content study 的 hop 2 只有 18 個 failed cases，hop 3 只有 3 個，因此 method ranking 不能外推。
+- **問題**。在多次檢索中，每次查詢稱為一「跳」。如果第一跳就找錯文件，第二跳可能問錯問題，第三跳也跟著找錯資料。反過來，後續檢索也可能把答案救回來。只看最後一次搜尋，很難還原錯誤從哪裡開始。
+- **做法**。AgenticRAG-FP 在第 $h$ 跳引入錯誤，記下位置（`injected_at_hop`），再讓 Agent 根據改過的資料重新執行後續步驟。最後只要核對診斷器猜的跳數和實際記錄，就知道它有沒有找對位置。
+- **關鍵證據**：strict dense Claude Haiku 4.5 sweep 取 80 題三跳 MuSiQue；在仍然失敗的案例中，coverage-based diagnosis 的 exact-hop accuracy 為 hop 1：0.91 [0.81, 0.98]、hop 2：0.00 [0.00, 0.00]、hop 3：0.00 [0.00, 0.00]，分母分別是 43、36、21（[Table 2，Section 7.1](https://arxiv.org/html/2608.20627v1#S7.T2)）。
+- **主要限制**：這個結果支持「在這組 strict intervention 與後綴重跑裡，coverage 的 hop-level signal 會在較深 hop 消失」，不支持「所有自然發生的 Agentic RAG 失敗都不可歸因」。content study 的 hop 2 只有 18 個 failed cases，hop 3 只有 3 個，因此 method ranking 不能外推。
 
-核心工程判斷：**這篇工作的真正貢獻，是把「答案錯了」改寫成一個可介入、可標記、可按 propagation depth 評估的 causal attribution 問題。它最硬的訊號是 coverage 在 strict MuSiQue 的深度崩落；Propagation-Aware 與 Suf-Regen 的比較則是在小樣本中說明 counterfactual scope，不是一個已經勝出的通用診斷器。**
+**最值得注意的是，在這組 MuSiQue 實驗中，靠答案覆蓋率幾乎找不到後兩跳的錯誤起點。** 至於只改一跳和重跑後續步驟哪個更好，樣本還太少。目前只能看出這兩種方法能回答不同的問題。
 
 > **花花的工程提醒**
 >
-> 一個能指出 failure stage 的 dashboard，不等於能證明 root cause。若 trace 沒有保存 hop、query、document version、介入位置與重播條件，事後看到的低 coverage 可能只是早期 fault 的後果；不要把一般 diagnosis score 寫成 causal RCA guarantee。
+> 儀表板顯示第三跳沒找到答案，不代表問題就出在第三跳。要回頭查，得留下各跳的查詢、文件版本、改動位置和重跑條件。
 
 ## 版本、來源與讀者問題
 
@@ -57,16 +57,16 @@ series:
 
 這篇文章的讀者問題是：**一個三跳 RAG 答錯時，我們能否分辨「哪一跳最早造成可傳播的 fault」與「哪一跳最後看起來最可疑」？** 它接在 [Before Reasoning Can Fail](/paper-reading/15-before-reasoning-fails/)、[REVA 的 reusable evidence views](/paper-reading/47-reva-reusable-evidence-views/) 與 [Predicting Partial Answer Quality](/paper-reading/53-agentic-rag-partial-answer-prediction/) 後面讀很自然：前者拆 evidence discipline，REVA 談可重用的證據視圖，本篇則把 root-cause attribution 本身變成 interventional evaluation。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | AgenticRAG-FP 的 trace model、七類 live intervention、certified content corruption、exact-hop／stage／recovery／cost 指標、strict dense Claude Haiku 4.5 MuSiQue 表現，以及 content-fault 的 pooled 結果與限制。 |
 | **作者主張** | 介入後重跑 suffix 可以把 propagation depth 變成診斷評估軸；post-hoc coverage signal 可能在深 hop 消失；frozen-hop repair 與 suffix regeneration 針對不同 downstream dependence。 |
 | **Evidence 尚未建立** | 自然 production fault 的普遍 root cause、跨 backbone／dataset 的通用排序、完整 factorial coverage、persistent corpus corruption 的恢復行為，以及任何「所有 Agentic RAG 都不可能歸因」的 impossibility theorem。 |
 | **Bloss0m engineering judgment** | 將 causal attribution 做成可重播的 evidence contract：保存 intervention label、原始與被注入 prefix、每一 hop 的 query／doc ID／版本、suffix policy、final outcome 與 diagnosis cost，並把 uncertainty 與一般 failure class 分欄。 |
 
-### Paper Essence Contract
+### 六個問題看懂這項實驗
 
 1. **它解決什麼問題？** 它要回答：在多 hop Agentic RAG 裡，早期 retrieval fault 經過 suffix propagation 或 recovery 後，診斷器還能不能找回被注入的 hop，而不是只說 final answer wrong。
 2. **為什麼既有方法不夠？** Final-answer accuracy、retrieval recall 或一條已完成的 trace，都把 injected fault、downstream consequence 與 recovery 混在一起；沒有 intervention label，就無法把 late symptom 和 earliest cause 分開。
@@ -180,7 +180,6 @@ $$
 | Hop 2 | 0.00 [0.00, 0.00] | 0.25 [0.11, 0.42] | 0.25 [0.11, 0.39] | 36 |
 | Hop 3 | 0.00 [0.00, 0.00] | 0.43 [0.24, 0.67] | 0.48 [0.29, 0.67] | 21 |
 
-讀法是「question → controls → observation → explanation → boundary」：
 
 - **Question**：在 suffix 被重新生成後，原本低 answer coverage 的 injection hop 還留在 final trace 嗎？
 - **Controls**：同一 strict dense Claude Haiku 4.5、同一三跳 MuSiQue、同一 requested depth；比較 coverage、LLM-Judge 與 frozen-hop Propagation-Aware。
@@ -221,7 +220,7 @@ $$
 
 *圖 4：論文 Figure 1 右 panel，HotpotQA、BM25、Claude Haiku 4.5 agent 由 GPT-4o-mini judge 的 content-corruption curve；讀者應注意 Suf-Regen 在 hop 2 會因重新取回 clean corpus evidence 而下滑，這正是 frozen-hop 與 suffix-regeneration scope 不同的可視化線索。來源：[Figure 1，Appendix C / A3.F1](https://arxiv.org/html/2608.20627v1#A3.F1)；原圖取自 arXiv source／作者 repository 的對應 PDF。arXiv HTML 標示 CC BY 4.0；本地 WebP 是保留原圖內容的格式轉換，重用仍受原授權與版權限制。*
 
-### Answer outcomes：恢復、吸收與歪掉要分開
+### 答案最後是答對了、沿用了錯誤資訊，還是另有錯誤？
 
 Content corruption 還能利用 certified span 做 deterministic answer-level evaluation，不需再叫一個 judge 判斷 Agent 是否「抄到」錯值：
 
@@ -245,14 +244,14 @@ Suf-Regen 則修好候選 hop 後，讓 Agent 從下一跳重新 query 與 retri
 
 作者在 Discussion 明確把 observed collapse 稱為 coverage signal 的 identifiability limitation：如果 regenerated suffix 已經覆寫了 injection point 的 local signature，再調 threshold 也不會憑空恢復遺失的資訊。這是一個對當前 intervention、trace representation 與 post-hoc signal 的限制描述；它不是「所有 Agentic RAG 都沒有一般解」的 impossibility proof。未來若保存版本化的 prefix、query decision、retriever candidate list 或多重 counterfactual lineage，可能會得到不同可辨識性；本文沒有測試這些變體（[Discussion，Section 8](https://arxiv.org/html/2608.20627v1#S8)）。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-以下不是論文提出的 production architecture，而是根據 paper evidence 與其 failure boundary 做出的 **Bloss0m engineering synthesis**。第一次介紹時特別標示，避免讀者把它誤認成作者的五步 framework。
+以下六項是我根據實驗整理的實作建議。
 
 1. **先分欄**：trace 同時保存 `failure_detected`、`failure_stage`、`injected_at_hop`、`predicted_hop` 與 `confidence`；不要用一個 `root_cause` 欄位同時承擔 observation 與 causation。
 2. **保存可重播 prefix**：每 hop 記錄 query、retriever、candidate／selected document IDs、corpus version、evidence text hash、decision 與 token cost。沒有 prefix，就無法在相同條件下重跑 suffix。
 3. **明確 intervention semantics**：區分 empty／irrelevant／query drift／false premise／stale／content corruption／early termination；content arm 要記 original span、replacement span 與 selection strategy。
-4. **選對 counterfactual scope**：bridge dependency 可以需要 suffix regeneration；深層 answer-fact fault 可能更適合 frozen-hop；若兩者答案不同，輸出 uncertainty，不要挑一個看起來較高的分數。
+4. **決定要重跑哪些步驟**。如果錯誤改變了下一次查詢，就從那裡重新檢索。若只想檢查某段事實是否改變答案，可以固定其餘步驟。兩種做法結論不同時，應標出不確定性。
 5. **把 recovery 獨立成 outcome**：`recovered_after_intervention` 不等於 `attributed_correctly`。dashboard 應同時展示 failed-only exact-hop、all-injected recovery、stage accuracy 與 diagnosis token cost。
 6. **先離線再設 gate**：先在固定 benchmark 與自然失敗樣本上估計 false attribution、skip、成本與 judge prior，再決定是否把 causal probe 放進線上 incident workflow。本文沒有提供 production threshold。
 
@@ -293,10 +292,10 @@ Suf-Regen 則修好候選 hop 後，讓 Agent 從下一跳重新 query 與 retri
 
 最小的本地檢查是 clone repository 後執行 `PYTHONPATH=src python -m pytest -q`；本次在隔離環境得到 **304 passed**。測試亦使用 MockProvider 跑了 synthetic content-corruption 與 frozen／suffix probe path，確認 injection 會記錄 certified span、suffix 可重跑、diagnoser 會產生 cost；以 repository 的 FRAMES fallback 執行 strict depth runner 時只載入 3 個 link-only samples，沒有 eligible strict cells，因此那個 smoke output 不能被當成 paper 結果。要重跑作者的 strict structural sweep，可依 repository `scripts/run_submission_dense_claude.sh` 的固定命令，並提供 API key、MuSiQue dataset、dense dependencies 與相同 model version；要重跑 content arm，則使用 `scripts/run_final_corruption_claude.sh`／`run_final_corruption_openai.sh` 的 cross-family judge 設定。這些是條件式 reproduction path，不是宣稱 clone 後即能無條件重現。
 
-## 三個記憶點
+## 三個重點
 
 1. **技術想法**：先在指定 hop 注入 certified fault，再讓 Agent 重跑 suffix；只有把 intervention label 與 changed trajectory 保留下來，才有機會測 exact-hop causal attribution。
-2. **最強證據**：80 題三跳 MuSiQue 的 strict dense Claude Haiku 4.5 sweep 中，coverage attribution 從 hop 1 的 0.91 掉到 hop 2、3 的 0.00；這是 propagation 後 post-hoc signal loss 的窄而清楚證據。
+2. **關鍵證據**：80 題三跳 MuSiQue 的 strict dense Claude Haiku 4.5 sweep 中，coverage attribution 從 hop 1 的 0.91 掉到 hop 2、3 的 0.00；這是 propagation 後 post-hoc signal loss 的窄而清楚證據。
 3. **採用邊界**：frozen-hop 與 suffix-regeneration 是互補 counterfactual，不是萬用診斷器；content hop 2／3 的小分母、clean corpus recovery、單一模型與人工 injection，都要求把這項 benchmark 當成研究用 attribution instrument，而非 production RCA guarantee。
 
 ## 原始出處

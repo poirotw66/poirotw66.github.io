@@ -1,6 +1,6 @@
 ---
 title: "How Multi-Agent Coding Teams Coordinate: TAKT's YAML Workflows"
-description: "TAKT schedules multiple coding agents with YAML workflow topology. This article covers coordination control points—not another generic deep dive."
+description: "TAKT uses YAML to coordinate coding agents. Learn how to assign permissions, switch models between steps, and decide when a person should take over."
 pubDate: 2026-07-24
 updatedDate: 2026-08-28
 tldr:
@@ -94,7 +94,7 @@ With this architecture, the `review` step receives only the implemented diff and
 
 A primary question engineering leads ask is: **"Does TAKT allow us to save agent costs by letting expensive models do high-level planning while assigning cheaper models to write the code?"**
 
-The answer is: **Absolutely, yes. This is one of the most compelling economic benefits of TAKT's architecture.**
+TAKT supports that split. To find out how much it saves, include the cost of review and repeated fixes.
 
 ### 1. The "High-Tier Architect, Low-Cost Implementer" Pattern
 
@@ -182,7 +182,7 @@ If the `review` criteria (Output Contract) are ambiguously specified, or if ther
 
 ## Engineering Takeaways
 
-TAKT highlights an important evolution in AI engineering: moving from ad-hoc prompt tuning to **declarative infrastructure for AI agents**. Effective AI development does not depend on finding a magic prompt, but on building resilient coordination topologies and explicit boundary controls.
+Read the YAML as a record of who can change code, what counts as approval, and when a failed review sends the task back for another fix.
 
 For engineering teams scaling Agentic Coding into production:
 1. **Decouple code review from code implementation**.

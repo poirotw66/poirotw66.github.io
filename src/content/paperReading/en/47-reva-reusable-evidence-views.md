@@ -51,10 +51,10 @@ If you have read [RAG foundations](/en/paper-reading/31-retrieval-augmented-gene
 
 - **Problem:** A post-retrieval compressor that invokes another model, scores tokens, or rewrites text on every request can erase the latency benefit of a shorter context. A model-agnostic selector may also preserve information the target generator already knows while deleting evidence it actually needs.
 - **Core intuition:** Historical RAG requests already contain signals about how the generator used a document. Map attention from the query and available answer/response tokens onto readable word units, average those signals across repeated document accesses, and obtain a reusable evidence prior. This is a document-level retention tendency, not a query-specific answer.
-- **Strongest evidence:** With a fixed top-10 retrieval cache, four QA benchmarks, and three generators, Table I's full-split B=512 REVA-local result is higher than Trunc-local on NQ, TriviaQA, HotpotQA, and 2Wiki. Table II averages 37.83 F1, 26.98 EM, and 27.5 ms online overhead across 12 generator–dataset settings. Table III's all-seen 120-cell budget grid gives REVA-global 43.72 F1, 32.75 EM, and 49 ms.
-- **Main boundary:** All-seen keeps only held-out queries whose retrieved documents all have scores, so it is diagnostic rather than deployment coverage. Full-split includes prefix fallback. Attention is an evidence-importance proxy, not a citation verifier, and reported online overhead excludes score-store construction and updates.
+- **Key evidence:** With a fixed top-10 retrieval cache, four QA benchmarks, and three generators, Table I's full-split B=512 REVA-local result is higher than Trunc-local on NQ, TriviaQA, HotpotQA, and 2Wiki. Table II averages 37.83 F1, 26.98 EM, and 27.5 ms online overhead across 12 generator–dataset settings. Table III's all-seen 120-cell budget grid gives REVA-global 43.72 F1, 32.75 EM, and 49 ms.
+- **Main limitation:** All-seen keeps only held-out queries whose retrieved documents all have scores, so it is diagnostic rather than deployment coverage. Full-split includes prefix fallback. Attention is an evidence-importance proxy, not a citation verifier, and reported online overhead excludes score-store construction and updates.
 
-Core engineering takeaway: **REVA's most valuable change is moving the compression control point from “decide again for every query” to “turn historical interactions into a versionable document view, then materialize it lightly on the request path.”** It is a practical serving layer when documents recur, the generator is relatively stable, and the team can govern corpus, tokenizer, template, and scoring-mode compatibility. It is not a substitute for freshness, provenance, or faithfulness controls when the corpus changes quickly, coverage is low, or the product requires a defensible citation chain.
+**REVA moves scoring offline so the system can reuse it each time a document turns up.** The savings depend on how often documents recur and how long their scores stay valid. A change to the model, tokenizer, prompt template, or corpus can make the old scores unreliable.
 
 > **Huahua's engineering note**
 >
@@ -64,9 +64,9 @@ Core engineering takeaway: **REVA's most valuable change is moving the compressi
 
 The authors are Tuan Nguyen, Qiran Hu, Banruo Liu, Khoa D. Doan, Kok-Seng Wong, and Fan Lai. The arXiv record dates v1 to 2026-09-10; the HTML header also states acceptance for the 2026 IEEE International Conference on Data Mining and © 2026 IEEE's accepted-manuscript reuse restriction. Keep these facts separate: acceptance is paper status, not proof that the final proceedings version is already the source being cited; reusing a figure is not the same as having a permissive open license.
 
-The reader question here is: **can historical query–document–model traces become a reusable, readable, budget-agnostic document view so online RAG pays only materialization cost?** This places REVA in the production-rag gap of the retrieval-systems track. Unlike [DPR](/en/paper-reading/32-dense-passage-retrieval/), it does not change first-stage recall. Unlike Self-RAG, it does not change when retrieval is called. It changes post-retrieval evidence serving between retrieval and generation.
+Three papers tackle different stages of retrieval. [DPR](/en/paper-reading/32-dense-passage-retrieval/) finds candidate documents, Self-RAG decides when to retrieve them, and REVA selects which passages reach the generator.
 
-I will keep three voices distinct:
+
 
 | Layer | What this reading says |
 | --- | --- |
@@ -132,11 +132,11 @@ This boundary is REVA's claim and its responsibility shift: online latency falls
 
 ## A document walkthrough: from unseen fallback to a reusable view
 
-The following is a faithful explanatory example assembled from Section IV and Algorithm 1, not an additional case reported by the paper:
+Consider how Section IV and Algorithm 1 handle a familiar FAQ and a newly published document in the same request.
 
 1. **Input:** a new query retrieves ten documents. `d7` is an FAQ chunk retrieved by 40 historical requests; `d9` is a newly published chunk with no compatible row in the score store. The serving budget is $B=512$.
 2. **Offline representation:** historical accesses to `d7` used the same generator, tokenizer, template, and scoring mode. The system maps attention to word units and protects pieces such as `2024-09-18` and `$12,400`. Each unit stores source offsets, token boundaries, score sum, and count. The key also records the corpus version. `d9` has no compatible key.
-3. **Online decision:** REVA-local gives each deduplicated document about $\lfloor B/K'\rfloor$ tokens. `d7` selects high-score units within its quota; `d9` uses prefix truncation under the same quota. If REVA-global is enabled, bounded historical utility reallocates remaining budget under protected top-ranked documents and per-document caps; it does not pretend to know `d9`'s salience.
+3. **Online decision:** REVA-local gives each deduplicated document about $\lfloor B/K'\rfloor$ tokens. `d7` selects high-score units within its quota; `d9` uses prefix truncation under the same quota. Because one document lacks a compatible score, REVA-global also falls back to equal quotas in this example.
 4. **Output:** `d7`'s selected units may be scattered in the source, but the renderer merges them back in original order. The ten results are joined in retrieval order into a plain-text context. There is no KV tensor and no new latent interface.
 5. **Likely failure point:** if `d7`'s text was edited, or the tokenizer or template changed, its old key should not match. If a deployment checks only document ID and ignores version, stale scores can select the wrong evidence. If most real traffic looks like `d9`, fallback pulls quality toward truncation rather than the all-seen curve. Coverage therefore belongs in dashboards, SLOs, and invalidation policy.
 
@@ -190,7 +190,7 @@ Baselines include Trunc-local/Trunc-global, Selective Context, LLMLingua-2, RECO
 
 Table I is the full-split, B=512 result averaged over three generators. NQ has 87.9% any-seen coverage; Trunc-local is 33.68/22.56 F1/EM and REVA-local is 38.12/25.23. TriviaQA is 87.1% and 53.70/42.64 versus 58.18/47.57. HotpotQA is 91.6% and 27.48/16.99 versus 31.03/20.79. 2Wiki is 85.2% and 21.60/12.87 versus 23.99/14.90.
 
-This supports a narrow but useful claim: **when at least one top-10 document has a stored score, score-guided views plus fallback beat document-local prefix truncation on these four full-split benchmark settings.** It does not mean all documents are reusable. Any-seen is a query-level “at least one hit” measure, and many individual documents remain uncovered. Production dashboards should therefore track both query-level any-seen and document-level coverage; otherwise 87–92% can hide a large fallback share.
+**REVA-local outperformed prefix truncation on average across each of the four full test sets, even with partial coverage.** A query counts as a hit if just one of the ten documents has a score. The 85.2–91.6% query hit rate can therefore hide frequent fallback. Track the fraction of individual documents with usable scores as well.
 
 ## Evidence 2: quality versus online cost
 
@@ -260,15 +260,15 @@ The smallest useful reproduction is not immediately launching all four benchmark
 2. **Unseen:** use a document absent from the store; confirm prefix fallback, quota accounting, fallback count, and final budget repair are observable.
 3. **Mismatch:** change raw text, chunk ID, generator metadata, or template namespace; confirm stale scores are not silently reused. If the current artifact key only covers doc/chunk, add the remaining compatibility fields in a wrapper.
 
-Only after these cases pass should a team spend model downloads and four-dataset grid time. Full reproduction remains affected by temporary data, model access, four-H100 scale, the pinned Transformers commit, and optional baseline dependencies. This reading does not claim an independent full benchmark run.
+These checks can catch problems before a team runs all four benchmarks. Full reproduction remains affected by temporary data, model access, four-H100 scale, the pinned Transformers commit, and optional baseline dependencies. This reading does not claim an independent full benchmark run.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Good conditions for a PoC:** documents recur; the retrieval cache records stable document/chunk identity; generator, tokenizer, and prompt template are relatively stable; an offline/asynchronous pipeline can run attention-enabled forward passes; and the product understands that a score-guided view is an evidence prior, not a citation proof. Measure document coverage, any-seen, fallback-token share, store bytes, build throughput, update lag, p50/p95/p99 OO, and F1/EM at several budgets.
 
 **Conditions not to adopt directly:** nearly every query retrieves new documents; corpus edits are frequent without versioned invalidation; generators change without namespaces; historical answers are unreliable or sensitive without provenance/retention policy; the product requires sentence-level citation correctness, legal auditability, or abstention guarantees; or an alternate online path bypasses the `reva` boundary. Simple truncation, a sentence-level selector, or a citation verifier may still be needed; REVA can be one layer, not the whole control plane.
 
-I would turn adoption into four operational contracts:
+I would check four things before deployment.
 
 | Contract | What to observe | Action on failure |
 | --- | --- | --- |
@@ -282,10 +282,10 @@ This matrix is Bloss0m's engineering translation, not a production control plane
 ## Three things to remember
 
 1. **Technical idea:** REVA maps historical generator attention into document-keyed word-unit averages, changing evidence selection from work performed live for every query into a score store reusable across budgets.
-2. **Strongest evidence:** With partial coverage, full-split results beat Trunc-local on all four benchmarks; in the all-seen budget grid, REVA-global reaches 43.72 F1/32.75 EM/49 ms and REVA-local 43.34/32.73/31 ms, showing near-frontier quality with much lower request-time compression overhead. The denominators differ and must not be mixed.
+2. **Key evidence:** With partial coverage, full-split results beat Trunc-local on all four benchmarks; in the all-seen budget grid, REVA-global reaches 43.72 F1/32.75 EM/49 ms and REVA-local 43.34/32.73/31 ms, showing near-frontier quality with much lower request-time compression overhead. The denominators differ and must not be mixed.
 3. **Adoption boundary:** Attention is a proxy, all-seen is diagnostic, and online OO excludes offline construction and updates. Production readiness depends on governing compatibility keys, coverage, freshness, fallback, and citation verification.
 
-## Next reading and primary sources
+## Primary sources and further reading
 
 - To understand how retrieved evidence is first connected to a generator, read [RAG: Retrieval-Augmented Generation](/en/paper-reading/31-retrieval-augmented-generation/).
 - To understand the dense-retriever candidate stage, read [DPR](/en/paper-reading/32-dense-passage-retrieval/).

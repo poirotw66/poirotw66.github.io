@@ -4,7 +4,7 @@ description: "A single ReVerPi source-reading campaign shows how a runner can su
 pubDate: 2026-09-29
 updatedDate: 2026-09-29
 tldr:
-  - "Of 27 paired/capture intervention boundaries in the recorded 86-run, 641-request campaign, only 15 became completed pairs; both arms were correct in 12/15 of those. In ten other boundaries, a first-arm cap prevented the companion from running."
+  - "Of 86 runs and 641 requests, 27 runs reached the point where the two methods could be compared. Both finished on 15 tasks and each got 12 right. On ten other tasks, the first method exhausted its budget before the second could even start."
   - "No correct answer by the 12-request cap is a known bounded failure. A companion that never ran has an unknown outcome. Dropping both states or counting both as failures answers a different question."
   - "Across the 27 recorded paired/capture boundaries, the finite-frame projected-minus-full success contrast is bounded from -9 to +1 tasks (-33.3 to +3.7 percentage points). This is neither a population confidence interval nor a superiority or noninferiority result."
   - "Among the eleven pairs where both arms succeeded, projection uses 25% fewer aggregate logical tokens, while the median pair uses 29% more and suffix requests rise from 35 to 55. These summaries answer different cost questions."
@@ -43,10 +43,10 @@ series:
 
 - **Problem:** If an experiment runs a full-context arm and then a projected-context arm, but terminates the pair when the first arm fails to finish within its resource limit, what remains in a “completed pairs only” analysis? A capped first arm is already evidence of failure under the budget; its skipped companion has no observed outcome. A complete-case filter hides both states.
 - **Core insight:** The evaluation runner is part of the treatment protocol. It decides which counterfactuals are observed. When execution of the companion depends on the first arm completing, missingness is controlled by an observed outcome rather than being a neutral omission of rows.
-- **Strongest evidence:** In this 86-run, 641-request campaign, 15 of 27 paired/capture boundaries became completed pairs, and each arm answered 12/15 correctly in that subset. When stopped boundaries are retained, the projected-minus-full success contrast over the fixed recorded frame is bounded from -9 to +1 tasks, so the filtered tie cannot establish equality for all boundaries (Section 5.2, Table 3).
-- **Main boundary:** This is a methodological case study of one adaptive source-reading campaign in one ReVerPi/Pi setup. It shows how this stop rule hides bounded failures in these records. It does not estimate how often other benchmark runners create similar bias, and it does not establish that context projection is generally better or worse.
+- **Key evidence:** In this 86-run, 641-request campaign, 15 of 27 paired/capture boundaries became completed pairs, and each arm answered 12/15 correctly in that subset. When stopped boundaries are retained, the projected-minus-full success contrast over the fixed recorded frame is bounded from -9 to +1 tasks, so the filtered tie cannot establish equality for all boundaries (Section 5.2, Table 3).
+- **Main limitation:** This is a methodological case study of one adaptive source-reading campaign in one ReVerPi/Pi setup. It shows how this stop rule hides bounded failures in these records. It does not estimate how often other benchmark runners create similar bias, and it does not establish that context projection is generally better or worse.
 
-The paper is not arguing that “compression makes agents worse.” ReVerPi preserves the complete observation archive while replacing eligible old observations in outgoing requests with a shorter excerpt and addressable handle. The agent may therefore resend less text, but it may also spend more model turns searching and recovering evidence. Zhang then reconstructs the actual runner: full and projected continuations execute in sequence, and a first branch that does not complete because of a request cap stops the pair. A completed-only analysis consequently excludes both the cap failure and its unexecuted companion. The paper keeps unknown outcomes visible through worst-case bounds on the fixed recorded frame, separates selector-fitting tasks from outside-fitting observations, and examines costs only in a fully observed success stratum. Its subject is how to evaluate a resource intervention, not a contest declaring context projection the winner or loser.
+ReVerPi keeps a complete archive of tool results. To save space, it can send the model a short excerpt and a reference to the original. That saves repeated input but may cost extra turns if the model has to look up the missing details. Zhang asks how to compare these costs when the evaluation software sometimes skips the second attempt altogether.
 
 This reading follows arXiv v1 (2026-09-25), a preprint whose peer-review status is not established by the source page. The complete paper is [Completed Pairs Hide Capped Failures: A ReVerPi Case Study of Selective Context Projection](https://arxiv.org/abs/2609.31381).
 
@@ -60,7 +60,7 @@ Context projection moves older tool output out of the active conversation while 
 
 The evaluation unit therefore cannot be reduced to tokens in one request. At least three questions differ: did a continuation answer correctly within a fixed cap; how many suffix requests did it use; and what was its total logical token expenditure after counting the shared prefix once for each arm that could be deployed? If only pairs where both arms finish are retained, completion becomes an eligibility rule for cost analysis. The cost contrast among those eligible pairs can then be mistaken for the cost of the intervention as a whole. This paper studies the runner’s stopping condition together with the data filter because harness control flow changes which evidence can be seen.
 
-## Method mechanism and experiment: a shared prefix, two continuations, one cap that decides whether the companion is observed
+## How the two runs start from the same history
 
 ReVerPi retains the recorded history intact; the projected continuation changes only the request view sent to the model. An old tool result becomes eligible for projection after it is at least 10 KiB, has appeared in two completed full-observation requests, and is not the most recent result, an error, an archive-recovery result, or a revalidation result. When eligible, a configured 1,024-byte excerpt combines the head and tail of the observation, while the complete content remains in a content-addressed archive. The model can use `search_evidence` to find a literal substring or `recover_evidence` to read an interval at a handle. Both operations share an allowance of three successful archive calls. This campaign uses reading and archive access; it does not compare every capability of the broader ReVerPi system (Section 3.1, Table 1, Figure 1).
 
@@ -72,7 +72,7 @@ Of the 76 paired/capture submissions, 44 ended before eligibility, five stopped 
 
 *Figure 2 (the paper’s run-flow diagram): the 86 submitted runs split into 76 paired/capture and 10 single-arm integration runs. Only 27 paired/capture runs reach a boundary, then divide into 15 completed pairs and 12 stopped pairs. The key is which boundaries the complete-pair filter removes, not a rate that should be projected to other campaigns (Section 5.1). Original Figure 2 by Zhang, “Completed Pairs Hide Capped Failures,” arXiv v1, from `figures/run_flow.pdf` in the [arXiv source archive](https://export.arxiv.org/e-print/2609.31381v1); reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-### Core intuition: completion order selects the pair table
+### Which pairs make it into the results?
 
 Suppose both branches are allocated in advance, but whether the second runs depends on whether the first finishes. A non-completion can arise because the intervention is difficult for the agent, or because the model or tool budget is genuinely exhausted. If the runner responds to non-completion of the first arm with `break`, the schedule has a precise consequence: conditional on a first-arm non-completion, the companion’s observation probability is zero. This is not an ordinary missing row that can be recovered from the companion’s observed history. That region contains no companion outcomes to estimate or weight back into the analysis (Section 3.3, Equation 2, Appendix A.3).
 
@@ -80,7 +80,7 @@ Of the 27 paired/capture boundaries in this campaign, 15 completed both arms and
 
 Keep only the 15 completed pairs and both F and P are correct in 12/15. That looks identical. Within those pairs, however, 11 are jointly correct, two jointly incorrect, one is full-only correct, and one is projected-only correct. In the 12 stopped pairs, every record contains at least one observed cap failure; ten have an entirely unrun companion whose outcome remains unknown. The complete-pair filter removes these boundaries from its headline summary. Symmetry of 12/15 in the retained rows does not tell us whether an excluded companion would have succeeded or failed.
 
-## Why the prior approach is insufficient: a complete-pair filter cannot recover an unobservable companion
+## Why weighting cannot recover a skipped run
 
 Benchmark reports often treat complete pairs as a ready-made comparison set. But if a runner’s stopping rule makes the companion impossible to observe under a particular first-arm outcome, a complete-case filter conditions on that schedule and drops both the failure and its unknown counterpart. Where the companion’s observation probability is zero, a regression on the observed first-arm result or inverse-observation weighting has no observations from which to estimate it; the latter would divide by zero. The methodological limitation is not that all paired analyses are wrong. It is that a completed-pair summary does not expose the positivity gap created by this particular schedule. Appendix A.3 also explains why adjustment for the observation process cannot supply a companion outcome that was never collected.
 
@@ -96,7 +96,7 @@ The interval means **partial identification**: without inventing results for une
 
 *Figure 3 (the paper’s pair-ratios plot): each point is the `projected/full` logical-token ratio for one of the eleven pairs where both arms were correct. Dashed, dotted, and dash-dot lines mark the ratio of sums at 0.750, geometric mean at 0.883, and median at 1.292 (Section 5.4). A ratio of 1 means equal tokens; a value above 1 means P used more. Hollow markers and asterisks identify fitting cases. This figure does not establish completion rates for all 27 runs. Original Figure 3 by Zhang, “Completed Pairs Hide Capped Failures,” arXiv v1, from `figures/pair_ratios.pdf` in the [arXiv source archive](https://export.arxiv.org/e-print/2609.31381v1); reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-## Fitting and outside-fitting cases: an aggregate tie can still conceal selection
+## What changes when we exclude the tasks used to pick the threshold?
 
 The paper also studies a frozen selector that chooses which arm to run based on history bytes. A search over 36 candidate rules sets the threshold at 93,641 bytes: if a history is at least that long, choose projected; otherwise choose full. Four completed fitting pairs were used to select the threshold. Those pairs also appear in the later observed comparison, so the 17-run frame with both bounded outcomes known is not a pure held-out test (Sections 3.4, 5.3).
 
@@ -120,9 +120,9 @@ Nor can the token totals be translated directly into dollars. The author’s pri
 
 ## Worked example: follow a complete failure trace from archive access to no final answer
 
-The most concrete example is `pathspec-util`. Its history is 94,493 bytes, above the frozen selector’s 93,641-byte threshold, so the rule chooses projected. From the common prefix, full makes three suffix model requests and returns a correct answer using 84,202 suffix tokens. Projected successfully retrieves archived text: its first exact read returns content, and its second request searches and finds text. The next two exact-read attempts encounter the shared archive-call quota refusal. The model continues reading source fragments until it uses all 12 suffix requests, without a final answer.
+Consider `pathspec-util`. Its history is 94,493 bytes, above the frozen selector’s 93,641-byte threshold, so the rule chooses projected. From the common prefix, full makes three suffix model requests and returns a correct answer using 84,202 suffix tokens. Projected successfully retrieves archived text: its first exact read returns content, and its second request searches and finds text. The next two exact-read attempts encounter the shared archive-call quota refusal. The model continues reading source fragments until it uses all 12 suffix requests, without a final answer.
 
-In the recorded trace, projected uses 237,629 suffix tokens. Including the 39,539-token common prefix, full uses 123,741 logical tokens and projected uses 277,168. Projected’s average per suffix request is about 19.8k, roughly 29% below full’s 28.1k, yet P uses four times the requests and 2.82 times the suffix-token expenditure. This is the break between “fewer tokens per request” and “less total work before a task answer.”
+In the recorded trace, projected uses 237,629 suffix tokens. Including the 39,539-token common prefix, full uses 123,741 logical tokens and projected uses 277,168. P averaged about 19,800 tokens per request, roughly 29% less than F’s 28,100. But P made four times as many requests and used 2.82 times as many tokens after the split.
 
 ![Figure 4: The pathspec-util trace continues to the request cap after quota refusals](/paperReading/79-completed-pairs-capped-failures/figures/figure-4-pathspec-cost.png)
 
@@ -185,7 +185,7 @@ The [arXiv v1 source archive](https://export.arxiv.org/e-print/2609.31381v1) als
 
 ## Three things to remember
 
-1. **Technical idea:** A completed-pair filter is not just a tidy table convention. When the runner suppresses a companion after first-arm non-completion, it selects which outcomes are observed.
+1. If the runner skips the second attempt whenever the first runs out of requests, a table of completed pairs hides both failures and unknowns.
 2. **Evidence:** The 15 completed pairs in this campaign show 12/15 correct answers per arm. With all 27 boundaries retained, projected-minus-full success is bounded from -9 to +1 tasks.
 3. **Adoption boundary:** Aggregate token reduction can coexist with a higher median pair cost, more requests, known cap failures, and unknown companions. These are distinct facts within this campaign, not universal laws about agents.
 

@@ -43,10 +43,10 @@ series:
 
 - **Problem:** Conventional scientific literature retrieval treats entire documents or arbitrary-length text chunks as its fundamental unit. When researchers or autonomous agents attempt to synthesize findings across dozens of papers, they must manually locate supporting sentences within verbose passages, ascertain whether an assertion is genuinely traceable, and assemble cross-paper relationships by hand. This paradigm frequently causes citation disconnection, contextual truncation, and post-hoc citation hallucination.
 - **Core insight:** AskChem elevates the basic retrieval and knowledge unit from raw documents to atomic, typed scientific claims. Each claim carries a durable identity, is permanently bound to a source DOI and a verbatim quote or `evidence_locator`, and is organized through an induced faceted taxonomy across multiple operational views alongside an evidence graph capturing cross-document relations.
-- **Strongest evidence:** In a corpus of 2.4 million claims, 147,000 papers, and 171,342 typed evidence edges, AskChem-Bench evaluated 30 cross-paper chemistry synthesis questions. GPT-5.5 grounded with AskChem achieved a 100% DOI resolvability rate in CrossRef (versus 88.3% for LLM-only) and averaged 18.1 verified citations per answer (versus 9.6 for LLM-only) (Section 7; Table 1).
-- **Main boundary:** DOI resolvability is a metric of citation plumbing and traceability; it does not prove that extracted claims are semantically correct or that cited statements constitute scientific truth. Furthermore, on grounded quantitative detail (grounded specificity), the specialized research agent Edison Scientific markedly outperformed AskChem (29.2 versus 5.9), and the paper provides no isolated component ablations.
+- **Key evidence:** In a corpus of 2.4 million claims, 147,000 papers, and 171,342 typed evidence edges, AskChem-Bench evaluated 30 cross-paper chemistry synthesis questions. GPT-5.5 grounded with AskChem achieved a 100% DOI resolvability rate in CrossRef (versus 88.3% for LLM-only) and averaged 18.1 verified citations per answer (versus 9.6 for LLM-only) (Section 7; Table 1).
+- **Main limitation:** DOI resolvability is a metric of citation plumbing and traceability; it does not prove that extracted claims are semantically correct or that cited statements constitute scientific truth. Furthermore, on grounded quantitative detail (grounded specificity), the specialized research agent Edison Scientific markedly outperformed AskChem (29.2 versus 5.9), and the paper provides no isolated component ablations.
 
-When an answer to a research question is scattered across dozens of papers, receiving a list of paper titles or raw text chunks leaves the hardest work—localization, verification, and cross-literature reconciliation—entirely to the reader or the downstream agent. AskChem's core research question is: **can a scientific claim, carrying its immutable provenance and structured conditions, become the first-class infrastructure object searched, browsed, linked, and reused across platforms?**
+Two papers report different efficiencies for the same reaction. Do they disagree, or did the experiments use different conditions? **AskChem lets readers retrieve the values, conditions, and source passages together.**
 
 This reading is based on the arXiv cs.CL v1 preprint by Bing Yan, Gregory Wolfe, Stefano Martiniani, and Kyunghyun Cho, submitted on 2026-07-30 ([arXiv:2607.28618v1](https://arxiv.org/abs/2607.28618)). Figures 2 through 5 are reproduced from the open paper.
 
@@ -72,7 +72,7 @@ To evaluate AskChem's system architecture, one must first recognize the structur
 
 ## Core intuition
 
-AskChem's central contribution is a fundamental shift in the **decision rule and mental model** of literature retrieval systems:
+The key difference is **when a claim gets linked to its source**.
 
 ```
 Previous decision rule (Document / Chunk retrieval):
@@ -85,22 +85,22 @@ Offline pipeline extracts atomic claims with immutable provenance → Claims are
 (Candidate evidence is traceable by construction; provenance validation is shifted upstream into the data model)
 ```
 
-This transforms the paradigm from "asking the generator to prove its citations after the fact" to "ensuring all candidate evidence carries verified provenance anchors before entering the synthesis prompt."
 
-However, an essential defensive intuition must be maintained: **changing the retrieval unit resolves the citation plumbing problem, but it does not eliminate extraction errors.** If an offline extractor misinterprets a source sentence, overlooks a negative qualifier, or misidentifies a unit of measurement, that claim will still enter the index with a valid DOI. AskChem provides an auditable lever that allows readers or verification agents to jump back to the exact source text with one click; it does not constitute an automated, unsupervised arbiter of scientific truth.
 
-## Walk one example through the method
+**A valid DOI can accompany an incorrect claim.** An extractor might miss a negation or copy the wrong unit. Linking the claim to a passage makes it easier to spot the error.
+
+## A worked example
 
 To trace the complete pipeline in practice, consider a canonical electrochemical carbon dioxide reduction (CO₂ reduction) inquiry from Appendix B:
 
 1. **Input (synthesis question):**
-   A researcher or autonomous scientific agent asks: "Under what conditions and temperature range does single-atom Ni catalysts reduce CO₂, what Faradaic efficiency and turnover frequency (TOF) are reported, and do different papers report contradictory findings?"
+   A researcher or autonomous scientific agent asks: "Under what conditions do single-atom Ni catalysts reduce CO₂, what Faradaic efficiency and turnover frequency (TOF) are reported, and do different papers report contradictory findings?"
 2. **Intermediate representation (subquery expansion and hybrid recall):**
    - The system expands the query into three to four keyword subqueries and executes a parallel fan-out across hybrid retrieval channels.
    - The retriever returns multiple matching atomic claim objects. For example, it retrieves `claim_id: 7c92fcacd8cb64d4`, linked to DOI `10.1002/anie.201914977`, recording that catalyst `Ni SA-N2-C` in `CO₂ reduction` achieved `98% CO Faradaic efficiency` and a TOF of `1622 h⁻¹`, complete with its verbatim source quote.
 3. **Decision or transformation (taxonomy clustering and graph navigation):**
    - Via the Faceted Taxonomy, the claim is mapped to operational nodes such as `reaction/co2_reduction` and `substance/single_atom_catalyst`.
-   - Traversing the Evidence Graph, the system identifies a related paper (DOI: `10.1039/D0EE01234A`) claiming that under comparable overpotentials, the primary reduction product was formic acid (HCOOH) rather than CO, which the graph flags as a potential condition divergence or contradiction edge.
+   - The researcher can follow links to related claims. Suppose another paper reports formic acid (HCOOH) as the main product. Before declaring a contradiction, compare the catalysts and reaction conditions. This contrast is hypothetical. The nickel catalyst record above comes from Appendix B.
 4. **Output (grounded synthesis generation):**
    - The synthesis reader (GPT-5.5) aggregates findings across 40 diversified candidate claims. In the generated output, every quantitative performance metric and reaction condition is tied to its explicit DOI and source quotation, allowing the user to click any claim to inspect the source paper.
 5. **Likely failure point (potential failure modes):**
@@ -166,7 +166,7 @@ Evaluating a scientific literature synthesis system requires scrutinizing the be
   2. **Temporal Claim Tracking (TC):** Tracing the evolution of scientific concepts over time to test whether chronological progression is preserved.
   3. **Contradiction Surfacing (CS):** Retrieving and exposing conflicting experimental findings to evaluate divergence identification.
 - **Comparison baselines (baselines):**
-  All evaluated settings utilized GPT-5.5 as the synthesis reader under five distinct retrieval configurations:
+  The first three settings use GPT-5.5 to write the synthesis. The last two compare responses from Edison Scientific and NotebookLM.
   1. `LLM only`: Unaugmented model relying solely on internal parameters.
   2. `+AskChem`: Grounded with AskChem's claim-level hybrid retrieval bundle.
   3. `+Paperclip`: Grounded with conventional paper-level retrieval.
@@ -204,12 +204,12 @@ The table below reproduces the complete evaluation results from Table 1 of the p
 
 ## Evidence map
 
-To maintain clear scientific hygiene, the paper's findings and claims are divided into four distinct epistemic tiers:
+The table separates the measurements from the authors’ interpretations and practical recommendations.
 
 | Tier | What can be safely established | What must not be claimed |
 |---|---|---|
 | **Direct paper evidence** | - The corpus contains 2.4M claims, 147K papers, and 171,342 typed edges.<br>- Stratified audit of 148 edges demonstrated 97.9% relation-type precision (143/146 decidable).<br>- On 30 AskChem-Bench questions, +AskChem achieved 100% DOI existence and 18.1 verified citations/answer.<br>- Gemini relevance evaluator showed 93% agreement ($\kappa = 0.914$) with expert calibration.<br>- Edison Scientific demonstrated higher grounded specificity (29.2 vs 5.9) and higher on-topic proportion (89.7% vs 86.6%). | - Does not establish that all 2.4M extracted claims are semantically accurate.<br>- Edge precision does not establish complete relational recall across literature.<br>- Does not establish performance on large-scale tasks beyond the 30 curated questions.<br>- High relevance scores do not guarantee experimental safety in a laboratory.<br>- Does not establish superiority over specialized agents across every metric. |
-| **Author causal claims** | - Indexing atomic claims resolves citation hallucinations at the root.<br>- Faceted taxonomy and Living Taxonomy effectively empower researchers and autonomous agents.<br>- AskChem serves as the premier knowledge substrate for chemistry synthesis. | - Component contributions are unisolated due to the absence of ablations.<br>- Living Taxonomy exhibits force-fitting of low-margin concepts into host nodes.<br>- Cross-domain generalization outside chemistry remains unproven. |
+| **Author causal claims** | - Indexing atomic claims resolves citation hallucinations at the root.<br>- Faceted taxonomy and Living Taxonomy effectively empower researchers and autonomous agents.<br>- AskChem can supply evidence to chemistry research assistants. | - Component contributions are unisolated due to the absence of ablations.<br>- Living Taxonomy exhibits force-fitting of low-margin concepts into host nodes.<br>- Cross-domain generalization outside chemistry remains unproven. |
 | **Unsupported claims** | - 100% DOI existence $\neq$ 100% scientific truth (traceability is not factual validity).<br>- The architecture has not been proven effective on non-chemistry domains.<br>- Production feasibility (update latency, indexing cost, maintenance overhead) remains unestablished. | - Do not claim that claim-centered retrieval is a universal solution for all sciences.<br>- Do not claim that human verification can be eliminated.<br>- Do not equate an academic prototype with an enterprise production service. |
 | **Bloss0m engineering synthesis** | - Moving the retrieval unit to persistent, provenance-carrying atomic claims is a superior paradigm for verifiable RAG.<br>- Citation plumbing (traceability) and semantic correctness must be engineered as separate verification gates.<br>- Production systems should decouple relation validation from claim auditing and implement abstention mechanisms. | - Avoid copying large chemistry ontologies; adapt the data abstractions and validation gates.<br>- Treat the infrastructure as an auditable evidence layer, not an autonomous oracle. |
 
@@ -226,11 +226,11 @@ As of **2026-08-07** (with monitoring through 2026-08-09), the availability and 
 | **REST / OpenAPI** | [API documentation endpoint](https://askchem.org/api/docs) responds with 200; search, claim, and graph endpoints return structured JSON. | **Usable for bounded reproduction;** users must account for anonymous rate limits and version divergence between `/api/` and `/v1/`. |
 | **SDK and MCP** | GitHub `sdk/` directory, PyPI [askchem package](https://pypi.org/project/askchem/), and the [MCP client](https://askchem.org/static/askchem_mcp.py) are accessible. | **Published and inspectable;** code is ready for structural integration, but long-term maintenance and production stability remain unmeasured. |
 
-Direct queries to the `/api/stats` endpoint during the study period reported 2,442,810 claims, 146,627 sources, and 10,327 nodes, showing minor discrepancies from the paper's rounded 2.4M claims, 147K papers, and 307K taxonomy nodes. In the absence of an official manifest, these snapshot numbers should not be conflated.
+Direct queries to the `/api/stats` endpoint during the study period reported 2,442,810 claims, 146,627 sources, and 10,327 nodes. The first two figures are close to the paper's rounded 2.4 million claims and 147,000 papers. The node count differs substantially from the 307,000 taxonomy nodes reported in the paper. Without comparable definitions and snapshot dates, the two node counts should be kept separate.
 
 **Bounded reproduction path:** The most reliable independent verification path is to consume the 30 benchmark questions via the public JSON endpoint, target the live AskChem search API, evaluate GPT-5.5 outputs under LLM-only and AskChem-grounded prompts, and verify generated DOIs against the CrossRef API. Replicating the full-scale extraction and continuous indexing pipeline would require unreleased batch infrastructure and substantial compute resources.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 Drawing from the evidence and operational boundaries, Bloss0m provides the following architectural guidance:
 
@@ -242,7 +242,7 @@ Drawing from the evidence and operational boundaries, Bloss0m provides the follo
 
 ### When not to use it (failure modes and boundary conditions)
 
-1. **Automated "truth oracles":** **Never treat AskChem's claim locator as a guarantee of scientific truth.** A resolvable DOI merely proves that the author wrote the sentence, not that the experimental conclusion is replicable or that it has not been debunked by subsequent research.
+1. **Assessing scientific validity:** A DOI lets you locate a publication. You must still check whether it contains the statement, whether its data support the conclusion, and whether later work challenges it.
 2. **Latency- and cost-sensitive consumer applications:** Offline claim extraction, schema validation, graph construction, and multi-channel hybrid search incur substantial indexing costs and noticeable query latency. For general FAQ or customer service bots, this constitutes unnecessary over-engineering.
 3. **Niche domains lacking specialized extractors:** Without domain-adapted extraction prompts and schema validation gates, general LLMs frequently misread specialized units, omit reaction conditions, or invert negation clauses, polluting the downstream index.
 4. **Volatile corpora without versioned governance:** If documents update frequently without incremental graph reconciliation and contradiction handling, continuously ingesting uncurated claims will degrade the taxonomy and corrupt relation edges.

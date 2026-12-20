@@ -8,7 +8,7 @@ revisionSummary: "Traces three requests about one notice, with a sample handoff,
 decisionNumber: 2
 tldr:
   - "Routing chooses a destination. The subflow performs the task."
-  - "Shared formatting gives a single defect a wider reach."
+  - "A bug in the shared formatter can affect replies from all 19 subflows."
 audience:
   - "Developers maintaining multiple LINE tasks in n8n"
 category: "AI Engineering"
@@ -22,7 +22,7 @@ image: "/projects/agentic-ai-platform/title_image.webp"
 imageAlt: "LINE workflow project illustration"
 ---
 
-## Why should a news summary know the rules of LINE?
+## Should the summarizer have to handle LINE’s message limits?
 
 Imagine someone posts a notice in a LINE group. “The North Service Center will suspend counter service on Saturday from 9 a.m. to noon. Online applications remain open.” Minutes later the version circulating in the chat reads “Everything is closed on Saturday.”
 
@@ -76,7 +76,7 @@ I would make the first message read “According to the text you shared, only th
 
 ## Where does the sixth paragraph go?
 
-[LINE’s messaging documentation](https://developers.line.biz/en/docs/messaging-api/sending-messages/) allows up to five message objects per request. The project also targets a Traditional Chinese summary of at most 500 characters. The platform limits the number of objects in a request. The project sets a reading length. Test them independently.
+[LINE’s messaging documentation](https://developers.line.biz/en/docs/messaging-api/sending-messages/) allows up to five message objects per request. The project also targets a Traditional Chinese summary of at most 500 characters. Even a summary under 500 characters could end up split into six message objects, so test the two limits independently.
 
 Freeze the subflow output and replay it through the adapter. Suppose the formatted response has six parts covering the finding, location, time, online service, source and verification limits. Taking the first five drops the very qualification that determines how much readers should trust the answer.
 

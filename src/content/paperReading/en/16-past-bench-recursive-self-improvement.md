@@ -48,8 +48,8 @@ series:
 
 - **Problem:** When a persistent agent scores higher on later tasks, it is difficult to determine whether the gain comes from genuinely retaining and applying prior experience, or from the base model's general capability, prompt cues, residual conversational context, task difficulty variance, or scoring noise.
 - **Core insight:** PAST-Bench frames cross-session self-evolution as a strictly controlled attribution experiment: in a fresh session with all volatile context wiped clean, holding prompt, grader, tool stack, and random seed fixed, it switches persistence access on versus off while evaluating both behavioral task-score gaps ($\Delta$) and trace-level mechanism evidence scores (Mech).
-- **Strongest evidence:** Across 26 task families, 204 synthetic episodes, and 7 mainstream base models, persistence-on consistently yields a positive mean score gap ($\Delta$ between +0.13 and +0.24); however, with the same model and the exact same $\Delta = +0.13$, nanobot and Hermes yield Mech scores of 0.57 and 0.64 respectively, demonstrating that higher task scores do not guarantee execution through the intended memory mechanism (Table 2; Table 3; Figure 10).
-- **Main boundary:** Benchmark tasks are entirely authored by the research team and do not represent long-term real-user workloads; the diagnosis-driven Hermes+ achieves only a +0.02 overall gain (from +0.13 to +0.15), which is smaller than run-to-run variation and introduces negative interactions across mechanisms.
+- **Key evidence:** Across 26 task families, 204 synthetic episodes, and 7 mainstream base models, persistence-on consistently yields a positive mean score gap ($\Delta$ between +0.13 and +0.24); however, with the same model and the exact same $\Delta = +0.13$, nanobot and Hermes yield Mech scores of 0.57 and 0.64 respectively, demonstrating that higher task scores do not guarantee execution through the intended memory mechanism (Table 2; Table 3; Figure 10).
+- **Main limitation:** Benchmark tasks are entirely authored by the research team and do not represent long-term real-user workloads; the diagnosis-driven Hermes+ achieves only a +0.02 overall gain (from +0.13 to +0.15), which is smaller than run-to-run variation and introduces negative interactions across mechanisms.
 
 This reading is based on the arXiv v1 preprint submitted by Shuhan Xue et al. on 2026-08-04 ([arXiv:2608.04003v1](https://arxiv.org/abs/2608.04003)); all text, figures, and empirical data reflect this version. The authors define their target capability as **online self-evolution**: an agent carrying preferences, procedural routines, or revised rules across sessions to assist later tasks without parameter updates or prompt stuffing. This is one layer narrower than full recursive self-improvement (RSI), but directly applicable to personal agents today.
 
@@ -78,21 +78,21 @@ Prior evaluation paradigms fail to provide rigorous attribution:
 
 ## Core intuition
 
-Assessing whether an agent truly evolves requires a fundamental shift in decision rules.
+Suppose an agent scores higher on day two. How much did yesterday's records help?
 
-Previous approaches relied on an uncritical outcome comparison: **"If the agent scores higher in session $N$ than in session 1, the agent has improved through memory."** This inference ignores all underlying confounds.
+Comparing the first and last sessions leaves open the possibility that the task was easier, the prompt gave more hints, or the grader was more generous.
 
-PAST-Bench establishes a new **dual-track attribution rule**:
+PAST-Bench checks both the score and the actions behind it.
 1. **Ablation-controlled score gap ($\Delta$):** Evaluation must execute in a fresh session with all volatile context wiped clean. Holding prompt, tools, grader, and random seed identical, the harness executes two parallel branches: a **persistence-on** branch with access to historical family state, and a **persistence-off** branch with access denied. The difference in evaluation task scores defines the persistence gap $\Delta_f$.
 2. **Trace-level mechanism contract (Mech):** A positive $\Delta_f$ is necessary but insufficient. The system must also audit execution traces against a pre-specified contract: did the agent write to the correct substrate, trigger retrieval before acting, apply the updated rule, and discard stale information?
 
-Only when external task improvement ($\Delta_f > 0$) aligns with internal mechanistic fidelity (high Mech) can the performance gain be legitimately attributed to persistent experience.
+A positive score gap ($\Delta_f > 0$) and a high Mech score together strengthen the case that retained experience helped. They still leave open whether the agent needed a particular record to succeed.
 
 > **Huahua's engineering note**
 >
 > Separate “the next session scored higher” from “it scored higher because it read and applied yesterday's state.” The first is an outcome; the second is closer to attributable improvement.
 
-## Walk one example through the method
+## A worked example
 
 To trace the end-to-end evaluation pipeline, consider a representative **Update task family** (derived from the structure in Figures 4–8 and Appendix A.3):
 
@@ -178,7 +178,7 @@ comprising write precision ($\mathrm{wp}$), recall accuracy ($\mathrm{ra}$), upd
 - **Base models:** Evaluates 7 mainstream foundation models: GLM-5.1, Kimi K2.6, DeepSeek-V4-Pro, MiniMax-M2.7, GPT-5.4, Claude Sonnet 4.6, and Claude Opus 4.6.
 - **Agent frameworks:** Fixes MiniMax-M2.7 as the standard backbone across nanobot, ZeroClaw, Agent-Zero, Hermes, and the authors' diagnosis-extended Hermes+.
 - **Grader calibration:** Uses MiniMax-M2.7 (temperature 0, max 8,192 tokens) as the automated judge. Human validation on 48 blinded samples (12 per capability) shows 83.3% exact agreement between human raters, with judge scores matching human averages within $\pm 0.25$ in 68.8% of cases and within $\pm 0.5$ in 91.7% of cases ([Appendix B.4](https://arxiv.org/html/2608.04003v1#A2.SS4)).
-- **Compute and latency overhead:** Table 12 reports that Base Hermes with MiniMax-M2.7 consumes an average of 12,615 tokens and 70.5 seconds per episode; Hermes+ consumes 31,859 tokens and 77.4 seconds. Guardrails and routing incur a 2.5× token overhead, but wall-clock latency increases by only 1.10× ([Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)).
+- **Compute and latency overhead:** Table 12 reports that Base Hermes with MiniMax-M2.7 consumes an average of 12,615 tokens and 70.5 seconds per episode; Hermes+ consumes 31,859 tokens and 77.4 seconds. Hermes+ used about 2.5 times as many tokens and took about 10% longer ([Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)).
 
 ## How to read the evidence
 
@@ -191,7 +191,7 @@ Reading PAST-Bench results requires examining task-score gains alongside mechani
 - **Observations:** Table 2 reveals that Overall $\Delta$ is positive across all 7 models (+0.13 to +0.24). GPT-5.4 achieves the highest Overall $\Delta$ (+0.24), GLM-5.1 reaches +0.20, and MiniMax-M2.7 scores +0.13. However, capability breakdowns differ substantially: GPT-5.4 concentrates its gains in Memory (+0.37) and Update (+0.34); GLM-5.1 excels primarily in Update (+0.36); Kimi K2.6 focuses its advantage in Memory (+0.33).
 - **Explanation and boundary:** Aggregate numbers obscure underlying model characteristics. Some architectures excel at overwriting stale knowledge, while others excel at retrieving nuances under weak triggers.
 
-### 2. The attribution frontier: identical score gaps can mask divergent mechanism fidelity (Table 3; Figure 10)
+### 2. Did agents with identical gains use memory in the same way? (Table 3; Figure 10)
 
 - **Central question:** Do different agent frameworks achieve their performance gains through the intended persistent mechanisms?
 - **Controls:** Fixes the base model to MiniMax-M2.7 and evaluates nanobot, ZeroClaw, Agent-Zero, Hermes, and Hermes+ under identical task suites.
@@ -218,14 +218,14 @@ Reading PAST-Bench results requires examining task-score gains alongside mechani
 - **Observations:**
   - **Single-mechanism ablations (Table 4; Figure 9):** Each mechanism demonstrates targeted utility: E3 delivers Procedural $\Delta = +0.10$, E4 yields Information Gathering $\Delta = +0.17$, and E5 brings Update $\Delta = +0.16$.
   - **Composite trade-offs:** When combined into Hermes+, Update shows the largest improvement ($\Delta = +0.24$), but Procedural reuse degrades to $\Delta = -0.02$.
-  - **Mechanism interaction (Table 5):** Focused analysis reveals that Base Hermes achieves a Procedural gap of +0.087 while Hermes+ achieves +0.085; removing E2 Render actually increases the gap to +0.108, proving that rigid rendering constraints can disrupt skill routing flexibility.
+  - **Mechanism interaction (Table 5):** Focused analysis reveals that Base Hermes achieves a Procedural gap of +0.087 while Hermes+ achieves +0.085; removing E2 Render actually increases the gap to +0.108, suggesting that fixed formatting rules may affect skill selection.
 
 ![PAST-Bench Figure 9: capability-level persistence-gap ablation for individual mechanisms and full Hermes+](https://arxiv.org/html/2608.04003v1/assets/figure_ablation_heatmap.png)
 
 *Figure 9. E3, E4, and E5 show noticeable single-mechanism gaps on Procedural, Information Gathering, and Update respectively; full Hermes+ peaks on Update. Source: Xue et al., Appendix D.1 (§A4) / Figure 9 ([figure anchor](https://arxiv.org/html/2608.04003v1#A4.F9)); reused directly from the arXiv HTML with attribution under the arXiv.org perpetual non-exclusive license.*
 
-- **Statistical variance counterweight (Appendix D.5 / Table 11):**
-  The most critical counterweight lies in run-to-run statistical variation. Base Hermes achieves an Overall $\Delta$ of $0.13 \pm 0.04$, while Hermes+ records $0.15 \pm 0.06$. The +0.02 difference is smaller than the standard deviation across three trials! In Update, while the mean gap doubles from 0.12 to 0.24, its standard deviation expands from 0.01 to 0.09. Hermes+ cannot be claimed as a universally superior production architecture.
+- **Run-to-run variation (Appendix D.5 / Table 11):**
+   Base Hermes achieves an Overall $\Delta$ of $0.13 \pm 0.04$, while Hermes+ records $0.15 \pm 0.06$. The +0.02 difference is smaller than the standard deviation across three trials. In Update, while the mean gap doubles from 0.12 to 0.24, its standard deviation expands from 0.01 to 0.09. Hermes+ cannot be claimed as a universally superior production architecture.
 
 > **Huahua's engineering note**
 >
@@ -270,14 +270,14 @@ However, several operational boundaries and external dependencies govern reprodu
 2. **Commercial API requirements:** Execution requires external API credentials across providers such as MiniMax, Zhipu, Kimi, DeepSeek, and OpenAI, incurring commercial inference costs.
 3. **Environment setup:** Full reproduction demands Python 3.11+, the `uv` package manager, and a running Docker daemon to build sandbox images for tool execution.
 
-**Minimal conditional reproduction path:**
+**How to try one task family:**
 Practitioners wishing to verify the evaluation mechanism without running the full 204 episodes can follow the repository README to establish the Python and Docker environments. They can run a single task family (such as preference adoption `SM01_preference_adoption`) on MiniMax-M2.7 with the `--compare-no-persistence` flag enabled. This produces `sequence_results.json` and `sequence_comparison.json`, verifying the on/off score delta and trace logs.
 
 This article did not rerun the complete benchmark; all experimental numbers reflect results reported by the original authors.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
-This section outlines original engineering architectural recommendations and explicit boundaries for adopting this methodology.
+A useful first test is to run the same task twice, changing only whether the agent can read saved records.
 
 ### Minimal viable attribution harness
 

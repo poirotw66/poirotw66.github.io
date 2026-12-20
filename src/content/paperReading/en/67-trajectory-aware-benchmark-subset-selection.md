@@ -47,10 +47,10 @@ This reading follows [arXiv v1 of the full paper](https://arxiv.org/html/2609.24
 
 - **Problem:** After changing a model, prompt, or agent framework, teams want to know whether regression-test performance improved or declined. Running every SWE benchmark instance after every iteration is expensive. A small random sample costs less but may be much harder or easier than the complete suite, making its resolve-rate estimate unstable.
 - **Core insight:** First stratify instances by pass counts from prior full runs, preserving the historical outcome mix. Then, within each stratum, use geometric selection over embeddings of sanitized prior agent trajectories. Outcome strata preserve difficulty composition; embeddings help choose behaviorally representative instances within each stratum.
-- **Strongest evidence:** The paper compares 76 subset-selection configurations using 31,779 trajectories from 58 runs across five agent frameworks in three regression scenarios, with temporal cross-validation. At 10%, Centroid Pooled has median RMSEs of 0.0431 and 0.0400 on Multi-model and Multi-agent. The cost experiment estimates that average token use falls roughly in proportion to subset size, from 3.44B to about 345M tokens for a 10% subset.
-- **Main boundary:** Evidence is from software repair agents on SWE-Rebench and SWE-Bench Verified, not arbitrary agent tasks. Results vary across configurations and subset sizes; stale trajectories, distribution change, incomplete sanitization, or cross-task transfer can make the selected set unrepresentative.
+- **Key evidence:** The paper compares 76 subset-selection configurations using 31,779 trajectories from 58 runs across five agent frameworks in three regression scenarios, with temporal cross-validation. At 10%, Centroid Pooled has median RMSEs of 0.0431 and 0.0400 on Multi-model and Multi-agent. The cost experiment estimates that average token use falls roughly in proportion to subset size, from 3.44B to about 345M tokens for a 10% subset.
+- **Main limitation:** Evidence is from software repair agents on SWE-Rebench and SWE-Bench Verified, not arbitrary agent tasks. Results vary across configurations and subset sizes; stale trajectories, distribution change, incomplete sanitization, or cross-task transfer can make the selected set unrepresentative.
 
-Core engineering takeaway: **The useful message is not that 10% is always enough. The paper separates two sources of subset distortion: preserving the historical difficulty mix and reducing within-stratum behavioral selection error. Trajectory features help in the evaluated SWE regression setting, but the reported gains vary by scenario, method, and subset size. A small subset can provide a frequent early signal; it cannot replace periodic full evaluation.**
+**Can 100 issues stand in for 1,000?** That depends on whether the smaller set captures both the difficulty of the full suite and the range of ways the agent tackles its problems. I would use the subset to flag possible regressions quickly and run the full suite periodically to check the estimate.
 
 > **Huahua's engineering note**
 >
@@ -77,17 +77,16 @@ This division clarifies why common alternatives are limited:
 
 The paper's proposal is therefore the combination of outcome grouping and trajectory geometry, not an embedding that replaces outcome stratification ( [Approach, Sections 4.3–4.4](https://arxiv.org/html/2609.24928#S4.SS3) ).
 
-## Walk one example through the method: three full runs and a future estimate
+## A worked example: three full runs and a future estimate
 
-The following is an explanatory example constructed from the method description, not additional experimental data. Imagine a benchmark with 1,000 issues and three completed full runs. Each issue passed once, twice, or three times in those runs.
+Imagine a benchmark of 1,000 issues that the agent has already attempted three times. You want to choose 100 issues for the next update. This example illustrates the method.
 
 1. **Input:** Three chronological full-run results and an agent trajectory for each issue and run, including model thoughts, tool actions, and observations.
 2. **Normalize the representation:** Parse different framework log formats, such as OpenHands' flat message sequence and Moatless's search tree, into a shared JSON schema with comparable steps, actions, and observations ( [Figure 3 / Section 4.1](https://arxiv.org/html/2609.24928#S4.F3) ).
 3. **Remove leakage and embed:** Remove or mask cues such as “tests passed,” exit codes, repository names, and test-harness tokens that could reveal the outcome or task identity directly. Then embed each sanitized step's action and observation.
-4. **Group and select:** Put issues into four groups according to whether they passed zero, one, two, or three times. Allocate subset slots in proportion to each group's share of the full benchmark. In each group, choose the issues whose embeddings are closest to the group's centroid until the requested subset size is filled.
+4. **Group and select:** Group issues by whether they passed zero, one, two, or three times. If 600 passed all three times, that group gets 60 of the 100 slots. With centroid selection, calculate the group’s mean embedding and take the 60 issues closest to it. Repeat for the other groups.
 5. **Test later and measure error:** After the model or setup changes, evaluate the subset. Compare its resolve rate with the full-benchmark resolve rate on that same future run. If prior trajectories no longer resemble the new agent's behavior, or the agent has changed substantially, the fixed subset may miss new failure patterns; a later full run is needed to refresh it.
 
-The path is `past full-run outcomes + sanitized trajectories → historical strata + embeddings → fixed subset → later unseen run → subset/full resolve-rate gap`. Leakage removal is a condition for a meaningful selection signal, not an optional cleanup after selection.
 
 ## Mechanism: sanitizing and embedding the trajectory
 
@@ -143,7 +142,7 @@ Yet average error does not show the full risk. At a 5% subset size, Consist-Stra
 
 ## Result 2: trajectory geometry helps in some settings, not everywhere
 
-Centroid Pooled is among the stronger trajectory-aware configurations across several subset sizes and datasets, but the gain depends on scenario. At 10% on Multi-model, its median RMSE falls from 0.0498 with Consist-Strat to 0.0431 (an 11.4% relative reduction; $p<0.001$, Cliff's $\delta=0.492$). On Multi-agent it falls from 0.0422 to 0.0400 (a 3.1% reduction). The effect is not the same size. Centroid Pooled improves both datasets at 5%, but at 20% and 30% some methods and datasets favor the baseline instead. The label “trajectory-aware” cannot replace reading results by condition ( [Table 5 / Section 6.2](https://arxiv.org/html/2609.24928#S6.T5) ).
+Centroid Pooled is among the stronger trajectory-aware configurations across several subset sizes and datasets, but the gain depends on scenario. At 10% on Multi-model, its median RMSE falls from 0.0498 with Consist-Strat to 0.0431 (about a 13.5% reduction when comparing these medians, $p<0.001$, Cliff's $\delta=0.492$). On Multi-agent it falls from 0.0422 to 0.0400 (about a 5.2% reduction by the same calculation). Comparing the medians directly gives different reductions from the previously listed 11.4% and 3.1%. The reason for the discrepancy remains unclear. Centroid Pooled improves both datasets at 5%, but at 20% and 30% some methods and datasets favor the baseline instead. The label “trajectory-aware” cannot replace reading results by condition ( [Table 5 / Section 6.2](https://arxiv.org/html/2609.24928#S6.T5) ).
 
 ![Original explanatory diagram: the data path from outcome mix and embeddings to future-run error.](/paperReading/67-trajectory-aware-benchmark-subset-selection/figures/trajectory-pipeline.svg)
 
@@ -175,7 +174,7 @@ The paper and its results identify several conditions where the method may fail 
 - **Outcome-only or behavior-only selection:** Keeping the pass-count mix still leaves a long tail from random within-stratum sampling. Clustering behavior alone can mix instances with different difficulty and pass rates.
 - **Residual task signal after cleaning:** A classifier still predicts outcomes with 65.7–80.3% accuracy after sanitization. The pipeline removes explicit indicators, not every correlation between task content and outcome. A new corpus needs its own calibration and validation.
 - **Temporal representations are not a free improvement:** Pooled embeddings ignore exact action order; time-series embeddings preserve it, but the study does not find that they are systematically better. Order-sensitive representations need benchmark-specific validation.
-- **Maximum error is not every kind of safety or quality:** RMSE and MaxErr measure resolve-rate estimation. They do not replace coverage of new issue types, failure-mode recall, regression detection power, or model ranking.
+- **What the error measures:** RMSE and MaxErr tell us how accurately the subset estimates the full resolve rate. They say little about coverage of new issues, which failures go undetected, or how models rank.
 - **Dependence among validation distributions:** The synthetic distributions are sampled from the same pool of 500 instances and have mean Jaccard overlap around 0.35. The authors warn that dependence can make Wilcoxon p-values optimistic, and report Cliff's delta and checks by nine difficulty levels. A small p-value alone should not decide the result.
 
 ## Limitations and claim boundary: what remains unproven
@@ -194,7 +193,7 @@ The sanitizer classifier shows that explicit outcome tokens were reduced, but ta
 | **Bloss0m engineering synthesis** | Treat the small subset as a frequent, lower-cost regression signal and schedule full runs at a slower cadence. Use an explicit error budget to decide which changes can advance early and which must wait for a full suite. The paper does not evaluate this CI policy. |
 | **Not established** | Effectiveness outside code repair, sufficiency of 10% for arbitrary agents or benchmarks, universal superiority across configurations, recall of new failure types, or replacement of full evaluation. |
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Bloss0m engineering synthesis (a practical checklist, not a paper contribution):** Before putting a similar method into CI, confirm three conditions. First, full-run outcomes, trajectories, and benchmark versions can be aligned across runs, and selection uses only data available at that point in time. Second, logs are cleaned for that specific benchmark by removing explicit outcome tokens, repository identity, and formatting boilerplate, then checking for leakage with a classifier or sample audit. Third, compare the subset with the full suite on a cadence, watching not only RMSE but also maximum deviation, uncovered task categories, and large regressions. Rebuild the subset when model/framework changes are large or error exceeds a team-defined limit. These are practical checks, not a complete production protocol tested by the paper.
 

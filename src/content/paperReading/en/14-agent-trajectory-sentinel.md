@@ -5,7 +5,7 @@ pubDate: 2026-08-07
 updatedDate: 2026-08-09
 tldr:
   - "The paper turns agent reliability into a runtime control loop: detect behavioural drift from step telemetry, verify tool results deterministically, then roll back to a known state and retry."
-  - "Across 2,823 episodes in 25 corpora, the primary ESN-CUSUM monitor reports 0.707 detection and 0.872 AUROC at a 5% false-alarm budget, but direct cross-deployment transfer falls to 0.527 AUROC without recalibration."
+  - "The study covers 2,823 episodes in 25 corpora. On synthetic tests, the primary ESN-CUSUM monitor reports 0.707 detection and 0.872 AUROC at a 5% false-alarm budget, but direct cross-deployment transfer falls to 0.527 AUROC without recalibration."
   - "On the same labelled episodes, deterministic verification catches 60% of failures at 0/63 false positives, or 96% with coverage; the located repair policy lifts overall success from 52% to 73%."
   - "The durable engineering result is not a universal zero-false-positive monitor. It is a layered boundary where behavioural monitoring, contract checks, judge escalation, and rollback each handle the failures they can actually see."
 audience:
@@ -39,10 +39,10 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** LLM agent failures typically germinate multiple steps before final answer delivery (such as looping, tool error cascades, or gradual goal drift). However, invoking an external LLM judge at every step introduces prohibitive latency and doubles inference costs, making real-time monitoring impractical in production (Sections 1–3).
-- **Core insight:** Operational reliability is achieved through a layered runtime control loop: a lightweight temporal monitor (ESN-CUSUM) trained exclusively on healthy trajectories flags statistical behavioral drift; zero-false-positive deterministic verifiers validate tool contracts and numeric consistency; and upon alarm, the runtime rolls back state to the nearest verified checkpoint for targeted repair (`located` policy) (Sections 3, 10).
-- **Strongest evidence:** Across 2,823 episodes in 25 corpora, the primary ESN-CUSUM monitor achieves 0.707 detection at a 5% false-alarm budget with an AUROC of 0.872, providing an average early warning lead of 4.6 steps (Section 5, Table 1). In the repair study, naming the specific unsatisfied check (`located` policy) raises overall task success from 52% to 73% (Table 4).
-- **Main boundary:** The behavioral monitor strictly depends on healthy calibration matching the exact serving distribution; uncalibrated transfer across model families drops AUROC to 0.527 (near chance). Furthermore, statistical telemetry has an inherent blind spot for plausible-sounding but factually corrupt content, and irreversible external side-effects cannot be recovered via rollback (Sections 5.4, 8, 11).
+- **Problem:** An agent may get stuck in a loop, repeat failed tool calls, or drift off task several steps before it delivers a wrong answer. Asking a second LLM to review every step adds latency and can double inference costs (Sections 1–3).
+- **Core insight:** Operational reliability is achieved through a layered runtime control loop: a lightweight temporal monitor (ESN-CUSUM) trained exclusively on healthy trajectories flags statistical behavioral drift; deterministic verifiers validate tool contracts and numeric consistency; and upon alarm, the runtime rolls back state to the nearest verified checkpoint for targeted repair (`located` policy) (Sections 3, 10).
+- **Key evidence:** The study covers 2,823 episodes in 25 corpora. On synthetic tests, the primary ESN-CUSUM monitor achieves 0.707 detection at a 5% false-alarm budget with an AUROC of 0.872, providing an average early warning lead of 4.6 steps (Section 5, Table 1). In the repair study, naming the specific unsatisfied check (`located` policy) raises overall task success from 52% to 73% (Table 4).
+- **Main limitation:** The behavioral monitor strictly depends on healthy calibration matching the exact serving distribution; uncalibrated transfer across model families drops AUROC to 0.527 (near chance). Furthermore, statistical telemetry has an inherent blind spot for plausible-sounding but factually corrupt content, and irreversible external side-effects cannot be recovered via rollback (Sections 5.4, 8, 11).
 
 This 16-page arXiv preprint was submitted by Sunny Dubey on August 3, 2026 (arXiv:2608.02464v1) without an initial formal conference or journal appearance recorded at publication time. If an agent begins looping at step four, cascades tool errors, or treats corrupted mock data as fact, can we intercept and repair it before delivering the final answer—without paying the computational cost of a step-level LLM judge?
 
@@ -65,7 +65,7 @@ To evaluate the system architecture rigorously, we must first establish why prio
    - **Echo State Network (ESN):** A reservoir computing architecture maintaining a fixed, randomly initialized sparse recurrent reservoir. Because recurrent weights remain untracked during gradient updates, only a linear ridge regression readout layer is fitted, enabling inference in roughly 200 microseconds per step.
    - **CUSUM (Cumulative Sum Control Chart):** A sequential statistical analysis technique that accumulates persistent, small-magnitude directional residuals. An alarm triggers only when cumulative deviations exceed a threshold, making it ideal for detecting steady operational drift.
    - **Healthy-only Null Calibration:** Training does not require collecting exhaustive or synthetic failure labels. Baseline dynamics are fitted strictly on successful, healthy runs, and the alert threshold $\theta$ is calibrated using validation percentiles.
-   - **Deterministic Verification:** Rule-based predicate engines (such as JSON schema checkers, call coverage trackers, and arithmetic evaluators) operating with zero false positives and negligible computational overhead.
+   - **Deterministic Verification:** Code checks JSON schemas, confirms that the agent called all required tools, and recalculates totals. The checks are fast, but their accuracy depends on the rules.
 
 ## Core intuition
 
@@ -74,10 +74,10 @@ Conventional agent monitoring often attempts to deploy an LLM at every step to r
 AgentTrajectorySentinel shifts the decision boundary by **separating behavioral dynamics from data contracts, and coupling detection directly to rollback repair**:
 
 - **Temporal dynamics expose behavioral anomalies at low cost:** When an agent parses instructions, queries tools, and synthesizes answers normally, its token uncertainty, execution latency, and character n-gram frequencies follow recognizable temporal rhythms. Failures such as infinite loops or cascading retries alter these sequential dynamics, allowing ESN residuals to accumulate rapidly in CUSUM charts.
-- **Data contracts belong to deterministic logic:** Whether an API response satisfies expected schemas, whether mandatory tools were called, and whether mathematical totals match raw tool data are formal engineering invariants. Evaluating them deterministically eliminates hallucination and guarantees zero false positives.
+- **Data contracts belong to deterministic logic:** Whether an API response satisfies expected schemas, whether mandatory tools were called, and whether mathematical totals match raw tool data are formal engineering invariants. The checks produced no false positives in this study.
 - **Intervention requires checkpoint rollback, not blind retry:** When an anomaly is confirmed, restarting from scratch wastes tokens, while retrying inside a corrupted context compounds errors. The optimal control strategy rolls back environment state to the last clean fact-gathering checkpoint and issues a directed prompt identifying the exact failed invariant.
 
-## Walk one example through the method
+## A worked example
 
 Consider a production task where an agent collects quarterly financial metrics across regional branches and compiles a consolidated report:
 
@@ -93,7 +93,7 @@ Consider a production task where an agent collects quarterly financial metrics a
      - `total_consistency`: marks the final summation as unverified due to missing source data.
 4. **Rollback and Directed Repair:**
    - The runtime intercepts execution, rolling back agent memory and environment state to the checkpoint established after Step 1 (preserving Branch 1's valid output).
-   - The system initiates the `located` repair policy: injecting a targeted prompt: "Validation failure: Branch 2 call returned an invalid error schema, and data for Branch 2 and Branch 3 remains uncollected; adjust request parameters or query the secondary fallback endpoint."
+   - The system initiates the `located` repair policy: injecting a targeted prompt: "Validation failure: Branch 2 call returned an invalid error schema, and data for Branch 2 and Branch 3 remains uncollected; please collect the missing data."
    - The agent switches to the fallback endpoint, retrieves data for Branches 2 and 3, recomputes the sum, satisfies all deterministic predicates, and emits the verified Markdown report.
 5. **Likely Failure Point:** If Branch 2 had returned a syntactically valid JSON payload containing an erroneous, fabricated figure (e.g., 120,000 instead of 1,200,000) and no external cross-reconciliation source was configured, both the ESN behavioral monitor and schema checkers would pass the output. Detecting this form of plausible semantic hallucination remains outside the scope of observable telemetry.
 
@@ -214,14 +214,14 @@ The full benchmark suite was not re-executed from scratch for this review; exper
 
 Furthermore, `DATA_CARD.md` documents that 512 out of 2,056 collection attempts were discarded by the acceptance gate (an overall 24.9% discard rate across corpora), underscoring that strict filtering is essential to baseline stability. External benchmarks (AFTraj-2K and ATBench) are downloaded for evaluation rather than redistributed by the repository.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 Based on deep analysis of the experimental data and structural limitations, we establish the following operational guidelines:
 
 ### Recommended Adoption Patterns
 
 1. **Deterministic Invariant Guards on High-Risk Tools:**
-   Deploy `tool_contract` and `total_consistency` checks adjacent to high-risk tools (e.g., database transactions, billing APIs, report generation). These checks operate with 0 false positives and sub-millisecond execution, providing an uncompromising first line of defense.
+   Deploy `tool_contract` and `total_consistency` checks adjacent to high-risk tools (e.g., database transactions, billing APIs, report generation). The checks were fast and produced no false positives in the reported tests. Verify the rules against your own data before using them to block actions.
 2. **Behavioral Telemetry Triage for Multi-Step Agents:**
    In extended workflows ($\ge 5$ steps), employ ESN-CUSUM as an efficient telemetry sentinel to intercept infinite loops, retry storms, and goal divergence. Escalate to human review or LLM judges only when cumulative alarm thresholds are crossed, avoiding continuous per-step judge invocation.
 3. **Transactional Sandboxes with Clean Checkpointing:**
@@ -229,7 +229,7 @@ Based on deep analysis of the experimental data and structural limitations, we e
 4. **Located Constraint Prompting for Repair:**
    Avoid blind resampling or hardcoded answer injection upon failure. Utilize the `located` prompting strategy, specifying exactly which invariant failed so that the agent can autonomously navigate the corrected reasoning path.
 
-### Strict Non-Adoption Criteria and Prohibitions (When NOT to use it)
+### When to avoid this approach
 
 1. **Cold-Start Deployments Lacking Baseline Data:**
    Uncalibrated cross-model transfer degrades AUROC to 0.527 with a 75% false-alarm rate. Never enable statistical monitors without first accumulating and calibrating against a representative corpus of healthy traces from the exact target deployment.
@@ -238,14 +238,14 @@ Based on deep analysis of the experimental data and structural limitations, we e
 3. **Exclusive Reliance for Factual Hallucination Detection:**
    If an agent generates plausible but factually erroneous numbers without altering execution pacing or tool call structures, the behavioral monitor is fundamentally blind. Such cases necessitate external fact-checking or retrieval reconciliation.
 4. **Very Short Trajectories ($\le 3$ steps):**
-   Reservoir dynamics cannot accumulate sufficient residuals over short horizons, offering no benefit over simple single-step distance metrics.
+   With three steps or fewer after an error, ESN has little time to accumulate evidence. Its detection advantage over Mahalanobis falls to 0.09.
 
 This framework directly complements [OSReward's cross-platform agent outcome evaluation](/en/paper-reading/08-osreward-agent-evaluation/): OSReward addresses post-hoc trajectory scoring, while AgentTrajectorySentinel tackles real-time mid-trajectory containment. To address adversarial tool outputs, see [Indirect Prompt Injection (2023)](/en/paper-reading/42-indirect-prompt-injection/); for broader organizational frameworks, consult [Enterprise Agentic AI Governance](/en/blog/39-enterprise-agentic-ai-governance/) and [Enterprise AI Agent Security](/en/blog/43-enterprise-ai-agent-security/).
 
 ## Three things to remember
 
 1. **Technical Idea:** Operational agent reliability is achieved via a layered runtime control loop—a lightweight temporal monitor flags dynamic behavioral drift, deterministic verifiers enforce strict data contracts, and transactional checkpoints enable directed rollback repair.
-2. **Core Evidence:** Across 2,823 episodes, ESN-CUSUM achieves 0.707 detection at 5% FPR; deterministic verifiers capture up to 96% of failures at 0/63 false positives; and `located` repair raises overall task success from 52% to 73% (Tables 3, 4).
+2. **Core Evidence:** On synthetic tests, ESN-CUSUM achieves 0.707 detection at 5% FPR; deterministic verifiers capture up to 96% of failures at 0/63 false positives; and `located` repair raises overall task success from 52% to 73% (Tables 3, 4).
 3. **Operational Boundary:** Behavioral monitors require distribution-matched healthy calibration (uncalibrated transfer drops to 0.527 AUROC) and cannot detect plausible semantic hallucinations. It is a failure-containment system, not an all-knowing silver bullet.
 
 ## Primary sources

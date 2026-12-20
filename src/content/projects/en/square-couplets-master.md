@@ -1,16 +1,16 @@
 ---
 title: "Square Couplets Master"
-description: "Uses Google Gemini AI to transform wish keywords into traditional square couplets (Doufang) artworks. It supports reference image styles, multiple resolutions (1K/2K/4K), and three models (Gemini 2.5 Flash / Gemini 3.1 Flash / Gemini 3 Pro), while providing a settings panel and a result preview interface."
+description: "Turn a wish or phrase into a traditional Lunar New Year calligraphy print with Gemini. Add an optional style reference and choose a model and output resolution."
 pubDate: 2025-02-25
 updatedDate: 2026-10-23
 tldr:
-  - "Uses Google Gemini AI to transform wish keywords into traditional square couplets (Doufang) artworks"
-  - "It supports reference image styles, multiple resolutions (1K/2K/4K), and three models (Gemini 2"
-  - "5 Flash / Gemini 3"
-  - "1 Flash / Gemini 3 Pro), while providing a settings panel and a result preview interface"
+  - "Enter a phrase and optionally upload an image to guide the style of your print."
+  - "Use Gemini 2.5 Flash for quick drafts at 1K."
+  - "Gemini 3.1 Flash and Gemini 3 Pro also support 2K and 4K."
+  - "Preview your design before downloading it."
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 subtitle: "Gemini · Spring Couplet Art · Calligraphy Art · React · Vite"
 repoUrl: "https://github.com/poirotw66/Square_Couplets_Master"
@@ -23,9 +23,9 @@ impact: "Keyword → spring couplet art (1K/2K/4K)"
 image: "/projects/square_couplets_master/gemini3-1-flash-萬馬奔騰.webp"
 ---
 
-**Square Couplets Master** is an application that uses Google Gemini AI to generate traditional square couplet (Doufang) artworks. Enter keywords (e.g., wealth, health, galloping horses) and optionally upload reference images to guide the style. The AI will generate a diamond-shaped Doufang calligraphy artwork.
+A *doufang* is a square piece of calligraphy often displayed as a diamond for Lunar New Year. In **Square Couplets Master**, enter a wish such as “health” or a phrase like “galloping horses.” You can also upload an image to guide Gemini’s style.
 
-This system supports 1K, 2K, and 4K resolutions and multiple model options. The web interface provides settings for model and resolution, as well as result previews and downloads. It is ideal for Lunar New Year spring couplets, Doufang decorations, greeting cards, gifts, or personal creations that turn blessings into printable art.
+Choose a model and resolution (1K, 2K, or 4K), preview the result, and download it to print as a decoration or use on a greeting card.
 
 ---
 
@@ -41,7 +41,7 @@ This system supports 1K, 2K, and 4K resolutions and multiple model options. The 
 
 ## 2. Model and Resolution Selection
 
-The project's frontend clearly divides the roles of the three models, allowing users to choose according to their needs:
+Choose a model based on the size of the print, your budget, and whether you’re still trying out compositions.
 
 | Model | Supported Resolutions | Features | Recommended Use |
 |------|------------|------|----------|
@@ -89,7 +89,7 @@ The project also provides an NPM version of **Square Couplets Master Skills** an
   - `doufang-image`: Calls the Gemini image model to generate Doufang images (supports 1K/2K/4K).
   - `doufang-optimize`: Optimizes the prompt to reduce excessive blank space and improve composition.
 
-These Skills can be used in IDEs like Cursor via slash commands or CLI. They support progress prompts, version querying, and DEBUG mode, making it convenient to rapidly iterate and produce visual assets in the AI development workflow.
+Run these tools as slash commands in an IDE such as Cursor or use the CLI. Both support progress updates, version checks, and DEBUG mode.
 
 ---
 

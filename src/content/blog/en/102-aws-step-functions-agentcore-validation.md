@@ -23,7 +23,7 @@ image: "/blog/102-aws-step-functions-agentcore-validation/title_image.webp"
 
 The most dangerous moment in a multi-agent system is not when an answer sounds unconvincing. It is when a plausible answer becomes a booking, payment, refund, or other irreversible state change. In its September 14, 2026 [reference workflow for Step Functions and Bedrock AgentCore](https://aws.amazon.com/blogs/compute/validating-multi-agent-decisions-with-step-functions-and-bedrock-agentcore/), AWS reframes the problem as an engineering boundary: **an agent may propose, but it must not write to a critical system directly; the proposal passes deterministic validation, waits for human approval when needed, and only then reaches a controlled execution step.**
 
-This article does not treat the airline rebooking example as a proven production system, and it does not invent a public demo repository or benchmark. The useful subject is the control flow: which work belongs to a non-deterministic agent, which work belongs in a replayable workflow or rules engine, and how those boundaries handle parallel scale, waiting, timeouts, retries, idempotency, and audit.
+AWS presents airline rebooking as a reference design. We’ll follow a cancellation through the workflow to see which decisions require explicit rules, how to handle hundreds of passengers at once, and how to retry a failed request without charging anyone twice.
 
 > **Huahua in one sentence**
 >
@@ -74,9 +74,9 @@ sequenceDiagram
     S->>S: Aggregate result and durable history
 ```
 
-There is an important AgentCore integration constraint here. AWS’s [AgentCore harness integration](https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrockagentcore.html) currently supports the request-response pattern; the AgentCore Task does not support `.sync` or `.waitForTaskToken`, and the Step Functions Task has a maximum of 15 minutes (900 seconds). Human waiting therefore cannot be embedded in the Agent Task. A separate callback-capable Task must own it. If the Step Functions Task times out, the harness may continue until its own timeout; align both limits or a workflow can abandon an inference that still consumes resources.
+There is an important AgentCore integration constraint here. AWS’s [AgentCore harness integration](https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrockagentcore.html) currently supports the request-response pattern; the AgentCore Task does not support `.sync` or `.waitForTaskToken`, and the Step Functions Task has a maximum of 15 minutes (900 seconds). Use a separate Task that supports callbacks to wait for human approval. If the Step Functions Task times out, the harness may continue until its own timeout; align both limits or a workflow can abandon an inference that still consumes resources.
 
-## The contract table: every stage needs an owner and a failure boundary
+## Who decides at each stage, and what happens if it fails?
 
 The following turns the reference flow into a contract that can be reviewed before implementation. These are not AWS service terms; they are an engineering way to make “who may do what” explicit.
 
@@ -142,7 +142,7 @@ Several boundaries still matter:
 
 ## The boundary between reference architecture and production proof
 
-The AWS article’s evidence is an inspectable, implementable workflow pattern: EventBridge trigger, enrichment, Distributed Map, AgentCore proposals, Lambda validation, Choice routing, human callback, execution, aggregation, and the timeout, retry, catch, and idempotency guidance for each boundary. That supports a useful architectural conclusion: **constraining the agent to a proposal boundary puts critical side effects behind a testable deterministic gate.**
+The AWS article walks through each step of the process, including EventBridge trigger, enrichment, Distributed Map, AgentCore proposals, Lambda validation, Choice routing, human callback, execution, aggregation, and the timeout, retry, catch, and idempotency guidance for each boundary. That supports a useful architectural conclusion: **constraining the agent to a proposal boundary puts critical side effects behind a testable deterministic gate.**
 
 It does not provide load-test results, fault-injection results, a real cost curve, cross-region failure analysis, an independent security review, or production incident history. A workflow diagram that can run is not evidence that an airline can safely automate rebooking end to end, and AWS service behavior should not be confused with the correctness of your business rules. Compensation law, fare rules, inventory consistency, and payment-provider semantics remain your responsibility to version, test, and review.
 

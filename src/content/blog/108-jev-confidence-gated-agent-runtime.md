@@ -1,13 +1,13 @@
 ---
-title: "Jev 實戰架構：把 Confidence-Gated Routing 放進 Agent Runtime"
-description: "不再重述 Jev 的基本介紹，改從 confidence-gated routing、speculative fan-out、composite scoring 與社群實驗，拆解如何把 AI 判斷放在 Agent、工具與人工審查之間。"
+title: "Jev 實戰：Agent 該自動處理，還是轉交人工？"
+description: "從客服分流和社群實驗看 Jev 如何依信心分數選擇處理方式、一次回答多個問題，以及如何綜合評分和安排人工審查。"
 pubDate: 2026-09-18
 updatedDate: 2026-09-18
 tldr:
-  - "Jev 真正適合放進 Agent runtime 的位置，不是取代 planner，而是成為一個可被程式碼消費的 micro-decision layer。"
+  - "讓 Agent 繼續規劃任務，Jev 則負責判斷意圖和風險，把結果交給程式決定下一步。"
   - "Confidence-gated routing 把「模型選了哪條路」和「模型有多確定」分成兩個訊號，讓低信心結果可以轉人工或升級更強的模型。"
   - "Speculative fan-out 與 composite scoring 能減少逐題往返，但只有在問題彼此獨立、rubric 穩定且可以被離線評估時才值得採用。"
-  - "社群的 Home Assistant、MCP connector 與 OpenJev 專案很適合當架構探針；它們不是 TypeSafe 官方保證，也不能直接當成生產可靠性證據。"
+  - "從社群的 Home Assistant、MCP connector 與 OpenJev 專案，可以看出整合時要處理哪些問題；它們不是 TypeSafe 官方保證，也不能直接當成生產可靠性證據。"
 audience:
   - "設計 agent harness、工具路由、審核閘門或企業自動化 workflow 的工程師"
   - "需要在速度、成本、可觀測性與人工升級之間做取捨的 AI platform 團隊"
@@ -26,7 +26,7 @@ image: "/blog/108-jev-confidence-gated-agent-runtime/title_image.webp"
 
 > 如果 Agent 已經能規劃、呼叫工具、讀取結果，Jev 應該被放在什麼位置，才能真的降低錯誤與成本？
 
-我的答案是：不要把它當成另一個會聊天的 agent，也不要讓它接管整個 workflow。比較有價值的定位，是把它放在 Agent runtime 的決策邊界，負責回答幾個可校準、可審查、可被程式碼組合的微型問題。Planner、工具執行與副作用仍由既有 harness 掌握；Jev 提供的是 route、score、gate 與 escalation signal。
+我會把 Jev 放在 Agent 準備呼叫工具之前。以客服為例，先問它幾個具體問題。使用者是在問帳單嗎？這個判斷有多大把握？需要人工確認嗎？程式再根據答案決定下一步。原本的執行框架仍負責規劃任務、呼叫工具，以及控制哪些操作可以改動外部系統。
 
 這個差異很重要，因為「模型可以輸出 typed value」只是介面能力；真正的工程工作是決定什麼時候相信它、什麼時候停下來，以及怎麼證明這個閘門沒有把風險藏起來。
 
@@ -50,7 +50,7 @@ image: "/blog/108-jev-confidence-gated-agent-runtime/title_image.webp"
 
 它也和 [Agent 的狀態、工具與權限契約](/blog/93-agentic-ai-platform-contract/)相容：decision layer 是契約中的判斷節點，不是權限系統本身。即使 Jev 回答高信心，tool broker 仍然要重新驗證 actor、scope、資源狀態與重試語意。
 
-## Pattern 1：Confidence-Gated Routing
+## 做法一：依信心分數分流（Confidence-Gated Routing）
 
 TypeSafe 官方的 [Confidence-Gated Routing pattern](https://docs.typesafe.ai/patterns)指出，workflow 不必只看分類答案，也可以把 confidence 當成第二個控制軸。這是 Jev 放進 runtime 最直接的入口。
 
@@ -77,11 +77,11 @@ TypeSafe 官方的 [Confidence-Gated Routing pattern](https://docs.typesafe.ai/p
 
 這種設計的重點不是把一個數字當成真理，而是讓系統能回答：「這次為什麼自動化？這次為什麼升級？」若 audit log 只保存最後的 route，日後仍然無法區分模型不確定、資料缺失、選項設計不良或工具本身失敗。
 
-## Pattern 2：Speculative Fan-Out 把 sequential latency 改成一次判斷
+## 做法二：一次問完彼此獨立的問題（Speculative Fan-Out）
 
 很多 Agent workflow 的慢，不是每個判斷本身很複雜，而是每一題都要等上一題完成。TypeSafe 的 [Speculative Fan-Out pattern](https://docs.typesafe.ai/patterns)提供另一種思路：把一批「可能用得到」的 atomic questions 一次送出，再由程式碼忽略目前不需要的答案。
 
-假設 incoming request 可能屬於五種 intent，還可能需要判斷 urgency、sentiment 與是否包含敏感資料。傳統寫法可能是：
+假設客服請求有五種意圖，還得判斷緊急程度、顧客情緒，以及內容是否涉及敏感資料。傳統寫法可能是：
 
 1. 先判斷 intent。
 2. 根據 intent 再問 urgency。
@@ -102,7 +102,7 @@ Fan-out 寫法則是先問一組彼此獨立的問題，再由 policy compositio
 >
 > Fan-out 降低的是等待時間，不是決策風險。一次拿到十個 typed answers，並不代表十個答案都已經通過資料新鮮度、權限與副作用檢查。
 
-## Pattern 3：Composite Scoring 不是把一切變成一個總分
+## 做法三：綜合評分時保留各項分數（Composite Scoring）
 
 官方文件也列出 [Composite Scoring](https://docs.typesafe.ai/patterns)：把多個 dimensions 組合成一個 workflow 可用的評估。這對 triage、reranking、候選工具選擇很有吸引力，因為 runtime 可以用一致的尺度排出優先順序。
 
@@ -116,7 +116,7 @@ Fan-out 寫法則是先問一組彼此獨立的問題，再由 policy compositio
 
 因此，實作時不要只保留最後的 composite score。至少要同時保存原始 dimensions、權重版本、question schema 與最後的 route。若只留下 0.82，後續無法知道它是高相關低風險，還是低相關但因為業務加權而排到前面。
 
-另一個邊界是選項數。TypeSafe 的官方 launch material 說明，Wikiracing 類型的選項數超過 255 時，需要先做兩階段 scoring，再做明確 choice；這會改變延遲與實作方式。這不是一個可以被「把 cardinality 再加大」掩蓋的細節，而是提醒我們：問題設計本身就是系統容量的一部分。
+另一個邊界是選項數。TypeSafe 的官方 launch material 說明，Wikiracing 類型的選項數超過 255 時，需要先做兩階段 scoring，再做明確 choice；這會改變延遲與實作方式。因此，設計問題時就要估算選項數量，以及多一輪評分要等多久。
 
 ## 把 decision layer 接進 Agent harness
 
@@ -133,7 +133,7 @@ Fan-out 寫法則是先問一組彼此獨立的問題，再由 policy compositio
 
 如果 Agent 需要開放式推理，可以把 frontier LLM 留在 planner；如果需要快速、反覆且可回放的判斷，再讓 Jev 處理 micro-decision。這比較接近「兩種模型各自做擅長的事」，而不是宣稱某一個模型要取代整個 Agent stack。
 
-## 生態實驗：把 repo 當成架構探針，不是可靠性證明
+## 社群專案能告訴我們哪些整合細節？
 
 TypeSafe 官方 launch post 展示了 Doom 與 Wikiracing 這類互動 demo；它們適合說明 typed decisions 能進入連續互動 loop，但 demo 成功不等於企業 workflow 已經被驗證。
 
@@ -143,7 +143,7 @@ TypeSafe 官方 launch post 展示了 Doom 與 Wikiracing 這類互動 demo；�
 - [typesafe-mcp](https://github.com/itsmostafa/typesafe-mcp) 嘗試以 MCP connector 的形式把 decision service 放進工具生態。
 - [OpenJev](https://github.com/daseinlabs/open-jev) 則以獨立 open-model research baseline 探索 typed option scoring 與互動 demo。
 
-這些 repo 的價值在於暴露 integration surface：state 要怎麼包、結果怎麼轉成 entity 或 tool、什麼地方需要 fallback，以及使用者如何檢查模型的不確定性。但它們是獨立社群專案，不能被寫成 TypeSafe 官方支援，也不能從 repo 存在推導出 uptime、校準品質或安全保證。導入前要逐一檢查維護者、版本、API key handling、失敗行為與權限邊界。
+讀這些專案的程式碼時，可以看看它們怎麼傳遞狀態、怎麼把判斷結果轉成實體或工具操作、遇到問題時如何改走備用流程，以及使用者如何看出模型有沒有把握。但它們是獨立社群專案，不能被寫成 TypeSafe 官方支援，也不能從 repo 存在推導出 uptime、校準品質或安全保證。導入前要逐一檢查維護者、版本、API key handling、失敗行為與權限邊界。
 
 ## 一個比 demo 更有用的 PoC：先做 IT intent router
 
@@ -180,7 +180,7 @@ Confidence 是模型對判斷的訊號，不是 actor 擁有權限的證明。�
 
 ### 不要把沒有答案誤解成低分答案
 
-當候選選項沒有涵蓋真實意圖時，模型被迫在錯的 choices 中選一個，後面的 confidence gate 也救不了 ontology。Agent runtime 應該提供 **unknown**、**needs_more_context** 或人工升級的路徑，而不是只增加選項數。
+如果選項裡根本沒有符合使用者意圖的答案，模型卻非選一個不可，事後再調高信心門檻也無法補上缺少的選項。Agent runtime 應該提供 **unknown**、**needs_more_context** 或人工升級的路徑，而不是只增加選項數。
 
 ## 結語：把 Jev 當成一個可測量的邊界
 

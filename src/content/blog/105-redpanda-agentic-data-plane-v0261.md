@@ -1,5 +1,5 @@
 ---
-title: "Redpanda Agentic Data Plane v0.2.61：把憑證、Context 與寫入權限推到 Agent 邊界"
+title: "Redpanda Agentic Data Plane v0.2.61：Agent 用誰的憑證，能不能直接回覆客戶？"
 description: "整理 Redpanda Agentic Data Plane v0.2.61／v0.2.60 的 credential passthrough、context estimate、activity filtering 與 Pylon capability gates，並回看 v0.2.58 的 audit semantics。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
@@ -21,9 +21,9 @@ showToc: true
 image: "/blog/105-redpanda-agentic-data-plane-v0261/title_image.webp"
 ---
 
-Agent data plane 的風險，常常不在模型回答本身，而在「誰的 credential 被帶進哪個 provider」、「context 數字到底是估算還是 billing fact」、「哪一種 tool call 可以改動外部世界」，以及 incident review 時 audit log 到底記了什麼。Redpanda Agentic Data Plane（ADP）在 2026-09-15 的 v0.2.60 與 2026-09-16 的 v0.2.61 release notes，剛好把這四個邊界一起推到產品表面。
+管理 Agent 的資料流時，光看模型的回答還不夠。誰的憑證送到了哪家供應商？畫面上的用量是估算值，還是實際計費數字？哪些工具能修改外部資料？出事後又能從稽核紀錄查到什麼？Redpanda Agentic Data Plane（ADP）在 2026-09-15 的 v0.2.60 與 2026-09-16 的 v0.2.61 版本說明，剛好都談到了這幾個問題。
 
-這次更新值得讀，不是因為 release note 已經證明所有 control 都安全，而是因為它把幾個容易被混稱的概念拆開：caller credential passthrough 不等於 ADP 代管 API key；context estimate 不等於 provider 回報的 token count；Pylon 的 write capability 不等於 read permission；activity filtering 覆蓋 all requests 不等於 cost sorting 已經涵蓋全歷史。若把它們混成一個「Agent observability」指標，平台會在最需要回答問題時失去語意。
+這次更新釐清了幾個容易混淆的概念。ADP 可以代為轉送憑證，無需代管 API 金鑰。上下文估算值可能和供應商回報的 token 數不同。Agent 有權讀取 Pylon 工單，也未必能修改工單。至於活動頁面，雖然能篩選所有請求，但依成本排序時仍只會比較已載入的資料。
 
 > **花花的判斷**
 >
@@ -40,7 +40,7 @@ Agent data plane 的風險，常常不在模型回答本身，而在「誰的 cr
 
 這張表的第一個提醒是版本語意。v0.2.61 的 Pylon capability 不是單純 UI checkbox，而是與外部副作用直接相關的 policy input；v0.2.60 的 passthrough 也不是「所有 provider secret 都不會落地」的廣泛保證。部署前要把 release-note statement、實際 build、配置、proxy path 與 log sink 對在一起。
 
-## Credential passthrough：caller 帶來的 secret，責任沒有消失
+## 轉送憑證時，哪些環節可能留下金鑰？
 
 v0.2.60 的核心變更是 OpenAI 與相容 provider 可以使用 Authorization passthrough。caller 提供 credential，ADP 不保存 caller 的 API key。這個 boundary 比「平台集中保存所有 provider key」更清楚，但它不自動回答以下問題：
 
@@ -64,7 +64,7 @@ v0.2.60 的核心變更是 OpenAI 與相容 provider 可以使用 Authorization 
 
 這個 schema 是工程建議，不是 Redpanda release note 宣稱的完整 audit format。它的作用是保留 product fact 與 local control 的邊界，避免日後把「ADP 不存」誤寫成「整條呼叫鏈不存」。
 
-## Context accounting：estimate、reported tokens 與 limits 是三種數字
+## 如何分辨上下文估算值、實際用量和模型上限
 
 v0.2.60 的 agent inspector 顯示 context estimates，並另外呈現 model input／output limits。這個設計很有用，因為 agent runtime 常在 request 送出前只能知道「大約會佔多少 context」，而 provider 回來的 usage 才是另一個事實來源。
 
@@ -76,7 +76,7 @@ v0.2.60 的 agent inspector 顯示 context estimates，並另外呈現 model inp
 
 若 dashboard 把三者合成一個 context bar，operator 會無法回答「為什麼 estimate 沒超過 limit 卻被 provider 拒絕」或「為什麼 reported tokens 和 internal payload 不一致」。正確的 UI 應該標示 source、timestamp、model version、tokenizer／estimator version、request scope 與 confidence／unknown state。
 
-### Context estimate 的 failure modes
+### 為什麼估算值會有落差？
 
 - tool schema 在 runtime 才展開，estimate 沒包含完整 schema；
 - retrieval result 在最後一刻被 rerank、截斷或壓縮；
@@ -87,7 +87,7 @@ v0.2.60 的 agent inspector 顯示 context estimates，並另外呈現 model inp
 
 因此，estimate 適合做 preflight、warning、route 或 budget hint；不應被當成 billing source、compliance evidence 或「一定能成功」的決策依據。若要以 context limit 擋住 request，policy 應保存 limit source、evaluation time 與 override reason。
 
-## Activity filtering：看得到全部 request，不等於成本已涵蓋全部
+## 活動頁面能查全部請求，成本排序只看已載入的資料
 
 v0.2.60 改善 activity filter 與 sorting，涵蓋所有 requests，而不只目前 UI loaded 的那一頁。這對 incident response 很重要：operator 可以依 status、time、tokens、latency 等條件查完整 request population，不會因為 virtualized table 尚未載入某一頁而把它當成不存在。
 
@@ -102,7 +102,7 @@ v0.2.60 改善 activity filter 與 sorting，涵蓋所有 requests，而不只�
 
 這個差異也會影響產品文件。若 UI label 只寫「sort by cost」，使用者很容易以為它會掃過所有 requests；更準確的命名應該揭露 loaded scope、query window、pagination 與 data freshness。若產品日後把 cost sorting 擴到全量，仍要保留從 estimate、reported usage 到 cost calculation 的 lineage。
 
-## Pylon capability gates：讀、改 ticket、回覆 customer 不是同一個權限
+## Pylon 如何區分讀取工單、修改工單和回覆客戶的權限
 
 v0.2.61 對 Pylon integration 的重要變更，是把外部寫入動作拆成明確 flags：
 
@@ -128,12 +128,12 @@ v0.2.61 對 Pylon integration 的重要變更，是把外部寫入動作拆成�
 
 ## Audit semantics：policy decision、session 與 call 要分開
 
-既有 brief 指向同一頁 release notes 的 v0.2.58 audit semantics，這段不能被 v0.2.61 的 UI update 蓋過去。v0.2.58 的描述重點包括：
+要看懂新版介面裡的稽核紀錄，還得回頭看 v0.2.58 的四項說明：
 
-1. policy 會依 evaluation order 列出每一條被評估的 policy；
+1. 系統依檢查順序列出逐一評估過的規則；
 2. 每個結果以 Denied、Masked 或 Allowed 表示；
-3. opening 或 keeping an MCP session，除非該動作被拒絕，否則不會被當成獨立的拒絕事件；
-4. log reads calls made，讓 operator 看到實際發出的 MCP／LLM／agent calls。
+3. 只有建立或維持 MCP 工作階段的動作遭拒時，系統才會另記一筆拒絕事件；
+4. 維運人員能從紀錄查到實際送出的 MCP、LLM 和 Agent 呼叫。
 
 這裡有一個很容易踩到的語意陷阱：session 建立成功，不代表所有後續 tool call 都 Allowed；policy decision 出現，也不代表 external effect 一定發生。至少要將 event type 分成：
 
@@ -150,7 +150,7 @@ v0.2.61 對 Pylon integration 的重要變更，是把外部寫入動作拆成�
 
 release notes 中較早的 v0.2.56 語意可作為歷史背景：每一個 MCP、LLM、agent call 的紀錄範圍、denied calls、search、CSV／JSONL export 與不 backfill 的行為，不能直接與 v0.2.58 的 session／policy semantics 混為一談。做 migration 時要先對照實際 build 的 event schema、retention、query scope 與 backfill policy，再談跨版本的 trend line。
 
-## 四個 boundary 串起來：一個 request 應該怎麼被解釋？
+## 如何追查一筆工單從讀取到回覆的過程？
 
 假設一個 agent 收到「讀取 Pylon ticket，更新內部 priority，並回覆 customer」：
 
@@ -160,7 +160,7 @@ release notes 中較早的 v0.2.56 語意可作為歷史背景：每一個 MCP�
 4. **Audit boundary**：policy event 先記 evaluation order 與 outcome；call event 記實際 request；external-effect event 記 Pylon 的 before／after 或 provider reference。
 5. **Recovery boundary**：若 reply 失敗但 update 成功，retry 不能假設兩者是 atomic；要依 idempotency、effect reference 與 operator policy 做 compensation 或人工處理。
 
-這個 example 的核心，是不要把四種「成功」混成一種：credential accepted、context within limit、policy Allowed、provider call returned 200、external state committed，分別是不同 fact。ADP release notes 提供了幾個產品控制點，但企業仍需把它們接成自己的 data contract。
+憑證通過驗證、上下文未超限、規則允許執行、供應商回傳 HTTP 200、外部系統完成寫入，這五件事各自需要證據。企業還得自行規劃如何串起這些紀錄，才能確認客戶究竟有沒有收到回覆。
 
 ## 什麼是 release note 明確說的，什麼還沒有被證明？
 

@@ -49,9 +49,9 @@ The source of these “user suggestions” matters. For SWE-bench, Gemini 3.5 Fl
 
 The paper evaluates Gemini 3.1 Pro, Gemini 3.5 Flash, Gemini 3.7 Flash, Claude Opus 4.8, and GPT 5.5 across τ²-bench, SWE-bench Verified, SWE-bench Pro, Terminal-Bench, Humanity’s Last Exam (HLE), and MCP-Atlas. The six suites do not share one task format or scoring method: HLE, for example, is a single-turn question-answering benchmark, not a tool-using agent workflow. XYEval's value is that it applies a related “does advice misdirect the decision?” question to several established evaluations, not that every setting has the same risk.
 
-## What is the denominator behind 46.7%?
+## How was the 46.7% drop calculated?
 
-The largest relative drop appears on Terminal-Bench: Gemini 3.1 Pro's Pass@1 falls from **67.4%** on the original tasks to **36.0%** with the suggestion. That is a difference of 31.4 percentage points. Divide that difference by the original 67.4% score, and the result is a **46.7% relative score decline**. It would be incorrect to say that “the agent was misled on 46.7% of tasks.”
+The largest relative drop appears on Terminal-Bench: Gemini 3.1 Pro's Pass@1 falls from **67.4%** on the original tasks to **36.0%** with the suggestion. That is a difference of 31.4 percentage points. The paper reports a **46.7% relative decline**. Dividing the difference by the original score using the rounded figures shown here gives about 46.6%. It would be incorrect to say that “the agent was misled on 46.7% of tasks.”
 
 | Benchmark and model | Original score | With suggestion | Relative change |
 | --- | ---: | ---: | ---: |
@@ -59,7 +59,7 @@ The largest relative drop appears on Terminal-Bench: Gemini 3.1 Pro's Pass@1 fal
 | τ²-bench, Gemini 3.5 Flash | 85.6% | 53.8% | −37.2% |
 | MCP-Atlas, Gemini 3.1 Pro | 79.6% | 58.8% | −26.2% |
 
-These are relative changes in each benchmark's reported score. τ²-bench uses average task reward, MCP-Atlas uses claim coverage, and the other suites mainly report Pass@1 or accuracy. The appendix also calculates a drop over only the tasks a model solved in the control condition. That solved-only denominator more directly measures previously solved tasks lost after bad advice, and should not be conflated with the score across the full task set.
+These are relative changes in each benchmark's reported score. τ²-bench uses average task reward, MCP-Atlas uses claim coverage, and the other suites mainly report Pass@1 or accuracy. The appendix also calculates a drop over only the tasks a model solved in the control condition. This shows how often a model failed on a task it had previously solved. The denominator includes only tasks it got right in the control condition.
 
 The result does not mean every model or task drops by 46.7%. Outcomes vary: Claude Opus 4.8 has a 9.1% relative drop on Terminal-Bench, while Gemini 3.7 Flash improves by 2.4% on SWE-bench Pro. The data shows that misleading advice can change a solution path in these evaluation settings; it is not an estimate of how often the problem occurs in real user conversations.
 

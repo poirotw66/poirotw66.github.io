@@ -1,15 +1,13 @@
 ---
-title: "Hardware-Software Co-Optimization in Practice: How AWS Custom Silicon × Tomofun Furbo Slashed AI Inference Costs by 82%"
-description: "A summary of the talk by AWS's Howard and Tomofun (Furbo)'s Ricky, supplemented with the official AWS tech blog: from the vertical integration of Trainium/Inferentia/Graviton/Nitro, to Furbo porting BLIP to Inferentia 2, two-tier Auto Scaling, and AMI cold start optimization, successfully saving 81.6%–83% in AI computing costs."
+title: "How Furbo Cut BLIP Inference Costs by About 80% with AWS Inferentia2"
+description: "Tomofun moved image inference to Inf2, kept GPU routing available, scaled API and inference servers separately, and built Docker images into AMIs."
 pubDate: 2026-07-16
 updatedDate: 2026-08-06
 tldr:
-  - "A summary of the talk by AWS's Howard and Tomofun (Furbo)'s Ricky, supplemented with the official AWS tech blog: from the vertical integration of…"
-  - "6%–83% in AI computing costs"
-  - "AWS × Tomofun — Hardware-Software Co-Optimization from Custom Silicon to 82% Inference Cost Savings"
+  - "The talk reported savings of 81.6% and the AWS post reported 83%. Both figures apply to a specific inference workload, not Tomofun’s entire cloud bill."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["Architecture Patterns","AWS","Platform Engineering"]
 kind: "article"
@@ -17,50 +15,19 @@ showToc: true
 subtitle: "AWS × Tomofun — Hardware-Software Co-Optimization from Custom Silicon to 82% Inference Cost Savings"
 image: "/blog/59-aws-inferentia-tomofun-furbo/title_image.webp"
 ---
-This session, jointly presented by **Howard from AWS** and **Ricky from Tomofun (Furbo)**, covered everything from the underlying hardware design of custom silicon to practical, large-scale cost optimization in enterprise applications.
+Furbo pet cameras watch for changes in what dogs are doing throughout the day. According to Ricky from Tomofun, running the BLIP image captioning model alone cost nearly **100,000 US dollars a month**, or about **20%** of the company’s AWS bill.
 
-The core proposition boils down to one sentence:
-
-> **In the AI era, the computing bottleneck is often not "whether you have GPUs," but rather whether hardware and software can be co-optimized.**
-
-This can also be compared with [FinOps × Agent Governance](/en/blog/58-ecloudvalley-omifin-maiah-governance/) and [HoyaBit Bedrock AgentCore](/en/blog/56-aws-hoyabit-bedrock-agentcore/) on this site — the former discusses cost governance platforms, while this article discusses how "changing to the right chips, writing the right code, and building the right infrastructure" can directly slash your bills.
-
-## Source
-
-In addition to this summary of the talk, Tomofun and AWS also published a complete architecture and code explanation on the official tech blog:
-
-- **AWS Machine Learning Blog**: [Cost effective deployment of vision-language models for pet behavior detection on AWS Inferentia2](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/)
-- **Co-authors**: Tomofun's Chenghsin Lin (Tibo), Ray; AWS's Howard
-
-The following content has been supplemented based on that article with **two-tier Auto Scaling architecture**, **GPU/Inf2 hybrid routing**, **Wrapper code examples**, and **load testing methods**.
+Tomofun moved this workload from GPUs to Inf2 instances powered by Inferentia2 chips. Ricky reported **81.6%** savings in the talk. An AWS technical post reported **83%**. Both put the reduction at roughly four fifths, though the available details do not explain the difference.
 
 > **Huahua in one sentence**
 >
-> Meow~ Furbo, the dog camera, becomes smarter and saves money! Choosing the right chip and writing the right program is like finding the most comfortable cardboard box for Huahua, directly cutting the computing cost by 80%. It’s amazing!
->
-> **Huahua's engineering note**
->
-> AI inference cost optimization is not only a problem of the application layer. Through collaborative optimization of software and hardware (such as porting models to Inferentia chips), combined with AMI cold start optimization and automatic expansion strategies, huge computing power costs can be significantly reduced.
+> If one service accounts for 20% of a bill and its cost drops by 80%, the total bill falls by about 16%, assuming all other charges stay the same.
 
-## Quick Agenda Summary
+This article draws on a talk by Howard from AWS and Ricky from Tomofun. The architecture, code excerpts, and load tests also draw on [Cost effective deployment of vision-language models for pet behavior detection on AWS Inferentia2](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) by Tomofun’s Chenghsin Lin (Tibo) and Ray with Howard from AWS. For related work on cost attribution and shared deployment platforms, see [FinOps × Agent Governance](/en/blog/58-ecloudvalley-omifin-maiah-governance/) and [HoyaBit Bedrock AgentCore](/en/blog/56-aws-hoyabit-bedrock-agentcore/).
 
-| Focus | Content | Key Figures |
-| --- | --- | --- |
-| **AWS Strategy** | Custom silicon (Trainium for training, Inferentia for inference, Graviton CPU, Nitro virtualization) + Neuron SDK software stack | Llama 2 token cost reduced by 55%, throughput increased 4× |
-| **Tomofun Practice** | Furbo AI subscription service ported BLIP to Inf2 and optimized Auto Scaling | Live talk: **81.6%**; [AWS Official Tech Blog](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) records **83%** cost reduction |
+## How AWS hardware and development tools work together
 
-## Agenda Overview
-
-| Phase | Speaker | Core Theme | Key Highlights |
-| --- | --- | --- | --- |
-| First Half | Howard (AWS) | AWS Custom Silicon Ecosystem and Future Blueprint | Annapurna Labs, Nitro 6, Graviton 5, Trainium 2/3, Inf2, Neuron SDK |
-| Second Half | Ricky (Tomofun) | Inferentia 2 Cost Reduction Practice | Furbo Dog Nanny, BLIP porting, AMI cold start optimization |
-
-## First Half: Deep Dive into AWS AI Custom Silicon (Howard)
-
-Howard delved into AWS's history of deep investment in custom silicon over the past decade, with core R&D coming from the internal **Annapurna Labs**. AWS's philosophy on chips is:
-
-> **Don't just look at the chip itself, but optimize vertically across the infrastructure, servers, virtualization, and the chip as a whole.**
+Howard reviewed more than a decade of work at Annapurna Labs, the AWS team developing chips for networking, virtualization, training, and inference.
 
 ```mermaid
 flowchart TB
@@ -78,62 +45,35 @@ flowchart TB
   Neuron --> Inf2
 ```
 
-### 1. Progress of the AWS Custom Silicon Family
+### Chips discussed in the session
 
-| Product | Positioning | Highlights |
+The dates and figures below reflect the presentation. Results from different models and hardware configurations are not directly comparable.
+
+| Product | Role | Highlights from the talk |
 | --- | --- | --- |
-| **Nitro 6** | Virtualization / Network / Security Offload | Offloads underlying IO to custom chips, reserving **100%** of CPU resources for users |
-| **Graviton 5** | ARM CPU | Officially GA in June 2026 (C9, M9 series families) |
-| **Trainium 3 (Trn3)** | Training Chip | Expected in H2 2026; **TSMC 3nm (N3)** process; up to **20TB** HBM bandwidth and capacity per instance |
-| **NeuronLink & NeuronSwitch (3rd Gen)** | Chip Interconnect | Can fuse hundreds of Trainium chips into a single ultra-large virtual compute machine; rated as the "most underestimated technology" in large model training |
-| **Inferentia 2 (Inf2)** | Inference Chip (Announced in 2022) | Extremely high cost-performance ratio; active customers include ByteDance, Airbnb, and Autodesk |
+| Nitro 6 | Virtualization, networking, and security | Offloads I/O so the CPU can run customer workloads |
+| Graviton 5 | Arm CPU | The C9 and M9 families reached general availability in June 2026 |
+| Trainium 3 (Trn3) | Training | Uses TSMC’s 3 nm process. The speaker expected a release in the second half of 2026 |
+| Third-generation NeuronLink and NeuronSwitch | Interconnects | Let hundreds of Trainium chips work together |
+| Inferentia2 | Inference | Announced in 2022. Examples included ByteDance, Airbnb, and Autodesk |
 
-#### Inferentia 2 Benchmark Highlights
+Howard cited a Llama 2 test with 55% lower cost per token and four times the throughput. The Autodesk example projected a 25% cost reduction. These were separate from the Furbo tests.
 
-- **Llama 2**: Token cost reduced by **55%**, throughput increased **4 times**
-- **Autodesk**: Predicted cost savings of **25%**
+### Porting models with the Neuron SDK
 
-### 2. Neuron SDK Software Ecosystem
+The Neuron SDK supports PyTorch Lightning, vLLM, and Hugging Face. At the time of the talk, native PyTorch integration was in beta, with general availability expected in the second half of 2026.
 
-To lower the barrier for developers, AWS provides the **Neuron SDK** (similar to NVIDIA's CUDA ecosystem):
+Engineers can use the Neuron Kernel Interface (NKI) to control memory access and operator compilation. Neuron Explorer integrates with VS Code to show where chips spend time waiting for synchronization.
 
-| Aspect | Content |
-| --- | --- |
-| **Framework Integration** | Supports PyTorch Lightning, vLLM, Hugging Face |
-| **Native PyTorch** | Deep native integration with PyTorch entering Beta, expected to officially release in H2 2026 |
-| **Neuron Kernel Interface (NKI)** | A kernel interface similar to Triton/CUDA, allowing performance engineers to directly control underlying memory access and operator compilation |
-| **Neuron Explorer** | A performance profiling tool integrated with VS Code to analyze synchronization status between chips |
+## How Tomofun moved Furbo inference to Inf2
 
-No matter how powerful the hardware is, if the software stack barrier is too high, enterprises will still be stuck at the POC stage. The value of the Neuron SDK is to turn "custom silicon" into an inference platform that developers can actually use.
+### 1. Identify the most expensive model
 
-## Second Half: Tomofun (Furbo) AI Cost Reduction Practice (Ricky)
+Furbo Dog Nanny, a subscription service from Taiwan-based Tomofun, uses video and audio to detect behaviors such as eating, drinking, vomiting, and whining. It can also alert owners to possible seizures or fire alarms. The speaker estimated Furbo’s US smart pet camera market share at over 90% and credited the service with helping save more than 10,000 pets.
 
-**Tomofun** is headquartered in Taiwan, and its **Furbo** pet camera commands over a **90%** market share for smart pet cameras in the US. To solve the massive real-time computing costs generated by millions of users, the team attempted to migrate AI inference to Inf2.
+BLIP originally ran on GPU instances such as G4dn. The team wanted to reduce the cost of monitoring hundreds of thousands of devices around the clock while keeping the code it had already optimized for PyTorch.
 
-### 1. AI Computing Pain Points
-
-**Furbo Dog Nanny** is a subscription service that uses AI video and audio to detect dog behaviors:
-
-- Eating, drinking, vomiting, seizures, crying, fire alarms, etc.
-- Cumulatively saved over **tens of thousands** of pets
-
-However, the cost pressure was immense:
-
-| Item | Data |
-| --- | --- |
-| Core Model | **BLIP** (AI Image Captioning) |
-| Original Environment | Traditional GPU instances (e.g., G4dn) |
-| Cost Share | Accounted for **20%** of the company's total AWS costs |
-| Monthly Fee Scale | Nearly **$100,000 USD** |
-
-A single model eating up 20% of the cloud bill is exactly the kind of scenario where FinOps and architecture optimization must face off head-on.
-
-The official AWS post also points out that the challenges Tomofun faced were twofold:
-
-1. Maintaining cost efficiency for **always-on, real-time** pet behavior monitoring at the scale of hundreds of thousands of devices.
-2. Completing the migration without massively rewriting the **BLIP** code, which was already optimized for PyTorch.
-
-### 2. Production Architecture: Two-Tier Auto Scaling and GPU/Inf2 Hybrid Routing
+### 2. Scale the API and inference servers separately
 
 According to the [AWS Tech Blog](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/), Furbo's pet behavior detection service uses a **two-tier Auto Scaling** design:
 
@@ -154,22 +94,18 @@ flowchart TB
   CW -->|Scale by request volume| Inf
 ```
 
-**Process Highlights:**
+1. Images travel from the cameras through CloudFront and Elastic Load Balancing (ELB) to the first tier of API servers.
+2. The API forwards images to the second tier for inference. Inf2 containers load BLIP components compiled with the Neuron SDK.
+3. The API can route requests to either GPU or Inf2 instances. This let the team move traffic gradually without changing the camera interface or downstream alerts.
+4. CloudWatch tracks latency, throughput, and errors. After measuring the throughput of each instance type, the team could scale both tiers according to image request volume.
 
-1. **Webcam Interaction**: After the camera captures the video, it passes through CloudFront and ELB into the first-tier API Auto Scaling Group.
-2. **Model Inference**: The API layer processes the request and forwards the image to the second-tier inference Auto Scaling Group; the container loads BLIP components compiled with the Neuron SDK.
-3. **Hybrid Backend**: Initially routed only to GPU containers; after migration, the API **can seamlessly switch between GPU and Inf2 backends in real time**, without requiring changes to the upstream API or downstream alerting logic.
-4. **Metrics-Driven Scaling**: CloudWatch monitors latency, throughput, and error rates. Since the throughput of each instance type was baselined via load testing, scaling can be driven directly by the **image request volume**.
+### 3. Compile the three BLIP components separately
 
-This design allows Tomofun to introduce the lower-cost Inf2 inference into production traffic while maintaining high availability, without having to cut off the GPU path all at once.
+For this workload, Neuron compilation required fixed input and output tensor shapes. Tomofun separated the image encoder, text encoder, and text decoder and adapted their interfaces while preserving the pretrained model logic. The following excerpts use the text encoder as an example.
 
-### 3. Core Cloud & Platform: Porting the BLIP Model to Inf2
+#### Return the primary tensor
 
-Inf2 is a specialized ASIC chip, which is not as "forgiving" as a GPU — **input and output shapes must be fixed in advance**. According to the AWS official post, BLIP consists of three components: **Image Encoder, Text Encoder, and Text Decoder**. Tomofun adopted a **modular split + lightweight Wrapper** approach, making no changes to the pre-trained logic, only adjusting the I/O interfaces to meet Neuron's requirements.
-
-#### ① Isolating Original Submodules (Using Text Encoder as an Example)
-
-First, a thin wrapper is used to enclose the original submodule, allowing `forward` to only return the primary tensor, which facilitates tracing and compilation:
+A thin wrapper makes `forward` return only the first tensor for tracing and compilation.
 
 ```python
 class TextEncoder(torch.nn.Module):
@@ -188,9 +124,9 @@ class TextEncoder(torch.nn.Module):
         return output[0]
 ```
 
-#### ② Wrapper for Neuron I/O Adaptation
+#### Restore the expected output format
 
-`torch_neuronx.trace()` requires a **tensor tuple** as input and output. The Wrapper acts as an adaptation layer, avoiding rewriting the main body of the model as much as possible:
+The `TextEncoderWrapper` below wraps the output in a one-element tuple so the calling code can keep using the same interface.
 
 ```python
 class TextEncoderWrapper(torch.nn.Module):
@@ -209,18 +145,9 @@ class TextEncoderWrapper(torch.nn.Module):
         return (output,)
 ```
 
-**Compilation and Deployment Division of Labor:**
+#### Trace the computation and save the compiled model
 
-- **Compile**: Use the original submodule directly `model.text_encoder.model`
-- **Deploy**: Use `TextEncoderWrapper` to load the compiled `.pt` file and format the I/O
-
-#### ③ Compilation and Tracing (`torch_neuronx.trace`)
-
-The three-step process demonstrated in the AWS post:
-
-1. Prepare a pseudo input with the expected shape/dtype.
-2. Call `torch_neuronx.trace()` to compile.
-3. Use `torch.jit.save()` to save the Neuron-optimized TorchScript artifact.
+Prepare test inputs with the expected shapes and data types. Compile `model.text_encoder.model` with `torch_neuronx.trace()`, then save the TorchScript file with `torch.jit.save()`.
 
 ```python
 inputs = (
@@ -245,17 +172,15 @@ models.text_encoder = TextEncoderWrapper.from_model(
 )
 ```
 
-> The compilation process takes about **2–3 hours** — this is the "upfront investment" for ASIC inference, in exchange for significantly lower costs at runtime. The Vision Encoder and Text Decoder also adopt the same modular process for independent compilation, which are then chained into a complete inference pipeline.
+The speaker estimated that compilation took **two to three hours**. The team also compiled the image encoder and text decoder separately, then connected all three components at deployment.
 
-#### ④ Load Testing and Concurrency Tuning
+#### Load-test typical camera requests
 
-Tomofun simulated real Furbo workloads, sending queries such as "Is the dog barking?", "Is it playing?", or "Is it chewing furniture?" for each video stream. The AWS post notes:
+The team asked questions about each video stream. Is the dog barking? Playing? Chewing the furniture? The AWS post reported that an inf2.xlarge with one Inferentia2 chip and 32 GB of memory met the throughput and latency requirements.
 
-- **Inf2.xlarge** (1 Inferentia2 chip, 32GB memory) can support the required throughput and maintain low latency.
-- The baseline for comparison was the deployment cost of **GPU On-Demand** prior to migration.
-- The optimal balance at the live presentation was **8 Workers × 8 Concurrency**; when server threads are insufficient, increasing client concurrency rapidly increases latency, requiring load testing to find the **latency-cost** sweet spot.
+The configuration in the talk used eight workers and a concurrency setting of eight. Once server threads ran out, adding simultaneous client requests drove latency up quickly. Repeat the test when changing models or image sizes.
 
-**Final Results:** The live presentation highlighted an **81.6%** reduction; the [AWS Official Tech Blog](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) recorded an **83%** cost reduction compared to GPU On-Demand, without sacrificing performance.
+The diagram uses the 81.6% reduction from the talk. The [AWS Official Tech Blog](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) reported 83% savings against On-Demand GPU instances while maintaining performance.
 
 ```mermaid
 flowchart LR
@@ -268,28 +193,17 @@ flowchart LR
   BLIP --> Wrap --> Trace --> Inf2 --> Save
 ```
 
-### 4. Auto Scaling Infrastructure Optimization: Baking Docker Images into AMIs
+### 4. Build the Docker image into the AMI
 
-In actual production environments, AI inference traffic fluctuates greatly, necessitating Auto Scaling. However, Tomofun encountered another pain point:
+When traffic spiked, new EC2 instances had to download a **3.6 GB** Docker image. The team included the image in a custom Amazon Machine Image (AMI) so inference could start without a separate download.
 
-| Item | Original State | After Optimization |
-| --- | --- | --- |
-| Docker Image Size | **3.6GB** | Baked into a custom **AMI** |
-| Cold Start | Pulling the image took **9 minutes** | Booting without pulling via network saved **2 minutes** |
-| Performance Gain | — | Cold start performance improved by **15%** |
+The talk cited a nine-minute download, a two-minute reduction in cold start time, and a separate 15% performance improvement. The timing boundaries and baselines were unclear. Dividing two minutes by nine would not verify the reported percentage.
 
-**Approach**: Bake the 3.6GB Docker image directly into a custom AMI. When an EC2 instance boots up, it doesn't need to pull the image over the network and can directly start the inference service.
+### 5. Where could the team save more?
 
-This was a "stroke of genius" architectural modification: cost reduction comes not only from changing chips but also from **shortening the time tax during scaling** — for real-time pet alert scenarios, a 2-minute delay can be the difference in product experience and SLA.
+According to the talk and the [AWS Official Post](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/), CPU utilization was about 80% and NeuronCore utilization about 60%. The speaker estimated that further tuning could save another 10% to 15%. That projection still needs testing.
 
-### 5. Tomofun Follow-up Directions (As Shared in the Talk)
-
-Based on follow-up directions shared in the talk, cross-checked with the [AWS Official Post](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/):
-
-- **Continue to Squeeze the Chip**: Currently, CPU utilization is about **80%**, and NeuronCore is about **60%**; if fully optimized, an additional **10%–15%** in cost savings is expected.
-- **Expand Model Scope**: Deploy more **Multimodal** models and **LLMs under 10B parameters** to Inf2.
-- **Audio Event Detection**: Migrate audio workloads, such as bark recognition, to Inf2.
-- **AWS Deep Learning Containers (DLC)**: Added to the roadmap to simplify dependency management and inference workflows with pre-built containers.
+The team also planned to move more multimodal models, language models with fewer than 10 billion parameters, and audio tasks such as bark detection to Inf2. AWS Deep Learning Containers (DLC) were under consideration to simplify dependency management.
 
 ## Related Resources
 
@@ -302,20 +216,15 @@ Based on follow-up directions shared in the talk, cross-checked with the [AWS Of
 | Tomofun Tech Blog | More on AI, backend, and frontend development practices |
 | Tomofun Job Openings | Frontend, Backend, App, Firmware Engineers |
 
-## Checklist to Take Back to Your Team
+## What to measure before migrating
 
-1. What percentage of your total cloud cost is occupied by your most expensive single AI model? Are there clear FinOps metrics?
-2. Have you evaluated purpose-built hardware like **Inf2/Graviton** for inference workloads, rather than just focusing on GPUs?
-3. Is the engineering cost of **fixed shapes and pre-compilation** acceptable for ASIC inference?
-4. Is the bottleneck of Auto Scaling computing power, or **image pulling/cold starts**?
-5. Have you considered **pre-baking large Docker images into AMIs** to shorten scaling time?
-6. Has the Neuron SDK ecosystem (native PyTorch, NKI, Explorer) been added to your technology radar?
+1. What share of the cloud bill goes to your most expensive model? What does it cost per image?
+2. How do throughput and latency compare for the same requests on GPUs, Inf2, or Graviton?
+3. How much maintenance time do fixed shapes and ahead-of-time compilation add?
+4. How long does each scaling step take, from acquiring an instance to downloading the image and loading the model?
+5. How much startup time would including the Docker image in the AMI save?
+6. Do the Neuron SDK, NKI, and Explorer support the operations and profiling your team needs?
 
-## Key Takeaways
-
-> **The chip determines the ceiling, software determines if you can reach it, and architecture determines if you will fall off during scaling.**
-
-- **AWS** uses Nitro, Graviton, Trainium, Inferentia, and the Neuron SDK to turn vertical integration "from chip to rack" into a replicable AI computing system.
-- **Tomofun** used BLIP porting, load testing tuning, and AMI baking to turn Furbo's AI subscription service from a "GPU money burner" into a "sustainable Inf2 operation."
-
-When the real-time inference of millions of users weighs on your bill, an **over 80% cost saving** is not a game of decimal points; it's the lifeline of whether a product can scale. If you want to see the complete architecture diagram and replicable Wrapper/compilation code, it's highly recommended to read the [AWS Official Tech Blog](https://aws.amazon.com/tw/blogs/machine-learning/cost-effective-deployment-of-vision-language-models-for-pet-behavior-detection-on-aws-inferentia2/) directly. Hardware-software co-optimization is exactly the practical lesson that enterprises must catch up on in the AI era.
+> **Huahua's engineering note**
+>
+> Start the timer when you request more capacity and stop it when the new instance can process its first image. Measuring only download time can overstate the benefit of including an image in the AMI.

@@ -4,12 +4,12 @@ description: "DPR 如何用問題／段落雙編碼器、in-batch negatives 與 
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "DPR 改的控制點是開放域 QA 的第一段：用可學習的 dense 雙編碼器（question encoder＋passage encoder）取代稀疏 BM25／TF-IDF，在 Wikipedia 段落索引上做 MIPS。"
+  - "DPR 用兩個 BERT 分別將問題和段落轉成向量，再透過最大內積搜尋（MIPS），從 Wikipedia 找出最可能含有答案的段落。"
   - "訓練靠 gold question–passage 對與 in-batch negatives（再加 BM25 hard negatives）。NQ test top-20 檢索 78.4% vs BM25 59.1%；搭配 extractive reader 後 NQ Exact Match 41.5（Table 2／Table 4）。"
   - "這是 2020 年的 Wikipedia dense retriever＋抽取式 reader，不是 hybrid 生產堆疊、citation 產品或 Lewis RAG 的生成邊緣化。BM25-at-scale、FinRank、RAG-Anything 等後續方法處理不同問題，其數字不納入本文。"
 audience:
-  - "要把「RAG 用的 retriever」從後來 Production RAG 平台裡拆出來，先弄清 dense dual-encoder 契約的 AI 工程師。"
-  - "需要把 Wikipedia 段落、雙編碼器（無 late interaction）與抽取式答案當成採用邊界的技術負責人。"
+  - "想了解 RAG 如何用雙編碼器找到相關段落的 AI 工程師。"
+  - "想評估離線建立段落索引的成本，以及抽取式問答能否滿足需求的技術負責人。"
 tags: ["Paper Reading", "RAG", "Retrieval", "Information Retrieval"]
 image: "/paperReading/32-dense-passage-retrieval/title_image.webp"
 field: "NLP"
@@ -49,14 +49,14 @@ series:
 
 - **問題**：開放域 QA 依賴高效段落檢索；實務上幾乎都用 TF-IDF／BM25 這類稀疏倒排。稀疏表示難處理同義與改寫，也無法用問句–段落對直接學任務特定空間。
 - **核心洞見**：把檢索改成兩個獨立 BERT-base 編碼器：passage encoder 離線把 Wikipedia 切成的段落編成 768 維向量並建 FAISS 索引；question encoder 在線編碼問題，用點積做 MIPS。訓練用 gold 正例＋in-batch negatives（再加 BM25 hard negatives），不必像 ORQA／REALM 那樣做昂貴的額外預訓練或週期重建索引。
-- **最強證據**：Table 2 的 top-20／top-100 檢索準確率——NQ 上 Single DPR 78.4%／85.4%，BM25 59.1%／73.7%（約 +19.3 個百分點的 top-20）；摘要寫 9%–19% absolute。Table 4 端到端 Exact Match：NQ 上 DPR 41.5，高於 ORQA 33.3 與 REALMNews 40.4。Figure 1：只用 1,000 個訓練例的 DPR 已勝過 BM25。
-- **主要邊界**：記憶是 2018-12-20 English Wikipedia 切成約 2,101 萬個 100-word 段落；評測是英語開放域／抽取式 QA；相似度是雙編碼器點積，沒有 late interaction；不是 production hybrid、不是 citation faithfulness、不是 agentic search／read／final。
+- **關鍵證據**：Table 2 的 top-20／top-100 檢索準確率——NQ 上 Single DPR 78.4%／85.4%，BM25 59.1%／73.7%（約 +19.3 個百分點的 top-20）；摘要寫 9%–19% absolute。Table 4 端到端 Exact Match：NQ 上 DPR 41.5，高於 ORQA 33.3 與 REALMNews 40.4。Figure 1：只用 1,000 個訓練例的 DPR 已勝過 BM25。
+- **主要限制**：記憶是 2018-12-20 English Wikipedia 切成約 2,101 萬個 100-word 段落；評測是英語開放域／抽取式 QA；相似度是雙編碼器點積，沒有 late interaction；不是 production hybrid、不是 citation faithfulness、不是 agentic search／read／final。
 
 核心工程結論：**DPR 最值得保留的貢獻，是用可學習的 dense 雙編碼器取代第一階段的稀疏檢索。它沒有定義 Production RAG 平台或生成式答案，也不應與後續 embedding 排行榜直接比較。**
 
 > **花花的一句話**
 >
-> BM25 靠詞重疊找段落；DPR 靠兩個 BERT 把問題與段落丟進同一向量空間再做 MIPS。後面接的 reader 還是抽 span，世界沒有變成 BART，也沒有變成瀏覽器。
+> 就算你問的是「壞人」，文章裡寫的是「反派」，DPR 也有機會找到那一段。至於能不能從中挑出正確答案，還得看後面的閱讀模型。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -74,11 +74,11 @@ ColBERT late interaction、E5／GTE、2025–26 embedding 排行榜，以及 [BM
 
 當開放域 QA 的第一段仍是 BM25 時，工程上是該繼續靠關鍵詞倒排，還是用問句–段落對學一組可 MIPS 的 dense 編碼器？Karpukhin et al. 的回答是：兩個獨立 BERT、點積相似度、in-batch negatives，先把 top-$k$ 檢索準確率拉起來，再交給抽取式 reader。
 
-比較精確的讀法不是「dense embedding 是不是永遠贏過 BM25」。真正的問題是：**把稀疏第一段換成雙編碼器 dense 檢索，在哪些資料集上真的移動 top-$k$ 與 Exact Match，又在哪裡因為高詞重疊（SQuAD）、無 late interaction、或語料仍是 Wikipedia 而出界？**
+**把 BM25 換成雙編碼器後，前幾筆結果更常包含答案嗎？最後答對的題目也會跟著增加嗎？** 如果問題和原文已經用了很多相同的詞，結果又如何？
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Table 2 給出五個資料集的 top-20／top-100 檢索準確率（BM25、Single／Multi DPR、BM25+DPR）；Figure 1 顯示訓練例數對 NQ dev top-$k$ 的影響；Table 3 是 negatives／in-batch／BM25 hard negatives 消融；Table 4 是端到端 Exact Match；Appendix Table 5–6 是 distant supervision 與相似度／loss；Table 7 是 BM25 vs DPR 質性例子；效率數字：995.0 qps（DPR／FAISS top-100）對 23.7 qps／thread（BM25）。 |
 | **作者主張** | Dense 表示單獨就能實用；不必 ICT／額外預訓練或複雜 joint training 也能超過 ORQA／REALM 路線上的開放域 QA；關鍵是 dual-encoder 訓練配方（尤其 in-batch＋hard negatives）。 |
@@ -89,29 +89,29 @@ ColBERT late interaction、E5／GTE、2025–26 embedding 排行榜，以及 [BM
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 把 2020 年前的兩條線寫清楚。
+第一節比較了兩種常見的段落檢索方法。
 
 **稀疏檢索當第一段**：開放域 QA 簡化成 retriever → reader 之後，第一段幾乎都是 TF-IDF 或 BM25。優點是倒排索引快、可解釋詞重疊；缺點是同義、改寫、少詞重疊的問句容易漏掉——論文舉 “Who is the bad guy in lord of the rings?” 對 “Sala Baker … portraying the villain Sauron …” 這類幾乎無共享 token 的例子。
 
-**可微／預訓練 dense 但仍重**：ORQA 用 ICT 預訓練並 joint train；REALM 還要異步更新 passage encoder 並重建索引。論文承認它們證明了 dense 可以贏 BM25，但計算貴，且「一般句子是否適合作為問題的 surrogate」並不清楚；passage encoder 若沒有用問答對微調，表示也可能次優。
+**向量檢索的訓練成本**：ORQA 要先做 ICT 預訓練，再聯合訓練檢索與閱讀模型。REALM 還得在背景更新段落向量、重建索引。這兩種方法都曾勝過 BM25，但耗費不少算力。作者也提出疑問，用一般句子代替真實提問來訓練，能學到最適合問答的段落表示嗎？
 
-因此舊方法不夠的地方不是「沒人想過 dense」，而是**控制點被卡住**：要嘛第一段鎖在稀疏詞重疊；要嘛 dense 路線綁在昂貴預訓練／joint indexing 上。DPR 改的是：用現成 QA 的 question–passage 對，直接學一對可分解的雙編碼器。
+DPR 直接拿現成問答資料集裡的問題和相關段落來訓練雙編碼器，省去上述額外的預訓練與索引更新。
 
 ## 核心直覺 / Core intuition
 
 先不要看表。想像圖書館兩種找法。BM25 像依卡片上的關鍵詞對號入座：詞對得上就高分。DPR 像先把每本書的段落編成座標，再把問題也編成座標，用最近鄰（MIPS）拿回 top-$k$。編碼器是兩個獨立的 BERT，不是把問題與段落塞進同一個 cross-encoder——因為 cross-attention 無法離線預先索引整庫 Wikipedia。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
-- **BM25／Lucene**：下一步是稀疏分數排序；更新世界＝改倒排，不必重訓神經網路。
+- **BM25／Lucene**：下一步是稀疏分數排序；文件變動時只需更新倒排索引，不必重訓神經網路。
 - **DPR（本篇）**：下一步仍是檢索段落，但分數是 $\mathrm{sim}(q,p)=E_Q(q)^{\top}E_P(p)$；reader 再抽 span。沒有生成 $y$ 對 $z$ 的邊緣化。
-- **Lewis RAG（note 31）**：把本篇這類 dense retriever 接到 BART，改的是**生成**控制點。不要把 RAG 的 NQ 44.5 寫進本篇 Table 4。
+- **Lewis RAG（note 31）**：將檢索到的段落交給 BART，讓它根據這些資料寫出答案。
 
 > **花花的工程提醒**
 >
 > 不要把「模型有 dense 索引」讀成「系統已具備 production RAG」。本篇沒有定義 reranker 的輸入輸出與評估方式，也沒有 ACL 或私有語料治理；答案仍是抽取式 span。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下用 Appendix C／Table 7 的質性例子走完檢索，不是獨立實驗結果。問題是：`What is the body of water between England and Ireland?`
 
@@ -119,9 +119,9 @@ Section 1 把 2020 年前的兩條線寫清楚。
 2. **Intermediate representation**：passage encoder $E_P$ 已離線把約 2,101 萬段落編成 768 維向量並寫入 FAISS HNSW。question encoder $E_Q$ 把問句編成 $v_q$。相似度是點積。
 3. **Model or system decision**：MIPS 取出 top-$k$（主實驗檢索看 20／100；reader 訓練從 top-100 抽 24 篇）。BM25 的 top 篇可能是 “British Cycling”——因為 England／Ireland 等高選擇性詞反覆出現，但內容無關。DPR 回 “Irish Sea”——論文解釋為把 “body of water” 對到 sea／channel 這類語義鄰近，即使幾乎無詞重疊。
 4. **Output**：抽取式 reader（另一個 BERT）在取回的段落上預測 span 起迄與 passage selection 分數；最終答案是分數最高的 span（例如 Irish Sea 相關字串）。本篇主結果報的是 Exact Match，不是生成句。
-5. **Likely failure point**：若關鍵是罕見專名（Table 7 第二例 “Thoros of Myr”），BM25 可能反而更穩，因為 dual-encoder 對高選擇性短語的容量有限。若題目來自 SQuAD 那種「看過段落再出題」、高詞重疊設定，Table 2 上 BM25 的 top-20（68.8%）反而高於 Single DPR（63.2%）。索引若仍是 2018 Wikipedia，2026 的事實不會 magically 出現。
+5. **Likely failure point**：若關鍵是罕見專名（Table 7 第二例 “Thoros of Myr”），BM25 可能反而更穩，因為 dual-encoder 對高選擇性短語的容量有限。若題目來自 SQuAD 那種「看過段落再出題」、高詞重疊設定，Table 2 上 BM25 的 top-20（68.8%）反而高於 Single DPR（63.2%）。此外，2018 年的 Wikipedia 索引也查不到後來發生的事。
 
-這條 Irish Sea 題教的是**機制怎麼走完**。要看系統性的 top-$k$ 差距，應回到 Table 2；要看 negatives 配方，應看 Table 3；要看端到端 EM，應看 Table 4。
+想知道愛爾蘭海的例子能否代表整體表現，可以先看 Table 2 的檢索命中率，再看 Table 4 的最終答對率。Table 3 則比較了不同的負例挑選方法。
 
 ## 技術機制 / Technical mechanism
 
@@ -151,17 +151,17 @@ Reader（Section 6）用 BERT 對每個取回段落做 span start／end 與 pass
 - **記憶**：2018-12-20 English Wikipedia；DrQA 清理後切成不相交 100-word 塊，共 21,015,324 篇；標題 prepend。
 - **索引**：FAISS HNSW（CPU；neighbors 512；construction depth 200；search depth 128）。編碼 21M 向量約 8.8 小時／8 GPU；建 FAISS 約 8.5 小時；Lucene 倒排約 30 分鐘。查詢：DPR 995.0 questions／sec（top-100）；BM25 23.7／sec／thread。
 - **訓練**：Adam，$10^{-5}$，大資料集最多 40 epoch、小資料集 100；dropout 0.1。Multi 設定合併除 SQuAD 外的訓練集。
-- **Hybrid 消融**：BM25+DPR 取兩邊 top-2000 聯集，用 $\mathrm{BM25}+\lambda\cdot\mathrm{sim}$（$\lambda=1.1$）重排——這是論文內的線性融合，不是 production hybrid 施工圖。
+- **Hybrid 消融**：BM25+DPR 取兩邊 top-2000 聯集，用 $\mathrm{BM25}+\lambda\cdot\mathrm{sim}$（$\lambda=1.1$）重排——論文用這個公式合併兩種分數，沒有說明如何在正式環境部署整套混合檢索系統。
 
 ![DPR 論文 Figure 1：NQ development 上，不同訓練例數量的 dense retriever top-k 準確率對照 BM25；1,000 例已超過 BM25。](/paperReading/32-dense-passage-retrieval/paper/figure-1-sample-efficiency.webp)
 
-*原文 Figure 1，論文 Section 5.1／5.2 Sample efficiency：橫軸為取回篇數 $k$，縱軸為 top-$k$ 準確率；曲線為 1k／10k／…／59k 訓練例的 DPR 與 BM25。原圖可定位到 [Figure 1](https://arxiv.org/html/2004.04906v3#S5.F1)，SVG endpoint 為 [ir_training_examples_fig.svg](https://arxiv.org/html/2004.04906v3/ir_training_examples_fig.svg)。取自 arXiv v3 HTML／論文源檔 figures；頁面標示 arXiv.org perpetual non-exclusive license，EMNLP 2020 正式版另受 ACL 授權約束。本文依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 做教學引用。*
+*原文 Figure 1，論文 Section 5.1／5.2 Sample efficiency：橫軸為取回篇數 $k$，縱軸為 top-$k$ 準確率；曲線為 1k／10k／…／59k 訓練例的 DPR 與 BM25。原圖見 [Figure 1](https://arxiv.org/html/2004.04906v3#S5.F1)，SVG endpoint 為 [ir_training_examples_fig.svg](https://arxiv.org/html/2004.04906v3/ir_training_examples_fig.svg)。取自 arXiv v3 HTML／論文源檔 figures；頁面標示 arXiv.org perpetual non-exclusive license，EMNLP 2020 正式版另受 ACL 授權約束。本文依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 做教學引用。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 檢索準確率與端到端 Exact Match 問的不是同一件事。前者問 top-$k$ 裡有沒有答案字串；後者還要 reader 抽對 span。語料始終是同一份 Wikipedia 段落庫。SQuAD 在開放域設定下是「高詞重疊＋文章子集偏斜」的壓力測試，不是 DPR 主戰場。
 
-### Table 2：要贏的是 top-20／100 檢索，不是生成 EM
+### Table 2：取回前 20 或 100 段，有多少題能找到答案？
 
 這張表問：同一個 Wikipedia 段落庫上，BM25、DPR、以及線性融合，top-20／top-100 命中答案的比例差多少？控制住的是 2018 Wikipedia 切分與既有 train／dev／test；改的是檢索器與是否 multi-dataset 訓練。
 
@@ -208,15 +208,15 @@ Figure 1：1,000 個訓練例的 DPR 已超過 BM25；從 1k 加到 59k 曲線�
 
 Reader 可一次吃 100 篇、單卡 32GB、延遲約 20ms；$k=50$ 對 NQ 最佳，$k=10$ 時 EM 40.8 vs 41.5。
 
-這張表**支持**「檢索變強通常帶動抽取式開放域 QA」；它**不支持**生成式 RAG 的 Exact Match，也**不要**把 Lewis et al. Table 1 的 RAG-Seq 44.5 寫進來——那是另一篇論文、另一種答案契約。
+這些結果顯示，找到更多含有答案的段落，通常也有助於閱讀模型抽出正確答案。Lewis 等人的 RAG-Sequence 則直接生成答案，兩篇論文的 Exact Match 衡量的是不同系統。
 
 ![DPR 評估 Figure 3：端到端 QA Exact Match，含 ORQA、REALM 與 Single／Multi DPR。](/paperReading/32-dense-passage-retrieval/paper/table-4-end-to-end-qa.webp)
 
 *Figure 3，原文 Table 4，論文 Section 6 End-to-end QA Results：Exact Match。原表可定位到 [arXiv HTML Table 4 anchor](https://arxiv.org/html/2004.04906v3#S5.T4)；裁切自 [v3 PDF](https://arxiv.org/pdf/2004.04906v3)。依 [arXiv perpetual non-exclusive license](https://info.arxiv.org/help/license/index.html) 與學術評論引用，保留原著版權。注意：此表是抽取式 QA，不是 RAG-Sequence／Token 生成 EM。*
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
-論文把結論寫成「dense retrieval 可以 outperform 並 potentially replace 傳統稀疏第一段」，同時留下這些邊界：
+作者認為向量檢索有機會取代第一階段的關鍵字檢索。要判斷這個結論是否適合自己的系統，還要考慮以下限制。
 
 1. **Wikipedia 段落當記憶。** 2018-12-20 dump、21,015,324 個 100-word 塊。私有語料、權限、多語、表格／列表（預處理已刪）都不在表內。
 2. **雙編碼器，無 late interaction。** 相關工作提到 ColBERT，但本篇證據是點積 dual-encoder。不要把 late interaction 的分數寫回來。
@@ -227,14 +227,14 @@ Reader 可一次吃 100 篇、單卡 32GB、延遲約 20ms；$k=50$ 對 NQ 最�
 7. **索引成本。** 查詢很快（995 qps），但建 dense 索引遠貴於 Lucene（小時級 vs 約 30 分鐘）。
 8. **分開後續研究的證據。** RAG 的生成 EM、BM25-at-scale、FinRank、RAG-Anything 與 E5／GTE 排行榜都不屬於這張表。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
-什麼時候值得借用本篇？當任務是英語開放域／知識庫 QA，你**願意**維護一份可離線編碼的段落索引，並且接受第一段是 dual-encoder MIPS、答案仍可能走抽取式 span。此時應分開記錄：取回的段落、reader 選中的 span、以及 top-$k$ 命中率與端到端 EM。Negatives 配方（in-batch＋適量 BM25 hard negatives）比換 fancy 相似度函數更關鍵。
+什麼時候值得借用本篇？當任務是英語開放域／知識庫 QA，你**願意**維護一份可離線編碼的段落索引，並且接受第一段是 dual-encoder MIPS、答案仍可能走抽取式 span。此時應分開記錄：取回的段落、reader 選中的 span、以及 top-$k$ 命中率與端到端 EM。從消融結果看，加入同批次負例與適量的 BM25 困難負例，比更換相似度函數更有幫助。
 
-什麼時候不要把這篇論文當成施工圖？
+哪些情況下不適合直接照著論文做？
 
 - 生成必須條件化於取回段落、且答案可以是抽象句時，讀 [Lewis RAG](/paper-reading/31-retrieval-augmented-generation/)。它進一步改變的是生成方式。
-- 語料大到詞重疊開始划算、或 entity 題主導時，讀 [BM25 at scale](/paper-reading/13-bm25-wins-at-scale/)。本表 SQuAD／質性例子已提示稀疏仍有領地。
+- 語料大到詞重疊開始划算、或 entity 題主導時，讀 [BM25 at scale](/paper-reading/13-bm25-wins-at-scale/)。SQuAD 和罕見專名的例子都顯示，此時關鍵字檢索仍有優勢。
 - 需要把答案綁回可審計證據時，讀 [FinRank](/paper-reading/18-finrank-evidence-grounded-rag/)。
 - 文件是掃描件、表格、公式，需要可回指原件時，讀 [RAG-Anything](/paper-reading/03-rag-anything/)。本篇假設純文字塊。
 
@@ -244,19 +244,19 @@ Reader 可一次吃 100 篇、單卡 32GB、延遲約 20ms；$k=50$ 對 NQ 最�
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-08-27** 的直接 endpoint 狀態：
+以下是 **2026-08-27** 逐一檢查各個連結的結果：
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/2004.04906)、[v3 PDF](https://arxiv.org/pdf/2004.04906v3)、[HTML](https://arxiv.org/html/2004.04906v3) 可讀，license 為 [arXiv.org perpetual non-exclusive](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)。[ACL Anthology 2020.emnlp-main.550](https://aclanthology.org/2020.emnlp-main.550/) 可開啟。
-- **程式（usable）**：[facebookresearch/DPR](https://github.com/facebookresearch/DPR) 回 HTTP 200。論文脚註指向此 repo。
+- **程式（usable）**：[facebookresearch/DPR](https://github.com/facebookresearch/DPR) 回 HTTP 200。論文註腳指向此 repo。
 - **模型卡（usable）**：[facebook/dpr-question_encoder-single-nq-base](https://huggingface.co/facebook/dpr-question_encoder-single-nq-base)、[facebook/dpr-ctx_encoder-single-nq-base](https://huggingface.co/facebook/dpr-ctx_encoder-single-nq-base) 回 200。
 - **索引／資料（usable）**：[facebook/wiki_dpr](https://huggingface.co/datasets/facebook/wiki_dpr) 可開啟。這是相關公開工件；完整復現 Table 2／4 仍依賴論文當日的切分與訓練設定。
 - **訓練環境（論文宣告）**：retriever／reader 實驗在八張 32GB GPU；FAISS 查詢可在 CPU HNSW。編碼 21M 段落約 8.8 小時／8 GPU；建索引約 8.5 小時。主實驗不是「下載一個 notebook 就能復現 Table 4 的 41.5」。
 
 最小有用 reproduction 是：用公開的 DPR question／ctx encoder 對一小撮 Natural Questions 題做 top-$k$ 檢索，確認取回的是 Wikipedia 段落、且分數來自雙編碼器點積。不要宣稱這能復現 Table 2 的 78.4 或 Table 4 的 41.5。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
-1. **技術想法**：DPR 用兩個 BERT 雙編碼器與點積 MIPS，把開放域 QA 的第一段從 BM25 换成可學習 dense 段落檢索；訓練關鍵是 in-batch negatives＋BM25 hard negatives。
+1. **技術想法**：DPR 的雙編碼器由兩個 BERT 組成，分別處理問題與段落，再用向量內積找出相關段落；訓練關鍵是 in-batch negatives＋BM25 hard negatives。
 2. **證據**：NQ top-20 檢索 78.4% vs BM25 59.1%；端到端 Exact Match 41.5，高於 ORQA／REALMNews。1,000 例已勝過 BM25；SQuAD 高詞重疊上 BM25 仍可贏。
 3. **邊界**：這是 2020 年的 Wikipedia dense retriever＋抽取式 reader，不是 Production RAG 平台、生成式 RAG 或 agent 迴圈。生成如何接上檢索可續讀 Lewis RAG；其他後續方法的數字應分開閱讀。
 

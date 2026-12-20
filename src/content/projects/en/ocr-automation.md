@@ -1,15 +1,15 @@
 ---
 title: "Receipt OCR API"
-description: "Automatically parses inpatient/outpatient receipts from major hospitals in Taiwan using PaddleOCR + YOLOv7 + custom regularization pipeline, outputting API-friendly JSON structures."
+description: "Automatically parses inpatient/outpatient receipts from major hospitals in Taiwan using PaddleOCR + YOLOv7 + hospital-specific parsing rules, outputting API-friendly JSON structures."
 pubDate: 2025-01-10
 updatedDate: 2026-10-23
 tldr:
   - "Automated inpatient and outpatient medical receipt parsing across major hospitals in Taiwan"
   - "Two-stage YOLO region detection with UVDoc rectification normalizes complex scans into JSON"
-  - "Covers 5+ hospital formats (NTU, Chang Gung, CCH, etc.) while retaining manual review boundaries"
+  - "Covers 5+ hospital formats (NTU, Chang Gung, CCH, etc.) with manual review for low-resolution scans"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: flagship
 featuredOrder: 3
 subtitle: "PaddleOCR · YOLOv7 · Hospital Receipt Structuring · End-to-end Normalization"
@@ -24,7 +24,7 @@ image: "/projects/ocr-automation/title_image.webp"
 
 ## Context
 
-Medical receipts need to be integrated with financial, claims, or internal systems, but the layout and field formats vary across hospitals, making manual entry time-consuming and prone to errors. The context requires generating **unified, machine-readable** structured data from scanned documents or photos for direct use by downstream APIs.
+The same charge can appear in a different place on each hospital’s receipt. Looking it up and entering it by hand takes time and invites mistakes. This API reads scans and photos and returns a consistent JSON record for billing and claims systems.
 
 ## Challenge
 
@@ -34,9 +34,9 @@ Medical receipts need to be integrated with financial, claims, or internal syste
 
 ## Solution
 
-This project implements **end-to-end receipt normalization**: regardless of differences in scan quality or hospital layouts, it can output a unified structured JSON. The approach automatically switches between a two-stage YOLO detection and hospital-specific field parsing based on "whether a table is included," paired with UVDoc flattening, skew/shadow correction, and PaddleOCR to reduce errors caused by image quality.
+The pipeline corrects skew and shadows, flattens the image with UVDoc, locates the receipt with YOLO, and reads the text with PaddleOCR. It runs a second YOLO pass only for receipts with an itemized table. Hospital-specific rules map the results to a common JSON format. Unclear scans still need human review.
 
-- Supports over 5 common hospitals including **NTU Hospital, Chang Gung, CCH, Veterans General Hospital, and Chi Mei**, using customized regex and field extraction scripts for recognition.
+- Supports at least 5 hospitals including **NTU Hospital, Chang Gung, CCH, Veterans General Hospital, and Chi Mei**, using customized regex and field extraction scripts for recognition.
 - Output fields include `nhi`, `admissionDate`, `dischargeDate`, `receivedAmount`, `items` (fee details), etc., which can be integrated with existing APIs.
 
 ### Processing Pipeline
@@ -46,7 +46,7 @@ This project implements **end-to-end receipt normalization**: regardless of diff
 3. **Cropping and Re-correction** — If necessary, use `crop_image_from_label.py` to crop out blocks.
 4. **OCR** — Use PaddleOCR (det + rec) to get the full text, and determine the hospital category based on `hospital_key.txt`.
 5. **Table Detection** — If a table is present, enable YOLO Stage 2 to detect table blocks.
-6. **Hospital Pipeline** — Enter the corresponding `HospitalPipeline` (`hospital_pipeline.py`), perform field regularization and table enhancement according to the hospital (`receipt_uni/info/*.py`, `receipt_uni/config/regex_*.txt`).
+6. **Hospital Pipeline** — Enter the corresponding `HospitalPipeline` (`hospital_pipeline.py`), perform field extraction and table processing according to the hospital (`receipt_uni/info/*.py`, `receipt_uni/config/regex_*.txt`).
 7. **Output** — Convert to standard JSON with `convert_df_to_api_format.py`, and output via `generate_json_result`.
 
 When adding a new hospital, the same logic is applied: determine if a table is included → write field regex and a custom extraction script.
@@ -132,7 +132,7 @@ Below are RFC 8259-compliant JSON samples demonstrating unified output across ho
 }
 ```
 
-### Field Mapping and Manual Review Boundaries
+### How fields are mapped and when to request manual review
 
 - **Field Extraction Sources**: `hospitalName` is inferred from key detection; `nhi`, `admissionDate`, and `dischargeDate` map to header text; `dept` and `receivedAmount` are extracted via Stage 1 bounding boxes; `items` fee entries are extracted via Stage 2 table detection and normalized through regex mapping.
 - **Manual Review Triggers**:
@@ -162,9 +162,9 @@ Dependencies: `paddleocr`, `paddlepaddle-gpu`, `torch`, `torchvision`, `opencv-p
 
 ## Impact and Boundary Notes
 
-- **Format Coverage**: Over 5 hospitals supported (NTU, Chang Gung, CCH, Veterans General Hospital, Chi Mei, etc.) with a single unified pipeline.
+- **Format Coverage**: At least 5 hospitals supported (NTU, Chang Gung, CCH, Veterans General Hospital, Chi Mei, etc.) with a single unified pipeline.
 - **Unified Contract**: Delivers a stable schema directly consumable by downstream financial/claims APIs without layout-specific code.
-- **Boundary Clarification**: This is a format coverage and structural normalization metric; it does not claim 100% unsupervised accuracy in production. Degraded or atypical scans retain human verification boundaries.
+- **What the count means** — It tells you how many hospital layouts the system handles. It can’t predict recognition accuracy in production. Low-resolution scans and unusual layouts still need manual review.
 
 ## Extension
 

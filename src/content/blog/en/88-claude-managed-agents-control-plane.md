@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/88-claude-managed-agents-control-plane/title_image.webp"
 ---
 
-The hardest part of productionizing a long-running agent is usually not whether the model can take one more step. It is whether the system can answer: how much did that step cost, who delegated it, which version ran, where inference happened, which skills were loaded, and why the request was allowed or denied.
+Suppose an agent runs for hours and then hits its budget. Can your team trace each step to its cost, the agent that delegated it, the version that ran, the inference region, the skills it loaded, and the rule that allowed or denied the request?
 
 On August 7, 2026, the Claude Platform release notes listed Managed Agents session budgets, advisors, `inference_geo`, and GitHub skills together. On August 5, inference hooks became a Claude Enterprise beta.
 
@@ -48,12 +48,12 @@ This is the same control-plane direction described in the [Enterprise Agentic AI
 
 According to the [Session budgets documentation](https://platform.claude.com/docs/en/managed-agents/budgets), a session budget is a hard spend cap priced at public list rates. When the session reaches its budget, it pauses with the `budget_reached` stop reason and does not start new model requests; changing or removing the budget allows it to resume. A budget configured on a deployment applies to each session that deployment starts.
 
-That semantics is useful as an outer runaway-execution guard, but its boundaries matter:
+The budget helps prevent runaway spending, with four caveats.
 
 - The budget is checked between model requests, not on every token or every side effect.
 - An in-flight request can push actual spend above the configured amount by one request.
 - Multi-agent threads share the session budget, and advisor consultations count against it.
-- Public list pricing is a control semantic; it may not match negotiated enterprise billing or the full workflow cost.
+- The service calculates spend at list prices, which may differ from negotiated rates or the full cost of the workflow.
 
 Do not therefore present the budget as “this task can never exceed this invoice.” A more reliable implementation leaves margin, tracks tool, sandbox, external API, human-handoff, and retry costs separately, and emits an actionable warning before the cap rather than waiting for `budget_reached` to stop the workflow abruptly.
 
@@ -123,7 +123,7 @@ Create an allowlisted roster for parent and child agents. Pin important agents t
 
 Map inference, tool calls, sandbox, memory, logging, backup, and human review locations, with data classes and retention for each. `inference_geo` is one choice inside that map, not a complete residency guarantee.
 
-### Stage 4: Canary the policy hook
+### Stage 4: Test the policy hook on a small set of requests
 
 Begin with high-risk prompts, sensitive data, or expensive workflows. Prepare signed-request verification, timeout, retry, denial message, manual review, and emergency-disable paths. Measure allow and deny rates, latency, false positives, retries, and handoffs—not only whether the model output succeeded.
 

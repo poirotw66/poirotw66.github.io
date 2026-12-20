@@ -30,7 +30,7 @@ image: "/blog/152-pstack-poteto-mode-usage-guide/title_image.webp"
 imageAlt: "Huahua operates a copper track switch, routing a cart with a blank task sheet toward an inspection arch to represent workflow selection and evidence."
 ---
 
-After installing pstack, the list of names can turn your first question into an orchestration problem. Should you run `/how`, then `/architect`, then `/arena`, then `/interrogate`? The [official help guide](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md) offers a simpler entry point: describe the task to `/poteto-mode`, let it select a workflow, and name another skill directly when you need a particular output.
+The list of commands can be overwhelming when you first install pstack. Should you run `/how`, then `/architect`, then `/arena`, then `/interrogate`? The [official help guide](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md) offers a simpler entry point: describe the task to `/poteto-mode`, let it select a workflow, and name another skill directly when you need a particular output.
 
 This guide is for developers who have installed pstack but have not yet used it for a concrete task. The question is **how to replace “make this good” with work an agent can execute and you can accept based on evidence**. pstack supplies methods for routing, delegation, and verification. You still define what completion means.
 
@@ -72,7 +72,7 @@ The official [prompting guidance](https://github.com/cursor/plugins/blob/c742dd6
 4. What reproduction steps, files, or errors do you already know?
 5. What may change, and which actions should remain yours?
 
-You do not need to answer every question every time. Nor do you need to prescribe `/how → /architect → /arena → /interrogate`. The workflow selects methods for the situation. A long manual skill sequence can shift attention toward completing a ceremony while leaving the actual deliverable vague.
+You do not need to answer every question every time. Nor do you need to prescribe `/how → /architect → /arena → /interrogate`. The workflow selects methods for the situation. A long list of required skills can make it easy to check off every step without ever verifying that the problem is fixed.
 
 The following six prompts describe **illustrative tasks**. Substitute real paths, commands, and fixtures from your project. Their evidence requirements describe what to request from an agent; they are not results obtained for this article.
 
@@ -89,7 +89,7 @@ Show browser checks and screenshots before and after the change.
 Preserve unrelated edits. Do not commit or deploy.
 ```
 
-The prompt turns “looks fine” into observable behavior. Acceptance should examine the page width, content readability, and scope of changes. A successful build establishes only some construction conditions. If a code block needs its own horizontal scrolling, check that it does not widen the entire document. These are acceptance criteria proposed here for this example.
+The prompt turns “looks fine” into observable behavior. Acceptance should examine the page width, content readability, and scope of changes. Even if the build passes, open the page and check how it scrolls. A code block can scroll horizontally as long as it doesn’t widen the entire page.
 
 ## Example 2: Add an output format while preserving a CLI contract
 
@@ -191,7 +191,7 @@ Different tools can read a skill document while differing in tool names, model r
 
 <!-- role-comparison -->
 
-| Host | Task entry point | Model settings and orchestration | Boundary to check |
+| Host | Task entry point | Model settings and orchestration | What to check |
 | --- | --- | --- | --- |
 | Cursor | `/poteto-mode` | `/setup-pstack` writes a Cursor rule | Actual availability of Custom Modes, subagents, and `/loop` |
 | Claude Code | `/pstack:poteto-mode` | The official adapter maps rules to `~/.claude/rules/pstack-models.md` | Fallbacks or skips for non-Claude models and Cursor-only features |
@@ -211,7 +211,7 @@ For simultaneous changes, the [routing guide](https://github.com/cursor/plugins/
 
 > **Huahua's engineering note**
 >
-> Another reviewer adds inspectable information when they can access the necessary environment, execute independently, and return evidence. Additional assurances cannot replace a missing check.
+> Give the reviewer access to the test environment and ask them to run the checks independently. Five people saying “looks good” still won’t tell you whether a test passed.
 
 For a first run, choose a small problem you already need to solve today. Describe the goal, a pass-or-fail completion check, and the evidence you want, then give it to `poteto-mode`. After delivery, compare the checks actually run with the remaining limitations to decide whether this workflow suits that task. For more on how agent tools, state, and evaluation fit together, continue with the [AI Agent engineering guide](/en/blog/64-ai-agent-guide/).
 

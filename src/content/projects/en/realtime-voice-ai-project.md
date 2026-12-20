@@ -4,11 +4,11 @@ description: "OpenAI Realtime API + Gemini Live + MCP: ChatGPT-like voice assist
 pubDate: 2025-02-26
 updatedDate: 2026-10-23
 tldr:
-  - "OpenAI Realtime API + Gemini Live + MCP: ChatGPT-like voice assistant with selectable models, supporting real-time voice, streaming responses, dark/light mode, and tool-augmented…"
+  - "Ask a question out loud and hear the reply. MCP tools let the assistant search documents, look up information online, or send email."
   - "Realtime voice dialogue · optional Realtime API / Gemini Live"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: aigc
 subtitle: "OpenAI Realtime API · Gemini Live · MCP · Voice-first, Low-latency Dialogue"
 repoUrl: "https://github.com/poirotw66/openai-realtimegpt"
@@ -22,7 +22,7 @@ image: "/projects/realtime-voice-ai/01_select.webp"
 
 ## Context
 
-For customer service, internal assistants, or hands-free scenarios, there is a need for real-time **voice-in, voice-out** conversations instead of typing or reading long texts. The scenario aims to achieve a ChatGPT-like voice experience, with the ability to choose different models (OpenAI / Gemini) and extension tools (RAG, search, email, etc.) based on requirements.
+When someone calls support or has their hands full, they want to ask a question and hear the answer. Can teams change models or connect their own knowledge bases and email services while keeping the same voice interface?
 
 ## Challenge
 
@@ -32,7 +32,7 @@ For customer service, internal assistants, or hands-free scenarios, there is a n
 
 ## Solution
 
-This project is a **production-like voice AI architecture**: achieving a ChatGPT-like experience through a microphone, driven by **OpenAI Realtime API** or **Google Gemini Live**, and extending capabilities with knowledge, search, email, and workflows via MCP tools.
+Choose **OpenAI Realtime API** or **Google Gemini Live**, then start speaking into the microphone. When a request requires a document search, web lookup, or email, the model can call the appropriate tool through MCP.
 
 ### Key Features
 
@@ -62,7 +62,7 @@ Browser (React) → WebRTC/WS → [OpenAI Realtime API ↔ MCP proxy] or [Gemini
                               ↔ MCP tools (RAG, grounding, email, time) → Streaming Text + Audio → User
 ```
 
-Repo Structure: `first-agent/` (React, Realtime SDK, `mcp-proxy-server.js`, `gemini_backend.py`), `grounding-mcp/`, `mcp_rag_server/`, `mcp_sent_mail/` (Email MCP). One-click **`npm run dev-full`** starts the MCP proxy, Gemini backend, optional Email MCP, and frontend (`http://localhost:5173`).
+Repo Structure: `first-agent/` (React, Realtime SDK, `mcp-proxy-server.js`, `gemini_backend.py`), `grounding-mcp/`, `mcp_rag_server/`, `mcp_sent_mail/` (Email MCP). Running **`npm run dev-full`** starts the MCP proxy, Gemini backend, optional Email MCP, and frontend (`http://localhost:5173`).
 
 ### Tech Stack
 

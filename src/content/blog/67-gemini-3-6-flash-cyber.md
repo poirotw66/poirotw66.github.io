@@ -15,7 +15,7 @@ kind: "article"
 showToc: true
 image: "/blog/67-gemini-3-6-flash-cyber/title_image.webp"
 ---
-隨著生成式 AI 跨入「代理 (Agentic)」時代，開發者與企業在建置正式環境的 AI Agent 時，越來越看重三個關鍵指標：**更高的 Token 效率、更低的延遲 (Latency)，以及更穩定的任務執行表現**。
+替 Agent 選模型時，我會拿同一批任務比較三件事。完成一件任務要用多少 token？使用者得等多久？重跑幾次，結果還是一樣可靠嗎？
 
 Google 在 2026 年 7 月的[官方發布文](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-6-flash-3-5-flash-lite-3-5-flash-cyber/)中推出三款模型：**Gemini 3.6 Flash**、**Gemini 3.5 Flash-Lite**，以及專精資安領域的 **Gemini 3.5 Flash Cyber**。官方同時表示 Gemini 4 的預訓練已經展開。
 
@@ -25,7 +25,7 @@ Google 在 2026 年 7 月的[官方發布文](https://blog.google/innovation-and
 >
 > 選模型不是只看排行榜：把快模型、深度推理模型與安全檢查放在不同關卡，才能同時兼顧成本、延遲與風險。
 
-## 1. Gemini 3.6 Flash：更高效率、更高品質的工作馬模型
+## 1. Gemini 3.6 Flash 用在程式開發與知識工作，能省多少 token？
 
 Gemini 3.6 Flash 延續 Flash 系列的通用主力定位。Google 將它描述為比 3.5 Flash 更適合程式開發、知識工作與多模態任務，並強調較少的輸出 token、推理步驟與工具呼叫。
 
@@ -41,7 +41,7 @@ Gemini 3.6 Flash 延續 Flash 系列的通用主力定位。Google 將它描述�
 
 ## 2. Gemini 3.5 Flash-Lite：專為大規模 Agentic 工作流打造
 
-對於需要處理海量吞吐量 (High Throughput) 與極低延遲的開發場景（例如：Agentic 搜尋、大規模文件處理），Google 推出了 3.5 系列中最快的模型：**Gemini 3.5 Flash-Lite**。
+大量文件處理或搜尋服務，既要同時處理許多請求，也要讓每位使用者少等一點。Google 把 **Gemini 3.5 Flash-Lite** 定位為 3.5 系列中速度最快的模型。
 
 ### 核心升級亮點
 * **發布方速度與價格**：Google 引用 Artificial Analysis 的 **每秒 350 個輸出 token**；官方定價為每百萬輸入／輸出 token **\$0.30／\$2.50 美元**。這些數字適合建立候選清單，不等於你的端到端任務延遲或完成成本。

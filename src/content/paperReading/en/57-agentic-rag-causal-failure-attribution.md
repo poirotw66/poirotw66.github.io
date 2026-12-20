@@ -42,14 +42,14 @@ series:
 
 - **Research problem:** Agentic RAG splits retrieval, reasoning, and answering across several hops. An early bad piece of evidence can become query drift, a wrong bridge, or a wrong answer, but later retrieval can also repair it. A final answer or the last trace state therefore cannot directly tell us which hop first caused the failure.
 - **Core insight:** AgenticRAG-FP injects a certifiable fault at a specified hop, then resumes execution from the changed prefix and regenerates the suffix. The diagnoser is not guessing the cause of a static error trace; it is tested against the known injected_at_hop label with exact-hop attribution.
-- **Strongest evidence:** The strict dense Claude Haiku 4.5 sweep uses 80 three-hop MuSiQue questions. Among cases that still fail, coverage-based exact-hop accuracy is hop 1: 0.91 [0.81, 0.98], hop 2: 0.00 [0.00, 0.00], and hop 3: 0.00 [0.00, 0.00], with failed denominators 43, 36, and 21 respectively ([Table 2, Section 7.1](https://arxiv.org/html/2608.20627v1#S7.T2)).
-- **Main boundary:** The result supports the claim that, under this strict intervention and suffix-resumption setup, coverage’s hop-level signal disappears at deeper hops. It does not support the claim that every natural agentic RAG failure is un-attributable. The content study has only 18 hop-2 failed cases and 3 hop-3 failed cases, so its method comparisons cannot be generalized.
+- **Key evidence:** The strict dense Claude Haiku 4.5 sweep uses 80 three-hop MuSiQue questions. Among cases that still fail, coverage-based exact-hop accuracy is hop 1: 0.91 [0.81, 0.98], hop 2: 0.00 [0.00, 0.00], and hop 3: 0.00 [0.00, 0.00], with failed denominators 43, 36, and 21 respectively ([Table 2, Section 7.1](https://arxiv.org/html/2608.20627v1#S7.T2)).
+- **Main limitation:** The result supports the claim that, under this strict intervention and suffix-resumption setup, coverage’s hop-level signal disappears at deeper hops. It does not support the claim that every natural agentic RAG failure is un-attributable. The content study has only 18 hop-2 failed cases and 3 hop-3 failed cases, so its method comparisons cannot be generalized.
 
-Core engineering takeaway: **the paper’s real contribution is to turn “the answer is wrong” into an intervention-labeled, propagation-depth-aware causal attribution problem.** Its hardest evidence is the collapse of coverage in the strict MuSiQue setting; the Propagation-Aware versus Suf-Regen comparison explains counterfactual scope on small samples rather than establishing a generally superior diagnoser.
+**In the MuSiQue experiment, answer coverage helped locate faults introduced at the first hop but missed every fault introduced at the second or third hop among the cases that still failed.** The smaller comparison of Propagation-Aware and Suf-Regen illustrates what the two repair strategies test. It leaves open which performs better in general.
 
 > **Huahua's engineering note**
 >
-> A dashboard that can name a failure stage does not thereby prove a root cause. If the trace does not preserve hop, query, document version, intervention position, and replay conditions, a low-coverage observation may only be an early fault’s downstream effect. Do not write a general diagnosis score as a causal-RCA guarantee.
+> If the dashboard shows low coverage at hop 3, check whether an earlier error sent the search off course. Keep each query, the document versions, the point of intervention, and the settings needed to replay the run.
 
 ## Version, sources, and the reader question
 
@@ -57,7 +57,7 @@ This article reads [When Failures Propagate: Causal Failure Attribution in Agent
 
 The reader question is: **when a three-hop RAG answer is wrong, can we distinguish the earliest hop that caused a propagating fault from the hop that merely looks most suspicious at the end?** This is a natural follow-up to [Before Reasoning Can Fail](/en/paper-reading/15-before-reasoning-fails/), [REVA’s reusable evidence views](/en/paper-reading/47-reva-reusable-evidence-views/), and [Predicting Partial Answer Quality](/en/paper-reading/53-agentic-rag-partial-answer-prediction/): the first separates evidence discipline, REVA discusses reusable evidence views, and this paper turns root-cause attribution itself into an interventional evaluation problem.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this article says |
 | --- | --- |
@@ -66,7 +66,7 @@ The reader question is: **when a three-hop RAG answer is wrong, can we distingui
 | **Not established by the Evidence** | A universal root cause for natural production faults, a cross-backbone or cross-dataset ranking, complete factorial coverage, persistent corpus-corruption recovery, or an impossibility theorem saying that all agentic RAG failures cannot be attributed. |
 | **Bloss0m engineering judgment** | Treat causal attribution as a replayable evidence contract: preserve the intervention label, original and injected prefix, each hop’s query/document/version, suffix policy, final outcome, and diagnosis cost, while keeping uncertainty separate from an ordinary failure class. |
 
-### Paper Essence Contract
+### Six questions about the experiment
 
 1. **What problem does it solve?** It asks whether a diagnoser can recover the injected hop after an early retrieval fault has propagated through a multi-hop agentic RAG trajectory or has been partly repaired, rather than merely observing that the final answer is wrong.
 2. **Why are prior approaches insufficient?** Final-answer accuracy, retrieval recall, and a completed trace mix the injected fault with downstream consequences and recovery. Without an intervention label, a late symptom cannot be separated from the earliest cause.
@@ -180,7 +180,6 @@ A high recovery rate means that the agent can sometimes self-repair with later e
 | Hop 2 | 0.00 [0.00, 0.00] | 0.25 [0.11, 0.42] | 0.25 [0.11, 0.39] | 36 |
 | Hop 3 | 0.00 [0.00, 0.00] | 0.43 [0.24, 0.67] | 0.48 [0.29, 0.67] | 21 |
 
-Read this as question → controls → observation → explanation → boundary:
 
 - **Question:** after the suffix is regenerated, does the low answer coverage associated with the injected hop remain in the final trace?
 - **Controls:** the same strict dense Claude Haiku 4.5, the same three-hop MuSiQue setting, and the same requested depths; coverage, LLM-Judge, and frozen-hop Propagation-Aware are compared.
@@ -245,9 +244,9 @@ Suf-Regen repairs a candidate hop and lets the agent query and retrieve again fr
 
 In the Discussion, the authors describe the observed collapse as a coverage-signal identifiability limitation. If regenerated suffixes overwrite the local signature of the injection point, changing the threshold cannot recreate information that is no longer represented. This describes a limitation of the current intervention, trace representation, and post-hoc signal; it is not an impossibility proof for every agentic RAG. Versioned prefixes, query decisions, retriever candidate lists, or multiple counterfactual lineages could change what remains identifiable, but the paper does not test those variants ([Discussion, Section 8](https://arxiv.org/html/2608.20627v1#S8)).
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
-The following is not a production architecture proposed by the paper. It is a **Bloss0m engineering synthesis** derived from the paper’s evidence and failure boundary; the label is intentional so that readers do not mistake it for the authors’ framework.
+I’d use the study’s findings to make six changes to how a team records and diagnoses failures.
 
 1. **Separate the fields:** Store failure_detected, failure_stage, injected_at_hop, predicted_hop, and confidence separately. Do not make a single root_cause field carry both an observation and a causal claim.
 2. **Preserve a replayable prefix:** Record each hop’s query, retriever, candidate and selected document IDs, corpus version, evidence-text hash, decision, and token cost. Without the prefix, the suffix cannot be rerun under the same conditions.
@@ -296,7 +295,7 @@ The smallest local check is to clone the repository and run PYTHONPATH=src pytho
 ## Three things to remember
 
 1. **Technical idea:** Inject a certified fault at a specified hop and let the agent rerun its suffix. Exact-hop causal attribution is measurable only when the intervention label and changed trajectory remain available.
-2. **Strongest evidence:** In the strict dense Claude Haiku 4.5 sweep over 80 three-hop MuSiQue questions, coverage attribution falls from 0.91 at hop 1 to 0.00 at hops 2 and 3. This is narrow, clear evidence of post-propagation signal loss.
+2. **Key evidence:** In the strict dense Claude Haiku 4.5 sweep over 80 three-hop MuSiQue questions, coverage attribution falls from 0.91 at hop 1 to 0.00 at hops 2 and 3. This is narrow, clear evidence of post-propagation signal loss.
 3. **Adoption boundary:** Frozen-hop and suffix regeneration are complementary counterfactuals, not a universal diagnoser. Small hop-2/hop-3 content denominators, clean-corpus recovery, one model, and artificial injection mean that this benchmark is a research attribution instrument, not a production RCA guarantee.
 
 ## Primary sources

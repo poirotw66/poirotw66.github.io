@@ -4,11 +4,11 @@ description: "Chain-of-Thought prompting 如何用 few-shot 中間步驟引導�
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "CoT 改的控制點是 prompt 要不要在答案前寫出中間自然語言步驟；模型凍結，沒有工具呼叫、環境 observation，也沒有記憶分頁。"
+  - "思維鏈提示（CoT）在每道示範題的答案前加上解題步驟。模型權重保持不變，解題時也不會呼叫工具或接收外部回饋。"
   - "PaLM 540B 在 GSM8K 上 standard 17.9 → CoT 56.9（Table 1）；增益在約 100B 才出現，小模型常寫出通順但不合邏輯的鏈，分數更差（Table 2）。"
-  - "消融顯示 equation-only、點點算力、推理放在答案後都接近 baseline（Figure 5）；這不是 ReAct 迴圈，也不是後來的 self-consistency。"
+  - "如果只列算式、用一串句點湊長度，或把解釋放到答案後面，效果都接近標準提示（Figure 5）。"
 audience:
-  - "要把 CoT 從 Agent 迴圈裡拆出來，先弄清「只推理、不碰世界」的 AI 工程師。"
+  - "想分清楚模型寫出推理步驟和實際操作外部工具有什麼差別的 AI 工程師。"
   - "需要把 exemplar 品質、模型規模與不可靠推理鏈當成採用邊界的技術負責人。"
 tags: ["Paper Reading", "Agent Systems", "Chain-of-Thought", "Prompting"]
 image: "/paperReading/29-chain-of-thought-prompting/title_image.webp"
@@ -50,14 +50,14 @@ series:
 
 - **問題**：標準 few-shot prompting 只給 $\langle$題目, 答案$\rangle$，多步算術、常識與符號推理表現差；只把模型放大也填不平這條曲線。
 - **核心洞見**：把 exemplar 改成 $\langle$題目, 中間推理, 答案$\rangle$。決策點從「直接答」改成「先把推理寫出來再答」。模型權重凍結；這仍是 prompt，不是 agent。
-- **最強證據**：PaLM 540B 在 GSM8K 上 17.9 → 56.9，對當時 Cobbe et al. finetuned GPT-3 + verifier 的 55（Table 1、Figure 2）。Figure 4／Table 2 顯示增益大約在 100B 才出現。
-- **主要邊界**：沒有環境、沒有工具、沒有記憶分頁。小模型常更差；鏈可以不通、也可以碰巧答對。Self-consistency（Wang et al., 2022a）是後來的論文，本文主結果用 greedy decoding。
+- **關鍵證據**：PaLM 540B 在 GSM8K 上 17.9 → 56.9，對當時 Cobbe et al. finetuned GPT-3 + verifier 的 55（Table 1、Figure 2）。Figure 4／Table 2 顯示增益大約在 100B 才出現。
+- **主要限制**：沒有環境、沒有工具、沒有記憶分頁。小模型常更差；鏈可以不通、也可以碰巧答對。Self-consistency（Wang et al., 2022a）是後來的論文，本文主結果用 greedy decoding。
 
 核心工程結論：**CoT 最值得保留的貢獻，是把中間推理步驟寫進 prompt，再由模型接續作答。它沒有查詢工具、接收環境 observation 或管理長期記憶，因此不能直接視為 Agent。**
 
 > **花花的一句話**
 >
-> 示範怎麼想，模型才會把工作寫出來。這一步仍然發生在凍結的 prompt 裡，世界沒有回一句 observation。
+> 給模型看幾題有解題步驟的例子，再請它解新題。它會試著照樣列出步驟，過程中並沒有去查資料或按計算機。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -73,7 +73,7 @@ series:
 
 當模型不會做多步推理時，工程上是該收集大量 rationale 去 finetune，還是只改 exemplar 裡答案前面那一段字？Wei et al. 的回答是：在夠大的凍結模型上，把中間步驟寫進 few-shot prompt 就夠引出一條可讀的推理鏈。
 
-比較精確的讀法不是「CoT 是不是 Agent」。真正的問題是：**prompt 裡要不要先寫出工作，這個改變在哪些任務、哪個規模上真的移動分數，又在哪裡因為模型太小、題目太簡單、或鏈不忠實而失效？**
+**哪些題目值得示範解題步驟？模型要多大才會從中受益？** 還有一個常被忽略的問題：答案碰巧對了，解題過程也一定對嗎？
 
 ## 證據地圖 / Evidence map
 
@@ -88,23 +88,23 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 把 2021–2022 的兩條線寫清楚。
+論文第一節比較了兩種教模型解題的做法。
 
 **昂貴的 rationale 訓練**：Ling et al.（2017）與 Cobbe et al.（2021）讓模型產生自然語言中間步驟，但要從頭訓或 finetune，也要一大批高品質 rationale。那比普通的輸入–輸出對貴得多。
 
 **標準 few-shot prompting**：Brown et al.（2020）用 $\langle$輸入, 輸出$\rangle$ 示範就能做不少簡單 QA。可是在需要推理的任務上表現差，而且放大模型常常拉不動曲線（論文引 Rae et al., 2021）。
 
-因此舊方法不夠的地方不是「沒人想過中間步驟」，而是**控制點被切開**：要嘛付 finetune 與標註成本，要嘛只用答案示範、把多步工作留給模型一次跳完。CoT 改的正是 exemplar 裡答案前面那一段。
+如果想省下大量標註和微調的成本，能不能只寫幾道附解題過程的例題，直接放進提示裡？這就是 CoT 論文要測試的想法。
 
 ## 核心直覺 / Core intuition
 
 先不要看表。想像小學生解應用題：不會只寫「答案是 9」，而會先寫「原本 23 顆，用掉 20，剩下 3，再買 6，所以 9」。CoT 要語言模型做同一件事——而且是靠 few-shot 示範，不是靠更新權重。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **Standard prompting**：下一步只能是最終答案。
 - **CoT prompting**：下一步是中間自然語言步驟，走完再給答案。環境不變，也沒有 observation 回來。
-- **[ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)**：thought 是 action space 裡一種不碰世界的合法動作，而且可以與 search／lookup 交錯；環境會回 observation。那是後來的匯流，不是這篇。
+- **[ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)**：模型可以一邊推理、一邊搜尋或查閱資料，再根據工具回傳的結果決定下一步。
 
 WebGPT 能用瀏覽器行動，但幾乎不要求顯式語言推理。CoT 剛好相反：只推理、不行動。
 
@@ -112,7 +112,7 @@ WebGPT 能用瀏覽器行動，但幾乎不要求顯式語言推理。CoT 剛好
 >
 > 不要把「模型會寫出步驟」讀成「模型會呼叫工具」。論文的可選 Python calculator 是生成之後才對方程式做 `eval`，不是解碼當中的 API，也不是 ReAct 的環境動作。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下是 Figure 1 的教學例，不是獨立實驗結果。測試題是：*The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?* 正確答案是 9。
 
@@ -122,7 +122,7 @@ WebGPT 能用瀏覽器行動，但幾乎不要求顯式語言推理。CoT 剛好
 4. **Output**：Figure 1 右側生成：「原本 23，用掉 20，剩下 3，再買 6，所以 9。」左側 standard 輸出 27，被標成錯。
 5. **Likely failure point**：小模型會寫出通順但不合理的鏈，分數比 standard 更差（Table 2）。即使答案對，鏈也不保證對：LaMDA 137B 在 GSM8K 抽 50 題答對的樣本裡，有 2 題只是碰巧走到正確數字（Section 3.2、Section D.1）。答錯的 50 題裡，46% 只差小錯（計算機、符號對應、少一步），54% 是語意或連貫性大錯（Section D.2）。
 
-這條食堂題教的是**機制怎麼走完**。要看規模把曲線拉起來，應回到 Figure 4；要看「寫步驟」是不是只是多吐 tokens，應看 Figure 5。
+餐廳的蘋果題示範了怎麼改提示。Figure 4 比較不同規模的模型，Figure 5 則檢驗光是多生成一些 token，是否也能讓模型答得更準。
 
 ## 技術機制 / Technical mechanism
 
@@ -147,13 +147,13 @@ $$
 - **Exemplar 數量。** 數學題共用八條人工 CoT（Appendix Table 20）；AQuA 用四條訓練集解答（Table 21）。作者說這八條沒有做 prompt engineering；穩健性在 Section 3.4 與 Appendix A.2。
 - **可選的事後計算機。** Appendix B 在生成之後用 Python `eval` 重算鏈裡的方程式，再把結果字串替換進後面的式子。Table 1 的 “+ ext. calc” 列是這個後處理。它**不是**解碼中的工具呼叫，也沒有環境 observation。
 
-與後來控制點的對照：CoT 不擴 action space；thought 不是可以穿插環境動作的合法下一步。需要那份契約時讀 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)。需要訓練分布裡插入 API 時讀 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)。
+想了解模型如何在推理中穿插外部操作，可以讀 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)。需要訓練分布裡插入 API 時讀 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)。
 
 ![CoT 論文 Figure 1：標準 prompting 直接答 27；加入中間步驟後模型寫出 23−20+6=9。](/paperReading/29-chain-of-thought-prompting/paper/figure-1-method.webp)
 
-*Figure 1，論文 Introduction／Section 2：左側 exemplar 只有答案，測試題被答成 27；右側 exemplar 含中間推理，模型生成逐步計算並得到 9。原圖可定位到 [Figure 1](https://arxiv.org/html/2201.11903v6#S0.F1)，PNG endpoint 為 [new-pull-figure-landscape.png](https://arxiv.org/html/2201.11903v6/new-pull-figure-landscape.png)。取自 arXiv HTML／對應圖檔，頁面標示 CC BY 4.0。*
+*Figure 1，論文 Introduction／Section 2：左側 exemplar 只有答案，測試題被答成 27；右側 exemplar 含中間推理，模型生成逐步計算並得到 9。原圖見 [Figure 1](https://arxiv.org/html/2201.11903v6#S0.F1)，PNG endpoint 為 [new-pull-figure-landscape.png](https://arxiv.org/html/2201.11903v6/new-pull-figure-landscape.png)。取自 arXiv HTML／對應圖檔，頁面標示 CC BY 4.0。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 算術、常識、符號三組實驗問的不是同一件事。算術看多步應用題；常識看世界知識與多跳策略；符號看能不能把 exemplar 裡的操作搬到更長的沒見過輸入。主解碼是 greedy；LaMDA 對 exemplar 順序報五個 seed 的平均，其他模型為了省算力只用一種順序。
 
@@ -171,13 +171,13 @@ $$
 | PaLM 540B | Standard | 17.9 | 69.4 | 72.1 | 25.2 | 79.2 |
 | | CoT | 56.9 | 79.0 | 73.9 | 35.8 | 93.3 |
 
-觀察：GSM8K 上 PaLM 540B 從 17.9 到 56.9（+39.0），越過 Cobbe et al. 的 prior best 55，也越過 Figure 2 裡 finetuned GPT-3 175B 的 33。Figure 2 把 56.9 畫成 57。SVAMP 與 MAWPS 上 CoT 也超過當時 supervised best；作者注明 SVAMP 的 standard 其實已經超過 prior best。ASDiv 與 AQuA 上 PaLM CoT 離當時 SOTA 不到 2 個百分點（73.9 vs 75.3；35.8 vs 37.9）。
+觀察：GSM8K 上 PaLM 540B 從 17.9 到 56.9（+39.0），越過 Cobbe et al. 的 prior best 55，也越過 Figure 2 裡 finetuned GPT-3 175B 的 33。Figure 2 把 56.9 畫成 57。SVAMP 與 MAWPS 上 CoT 也超過當時 supervised best；作者注明 SVAMP 的 standard 其實已經超過 prior best。在 ASDiv 與 AQuA 上，PaLM CoT 分別落後當時最佳成績 1.4 和 2.1 個百分點（73.9 vs 75.3；35.8 vs 37.9）。
 
 Codex CoT 的 GSM8K 63.1 **高於** PaLM 56.9。那一列是 v5 才加入的 `code-davinci-002`。Abstract 的 headline 仍是 PaLM 540B 八條示範對上 finetuned GPT-3 + verifier，不要把 63.1 寫回摘要那句。
 
 事後計算機把 PaLM GSM8K 從 56.9 推到 58.6，幫助不大；它比較能抬 UL2／LaMDA 這種較小模型。這支持「GSM8K 的瓶頸比較像語意分解，而不是最後那次加減」。
 
-這張表**不能**支持「2026 年的 GSM8K SOTA」，也**不能**把 Codex 63.1 讀成 abstract 的官方主角。
+
 
 ### Figure 4／Table 2：增益是規模上才出現的
 
@@ -185,13 +185,13 @@ Codex CoT 的 GSM8K 63.1 **高於** PaLM 56.9。那一列是 v5 才加入的 `co
 
 Table 2 的關鍵切片：LaMDA 420M 的 GSM8K 從 2.6 降到 0.4；GPT 6.7B 從 4.0 降到 2.4；PaLM 8B 從 4.9 到 4.1。到 PaLM 62B 才有 9.6 → 29.9；540B 才有 17.9 → 56.9。作者把正向增益的門檻寫在約 100B，並定性觀察：小模型會產生**通順但不合邏輯**的鏈。
 
-Table 3 把 MAWPS 拆開：PaLM 540B 在 SingleOp 上 standard 與 CoT 都是 94.1；AddSub 甚至從 93.9 降到 91.9。真正拉大的是 MultiArith：42.2 → 94.7。這支持「題目已經很簡單、曲線已經很高時，CoT 沒什麼頭寸」。
+Table 3 把 MAWPS 拆開：PaLM 540B 在 SingleOp 上 standard 與 CoT 都是 94.1；AddSub 甚至從 93.9 降到 91.9。真正拉大的是 MultiArith：42.2 → 94.7。簡單題原本的正確率就很高，加入解題步驟的改善空間有限。
 
 這組結果**支持**「CoT 不是對所有規模都加分」；它**不支持**把 100B 當成今日小模型的物理定律——預訓練資料與後訓練都已換代，但那是外推，不是這篇的表。
 
 ![CoT 論文 Figure 4：GSM8K／SVAMP／MAWPS 上，CoT 只在最大的 LaMDA、GPT、PaLM 才明顯高於 standard。](/paperReading/29-chain-of-thought-prompting/paper/figure-4-scaling.webp)
 
-*Figure 4，論文 Section 3.2：三列是 LaMDA／GPT／PaLM，三列是 GSM8K／SVAMP／MAWPS。實心點是 standard，空心點是 CoT，虛線是當時 supervised best。原圖可定位到 [Figure 4](https://arxiv.org/html/2201.11903v6#S3.F4)。取自 arXiv v6 PDF／HTML，頁面標示 CC BY 4.0。*
+*Figure 4，論文 Section 3.2：三欄分別對應 LaMDA、GPT、PaLM，三列分別對應 GSM8K／SVAMP／MAWPS。實心點是 standard，空心點是 CoT，虛線是當時 supervised best。原圖見 [Figure 4](https://arxiv.org/html/2201.11903v6#S3.F4)。取自 arXiv v6 PDF／HTML，頁面標示 CC BY 4.0。*
 
 ### Figure 5／Table 6：不是多算力，也不是答完再解釋
 
@@ -203,9 +203,9 @@ Figure 5 上，前四種柱在 LaMDA 都擠在約 6%；PaLM 上 equation-only �
 
 這**支持**「答案前的自然語言步驟」是機制，不是裝飾。它**不支持**「所有中間步驟都忠實反映內部計算」——論文自己把這列為開放問題。
 
-![CoT 論文 Figure 5：GSM8K 上 equation-only、點點算力、推理放在答案後都接近 standard；只有 CoT 明顯拉高 PaLM 540B。](/paperReading/29-chain-of-thought-prompting/paper/figure-5-ablation.webp)
+![CoT 論文 Figure 5：GSM8K 上 equation-only、用一串句點增加輸出長度、推理放在答案後都接近 standard；只有 CoT 明顯拉高 PaLM 540B。](/paperReading/29-chain-of-thought-prompting/paper/figure-5-ablation.webp)
 
-*Figure 5，論文 Section 3.3：左為 LaMDA 137B、右為 PaLM 540B。其他資料集見 Appendix Table 6／7。原圖可定位到 [Figure 5](https://arxiv.org/html/2201.11903v6#S3.F5)。取自 arXiv v6 PDF／HTML，頁面標示 CC BY 4.0。*
+*Figure 5，論文 Section 3.3：左為 LaMDA 137B、右為 PaLM 540B。其他資料集見 Appendix Table 6／7。原圖見 [Figure 5](https://arxiv.org/html/2201.11903v6#S3.F5)。取自 arXiv v6 PDF／HTML，頁面標示 CC BY 4.0。*
 
 ### Table 4：常識任務不是全面勝利
 
@@ -219,7 +219,7 @@ Figure 7／Table 4 問：語言形式的中間步驟能不能搬到常識。PaLM
 | Sports understanding | 80.5 | 95.4 |
 | SayCan | 80.8 | 91.7 |
 
-Section 4 正文把 StrategyQA 寫成 75.6% vs 當時 leaderboard 單模型 69.4%（截至 2022-05-05），體育理解 95.4% vs 未輔助的體育愛好者 84%。Appendix Table 4 的 PaLM 540B CoT 是 77.8。本文用 Table 4 當模型數字，把 75.6／69.4 當作者對 prior SOTA 的陳述，不當第二套官方 PaLM 儲存格。CSQA 幾乎沒動（78.1 → 79.9），作者自己寫 gain was minimal。
+Section 4 正文把 StrategyQA 寫成 75.6% vs 當時 leaderboard 單模型 69.4%（截至 2022-05-05），體育理解 95.4% vs 未輔助的體育愛好者 84%。Appendix Table 4 的 PaLM 540B CoT 是 77.8。本文用 Table 4 當模型數字，把 75.6／69.4 當作者對 prior SOTA 的陳述，避免把兩組數字混在一起。CSQA 的改善則很小（78.1 → 79.9）。
 
 GPT-3 175B 在 CSQA 上 CoT **下降**（79.5 → 73.5），StrategyQA 幾乎持平（65.9 → 65.4）。Appendix A.2 把「同一組 prompt 沒有在所有模型上同樣加分」列為限制。
 
@@ -231,7 +231,7 @@ Last-letter concatenation 與 coin flip 是玩具任務：in-domain 的解法結
 
 這支持「夠大的模型能把示範裡的操作搬到更長輸入」。它**不支持**把 100% 讀成一般符號推理能力：作者明說這是 toy tasks。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 Section 6 已經寫了四條：寫出人類式步驟不等於證明網路在「推理」；few-shot 標註雖便宜，若要 finetune 仍可能貴；推理路徑沒有正確性保證，對的答案也可以來自錯的鏈；能力主要出現在大模型，服務成本高。
 
@@ -245,15 +245,15 @@ Section 6 已經寫了四條：寫出人類式步驟不等於證明網路在「�
 6. **主模型不可重跑。** PaLM 與 LaMDA 不是公開權重。公開的是 GPT-3 API 設定（許多引擎已下線）與補充包裡的輸入／輸出。
 7. **分開後續研究的證據。** Self-consistency、o1、o3、DeepSeek-R1 與 2025–26 GSM8K 分數都不屬於這張表。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 什麼時候值得借用 CoT？當任務是多步、模型夠大、你需要一條可讀的中間過程，而且**不需要**接觸外部世界。此時應把「步驟」與「最終答案」分開記錄，並抽查答對樣本裡的鏈是不是碰巧。
 
-什麼時候不要把這篇論文當成施工圖？
+哪些情況下不適合直接照著論文做？
 
 - 下一步必須查文件、改環境、或等 observation 時，讀 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)。CoT 沒有那條迴圈。
 - 問題是訓練時要不要插入一次 API，讀 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)。
-- 模型很小，或題目本來就是一步加減：Table 2／3 顯示 CoT 可能有害或沒頭寸。
+- 模型很小，或題目本來就是一步加減：Table 2／3 顯示 加上解題步驟可能沒有幫助，甚至降低正確率。
 - 你需要保證中間句與內部計算一致：論文把它留作開放問題，不能當成安全審計。
 - 你想用多數決過多樣本：那是後來的 self-consistency，不是這篇的 greedy 主表。
 
@@ -263,7 +263,7 @@ Section 6 已經寫了四條：寫出人類式步驟不等於證明網路在「�
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-08-27** 的直接 endpoint 狀態：
+以下是 **2026-08-27** 逐一檢查各個連結的結果：
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/2201.11903)、[v6 PDF](https://arxiv.org/pdf/2201.11903v6)、[HTML](https://arxiv.org/html/2201.11903v6) 可讀，license 為 CC BY 4.0。[NeurIPS 2022 摘要頁](https://proceedings.neurips.cc/paper_files/paper/2022/hash/9d5609613524ecf4f15af0f7b31abca4-Abstract-Conference.html) 可開啟；同 hash 的 Supplemental zip 回 404。
 - **程式與補充**：[jasonwei20/chain-of-thought-prompting](https://github.com/jasonwei20/chain-of-thought-prompting) 可存取（與 v1 同日建立）。可見 `chain-of-thought-zip.zip`（LaMDA 137B 與 GPT-3 `text-davinci-002` 的 input／target／prediction，以及 SayCan 輸出）與 `LICENSE_COINFLIP_LAST_LETTER`（僅適用合成的 coin-flip／last-letter 資料，MIT／Copyright 2021 Google）。這不是可重跑 PaLM 的訓練代碼，也沒有官方 runtime。
@@ -272,11 +272,11 @@ Section 6 已經寫了四條：寫出人類式步驟不等於證明網路在「�
 
 最小有用 reproduction 是：用 Appendix Table 20 的八條數學 exemplar，對一小撮 GSM8K 題跑凍結模型，確認輸出含中間步驟、且沒有外部 API 被呼叫。不要宣稱這能復現 Table 1 的 PaLM 540B 56.9。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：CoT 把 few-shot 示範從 $\langle x, y \rangle$ 改成 $\langle x, r, y \rangle$；改變的是答案前要不要寫出中間步驟，不是權重、工具或環境。
 2. **證據**：PaLM 540B 在 GSM8K 上 17.9 → 56.9，且消融表明多 tokens 或答後解釋不夠；正向增益大約在最大的模型才穩定出現。
-3. **邊界**：這是凍結 prompt。小模型可能更差；鏈可以不忠實；沒有 observation。需要行動時讀 ReAct，不要把後來的推理模型分數寫回這張表。
+3. **邊界**：研究期間模型權重保持不變。小模型可能答得更差，寫出的步驟也未必反映實際計算過程。如果任務需要查資料或使用工具，可以接著讀 ReAct。
 
 ## 延伸閱讀
 

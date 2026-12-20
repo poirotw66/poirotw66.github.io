@@ -1,5 +1,5 @@
 ---
-title: "Turnstile Spin: Let an Agent Install CAPTCHA, Keep Verification at the Security Boundary"
+title: "Turnstile Spin: The Agent Installs CAPTCHA, the Server Verifies Each Request"
 description: "A practical look at how Cloudflare Turnstile Spin installs, repairs, or migrates a widget with human approval, while Siteverify, credential isolation, and replay testing close the server-side security loop."
 pubDate: 2026-09-25
 updatedDate: 2026-09-25
@@ -27,7 +27,7 @@ Keep one distinction in view: **the widget obtains a frontend token; the backend
 >
 > Let an agent connect the pieces, but the request should pass only after the server verifies it.
 
-## The engineering friction Spin addresses
+## What Spin can install, repair, or migrate
 
 In its [September 25, 2026 announcement](https://blog.cloudflare.com/turnstile-spin/), Cloudflare describes Spin as a guided Turnstile workflow for coding agents. The user chooses where protection is needed; the agent scans the relevant code, proposes a plan, waits for approval, and then makes the frontend and backend changes together. Application code is not sent back to Cloudflare for remote edits: the coding agent already in use makes approved changes in the local codebase.
 
@@ -35,7 +35,7 @@ Cloudflare describes three situations: a fresh installation that adds a widget a
 
 The same post reports more than **65,000 successful Spin widget creations** recorded in the dashboard since its July release, and more than **30,000 copies** of the generated prompt. These are **first-party adoption metrics reported by Cloudflare**. They describe usage and copying behavior; they do not establish integration correctness, attack-blocking effectiveness, or security outcomes, and the post does not provide independent verification.
 
-## A widget on screen is not a security loop
+## What the server still needs to check
 
 The Turnstile client widget generates a token after a visitor completes a challenge. The browser sends that token with the form to the application backend, which calls Cloudflare’s [Siteverify API](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) using a private secret. The server then decides whether to run the original business handler—for example, saving a contact form, creating an account, or processing a sign-in request.
 
@@ -43,15 +43,15 @@ The Turnstile client widget generates a token after a visitor completes a challe
 Visitor browser → Turnstile widget → Form and token → Application backend → Siteverify → Allow or reject the original request
 ```
 
-Two checks here must remain distinct: Cloudflare verifies whether the token is valid; the application decides whether that valid verification belongs to the expected function and domain. The official documentation says a token is valid for at most 300 seconds and can be successfully validated only once. A client-side result without server-side verification does not protect an endpoint.
+Two checks here must remain distinct: Cloudflare verifies whether the token is valid; the application checks that the token matches the expected action and domain. The official documentation says a token is valid for at most 300 seconds and can be successfully validated only once. A client-side result without server-side verification does not protect an endpoint.
 
 Common misses include adding a widget while the backend continues to process requests unchanged; putting the secret in browser code; placing Siteverify in a branch where both success and failure continue to the handler; sharing an overly broad hostname allowlist between production and local development; or using one widget across forms without checking the action against the endpoint that handles the request. When an integration sets an expected `action` or `hostname`, the backend should compare those fields in the response. A check that only looks for HTTP 200 is insufficient.
 
-## Human approval belongs at inspectable decision points
+## Which changes need your approval?
 
 The [Turnstile Spin skill](https://github.com/cloudflare/skills/tree/main/skills/turnstile-spin) lays out observable steps for the agent: check Cloudflare authentication and account scope, inspect the framework, existing handler, and CAPTCHA; present insertion points with their action mapping; confirm the widget’s domains; and then propose the frontend and backend integration. The skill requires user confirmation at consequential operations, for the insertion plan, and before code changes. Retrieving and storing a secret for an existing widget has a separate guarded flow.
 
-**Approval needs to bound side effects.** A vague “protect this form” cannot tell an agent which routes it may edit, which widget to use, which hostnames are valid, what action to expect, or which secret store is approved. Review these separately:
+**Decide what the agent may change before you approve the plan.** A vague “protect this form” cannot tell an agent which routes it may edit, which widget to use, which hostnames are valid, what action to expect, or which secret store is approved. Review these separately:
 
 1. **Execution rights:** Will the agent read the repository, call Cloudflare APIs, run Wrangler, or modify the working tree? The command, tool, and target account must be within the granted scope.
 2. **Target and domains:** Which forms and endpoints are protected? Which production hostnames are valid? `localhost` and `127.0.0.1` should not be in a production backend’s allowed-hostname list.
@@ -67,8 +67,8 @@ The official Spin skill asks the operator to send a fresh, real token through th
 - **Success path:** A legitimate page produces a token and the backend validates it with Siteverify. The original handler runs only when `success === true` and any configured expected hostname and action match.
 - **Failure paths:** Missing or fabricated tokens, expired tokens, Siteverify network errors, an incorrect secret, and hostname/action mismatches must not reach the original handler. Decide explicitly whether verification outages fail closed or use a reviewed business exception; do not accidentally fall back to “allow.”
 - **Replay path:** A second submission with the same token is rejected. Tell users how to obtain a fresh challenge after a failed submission instead of retrying an old token indefinitely.
-- **Environment path:** Test widgets and secrets demonstrate a test flow only. Production acceptance needs the production widget, the correct allowed domains and secret binding, and evidence that the deployed handler actually calls Siteverify.
-- **Data path:** Check that the secret is absent from client bundles, HTML, public logs, and tracked Git files; then verify that the running environment received the correct environment-specific secret.
+- **Production setup:** Test widgets and secrets demonstrate a test flow only. Production acceptance needs the production widget, the correct allowed domains and secret binding, and evidence that the deployed handler actually calls Siteverify.
+- **Secret storage:** Check that the secret is absent from client bundles, HTML, public logs, and tracked Git files; then verify that the running environment received the correct environment-specific secret.
 
 > **Huahua's engineering note**
 >

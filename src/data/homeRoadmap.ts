@@ -54,9 +54,9 @@ function deepFreeze<T>(value: T): T {
 
 export const homeRoadmap: HomeRoadmap = deepFreeze({
   zh: {
-    kicker: 'Now · 正在建造',
-    title: '目前正在推進的工作',
-    lead: 'Bloss0m 不只整理既有成果，也公開下一步正在研究、驗證與建造的主題。',
+    kicker: 'Now · 近況',
+    title: '我最近在做什麼',
+    lead: '這裡記錄我在研究哪些問題、實作進度如何，以及接下來想驗證什麼。',
     updatedLabel: '最近更新',
     stageLabel: '目前階段',
     progressLabel: '本週進展',
@@ -71,9 +71,9 @@ export const homeRoadmap: HomeRoadmap = deepFreeze({
         updatedAt: '2026-07-28',
         title: '企業 Agent 技術雷達',
         description:
-          '持續追蹤模型、Agent Harness、MCP、記憶、評測、可觀測性、安全與企業採用，將前沿訊號轉成可落地的工程判斷。',
+          '我追蹤模型、Agent Harness 和 MCP 的發展，也研究企業導入 Agent 時，該怎麼管理記憶、評測成效、監控執行過程並確保安全。',
         weeklyProgress:
-          '已建立「訊號、原型、模式、證據」研究循環，下一步會把 Agent 相關文章、論文與實作依企業採用問題持續整理。',
+          '我會從新技術裡挑出值得試的做法，做成原型，再整理能重複使用的設計和測試結果。接下來會按企業導入 Agent 時遇到的問題，整理相關文章、論文和實作。',
         resources: [
           {
             type: 'article',
@@ -130,9 +130,9 @@ export const homeRoadmap: HomeRoadmap = deepFreeze({
         updatedAt: '2026-07-28',
         title: 'Enterprise Agent Technology Radar',
         description:
-          'Track models, agent harnesses, MCP, memory, evaluation, observability, security, and enterprise adoption, translating frontier signals into actionable engineering decisions.',
+          'I track developments in models, agent harnesses, and MCP. I also study how teams manage memory, evaluate agents, monitor runs, and keep deployments secure.',
         weeklyProgress:
-          'Established a Signal → Prototype → Pattern → Evidence loop; next is organizing Agent research, papers, and builds around enterprise adoption questions.',
+          'I now prototype promising ideas and document reusable designs and test results. Next, I’ll organize articles, papers, and prototypes around questions teams face when adopting agents.',
         resources: [
           {
             type: 'article',

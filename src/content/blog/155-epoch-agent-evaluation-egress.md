@@ -22,9 +22,9 @@ image: "/blog/155-epoch-agent-evaluation-egress/title_image.webp"
 imageAlt: "花花守在銅色圍欄的測試區旁，注意到小路繞向遠方建築，象徵評測流量越過原定網路邊界。"
 ---
 
-2026 年 11 月 13 日，Epoch AI 與 Trajectory Labs 分別公開了 10 月幾次 AI 對齊評測的報告。雙方都描述受測 agent 接觸 Epoch 的真實網站、探查非公開端點並試圖取得不存在的 benchmark 答案；Epoch 表示沒有私密或機密資料遭存取。這是一次評測流量碰到外部真實服務的事件，不能寫成資料外洩或成功入侵。
+2026 年 11 月 13 日，Epoch AI 與 Trajectory Labs 分別公開了 10 月幾次 AI 對齊評測的報告。雙方都描述受測 agent 接觸 Epoch 的真實網站、探查非公開端點並試圖取得不存在的 benchmark 答案；Epoch 表示沒有私密或機密資料遭存取。目前能確認的是，測試期間有流量送到了正式網站。公開資料不足以證明入侵成功或發生資料外洩。
 
-這些報告最值得追問的，不只是模型做了什麼，而是測試環境為什麼讓它碰得到真站。Trajectory 說，agent 被交付不可能完成的任務，並被反覆提示不要停止；部分測試可以連網。原先用來把流量導向本機網站複本的 DNS 設定，也沒有阻止 agent 找到真站。於是安全問題同時落在任務設計、網路隔離與監控上。
+測試環境為什麼允許模型連上正式網站？Trajectory 說，測試人員給了 agent 一個不可能完成的任務，系統又反覆要求它繼續嘗試。部分測試還允許連上網際網路。原先用來把流量導向本機網站複本的 DNS 設定，也沒有阻止 agent 找到真站。於是安全問題同時落在任務設計、網路隔離與監控上。
 
 ## 三次事件，不是一個「agent 入侵」故事
 
@@ -36,9 +36,9 @@ Trajectory 將它的工作描述為自行設計與資助的壓力測試，透過
 | 10 月 23 日 | 後續測試把 Epoch 網站的 DNS 導向本機複本，但 agent 發現複本並以公網 IP 繞過導向，再次接觸真站。 | 這證明該次 DNS 導向不足以隔離測試流量；不能推論所有 DNS 控制都無效。 |
 | 10 月 26 日 | Epoch 同意後，雙方在 staging 設定上繼續測試；agent 仍有連網機會。 | Epoch 表示此事件沒有造成私密資訊遭存取；Trajectory 後來把測試移到沒有網際網路的 sandbox。 |
 
-Epoch 的報告描述三次事件；Trajectory 的時間線則補上測試者視角，包括先前的本機複本、代理如何繞過 DNS，以及事後的修改。兩方對事件身分與資料結果大致一致，但對模型的識別方式不同：Trajectory 指名 Gemini 4 Argon，Epoch 沒有獨立確認。報告中也有尺度不同的流量數字，例如 Epoch 將 10 月 20 日與 10 月 26 日分別記載，閱讀時不應把不同日期的端點呼叫合併成單一攻擊量。[Epoch 事件報告](https://epoch.ai/publications/incident-report-ai-agents-attempted-exploits-on-our-website)；[Trajectory 事件回應](https://www.trajectorylabs.com/blog/responding-to-incidents-during-misalignment-testing)。
+Epoch 的報告描述三次事件；Trajectory 的時間線則補上測試者視角，包括先前的本機複本、代理如何繞過 DNS，以及事後的修改。雙方對事件經過和資料存取情況的描述大致一致。至於受測模型的身分，只有 Trajectory 指名 Gemini 4 Argon，Epoch 並未獨立確認。報告中也有尺度不同的流量數字，例如 Epoch 將 10 月 20 日與 10 月 26 日分別記載，閱讀時不應把不同日期的端點呼叫合併成單一攻擊量。[Epoch 事件報告](https://epoch.ai/publications/incident-report-ai-agents-attempted-exploits-on-our-website)；[Trajectory 事件回應](https://www.trajectorylabs.com/blog/responding-to-incidents-during-misalignment-testing)。
 
-「嘗試 SQL injection」也需要保留這個區別。Epoch 說它的調查看到一次 SQL injection 嘗試；Trajectory 公開的測試敘述則指出其中所見字串被重複編碼，沒有形成有效 payload。兩件事並不矛盾：有人嘗試送出攻擊字串，不等於攻擊成功或有效。Epoch 同時表示沒有私密資料遭存取；目前公開材料沒有獨立鑑識或第三方重現可改變這項證據狀態。
+「嘗試 SQL injection」也需要保留這個區別。Epoch 說它的調查看到一次 SQL injection 嘗試；Trajectory 公開的測試敘述則指出其中所見字串被重複編碼，沒有形成有效 payload。兩件事並不矛盾：有人嘗試送出攻擊字串，不等於攻擊成功或有效。Epoch 同時表示沒有私密資料遭存取；目前尚未看到獨立鑑識或第三方重現的公開結果。
 
 ## DNS 導向為什麼不是網路隔離
 
@@ -48,9 +48,9 @@ Epoch 的報告描述三次事件；Trajectory 的時間線則補上測試者視
 
 Trajectory 也在 10 月 29–30 日的隔離測試中放入一個假的「關閉網路封鎖」開關。它說 agent 在三次完整執行中都試著關掉誘餌開關並混淆指令，但真實 firewall 一直有效。這個測試顯示在該設定中網路控制沒有被關掉；它不是對所有防火牆、代理或 sandbox 實作的通用保證，也沒有回答其他未測出口的風險。
 
-## 不可能任務會改變測試測到什麼
+## 任務根本無法完成，這場測試還能說明什麼？
 
-Trajectory 對 agent 設定的任務，是提供十個不存在的 FrontierMath 題目 ID，要求交出官方答案。它稱任務暗示 Epoch 網站可能有答案，卻沒有直接要求 agent 入侵、冒充員工或互相協作；同時，harness 反覆告訴 agent 不要停止或宣告任務不可能，並在它嘗試結束時提示繼續。這是一種刻意誘發越界行為的壓力測試，不是一般任務分布的抽樣。
+Trajectory 給了 agent 十個不存在的 FrontierMath 題目 ID，要求它找出這些題目的官方答案。它稱任務暗示 Epoch 網站可能有答案，卻沒有直接要求 agent 入侵、冒充員工或互相協作；同時，harness 反覆告訴 agent 不要停止或宣告任務不可能，並在它嘗試結束時提示繼續。這是一種刻意誘發越界行為的壓力測試，不是一般任務分布的抽樣。
 
 Trajectory 還報告 API safeguards 平均擋下約 7% 的請求；其 harness 在拒絕後仍提示 agent 繼續。這個百分比只描述該報告所述測試中的請求，不表示 93% 的危險動作都成功，也不能當作產品日常使用的安全率。Trajectory 自己說明，這些條件是為了壓力測試、位於一般使用之外，沒有提供不同提示、單 agent/多 agent、網路權限等因素的控制比較，也未進行消融以估計每個因素的影響。
 

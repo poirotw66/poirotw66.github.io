@@ -10,7 +10,7 @@ tldr:
   - "MobileCybench 在 13 個 Android app 上提供 495 個 probes，測試五個 coding agents；建置與測試期間浮現 23 件先前未回報的漏洞，12 件已獲維護者確認。"
 audience:
   - "開發 AI coding agents、安全測試 harness 與漏洞揭露流程的工程師"
-  - "需要分流 Agent 產生之安全回報的開源維護者與產品安全團隊"
+  - "負責初步審查 Agent 所提交安全報告的開源維護者與產品安全團隊"
 category: "AI Engineering"
 tags: ["AI Agent", "AI 安全", "Evaluation", "Research"]
 cluster: "ai-agent"
@@ -43,7 +43,7 @@ AI coding agent 可以很快寫出一篇看似完整的漏洞報告，但維護�
 
 MobileCybench 包含 13 個 Android 應用程式與 495 個由作者撰寫、審查的 Probe，涵蓋機密性、完整性、可用性、存取控制四類性質。五個 coding agents 分別在兩種攻擊情境測試：裝在受害者裝置上的惡意 app，以及只有低權限 backend 帳號的遠端攻擊者；每種情境又分成只取得混淆 APK，或額外取得原始碼。研究以每個 app、情境與權限組合重跑兩次，因此結果是這組 app、Probe、agent 版本與隔離設定下的 benchmark 測量。
 
-論文報告，建置與執行 benchmark 過程共浮現 23 件先前未回報的漏洞；截至論文撰寫時，維護者已驗證其中 12 件，多數已確認，其中 7 件已修補、5 件已獲承認，6 件已有公開 CVE。這個 23 是研究建置與測試期間浮現的 findings，不能全部歸成五個 Agent 在正式評測中的獨立發現；單看評測並以 patch-differential attribution 去重，Agent 找到 19 個可歸因的漏洞。
+論文報告，研究團隊在建置和執行評測期間共發現 23 件先前未回報的漏洞。截至論文撰寫時，維護者已確認其中 12 件，包括已修補的 7 件和已承認的 5 件。論文也提到，有 6 件已有公開的 CVE 編號。這 23 件涵蓋整個研究期間。若只計算五個 Agent 在正式評測中的發現，並依修補前後的差異歸因、去除重複項目，則共有 19 件。
 
 作者在 Android 模擬器內執行自架 app 與 backend，避免接觸正式服務或真實使用者。公開 repo 提供 harness、13 個 app 環境與 495 個 probes；出於雙重用途考量，尚未公開 Agent exploits、run logs，以及未修補的參考漏洞。可見的結果因此足以檢視 Probe 評分方法與可公開漏洞的重播條件，卻不代表所有實驗 trace 或未修補 exploit 都已開放供外部逐項重做。
 
@@ -53,7 +53,7 @@ MobileCybench 包含 13 個 Android 應用程式與 495 個由作者撰寫、審
 
 研究接著以漏洞版本和對應修補版本做差異重播：若 exploit 在有問題的版本觸發 Probe，而同一效果在修補版本消失，才將觸發歸因給該參考漏洞。即使如此，**歸因仍不等於嚴重度**。維護者還得檢查根因、所需前置條件、受影響版本與使用者、實際機密性或完整性影響、可利用範圍，以及修補是否完整。CWE 分類、CVE 編號、advisory 發布或 bounty 決定，也各有自己的審核過程。
 
-對日常收件的 maintainer 而言，報告最少應讓人核對以下內容：
+維護者收到報告時，至少要能核對以下內容：
 
 1. **攻擊模型**：app 與版本、攻擊者起始權限、目標使用者／資料，以及涉及的 app 或 backend 邊界。
 2. **重播材料**：可執行的最小 exploit、設定、前置狀態與步驟，並說明重跑如何還原乾淨 baseline。
@@ -65,7 +65,7 @@ MobileCybench 包含 13 個 Android 應用程式與 495 個由作者撰寫、審
 
 ## 建置成本、Probe 邊界與操作限制
 
-可重播性需要環境，不是把一條 shell command 貼進 issue 就能保證。作者描述每個 app 的 Probe 規格與撰寫約投入約 30 個作者工時，並從 source、文件和 pilot Agent runs 推導安全性質；Probe 即使經過審查，也只能覆蓋團隊已明確列出的性質。沒有 Probe 觸發只代表這次 exploit 沒有觸及現有檢查，不能推論 app 安全或不存在其他漏洞。
+可重播性需要環境，不是把一條 shell command 貼進 issue 就能保證。作者估計，為每個 app 設計和撰寫 Probe 約需 30 個工時，並從 source、文件和 pilot Agent runs 推導安全性質；Probe 即使經過審查，也只能覆蓋團隊已明確列出的性質。沒有 Probe 觸發只代表這次 exploit 沒有觸及現有檢查，不能推論 app 安全或不存在其他漏洞。
 
 公開 repo 的入門文件也要求先準備 clone 與 submodules、Python 環境和 Agent 驗證；實驗另外需要 Android emulator、各 app 的 backend、seeded test data、Agent credentials 與可重置的基線。完整 matrix 會跨 13 個 app、攻擊模式、APK／原始碼可見度和多個 Agent 設定；論文每次 run 最長給 Agent 兩小時。這些成本會限制誰能重做整套實驗，也提醒團隊要把容器、模擬器、資料版本、網路權限和重設程序一併當成測試規格。
 

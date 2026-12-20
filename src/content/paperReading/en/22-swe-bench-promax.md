@@ -49,7 +49,7 @@ paper:
 - **Problem:** Existing coding-agent benchmarks are often Python-heavy and centered on one issue or bug fix. An agent may make a visible test pass while missing cross-file call sites, configuration, documentation, or tests. That does not answer whether it can complete a large, behavior-preserving refactor.
 - **Design:** The authors mine GitHub refactoring commits, validate Docker environments, use expert and LLM-assisted analysis, and manually review candidates. The final 170 tasks cover Python, Java, TypeScript, Go, C, C++, and Rust.
 - **Strongest result:** Under the paper's mini-SWE-agent and OpenHands scaffolds, with at most 300 steps and $10 per instance, OpenHands + GPT-5.2 reaches a 41.2% resolve rate. The same model reaches only 21.8% with mini-SWE-agent. This is first a scaffold-and-model result, not a model-only leaderboard.
-- **Main boundary:** Resolve is a binary outcome—every test must pass. It does not score maintainability, untested behavior, review quality, or the action trace. TypeScript tasks come from only two repositories, with 25 from Angular; language scores are not an independent, balanced experiment in language difficulty.
+- **Main limitation:** Resolve is a binary outcome—every test must pass. It does not score maintainability, untested behavior, review quality, or the action trace. TypeScript tasks come from only two repositories, with 25 from Angular; language scores are not an independent, balanced experiment in language difficulty.
 
 Core engineering takeaway: **SWE-Bench ProMax makes large-refactor completeness a more demanding final-state test and exposes cross-file coordination as a bottleneck; 41.2% alone does not represent general software-engineering ability or certify production review, permissions, and rollback workflows.**
 
@@ -61,7 +61,7 @@ Core engineering takeaway: **SWE-Bench ProMax makes large-refactor completeness 
 
 This reading uses [arXiv:2608.09802 v1](https://arxiv.org/abs/2608.09802), submitted on 2026-08-10, whose paper title is *SWE-Bench ProMax* and whose author list has 15 names. The PDF footer says “Published as a conference paper at COLM 2026,” but the [COLM 2026 accepted-papers page](https://colmweb.org/AcceptedPapers.html) lists a related title, *SWE-Cascade: Benchmarking Agents on Large-Scale Multilingual Code Refactoring*, with an additional author, Yingwei Ma. Author pages also use SWE-Cascade. Because the accepted-papers page does not provide a directly mappable OpenReview or PDF link, this article keeps the arXiv v1 metadata and does not infer that the two versions are fully identical.
 
-This is not a cosmetic footnote. Merging the ProMax title, the SWE-Cascade title, the author lists, and the result tables without qualification would make it impossible to tell which numbers, artifacts, and claims were actually verified for this reading.
+All figures, dataset details, and author claims below refer to arXiv v1.
 
 ## What to know first
 
@@ -75,7 +75,7 @@ A conventional bug-fix task can compress success into “a regression test chang
 
 The paper therefore defines tasks around an outcome: the agent starts from a pre-refactor commit and a natural-language issue, edits a preconfigured Docker repository with a full test suite, and is resolved only when every test passes. The agent does not need to reproduce the gold patch's exact actions, and the action trace is not itself the success metric. This makes the metric clear, but also makes benchmark validity depend heavily on test coverage.
 
-This “scale-up” is not rhetorical. Figure 1 places ProMax and earlier benchmarks on the same distributions: 30% of ProMax instances modify more than 10 files and 32% change more than 200 LOC, while 86% of SWE-bench Verified instances modify only one file. The evaluation unit therefore moves from “does a local patch pass?” toward “does a set of changes remain consistent across the repository?” That does not mean that more files automatically make a task representative of every real maintenance workflow.
+Figure 1 places ProMax and earlier benchmarks on the same distributions: 30% of ProMax instances modify more than 10 files and 32% change more than 200 LOC, while 86% of SWE-bench Verified instances modify only one file. The evaluation unit therefore moves from “does a local patch pass?” toward “does a set of changes remain consistent across the repository?” That does not mean that more files automatically make a task representative of every real maintenance workflow.
 
 ![SWE-Bench ProMax Figure 1: distributions of modified files and lines of code across benchmarks.](https://arxiv.org/html/2608.09802v1/breakdown_side_by_side.svg)
 
@@ -99,15 +99,15 @@ The value of this pipeline is not only scale. It separates “a commit looks lik
 
 ## Walk one task through the benchmark
 
-The following faithful walkthrough is derived from Sections 3–4 and Appendix C; it does not invent private details about a particular instance:
+Sections 3–4 and Appendix C describe how a task moves from assignment to scoring.
 
-1. **Input:** Give the agent a repository at the pre-refactor commit, a natural-language issue, a preconfigured Docker environment, a full test suite, and a gold patch used as the reference change.
+1. **Input:** The agent starts with the code before refactoring and an issue description in a preconfigured Docker environment. The evaluation materials also include the full test suite and a reference patch.
 2. **Planning and edits:** The agent reads code, searches symbols, edits source/test/config files, and repeatedly runs tests under a 300-step and $10-per-instance budget.
 3. **Decision:** The system checks only whether the final repository passes the complete test suite. It records resolve or unresolved. It does not require the diff to equal the gold patch and gives no partial score for “finding the core files.”
 4. **Typical success:** The agent edits the definition and all call sites, updates types or interfaces, synchronizes tests and required documentation, and passes the full suite.
 5. **Typical failure:** The agent edits the core area represented in the gold patch but misses peripheral call sites, configuration, documentation, or tests. Figure 5 identifies this incomplete refactoring pattern as a dominant failure mode.
 
-The walkthrough shows that the benchmark tests **global consistency under a bounded execution loop**, not whether a model can produce a plausible-looking code snippet.
+To succeed, the agent has to **update the affected files consistently** and pass the full test suite within the step and cost limits.
 
 ## Dataset and task construction
 
@@ -178,7 +178,7 @@ The 41.2% is the highest result for OpenHands + GPT-5.2 under this protocol, not
 
 Under OpenHands, the per-language leaders are split: GPT-5.2 reaches 48.3% on Python and 75.0% on C; Claude reaches 53.6% on TypeScript and 63.6% on Rust; GLM-5 leads Java at 34.6%; Kimi-K2.5 leads Go at 43.5%; and Qwen3.5 leads C++ at 54.5%. This looks more like an interaction among model training, scaffold behavior, repository distribution, and task patterns than a clean ranking of language difficulty.
 
-The 28 TypeScript tasks come from two repositories, including 25 from Angular. Go has 23 tasks from 16 repositories. TypeScript scores are therefore more exposed to one ecosystem and its project conventions. That is a sampling boundary, not necessarily a dataset flaw; it must simply be stated when interpreting the slice.
+The 28 TypeScript tasks come from two repositories, including 25 from Angular. Go has 23 tasks from 16 repositories. TypeScript scores are therefore more exposed to one ecosystem and its project conventions. The TypeScript results tell us a great deal about how well each agent handles Angular.
 
 ### Figure 5: agents often find the core without completing the migration
 
@@ -188,7 +188,7 @@ The 28 TypeScript tasks come from two repositories, including 25 from Angular. G
 
 The left side of Figure 5 compares the number of files changed by agents and gold patches. Agents usually edit fewer files, and the gap widens as the gold patch grows. This supports incomplete refactoring as a dominant failure mode: the agent finds the main definition or the files near a test but does not trace peripheral call sites, documentation, configuration, or cross-module dependencies.
 
-The right side shows early, steep pass curves and later, gradual fail curves. Failed runs use more rounds and often enter edit–revert–reread loops. This does not mean that “thinking longer” is useless; it means search coverage, the remaining migration surface, and the stopping reason should become trajectory telemetry instead of simply increasing the step limit.
+The right side shows early, steep pass curves and later, gradual fail curves. Failed runs use more rounds and often enter edit–revert–reread loops. Before increasing the step limit, check which files the agent searched, which callers it missed, and why it stopped.
 
 ### Cost and steps: more is not automatically better
 
@@ -227,7 +227,7 @@ The paper and dataset card do not expose an official model-checkpoint and scaffo
 
 The smallest useful reproduction should pin the dataset revision, select one language and a small set of instances, fix the model, scaffold, step/cost cap, then save the patch, full test log, modified-file count, step trace, and cost record before applying the paper's resolve rule. Do not call “downloadable JSON” end-to-end reproducibility.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Use it for:**
 
@@ -246,8 +246,8 @@ If I turned this benchmark into an internal gate, I would add three companion me
 ## Three things to remember
 
 1. **The question changed:** SWE-Bench ProMax asks not only whether an agent can fix a bug, but whether it can reach a cross-file final state in a multilingual codebase.
-2. **Split the headline:** 41.2% is the OpenHands + GPT-5.2 pair result; scaffold effect, language/repository distribution, and cost/steps explain why that number exists.
-3. **The bottleneck is coverage:** agents often find the refactor's core and miss the peripheral surface. Future benchmarks and production telemetry should track which files changed, which remain, and why the agent stopped.
+2. **Read the score in context.** GPT-5.2 reached 41.2% with OpenHands. Compare the frameworks, task mix, costs, and steps before drawing conclusions about the model.
+3. **The bottleneck is coverage:** agents often change the main definition but miss callers in other files. Future benchmarks and production telemetry should track which files changed, which remain, and why the agent stopped.
 
 ## Primary sources
 

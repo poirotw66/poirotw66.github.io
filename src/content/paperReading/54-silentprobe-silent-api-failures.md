@@ -1,12 +1,12 @@
 ---
 title: "SilentProbe 論文精讀：Agent 工具 API 的靜默失敗偵測"
-description: "SilentProbe 如何從 OpenAPI 規格缺口與 live differential probe 找出沉默 API 失敗，並解釋限制揭露與機器可讀性如何影響 Agent 判斷。"
+description: "API 回傳 HTTP 200，搜尋條件卻沒生效，Agent 能察覺嗎？SilentProbe 比較了只用文字說明參數限制，和讓程式直接檢查參數值的差別。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
-  - "SilentProbe 研究一個很容易被忽略的 API 契約失敗：請求合法、回傳 HTTP 200 與可解析 JSON，但 server 其實忽略或誤解了某個 filter，Agent 只看到一個看似正常的結果。"
-  - "論文把 disclosure 與 machine-readability 分開：模型需要在 prose 中看見完整 vocabulary 才能選對值；validator 則需要 enum、pattern 或 bounds 才能攔下錯值。"
-  - "在 219 個 live perturbations 中，machine-checkable constraints 產生 111/111 個 honest errors；prose-only constraints 有 44/61 個 silent failures。把 vocabulary 提升成 enum，example-only 的 88/88 silent failures 降到 0/89。"
+  - "API 有時會忽略或誤解篩選條件，卻照常回傳 HTTP 200 和格式正確的 JSON。Agent 看到的結果可能毫無異狀。"
+  - "把可用選項完整列出來，模型比較容易選對。要讓驗證器也能攔下錯值，得用 enum、pattern 或數值上下限寫出規則。"
+  - "在 219 次可計分的測試中，有機器可檢查規則的 111 次都明確報錯。其餘 108 次只有文字說明，扣掉 47 次自動修正後，61 次裡有 44 次出錯卻沒報錯。"
   - "這不是所有 production API 的普遍失敗率：執行樣本來自 Monid 可觸達、read-only、每次不超過 US$0.02 且能合成有效請求的 endpoint；write、authenticated、streaming 與其他 aggregation layer 仍未測試。"
 audience:
   - "設計 OpenAPI、MCP、tool gateway 或 agent tool-use reliability 的 AI／平台工程師"
@@ -44,14 +44,14 @@ series:
 
 - **問題**：Agent 呼叫第三方 API 時，空結果可能代表「真的沒有符合條件的資料」，也可能代表 server 沒看懂 filter、把它丟掉，卻照樣回傳 HTTP 200 與可解析的 JSON。兩者都沒有 exception、錯誤 status 或可供 branch 的欄位。
 - **核心洞見**：要拆成兩個獨立問題。**Disclosure** 問模型能否從說明中選出 vendor 接受的 vocabulary；**machine-readability** 問 validator 能否在 request 離開前拒絕錯值。只有後者能被通用基礎設施強制執行。
-- **最強證據**：公共 OpenAPI corpus 的 721,320 個 parameter leaves 中，只有 7.5% 宣告 enum、15.2% 宣告任一 machine-checkable constraint，40.1% 的文件至少有一個 prose constraint gap。219 個 live perturbations 則顯示 machine-checkable 組是 111/111 honest errors，prose-only 組有 44/61 silent failures（Section 4.1–4.2、Figure 5）。
-- **主要邊界**：在三個 parameter 的 agent experiment 中，description 只舉例 1/18 個 department 值時，12 個模型在 88/88 次都選到無效 vocabulary；把相同 vocabulary 提升成 enum 後是 0/89 silent failures。這是介面與測試 harness 下的證據，不是模型或所有 production API 的普遍定律。
+- **關鍵證據**：公共 OpenAPI corpus 的 721,320 個 parameter leaves 中，只有 7.5% 宣告 enum、15.2% 宣告任一 machine-checkable constraint，40.1% 的文件至少有一個 prose constraint gap。219 個 live perturbations 則顯示 machine-checkable 組是 111/111 honest errors，prose-only 組有 44/61 silent failures（Section 4.1–4.2、Figure 5）。
+- **主要限制**：在三個 parameter 的 agent experiment 中，description 只舉例 1/18 個 department 值時，12 個模型在 88/88 次都選到無效 vocabulary；把相同 vocabulary 提升成 enum 後是 0/89 silent failures。這是介面與測試 harness 下的證據，不是模型或所有 production API 的普遍定律。
 
-核心工程判斷：**SilentProbe 最有用的修正點不是換一個更強的模型，而是把「哪些值合法」寫進可檢查的 schema，並把 zero-row filtered result 當成需要驗證的觀測。** 這一行 enum 同時改變模型 generation 與 gateway validation；但它不能修復 vendor 自己的錯誤、無法觀察的 semantic downgrade，也不能把 read-only 結果推廣成 write API 的安全保證。
+**先把合法選項寫進程式可以檢查的規格裡。遇到零筆結果，再確認篩選條件是否真的生效。** 例如 enum 可以提示模型有哪些選項，也能讓閘道在送出請求前攔下錯值。不過，如果服務本身查錯資料，或模型選了合法但不符合使用者要求的條件，enum 也幫不上忙。
 
 > **花花的工程提醒**
 >
-> 一個漂亮的 `200 OK` 只證明你收到 response，不證明 server 回答了原本那個問題。對搜尋、推薦、CRM 或其他 agent tool，請把「filter 是否被理解」和「結果是否為零」分成兩個可記錄狀態；如果契約沒有提供證據，系統應該保留 unknown，而不是把空集合寫成世界上不存在。
+> 搜尋結果是零筆時，先問「系統有沒有套用我指定的條件？」如果 API 沒提供足夠資訊，就告訴使用者「這次查詢回傳零筆，無法確認篩選條件是否生效」。
 
 ## 版本、來源與讀者問題
 
@@ -61,28 +61,18 @@ series:
 
 這篇文章的讀者問題是：**當 API 把「沒找到」和「沒理解」都包成 HTTP 200 時，哪一層應該負責把錯誤變得可見：模型、schema、gateway，還是整個 agent loop？** 這個問題可以接在 [Parsing the Stream 的 live trace 觀測](/paper-reading/43-parsing-the-stream-live-trace/)、[Tool Call 與 Workflow Boundary 的外部效應分析](/paper-reading/49-tool-calls-workflows-fail/) 與 [partial-answer stopping controller](/paper-reading/53-agentic-rag-partial-answer-prediction/) 後面讀：前兩篇處理執行證據與 boundary，後一篇處理 agent 何時停止；SilentProbe 先問 tool 回應本身是否誠實。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | 兩個 corpus 的 constraint-form audit；三呼叫 differential probe；silent empty、silent drop、silent coercion 與 semantic downgrade 的失敗型態；12 個模型的 As-Is／Lifted experiment；192 個 full loops 的 downstream labels；limitations 與 reproducibility appendix。 |
 | **作者主張** | constraint form 比 vendor identity 更能預測 malformed call 是否誠實失敗；prose 中完整揭露的 vocabulary 通常能被模型使用；把 vocabulary 提升成 enum 能在測試設定中消除主要 trap。 |
 | **Evidence 沒有建立** | 所有 production API 的 silent-failure prevalence、所有模型的普遍失敗率、schema promotion 能修好 vendor semantic defect、write／authenticated／streaming tool 的安全性，以及模型升級必然不如 schema 修正。 |
 | **Bloss0m 工程判斷** | 把 schema gap audit 放進 CI；對 filtered zero-row result 追蹤 intent、request vocabulary、validator outcome 與 retry；若沒有 response-level evidence，就把回答降級成「資料庫回傳零筆」而非「世界上沒有」。 |
 
-### Paper Essence Contract
+## 同樣回傳 HTTP 200，為什麼一個查到 28,417 筆，另一個卻是零筆？
 
-1. **它要解決什麼問題？** 它要量測 production-style API 在 request 結構合法時，如何因為 vocabulary 或 format 沒被理解而回傳看似成功、實則回答另一個問題的 response，並追蹤這件事如何影響 agent 與使用者。
-2. **為什麼既有做法不夠？** 傳統 API／tool benchmark 多半假設 environment honest；simulator 依文件生成 response，無法自然產生「文件沒有寫出的 omission」；模型自己的 synonym retry 也沒有新的 vocabulary 證據可供收斂。
-3. **核心技術想法是什麼？** 先把 published schema 與 prose 說明做靜態 gap audit，再對同一 parameter 做 base、valid、perturbed 三次 differential comparison，最後把真實 response 餵回多模型 agent loop，並做 enum-lift intervention。
-4. **它依賴哪些概念與假設？** `machine-checkable` 指 enum、pattern、format 或 numeric bounds；`prose-only` 指 constraint 只存在 description；probe 假設 baseline 可以重複、valid value 真的改變結果、結果能用 count 與前五筆 row identity fingerprint 比較；執行階段依賴 Monid 的統一 schema、validator、run ID 與一個 key。
-5. **一個 input 怎麼走？** 自然語言 task 先被模型映射成 tool arguments；gateway 依 schema 決定是否拒絕；通過的 request 到 vendor 後可能回傳 honest error、正常化結果、silent empty、silent drop 或 silent coercion；full loop 再將 response 送回模型，直到回答或最多四輪。
-6. **什麼證據支援 headline claim？** Table 2 的兩個 corpus、Figure 5 的 constraint-form outcomes、Figure 6 與 Figure 7 的 disclosure／enum intervention、Figure 8 的 user-facing outcomes，以及 Figure 9 對 public standard、closed list 與 example-only 三種 regime 的比較。
-7. **claim 在哪裡停止？** 靜態 prevalence 的範圍是 public OpenAPI corpus；live execution 受 Monid reachable、read-only、低價、可合成 input 限制。42 個 inert parameters 可能含有永遠被丟棄的 filter，vocabulary 是 brute-force lower bound，semantic downgrade 則不在 removal differential 的可見範圍內。
-
-## 這篇到底在解哪個問題：同一個 200 可以代表兩個世界
-
-先看論文 Introduction 的核心區分。假設使用者問：「找出美國公司中 headcount 在 51–200、seniority 是副總裁的人。」如果 API 接受 `seniority=vp` 與 `employees_range="51,200"`，它回傳 28,417 筆；這可以是符合 request 的資料。可是下列三個 request 仍然都拿到 HTTP 200，沒有 error field：
+論文開頭舉了一個例子。使用者想找美國公司裡擔任副總裁的人，限定公司規模為 51 至 200 人。下面四次查詢都回傳 HTTP 200，沒有任何錯誤訊息。
 
 | 呼叫 | `seniority` | `employees_range` | 結果 |
 | --- | --- | --- | ---: |
@@ -95,13 +85,13 @@ Row 2 是 **silent empty**：`vice_president` 是合理的英文 synonym，卻�
 
 還有兩種不能混成同一類的型態。**Silent coercion** 是 server 把不符合預期的值重新解讀成另一個值；**semantic downgrade** 則可能發生在模型端，例如使用者說 certified pre-owned，description 只寫「used or new」，模型選 `used`，API 回傳非空且看似合理的資料。後者不會被單純的 removal differential 捕捉，因為結果既不是空的，也不像 base call；必須拿 caller intent 和回傳內容做語義比較。
 
-## 既有方法為什麼不夠：環境的 omission 不會自己變成 exception
+## 為什麼一般的 API 測試容易漏掉這類錯誤？
 
-很多 tool-use benchmark、API simulator 與 robustness 評估都把「response 是否符合已知 contract」當成環境前提。論文 Related Work 的批評很精確：如果 simulator 依 documentation 生成 response，那份 documentation 不會描述自己的 omission；因此它不會自然產生 server 接受未知 vocabulary、忽略 filter、仍回傳成功的情境。這不表示 simulator 沒有價值，而是它無法測量這個特定 failure class。
+模擬器通常會按照 API 文件產生回應。但如果文件沒提到「遇到不認識的篩選值，伺服器會忽略這個條件」，模擬器就很難重現這種行為。這也解釋了為什麼模型在模擬環境裡表現良好，上線後卻可能把錯誤結果當成事實。
 
 API owner 的一般建議「遇到 4xx 就 retry」也不夠。這篇 paper 測的是另一個更麻煩的 case：request 通過所有可用 validation，vendor 回傳 200。模型不能從 status code 得知 filter 是否生效，自己再試 synonym 也未必有機會碰到 vendor 的內部 vocabulary。Repository 的 retry traces 顯示，`information_security → security → cybersecurity` 可以連續得到零筆；另一條 trace 甚至在放棄 filter 後拿到 42,619,384 筆未過濾資料，讓 repair strategy 自己製造了 silent drop。
 
-所以 prior limitation 不是「模型太笨」，而是 contract 把應由 validator 強制的資訊留在自然語言裡，或根本沒有區分「zero matches」和「filter unsupported」的 response state。模型可以猜，gateway 可以檢查 schema 寫出的規則，但任何一層都無法憑空執行 description 裡沒有結構化的 vocabulary。
+模型只能根據文件猜測服務接受哪些值，閘道也只能執行規格裡寫明的規則。若 API 沒有區分「查無符合資料」和「不支援這個條件」，收到零筆結果的 Agent 就缺少判斷依據。
 
 ## 核心直覺：Disclosure 與 machine-readability 是兩個控制點
 
@@ -112,9 +102,9 @@ API owner 的一般建議「遇到 4xx 就 retry」也不夠。這篇 paper 測�
 
 這不是把 enum 當作萬靈丹。enum 也不保證模型一定服從：Lifted condition 下 395 次 call 仍有 3 次送出 enum 外的值。因此要分辨兩個效果：enum 可能在 generation 時降低錯值，也可能在 validator 階段把漏網值變成 actionable error。只靠 prompt 不能提供第二個效果。
 
-## 用一個例子走完整個方法：從 task 到可判定 verdict
+## 用一個例子看懂完整流程：從設定任務到判定結果
 
-下面沿用 paper 的 people-search seed endpoint 與 Figure 2 的 differential design；不是額外的產品案例。
+以下用論文中的人員搜尋 API 當起點，依照 Figure 2 的設計比較不同請求的結果。
 
 1. **Input**：自然語言 task 要找 US companies 中的 engineers，最多回傳 3 rows。模型從 prose-only description 推導 `department=engineering`，但該 vendor 的 recovered vocabulary 實際接受 `it`、`hr`、`sales` 等值，未必接受 `engineering`。
 2. **Intermediate representation**：研究者為被測 parameter 準備三個 call。$C$ 是 base call，且立即重複一次；$A_p$ 是 base 加一個已驗證會改變結果的 valid value；$B_{p,i}$ 是 base 加一個 schema-derived perturbation，例如 synonym、case、format variant 或 out-of-vocabulary token。
@@ -124,7 +114,7 @@ API owner 的一般建議「遇到 4xx 就 retry」也不夠。這篇 paper 測�
 
 這個流程的重要性在於，單一 response 不足以判斷 filter 是否生效。`sig(B)=sig(C)` 的 removal equality 需要 base、valid 與 perturbation 的對照；如果 endpoint 會漂移，研究者也必須先用 repeat calibrate noise，否則會把資料變動誤判成 silent coercion。
 
-## 方法機制：三個 instrument 接成一條 evidence chain
+## 研究方法如何從 API 規格追到使用者收到的答案？
 
 論文不是只跑一次 fuzzing，而是按順序使用三個 instrument：免費 static audit、live differential probe、以及將真實 response 回送給模型的 full agent loop。研究資料有兩個來源：Monid 可統一呼叫的 endpoint pool，以及 APIs.guru 的公共 OpenAPI corpus。模型則透過 OpenRouter 統一存取十二個 model、八個 model families。
 
@@ -164,7 +154,7 @@ $C$ 是共用的 base call，立即發送兩次；$A_p$ 是加入 parameter $p$ 
 
 研究者用四個 control 防止過度計數。若 $\mathrm{sig}(A)=\mathrm{sig}(C)$，parameter 被列為 inert 而不是當作 pass；若 valid value 自己就被 reject，該 parameter 被丟棄；base call 為空也不適合做差分；base repeat 會用 endpoint-specific tolerance 量測自然漂移。另有 vendor 會用 bare HTTP 400 做 throttling，因此每個 4xx 都要 pacing 後重試確認，不能把自己的 request rate 當成 endpoint rejection。
 
-## 實驗如何讀：先分母，再看圖
+## 如何解讀實驗結果：看圖前先確認分母
 
 ### Evidence 1：constraint gap 的公共 corpus 範圍
 
@@ -172,7 +162,7 @@ Figure 4 與 Table 2 的重點不是「所有 API 都不可靠」，而是 valid
 
 ### Evidence 2：constraint form 是否預測 honest failure
 
-研究者對 135 個 parameters 做 probe，其中 42 個因 inert、22 個因 valid value rejected 而排除，剩下 71 個 parameters；共執行 219 個 perturbations，跨 27 vendors。Figure 5 前還排除 11 個 rate-limited、47 個沒有 signature 也沒有 error、以及 5 個 baseline drift endpoints 的 37 個 perturbations。最後，machine-checkable 組有 111 個 scored perturbations，全數 honest error、沒有 silent failure；prose-only 組有 108 個，其中 47 個 normalised、17 個 honest error、61 個真的改變結果，後者有 44 個 silent failure。
+研究者檢查了 135 個參數，排除 42 個加入後結果不變的參數，以及 22 個連有效值都被拒絕的參數，剩下 71 個。圖 5 另排除了 11 次受到限流的測試、47 次沒有可比對結果也沒報錯的測試，以及來自 5 個基準結果不穩定的端點的 37 次測試。最後可計分的 219 次測試來自 27 家供應商。能由程式檢查參數值的 111 次全都明確報錯。只有文字說明的 108 次中，47 次自動修正了輸入，剩下 61 次中有 17 次明確報錯，44 次出錯卻沒報錯。
 
 ![圖 5：machine-checkable 與 prose-only constraint 的 perturbation outcome。](/paperReading/54-silentprobe-silent-api-failures/figure-5-constraint-outcomes.webp)
 
@@ -204,7 +194,7 @@ Exposure 不等於 harm。研究者把 model call 的真實 response 送回模�
 
 *圖 8（原論文 Section 4.4，What does the user get told?）：讀者要注意 control loops 的 query 落在已知 vocabulary 且有真實 rows，trap loops 才能用來辨識 silent zero 的 downstream harm；trap 組有 41% assert absence，control 組是 0%。[原始 Figure 8 anchor](https://arxiv.org/html/2609.00035#S4.F8) · [原始 figure source](https://github.com/Jasper0122/silentprobe/blob/master/paper/fig_downstream.pdf)。授權／版權：arXiv HTML 頁面標示 CC BY 4.0；本文保留原始比較圖與 control 定義，未把 hedging 當成 recovery。*
 
-結果需要同時報告好看與不好看的部分：silent failure 後模型偵測到問題是 12%，修復是 0%；41% 把 false negative 告訴使用者，28% 是完全沒有 hedge 的 false negative，12% 從 parametric memory invent a figure。另一方面，多數回答有 hedge，因此「Agent 一定會把零筆說成世界上沒有」不是 paper evidence。作者的更窄結論是：hedging 不是 fix，它只是把缺少 endpoint evidence 的判斷責任轉交給資訊更少的使用者。
+發生靜默失敗後，模型有 12% 的機會察覺異狀，但沒有一次成功修復。有 41% 的回答錯誤地告訴使用者「沒有符合的資料」，其中毫無保留就下結論的占全部回答的 28%。另有 12% 的回答憑模型記憶編出數字。即使多數回答用了保留語氣，使用者仍然不知道篩選條件是否生效。
 
 一條 retry trace 也說明為什麼自動修復不一定有效：模型嘗試 `information_security`、`security`、`cybersecurity`，每次都得到 0；它只能在自己已知的 synonym neighbourhood 裡搜尋，無法從 response 反推出 vendor 的 accepted token `it`。因此「再問一次」若沒有新的 vocabulary evidence，可能只是反覆重播同一個未知。
 
@@ -236,11 +226,11 @@ Figure 6 比較的是三個都 prose-only 的 parameters，改變 description co
 
 若 valid value 與 base 的 signature 相同，single differential 無法分辨「這個 query 上 filter 沒有鑑別力」和「filter 永遠被丟掉」。42 個 inert parameters 可能含有 genuine silent drops，所以 silent rate 的方向是往低估偏。另有 19 個 free-text parameters 被拿來測 always-discarded，9 個看似被丟掉，但只有 2 個在超過 246 million rows 的大 result set 上可定案。Vocabulary recovery 也是 brute force；作者只知道嘗試過的 token，因此 recovered vocabulary 與 silent count 都是 lower bound。
 
-### 4. 結果能被誰解釋，以及不能被誰解釋
+### 4. 有多少錯值是閘道攔下的？
 
 110/111 個 machine-checkable honest errors 是 Monid validator 在 request 到 vendor 前提出的；這正是作者所說的「aggregation layer 是 mechanism，不是 confound」。但兩位作者與 Monid 有 affiliation，這是 competing interest，且 live sample 只來自同一個 aggregation layer。作者用 APIs.guru 的 public corpus 支撐 static prevalence，不讓它完全依賴 Monid；execution claim 仍沒有 random production sample 的 cover。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 下面這個 checklist 是 **Bloss0m engineering synthesis**，不是論文提出的完整 runtime protocol。它把 paper 的 schema audit、validator boundary、retry trace 與 user-harm evidence 接成可以落地的決策順序：
 
@@ -285,9 +275,9 @@ Code 的 direct endpoint 有 MIT LICENSE；data 在 README 被描述為 research
 - **semantic downgrade 未被 mechanical oracle 捕捉**：closed-list 的 `used` 可能回傳非空且合理的資料，卻沒有滿足 certified pre-owned intent。
 - **競合關係需要透明化**：Monid 是測量 instrument，且作者與其有 affiliation；paper 說明這點，也用公共 corpus 避免 static claim 完全依賴同一家公司。
 
-因此這篇 paper 的 strongest defensible claim 是：**在這個統一、read-only、低成本的 apparatus 下，machine-checkable constraint 讓錯值有機會在 gateway 被明確拒絕，而 prose-only constraint 讓相當一部分 perturbations 通過並在 vendor 端靜默失敗；agent loop 的自行偵測與修復很弱。** 它不是「schema 永遠正確」的 theorem，也不是「model 永遠不可靠」的 verdict。
+**在這批唯讀 API 測試裡，只要規格明列可檢查的限制，閘道就有機會攔下錯值。限制只寫在說明裡時，部分錯值會一路傳到服務端，產生看似正常的錯誤結果。** 一旦走到這一步，Agent 很少能自己發現問題。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **Technical idea**：模型能讀 prose 不等於 infrastructure 能執行 prose；把 vocabulary 從 `e.g.` 移到 enum，才讓 selection hint 與 rejection boundary 同時存在。
 2. **Evidence**：111/111 machine-checkable perturbations honest error 對 44/61 prose-only silent failure；example-only 的 agent trap 88/88，enum lift 後 0/89，但分母與 exclusions 必須一起讀。

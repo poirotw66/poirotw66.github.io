@@ -1,5 +1,5 @@
 ---
-title: "Pydantic AI v2.45: Durable Agent Reliability Is a Session and Trace Contract"
+title: "Pydantic AI v2.45: What Happens to MCP Sessions, Tool History, and Usage When an Agent Resumes?"
 description: "A technical reading of how Pydantic AI v2.45.0 aligns DynamicToolset, MCP sessions, tool history, and usage spans with durable runs, plus the adoption boundaries for TypeSafeModel and Bedrock effort handling."
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
@@ -61,7 +61,7 @@ The four durability-related fixes share one misalignment: the durable engine rec
 
 ## Why session lifetime changes reliability
 
-### 1. Toolset resolution determines what a replay is replaying
+### 1. Which tools does a replay use?
 
 Under the old mismatch, a `DynamicToolset` factory could run again inside every durable unit. If it returned an MCP toolset, the connection and `cache_tools` were rebuilt too. The second model request in one run could see a copy of the first unit’s environment rather than a continuing tool session.
 
@@ -75,7 +75,7 @@ An MCP client obtains tool definitions before calling a tool; the server may als
 
 This is not only a performance tweak. Rebuilding a session adds connection, authentication, schema-discovery, and server warm-up failure points. A longer-lived session also means credentials, tenant scope, server-side state, and concurrency must remain correct within the run. If tool access can be revoked mid-run, the team cannot extend a session indefinitely just to save round trips.
 
-### 3. Tool history determines whether a continuation is actually a continuation
+### 3. Can the model see previous tool results when it resumes?
 
 The `MCPSamplingModel` fix does not flatten history into plain text. [PR #8466](https://github.com/pydantic/pydantic-ai/pull/8466) preserves native MCP `tool_use` and `tool_result` blocks, including original tool IDs, arguments, results, and retry feedback. Parallel results remain in a separate user message. After a durable restart or a server/client round trip, the next model can identify which tool was called, what it returned, and whether a retry was requested.
 
@@ -138,9 +138,9 @@ Bedrock `xhigh`, Jev confidence, fallback model, MCP protocol version, and engin
 
 If the goal is a replayable, inspectable agent runtime, start with the state, tools, and observability layers in the [AI Agent guide](/en/blog/64-ai-agent-guide/), then use the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/) to turn trace, policy, and evaluation into release criteria. For MCP identity and connection attribution, compare the [multi-user Forge MCP auth runtime](/en/blog/99-forge-mcp-auth-runtime/); for decision gates inside an agent loop, read the [Jev confidence-gated runtime](/en/blog/108-jev-confidence-gated-agent-runtime/).
 
-## Closing: treat v2.45 as a lifecycle-contract reminder
+## After upgrading, try interrupting a run
 
-The value of Pydantic AI v2.45.0 is not that every changelog item can independently claim “more reliable.” It is that several details commonly handled in isolation now line up: toolset resolution fixes when the tool environment becomes stable, MCP session lifetime fixes how long the external connection lives, tool history fixes whether a restart can understand the previous exchange, and usage spans fix whether operations can charge the right run.
+Taken together, the fixes in Pydantic AI v2.45.0 help teams follow a task from start to finish. When does the toolset become fixed? How long does the MCP connection stay open? Can the model see earlier tool results after a restart? Which run gets charged for each request?
 
 The limitations are part of the story. Temporal’s worker boundary, the MCP sampling version, Bedrock profile capabilities, and Jev’s typed-decision scope still require an application-specific compatibility matrix. After upgrading, the most valuable test is not another happy path. Intentionally interrupt a run, retry a tool, and fan out two delegates, then answer three questions: **Which session did it use? Which history did it see? Whose usage did it record?**
 

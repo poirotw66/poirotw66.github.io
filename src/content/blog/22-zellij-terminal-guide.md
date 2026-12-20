@@ -4,7 +4,7 @@ mobileLead: "Zellij 的快捷鍵分兩步。先選窗格、分頁或工作階段
 description: "依 Zellij 現行預設鍵位整理 Pane、Tab、Resize、Scroll、Session、複製貼上與滑鼠操作，並說明自訂設定造成的差異。"
 pubDate: 2026-06-05
 updatedDate: 2026-12-12
-revisionSummary: "補上實作案例「用一次前端除錯練習離開與接回」。"
+revisionSummary: "補上實作案例「前端除錯練習：暫時離開，再接回工作階段」。"
 tldr:
   - "先用 Ctrl+p／t／n／s／o 進入 Pane、Tab、Resize、Scroll 與 Session 模式，再按單鍵執行動作"
   - "預設滑鼠選取會自動複製；若終端機不支援 OSC 52，可在 config.kdl 設定 copy_command"
@@ -23,21 +23,21 @@ Zellij 的預設操作多半是「先進入模式，再按單鍵執行」。這�
 
 > **花花的一句話**
 >
-> 把 `Ctrl+p`、`Ctrl+t`、`Ctrl+n`、`Ctrl+s`、`Ctrl+o`記成 Pane、Tab、Resize、Scroll、Session，日常操作就有骨架了。
+> 先記住 `Ctrl+p` 管窗格、`Ctrl+t` 管分頁、`Ctrl+o` 管工作階段。進入模式後，看看畫面下方的提示就知道下一步該按什麼。
 
 > **花花的工程提醒**
 >
-> 不要把網路上的快捷鍵表當永久規格。Zellij 支援完整覆寫鍵位，升級或套用 preset 後應以目前設定和官方預設檔為準。
+> Zellij 的快捷鍵都能自訂。如果升級或換了預設配置後按鍵沒反應，先核對目前設定和官方預設檔。
 
 ## 預設快捷鍵速查
 
 | 模式 | 進入方式 | 常用動作 |
 | --- | --- | --- |
-| **Pane** | `Ctrl+p` | `n` 新 Pane、`d` 向下切、`r` 向右切、`x` 關閉、`f` 全螢幕、`c` 重新命名 |
-| **Tab** | `Ctrl+t` | `n` 新 Tab、`x` 關閉、`r` 重新命名、`h/l` 前後切換 |
+| **Pane** | `Ctrl+p` | `n` 新增窗格、`d` 在下方新增窗格、`r` 在右側新增窗格、`x` 關閉、`f` 全螢幕、`c` 重新命名 |
+| **Tab** | `Ctrl+t` | `n` 新增分頁、`x` 關閉、`r` 重新命名、`h/l` 前後切換 |
 | **Resize** | `Ctrl+n` | 方向鍵或 `h/j/k/l` 調整指定方向、`+/-` 整體放大縮小 |
-| **Scroll** | `Ctrl+s` | `j/k` 捲動、`PageUp/PageDown` 翻頁、`e` 用編輯器開 scrollback、`c` 複製上一個命令輸出 |
-| **Session** | `Ctrl+o` | `d` detach、`w` 開啟 session manager |
+| **Scroll** | `Ctrl+s` | `j/k` 捲動、`PageUp/PageDown` 翻頁、`e` 用編輯器開啟捲動紀錄、`c` 複製上一個命令輸出 |
+| **Session** | `Ctrl+o` | `d` 暫時離開、`w` 開啟工作階段管理器 |
 
 在多數模式中按 `Esc` 或 `Enter` 會回到 Normal 模式。Pane 重新命名是 `Ctrl+p` → `c`；`r` 的作用是向右建立 Pane，兩者不要混用。
 
@@ -46,9 +46,8 @@ Zellij 的預設操作多半是「先進入模式，再按單鍵執行」。這�
 預設設定提供幾組直接操作：
 
 - `Alt` + 方向鍵，或 `Alt+h/j/k/l`：移動焦點。
-- `Alt+n`：建立新 Pane。
+- `Alt+n`：建立新增窗格。
 - `Alt+=`／`Alt++` 與 `Alt+-`：放大或縮小目前 Pane。
-- `Ctrl+p` → `f`：切換目前 Pane 的全螢幕狀態。
 
 這些組合若和 shell、桌面環境或終端機衝突，可以改用模式鍵，或參考[官方 Keybindings 文件](https://zellij.dev/documentation/keybindings.html)調整。
 
@@ -59,7 +58,7 @@ Zellij 的[設定文件](https://zellij.dev/documentation/options.html)指出，
 幾個常見情況：
 
 - **滑鼠選取後已自動複製**：直接使用終端機的貼上方式，例如 `Ctrl+Shift+V`。
-- **想繞過 Zellij 的滑鼠處理**：許多終端機可按住 `Shift` 再選取，但這是 host terminal 行為，並非所有環境相同。
+- **想繞過 Zellij 的滑鼠處理**：許多終端機可按住 `Shift` 再選取，但這取決於終端機本身的設定，並非所有環境相同。
 - **OSC 52 無法寫入剪貼簿**：在 `config.kdl` 指定 `copy_command`，例如 Wayland 的 `wl-copy` 或 macOS 的 `pbcopy`。
 - **Scroll 模式按 `c`**：目前預設是 `CopyLastCommandOutput`，不是任意範圍的鍵盤選取模式。
 
@@ -74,25 +73,25 @@ copy_on_select true
 
 ## Detach、Attach 與 Session Manager
 
-要暫時離開但保留工作中的 process：
+要暫時離開但讓程式繼續執行：
 
 1. 按 `Ctrl+o` 進入 Session 模式。
 2. 按 `d` detach。
 3. 回來後執行 `zellij attach`；有多個 session 時可先執行 `zellij list-sessions`。
 
-`Ctrl+o` → `w` 會開啟 session manager，適合用互動畫面切換 session。Detach 只讓目前 client 離開，不等於 process 能跨主機重開或永遠保存；是否能在退出或重開機後復原，還取決於 session serialization 與程式本身的狀態。
+`Ctrl+o` → `w` 會開啟 session manager，適合用互動畫面切換 session。Detach 只會中斷目前的連線。如果主機重新開機，能恢復多少工作，取決於 Zellij 儲存了哪些工作階段資料，以及程式本身能否還原狀態。
 
 ## 滑鼠操作與版本差異
 
-目前的 `advanced_mouse_actions` 預設為 `true`，可拖曳 tiled Pane 的邊界調整大小，也可用 `Ctrl` + 滾輪縮放焦點 Pane。直接滾動會配合 `scroll_mode_sync` 進出 Scroll 模式。
+目前的 `advanced_mouse_actions` 預設為 `true`，你可以拖曳平鋪窗格的邊界調整大小，也可以按住 `Ctrl` 再滾動滑鼠滾輪，縮放目前的窗格。直接滾動會配合 `scroll_mode_sync` 進出 Scroll 模式。
 
-滑鼠功能同時受 Zellij、終端機模擬器與遠端連線影響。若點擊、選取或滾輪行為不一致，依序檢查 `mouse_mode`、`advanced_mouse_actions`、`copy_on_select`，以及 host terminal 是否攔截組合鍵。
+滑鼠功能同時受 Zellij、終端機模擬器與遠端連線影響。若點擊、選取或滾輪行為不一致，依序檢查 `mouse_mode`、`advanced_mouse_actions`、`copy_on_select`，以及終端機是否攔截組合鍵。
 
-## 用一次前端除錯練習離開與接回
+## 前端除錯練習：暫時離開，再接回工作階段
 
-假設你正在查手機版跑版，左邊需要開發伺服器，右邊要跑測試。我會先在 Zellij 的第一個 pane 執行 `npm run dev`，記下實際網址。再往右分割，在新 pane 執行 `pwd` 確認目錄，接著跑 `git status --short`。如果兩邊都冒出同樣的輸入，先停手，檢查是否開啟同步輸入。
+假設你正在查手機版跑版，左邊要跑開發伺服器，右邊要檢查專案狀態。我會先在 Zellij 的第一個 pane 執行 `npm run dev`，記下實際網址。再往右分割，在新 pane 執行 `pwd` 確認目錄，接著跑 `git status --short`。如果兩邊都冒出同樣的輸入，先停手，檢查是否開啟同步輸入。
 
-現在先不要結束伺服器。用上表的 Detach 離開，在外層 shell 跑 `zellij list-sessions`，再用 `zellij attach` 接回唯一的工作階段。有多個時先核對名稱。重新整理剛才的網址，再看左側是否出現對應的請求紀錄。這個檢查比「畫面還在」可靠，因為畫面可能只留下上一次的輸出。
+現在先不要結束伺服器。用上表的 Detach 離開，在外層 shell 跑 `zellij list-sessions`，再用 `zellij attach` 接回唯一的工作階段。有多個時先核對名稱。重新整理剛才的網址，如果伺服器會記錄請求，再看左側是否出現新紀錄。這個檢查比「畫面還在」可靠，因為畫面可能只留下上一次的輸出。
 
 | 接回後的現象 | 我會先做的事 |
 | --- | --- |

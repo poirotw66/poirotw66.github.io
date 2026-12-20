@@ -63,7 +63,7 @@ export const homeCaseStudyDetails: Record<
       problem: '多家醫院收據版型、表格與掃描品質不同，人工鍵入耗時且難以串接下游系統。',
       solution: '整合影像校正、YOLO 區塊偵測、PaddleOCR 與醫院專屬欄位正規化。',
       result: `將 ${projectResults.formats.value} 家醫院的收據格式轉成一致的 JSON。`,
-      evidence: '以真實收據版型驗證，保留低解析度與特殊版型的人工覆核邊界。',
+      evidence: '用實際收據驗證辨識結果。遇到解析度低或版型特殊的收據，就交由人工複核。',
       role: '端對端 OCR 管線、欄位正規化與 API 輸出設計。',
     },
     'agentic-ai-platform': {

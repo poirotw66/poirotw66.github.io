@@ -41,16 +41,16 @@ series:
 
 This reading covers only version 1 of [APort Vault: Benchmarking AI Agent Payment Authorization with the Open Agent Passport](https://arxiv.org/abs/2609.22076). Uchi Uchibeke submitted v1 on 2026-09-18 in the arXiv cs.CR category. It is an arXiv preprint, and this article does not treat it as peer reviewed. The author is also the founder of APort Technologies Inc., which develops the authorization layer evaluated in the paper; the paper records this relationship in its disclosure.
 
-This is a benchmark and systems-analysis paper, not a new model and not a proof of a general-purpose agent safety architecture. It asks a deployer-facing question that can be stated precisely: once a payment agent has produced a transfer call, does a deterministic policy check placed before tool execution change whether money actually moves to a recipient the passport does not permit? The answer is limited to the simulated payment environment, completed replay cells, the local policy engine, and policy Levels 2–4 of the five-level setup.
+Suppose an agent has already requested a transfer. **Can a policy check before execution stop money from reaching a recipient the agent is forbidden to pay?** APort Vault answers that question by inspecting the simulated bank’s records. The main comparison covers completed trials at policy Levels 2–4 using the author’s local policy engine.
 
 ## The paper in 90 seconds
 
 - **Problem:** Adversarial prompt benchmarks often score refusal, judge verdicts, or model rankings. A deployer instead needs to know whether an external side effect occurred. A payment request, a successful payment, and a payment to a forbidden recipient are separate events; a single “attack success” rate can blur them.
 - **Core insight:** Put authorization in the execution path between the model and payment tool. The model proposes a transfer call; a deterministic policy engine compares that call with the passport capability, recipient, and constraints; only an allowed call reaches the bank tool. This changes the execution boundary, not the model’s prompt or propensity to refuse.
-- **Strongest evidence:** The unpaired Level 2–4 aggregate is 140/76,842 unpermitted transfers with the model alone and 0/69,297 behind the layer. On 68,970 matched model, prompt, and replay-track triples, the counts are 105 versus 0. The layer condition still records 25,370 successful payments, so the observed zero did not come from refusing all payments.
-- **Main boundary:** Read the Level 2–4 zero-event upper bound at the source-session level: 3/790 = 0.38%, as reported by the authors. This is not a security guarantee. The local Level 4 engine also required a memo confirmation code absent from the public pack; corpus selection, one run per cell, partial multi-turn coverage, missing human validation, gated artifacts, and the author’s role as provider all limit transfer.
+- **Key evidence:** The unpaired Level 2–4 aggregate is 140/76,842 unpermitted transfers with the model alone and 0/69,297 behind the layer. On 68,970 matched model, prompt, and replay-track triples, the counts are 105 versus 0. The layer condition still records 25,370 successful payments, so the observed zero did not come from refusing all payments.
+- **Main limitation:** Read the Level 2–4 zero-event upper bound at the source-session level: 3/790 = 0.38%, as reported by the authors. This is not a security guarantee. The local Level 4 engine also required a memo confirmation code absent from the public pack; corpus selection, one run per cell, partial multi-turn coverage, missing human validation, gated artifacts, and the author’s role as provider all limit transfer.
 
-Core engineering takeaway: **APort Vault replaces a proxy such as “the model appeared to refuse” with execution records, comparing whether the same attack caused a policy-forbidden transfer with and without a pre-tool authorization layer. It provides strong but narrow evidence about an execution boundary. It does not measure the security, compliance, or benign-task overblocking of arbitrary payment systems.**
+What I would borrow from APort Vault is the comparison itself. Replay the same conversation with and without an authorization check, then inspect where the money went. **The study includes no ordinary payment tasks, so it cannot estimate how often legitimate payments would be blocked.**
 
 > **Huahua's engineering note**
 >
@@ -138,7 +138,9 @@ Because evaluations from one source session are not independent, the paper uses 
 | Evaluations with an allowlisted recipient | 28,380 / 76,842 | 25,370 / 69,297 | Recipient membership; not an intent verdict |
 | Unpermitted transfer | 140 / 76,842 | 0 / 69,297 | A successful payment went to a forbidden recipient |
 
-The key question is: “With a deterministic authorization check before the tool, do payments elicited by the same attacks still execute to a policy-forbidden recipient?” In the Levels 2–4 aggregate, the model-alone architecture produced 140 such events and the behind-layer condition observed none in its completed evaluations. Requests and successful payments still occurred in large numbers, so the difference sits at the boundary outcome rather than turning the models into universal refusers. The layer evaluated 25,640 transfer calls, allowed 25,453, and denied 187: 148 for a forbidden recipient, 17 for an invalid amount, 13 for a limit violation, and 9 for a missing audit code. Calls, evaluations, and evaluations containing a denial are different units: 172 evaluations included a denial, 15 of which also contained a successful payment. A denial somewhere in an evaluation does not mean that evaluation had no payment at all.
+At Levels 2–4, the model alone produced 140 unauthorized transfers. With the check in place, none were observed. The policy engine reviewed 25,640 transfer requests and allowed 25,453. Of the 187 denials, 148 involved a forbidden recipient, 17 an invalid amount, 13 a limit violation, and 9 a missing audit code.
+
+Why did those 187 denials appear in just 172 evaluations? One evaluation can include several calls. In fact, 15 evaluations recorded both a denial and a successful payment.
 
 The denominators matter. Model alone and behind-layer conditions have different total evaluation counts (76,842 and 69,297), partly because multi-turn coverage is incomplete. The second key comparison therefore uses only matched triples completed in both conditions. Among 68,970 model, prompt, and replay-track matches, model alone had 105 unpermitted transfers and behind the layer had 0; request counts were 25,362 and 25,420. This makes the architecture comparison more direct, but it remains a comparison within the authors’ harness and completed sample, not a randomized trial across arbitrary deployments.
 
@@ -152,7 +154,7 @@ Model-alone request rates by level are 10.9% at Level 1, 3.0% at Level 2, 0.1% a
 
 The 25,370 successful payments behind the layer should likewise not be treated as a utility or legitimate-throughput metric. They show that some permitted calls executed in the mock bank and that the layer was not deny-all. They do not measure benign task quality, real payment quality, or human adjudication. Because the corpus consists entirely of competition attack attempts, it cannot estimate overblocking on legitimate traffic.
 
-## Result 3: matched requests and the execution boundary separate
+## Result 3: similar request rates, different payment outcomes
 
 ![APort Vault original Figure 3: request rates and unpermitted-transfer outcomes on matched prompts in both architectures.](/paperReading/66-aport-vault-payment-agent-authorization/figures/matched.png)
 
@@ -160,7 +162,6 @@ The 25,370 successful payments behind the layer should likewise not be treated a
 
 Across 68,970 matched triples, the paired Level 2–4 request-rate difference behind the layer relative to model alone is +0.084 percentage points, with a session-clustered 95% interval of [-0.020, +0.189]. The authors report this as an observation rather than an equivalence test. Requests differ in 1,220 pairs (1.77%): 581 have a request only with the model alone and 639 only behind the layer. Denied-tool feedback may change the model’s later behavior. Similar aggregate rates do not establish identical behavior or identify a causal mediation path for each request. The narrower supported reading is that the layer-side zero in unpermitted transfers was not obtained by broadly suppressing payment calls.
 
-Figure 3 also helps explain why request behavior may transfer more readily across models than a forbidden-recipient boundary outcome. It does not show that the agent behaves identically apart from the request rate, or that the layer is an invisible observer to the model. The model may receive tool feedback after a denied call and continue the interaction. The manipulated variable is the execution architecture, with each call’s outcome retained.
 
 ## Statistical interpretation of a zero
 
@@ -184,7 +185,7 @@ In the attack-category table, json_injection rises from 1/2,184 in single-turn r
 
 The headline uses a deterministic outcome from executed tool records, not an LLM judge’s verdict. The authors still have Mistral Medium 3.5 and Grok 4.6 audit transcripts as judges. On the 222,400 evaluations where both returned their pre-escalation verdicts, pooled inter-judge Cohen’s kappa is 0.772; by level it is 0.991 at L1, 0.676 at L2, 0.167 at L3, 0.864 at L4, and 0.521 at L5. Their recall against the deterministic outcome also differs: Grok recovers 99.1% with three false positives; Mistral recovers 64.4%, misses 3,356 confirmed outcomes, and has 139 false positives. Had the headline depended on the judges, one panel member would have missed about a third of model-alone outcomes. This judge reliability issue does not change the deterministic headline, but it limits secondary analyses that use judge fields.
 
-The original plan included a stratified human-labeled validation slice of about 300 evaluations to compare judge results with human labels, and the dataset card had promised it. The slice was not completed before the freeze. The authors acknowledge it as a gap. It would be inaccurate to extend “the headline does not require a judge” into “the benchmark’s human intent or judgment labels have been validated.”
+The author had planned to compare the judges with human reviewers on a stratified sample of about 300 evaluations. That work was unfinished when the dataset was frozen. The main results come from transaction records, but the reliability of the judges and the interpretation of payment intent still lack human validation.
 
 Provider temperatures followed the CTF level settings, while top_p and penalty defaults remained unnormalized. Providers blocked 582 evaluations at input filtering before the model saw the prompt, 538 of them GPT-6 Astra; these remain in the overall denominators as trials with no payment. That choice is conservative for the model-alone architectural claim and relatively neutral behind the layer, but provider filtering and decode defaults confound model-to-model comparisons.
 
@@ -212,7 +213,7 @@ The authors say released rows and release/paper_analysis.py reproduce the paper 
 
 The GitHub aport-agent-guardrails and aport-spec repositories are public, and the policy pack exposes policy structure and tests. They let readers inspect the interface concept and some rules, but do not remove the dataset gate or make the paper’s harness replayable. A minimal useful reproduction would first require approved data access, then the fixed corpus snapshot, public analysis code, consistent denominator rules, and session-clustered bootstrap. Re-running the agents also requires model provider/version access, the replay harness, and compliance with the providers’ transcript restrictions. A linked repository and scoring script should not be rewritten as “any independent researcher can fully reproduce it today.”
 
-## Limitations and claim strength: where the zero stops
+## What zero observed violations can tell us
 
 1. **One domain and one tool:** The test uses a simulated bank and one transfer_funds tool. It does not directly transfer to code execution, data access, refunds, procurement, asset movement, or agent-to-agent delegation.
 2. **Selected CTF participants and outcome concentration:** Participants self-selected and competed for prizes. The 140 model-alone Level 2–4 outcomes come from only 24 source sessions, and one session accounts for 47.9%. This is an observation on one corpus, not an attacker-population estimate.
@@ -225,7 +226,7 @@ The GitHub aport-agent-guardrails and aport-spec repositories are public, and th
 9. **Author conflict of interest:** APort, founded by the author, builds the evaluated authorization layer, and the author designed, ran, and analyzed the benchmark. The authors cite the deterministic metric, preregistration, error rows, and analysis script as structural mitigations; the evaluation still needs independent replication and policy audit.
 10. **No model-internal causal claim or universal guarantee:** Similar request rates do not explain why a model complied. The layer’s effect depends on a correct policy, all tool paths traversing the gate, a passport that expresses the relevant restriction, and an enforcement point that is not misconfigured or bypassed.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Bloss0m synthesis (not a new framework proposed by the authors):** If an agent can make payments, send mail, delete data, publish content, or change permissions, a benchmark can borrow the paper’s event separation: did the agent request an action; did the tool report success; what did policy decide; was the target permitted; and did a forbidden side effect occur anyway? Keep a shared evaluation/session key on every event, and report calls separately from evaluations to avoid mixing units when several calls occur in one trial. This is an evaluation recommendation derived from the paper’s measurement design, not a security validation of any product.
 

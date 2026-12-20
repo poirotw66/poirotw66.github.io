@@ -47,12 +47,12 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** Model leaderboards rank models, but they do not answer a deployment question: does a model's rank survive when it runs through a different tool loop, error policy, context manager, and stopping rule?
+- **Problem:** Does a model keep its place on the leaderboard when it runs through a different tool loop, error policy, context manager, and stopping rule?
 - **Core insight:** Treat the evaluated unit as an executed model × harness × task-collection configuration. A harness is the action loop and runtime policy around the model, including its tools, context handling, retries, timeouts, and completion rules.
-- **Strongest evidence:** On the 63-task non-H100 subset of Terminal-Bench 4, Claude leads GPT by 7.94 percentage points in OpenHands, then trails it by 30.16 points in PI. GPT-6 Astra scores 60.32% at \$4.66 per task with PI, versus 52.38% at \$19.94 with DSH (paper Table 1, Figure 1, Sections 4.1–4.3).
-- **Main boundary:** The authors count the final run for each task and do not estimate run-to-run variance. Model settings, tools, context management, and harness defaults are not all matched. This is a system comparison on limited task collections, not an isolated causal estimate of changing one harness component.
+- **Key evidence:** On the 63-task non-H100 subset of Terminal-Bench 4, Claude leads GPT by 7.94 percentage points in OpenHands, then trails it by 30.16 points in PI. GPT-6 Astra scores 60.32% at \$4.66 per task with PI, versus 52.38% at \$19.94 with DSH (paper Table 1, Figure 1, Sections 4.1–4.3).
+- **Main limitation:** The authors count the final run for each task and do not estimate run-to-run variance. Model settings, tools, context management, and harness defaults are not all matched. This is a system comparison on limited task collections, not an isolated causal estimate of changing one harness component.
 
-This reading follows the arXiv v1 preprint submitted on 1 October 2026. The paper asks neither “Which model is always best?” nor “Which harness wins everywhere?” Instead, it studies how harness and task selection reshape a model's observed performance. The authors cross four configurable harnesses, five models, and three workloads, then inspect a small number of matched trajectories to see how failures reach the model. Two patterns coexist: most models have a different top-scoring harness across task collections, while some pairings retain an advantage in the three collections tested; runtime feedback also gives clues about score differences. The findings can help teams design more informative evaluations, but they do not replace repeated testing, a local cost ledger, or safety acceptance for a particular product.
+This article covers the arXiv v1 preprint submitted on 1 October 2026. The authors test four configurable harnesses with five models on three task collections. Only Kimi K3 scores highest with the same harness on all three. Comparing traces of the same model tackling the same task reveals something the leaderboard misses. When GIMP hangs, Kimi sometimes gets a chance to diagnose the error and sometimes waits until the entire test times out.
 
 ## First separate the model, harness, and task collection
 
@@ -80,14 +80,14 @@ Figure 1 plots score against model cost per task, so that a higher score and the
 
 *Original Figure 1, Section 4. Each point shows score and per-task model cost for a model–harness configuration on one of the three task collections. The dotted line is the Pareto frontier for that collection's 22 configurations. The median quadrants are visual partitions, not common thresholds across tasks. The figure is reproduced unchanged from [arXiv v1 Figure 1](https://arxiv.org/html/2610.00917v1#S4.F1) under the preprint page's CC BY 4.0 license.*
 
-## Walk one example through the method: from a hang to usable feedback
+## A worked example: from a hang to usable feedback
 
 The authors compare Kimi K3's final scored trajectory on TUA-Bench task `056-move-textbox-left` in openJiuwen and PI. This case shows one way a harness can change the opportunity to repair an error. It is not a controlled ablation or a representative estimate of all tasks (Figure 3, Section 5.1).
 
 1. **Input and goal:** The agent must move a text box to the left in GIMP and produce an image that satisfies the task. In both harnesses, the model uses shell commands to operate GIMP.
 2. **The shared failure:** Kimi pipes a GIMP script into `gimp -i -b -` but omits the closing call `(gimp-quit 0)`. GIMP therefore waits indefinitely for input. Both trajectories hit this same bug.
 3. **The PI path:** PI's shell has no default command timeout, and the model does not set one in this run. The call never returns, so no timeout output or error reaches the model. The run continues to TUA's 40-minute deadline without a valid output file and receives reward 0.
-4. **The openJiuwen path:** The first two GIMP attempts crash, and their errors return to the model. Kimi moves the script into a file and simplifies it. The third attempt still uses the hanging construction, but the harness's 300-second shell limit returns a timeout signal. Kimi diagnoses the missing `gimp-quit`, discovers that the output image was already written, and checks the canvas dimensions, background color, and text position pixel by pixel. The harness's re-check prompt triggers one last validation. The run takes about 11 minutes and earns reward 1.
+4. **The openJiuwen path:** The first two GIMP attempts crash, and their errors return to the model. Kimi moves the script into a file and simplifies it. The third attempt hangs again, but the harness's 300-second shell limit returns a timeout signal. Kimi diagnoses the missing `gimp-quit`, discovers that the output image was already written, and checks the canvas dimensions, background color, and text position pixel by pixel. The harness's re-check prompt triggers one last validation. The run takes about 11 minutes and earns reward 1.
 
 ![Original paper Figure 3. Matched recovery trace for Kimi K3 on TUA task 056-move-textbox-left.](/paperReading/90-finding-right-fit-model-harness-evaluation/figure-3.svg)
 
@@ -101,7 +101,7 @@ The evaluation uses 120 TUA-Bench tasks, 99 ALE-CLI tasks, and a 63-task non-H10
 
 The five models are Claude Opus 5, GPT-6 Astra, GLM-5.3, Kimi K3, and DeepSeek V4 Pro. Requests go through OpenRouter to each first-party provider, with fallbacks disabled. The authors request high reasoning effort from every harness, but the same label does not guarantee the same thinking-token budget. Sampling parameters follow provider defaults; context management, compaction, retries, and turn limits mostly follow each harness's own defaults. One exception is OpenHands: the authors set its custom-endpoint context and output limits to 1M and 128K tokens. Harness tools also differ. On ALE-CLI, each harness additionally receives the benchmark's fourteen computer-use tools. Task time limits follow the benchmarks: 40 minutes per TUA task, eight hours for Terminal-Bench, and up to two hours for most ALE-CLI tasks (Section 3.2, Appendix Table 5).
 
-These details are interpretive conditions, not incidental setup. If a configuration has a different tool set, context policy, retry behavior, or stopping rule, the result measures that whole arrangement under this campaign's conditions. To ask “Does changing only the timeout improve success?”, an evaluation would need to hold other factors fixed, repeat runs, and estimate variation. This 66-configuration comparison does not identify component-level effects in that way.
+If a configuration has a different tool set, context policy, retry behavior, or stopping rule, the result measures that whole arrangement under this campaign's conditions. To ask “Does changing only the timeout improve success?”, an evaluation would need to hold other factors fixed, repeat runs, and estimate variation. This 66-configuration comparison does not identify component-level effects in that way.
 
 ![Original paper Figure 2. Task-dependent fit for Kimi K3 across fixed task sets.](/paperReading/90-finding-right-fit-model-harness-evaluation/figure-2.svg)
 
@@ -115,7 +115,7 @@ Kimi K3 scores highest with openJiuwen on all three: 64.39% on TUA-Bench, 54.94%
 
 “Highest in all three collections” remains a result within this finite evaluation, not a universal guarantee. The ALE-CLI domain split makes the qualification concrete: relative to PI, openJiuwen leads by 24.83 points on 19 life-science tasks and by 11.99 points on 12 business-and-finance tasks, but trails by 2.32 points on 18 computing-and-mathematics tasks. An overall mean can hide a reversal within a particular domain. Teams with a known workload mix should inspect task strata rather than only one aggregate score.
 
-## Result 2: native pairings and spend do not choose a harness for you
+## Result 2: Do native harnesses or more expensive runs score higher?
 
 Native harness comparisons are mixed. Claude Code is Claude's top-scoring configuration on TUA and ALE, leading the best alternative by 3.50 and 1.14 points; on Terminal-Bench 4, OpenHands leads Claude Code by 7.94 points. Codex–GPT is never GPT's top-scoring configuration: openJiuwen leads by 2.67 points on TUA, PI by 2.15 on ALE, and PI by 4.76 on Terminal (Table 2, Section 4.1). A vendor integration is a useful reference point, but this comparison does not support using vendor provenance as a substitute for workload fit.
 
@@ -141,7 +141,7 @@ This counterexample also matters for trajectory training. A high reward does not
 
 ## Evidence map: observations, explanations, and open questions
 
-| Question | Locatable paper evidence | What this supports | What remains unsupported |
+| Question | Where to look | What this supports | What remains unsupported |
 | --- | --- | --- | --- |
 | Can the model ranking change with the harness? | Table 1, Section 4.1; Claude–GPT differences on Terminal-Bench | The Claude/GPT reversal observed under these four harnesses | That one harness component caused the full gap, or a task-independent model ranking |
 | Does the best harness change with workload? | Table 3, Figure 2, Section 4.2 | Four models change their observed winner across the three collections; Kimi–openJiuwen leads in these runs | The same winners for other models, tasks, or future versions |
@@ -153,7 +153,7 @@ The central conclusion is that model, harness, and task should be evaluated toge
 
 ## Limitations and interpretations to avoid
 
-1. **No run-to-run variance:** Each task is scored from its last run. Infrastructure failures or provider errors are rerun; the last run determines both reward and cost, and no valid outcome in that run receives zero. This defines the reported mean, but it does not show how much the same configuration varies across reruns. Close scores should not be treated as a settled ordering.
+1. **Unknown run-to-run variance:** Each task is scored from its last run. Infrastructure failures or provider errors are rerun; the last run determines both reward and cost, and a task scores zero if that run produces no valid outcome. This defines the reported mean, but it does not show how much the same configuration varies across reruns. Close scores should not be treated as a settled ordering.
 2. **Configurations, not isolated components:** Model tools, reasoning budgets, sampling defaults, context compaction, retries, turn limits, and stopping conditions are not fully matched. A shared request for “high reasoning effort” does not guarantee equal thinking budgets. OpenHands' context/output limits and the assembled openJiuwen agent also need to be considered when interpreting the comparisons.
 3. **Task collections are not universal capability scales:** Their task mixes differ; Terminal-Bench uses a 63-task non-H100 subset, and ALE uses 99 local-Docker tasks. These results are not direct replications of the upstream leaderboard scores and do not stand in for general software engineering, browser use, or organizational workflows.
 4. **Limited trajectory sample:** The detailed analysis covers ten OpenHands–PI pairs and six Kimi pairs. It can surface failure paths worth testing, but it cannot estimate an independent effect for each harness feature or establish a stable psychological trait of a model.
@@ -161,7 +161,7 @@ The central conclusion is that model, harness, and task should be evaluated toge
 6. **Cost scope is narrow and time-sensitive:** The authors use OpenRouter model API prices, include auxiliary model calls, exclude evaluator calls, and count the scored run's cost. Model prices, cache pricing, provider behavior, and omitted infrastructure, labor, and safety-review costs can all change deployment economics.
 7. **Some attributions are interpretations:** The paper attributes stream errors and sandbox stalls to harness resilience rather than model behavior. This is a useful systems-engineering interpretation of the traces, not proof that the model has no role or that the harness is the only cause.
 
-## Artifacts and reproducibility: public inspection is not a zero-friction rerun
+## Artifacts and reproducibility: what it takes to rerun the study
 
 As of 6 October 2026, the arXiv v1 page lists CC BY 4.0; the experiment [GitHub repository](https://github.com/liyix/finding-the-right-fit) is public and lists Apache-2.0 on its repository page; the [Hugging Face trajectory dataset](https://huggingface.co/datasets/yixuanli97/finding-the-right-fit) lists 6.2k rows and result information, and the dataset itself is marked CC BY-NC 4.0. The 6,204 scored trajectories are the release scope stated by the paper. The paper, code, and data have separate licenses and terms. The dataset's noncommercial restriction does not disappear because the paper is CC BY.
 
@@ -169,7 +169,7 @@ These artifacts let readers inspect author results, sample trajectories, or repr
 
 ## Bloss0m engineering judgment: turn the findings into a local test plan
 
-**The following is Bloss0m engineering synthesis, not a product-selection formula validated by the authors.** For a coding-agent deployment, start with a small set of representative tasks close to the real work and define how each output will be accepted. Version each candidate as a complete configuration: model, harness version, tools, system prompt, context policy, retries and timeouts, and model pricing. For every task, record more than success: retain cost, latency, model calls, tool errors, timeouts, human escalation, and gaps against the acceptance criteria. This prevents the result from collapsing to one aggregate score that cannot explain why a configuration performed better.
+I’d use the findings to plan the following tests. The authors haven’t evaluated this procedure. For a coding-agent deployment, start with a small set of representative tasks close to the real work and define how each output will be accepted. Version each candidate as a complete configuration: model, harness version, tools, system prompt, context policy, retries and timeouts, and model pricing. For every task, record more than success: retain cost, latency, model calls, tool errors, timeouts, human escalation, and gaps against the acceptance criteria. This prevents the result from collapsing to one aggregate score that cannot explain why a configuration performed better.
 
 Then rerun each configuration. The paper's one-run scoring rule lets the authors place 66 configurations in one comparison, but it does not estimate run-to-run variance. If a product choice depends on a point or two, measure variation locally or at least report the range across repeats. Fix the verifier for the test set and preserve distinct states for no result, timeout, environment failure, model error, invalid artifact, and policy refusal. Do not merge them into an undifferentiated zero. If the deployed product retries or hands work to a person, include that policy in the evaluation specification, because it affects both success and cost.
 
@@ -191,7 +191,7 @@ When recording configuration changes, keep model version, harness version, promp
 
 1. **Choose the right unit:** The paper's observed fit belongs to the model × harness × task collection. A model's leaderboard score is not guaranteed to carry across harnesses.
 2. **Keep traces and cost beside scores:** How a failure reaches the model, how it responds, and how the deliverable is checked can make an aggregate score diagnosable. Interpret cost using the same accounting boundary and the same scored run.
-3. **One result is one result:** The 66-configuration breadth is useful, but one final run per task, unmatched defaults, selected task subsets, and a small matched-trace analysis leave general rankings and causal claims unresolved.
+3. **Repeat close comparisons.** The study covers 66 configurations but counts only the last run of each task. A lead of a point or two could disappear on the next run.
 
 ## Primary sources
 

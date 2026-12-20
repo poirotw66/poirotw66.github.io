@@ -7,7 +7,7 @@ revisionSummary: "補上實作案例「一個錯答，三條修正路線」。"
 tldr:
   - "TREC RAG 2026 把 Retrieval 與 Retrieval-Augmented Generation 分成兩個互補任務。"
   - "RAGDoll 將 relevance、nuggets、citation support 與 metrics 串成可觀察的評測工作流。"
-  - "這篇是入口；下一篇會進一步拆解企業團隊如何實作可重播的 RAG evaluation harness。"
+  - "下一篇會示範如何建一套企業 RAG 評測工具，讓團隊能重現每一次評測。"
 audience:
   - "想快速理解 TREC RAG 2026 與 Agent-first 評測方向的 AI 工程師"
   - "正在規劃企業 RAG 評測、治理與觀測性的技術主管"
@@ -33,12 +33,12 @@ RAG 系統最難維護的地方，通常不是模型能不能寫出流暢答案�
 
 官方定義的兩項任務可以簡化成：
 
-- **Retrieval：** 給定 narrative，回傳與該 narrative 相關、且可作為答案證據的 ClimbMix 文件排名清單。
-- **Retrieval-Augmented Generation：** 從 ClimbMix collection 找到相關證據，回傳以證據為根據的摘要答案。
+- **Retrieval：** 根據題目描述，從 ClimbMix 找出能支持答案的相關文件，按相關程度排序。
+- **Retrieval-Augmented Generation：** 從 ClimbMix 找出相關資料，據此整理出簡短的答案。
 
 這個拆分很重要。只看 end-to-end answer score，會把 parser、index、retriever、context assembly、generation 與 citation 的失敗混在一起；有 Retrieval run 作為參照，才知道必要文件是否根本沒有進入候選集合。
 
-截至 2026 年 8 月 9 日，官方頁面的 results and judgments 仍標示為 TBD。因此本文不解讀任何參賽結果，而是把公開任務與工具當成一套值得觀察的評測基礎設施。[RAGDoll](https://github.com/castorini/RAGDoll) 的 README 顯示，它可以 materialize prompts、產生 gold-standard artifacts、做 relevance 與 nugget 流程、解析 citation support，並計算支援 metrics；這些是可觀察的流程介面，不是生產可靠性的保證。
+截至 2026 年 8 月 9 日，官方頁面的 results and judgments 仍標示為 TBD。因此本文不解讀任何參賽結果，而是把公開任務與工具當成一套值得觀察的評測基礎設施。[RAGDoll](https://github.com/castorini/RAGDoll) 的 README 顯示，它能產生實際送給模型的提示詞和評分參考資料、評估文件相關性、檢查答案涵蓋了哪些要點，再逐句核對引用，計算有多少句子確實有據可查。團隊可以分步檢查這些結果，至於上線後是否可靠，還得另外測試。
 
 ## 為什麼這對企業 RAG 有用？
 
@@ -67,7 +67,7 @@ TREC RAG 2026 的價值，在於它讓工程師可以從「答案看起來好不
 - judge prompt、人工抽樣、版本 manifest 與 corpus snapshot 如何支援可重現比較；
 - 何時應該維持簡單的 hybrid baseline，何時才值得引入 Agentic RAG。
 
-在進入深度實作前，可以先閱讀 [Enterprise RAG 完整指南](/blog/65-enterprise-rag-guide/) 理解資料、權限、版本與檢索架構，再閱讀 [AI Agent 指南](/blog/64-ai-agent-guide/) 補上工具呼叫與失敗路徑。這三篇的閱讀順序是：先看 RAG 評測問題，再看 harness 設計，最後把它放回企業架構與 Agent runtime。
+在進入深度實作前，可以先閱讀 [Enterprise RAG 完整指南](/blog/65-enterprise-rag-guide/) 理解資料、權限、版本與檢索架構，再閱讀 [AI Agent 指南](/blog/64-ai-agent-guide/) 補上工具呼叫與失敗路徑。
 
 > **花花的工程提醒**
 >

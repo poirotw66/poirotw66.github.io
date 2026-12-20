@@ -30,7 +30,7 @@ The selection question is therefore no longer just “which model writes the bes
 
 > **Huahua in one sentence**
 >
-> An AI development environment is not merely an editor that writes more code; it is the execution surface that arranges context, permissions, isolation, and verification for an agent.
+> When choosing a development environment, check what the agent can see and change, where it runs code, and who verifies the results.
 
 ## From code completion to delegated software work
 
@@ -42,7 +42,7 @@ That is the shared principle behind Bloss0m’s [AI Agent guide](/en/blog/64-ai-
 
 ## Vibe coding and structured development are not binary choices
 
-The InfoWorld article captures the current tension well: vibe coding is fast but gives developers little control over the final result, while specification-driven development (SDD) provides a single source of truth but can be too heavy for ordinary tasks. The right answer is not one permanent winner. It is enough structure for the cost of failure.
+The InfoWorld article captures the current tension well: vibe coding is fast but gives developers little control over the final result, while specification-driven development (SDD) provides a single source of truth but can be too heavy for ordinary tasks. Choose how much structure to add based on what a mistake would cost.
 
 | Working style | Main strength | Common failure mode | Good fit |
 | --- | --- | --- | --- |
@@ -110,9 +110,9 @@ Zenflow positions itself as a workflow platform for coordinating AI agents, with
 
 Tasks can be split into subtasks and run in isolated Git worktrees, with automated tests and cross-agent code review acting as verification gates.
 
-This fits teams that need parallel progress without letting agents contaminate a shared workspace. Orchestration also adds management complexity: how work is decomposed, how failures are retried, whether reviews are truly independent, and how parallel worktree cost is controlled all need project-level testing.
+This lets agents work in parallel without overwriting each other’s changes. Orchestration also adds management complexity: how work is decomposed, how failures are retried, whether reviews are truly independent, and how parallel worktree cost is controlled all need project-level testing.
 
-## Four control surfaces matter more than the model list
+## Four questions to ask before choosing a tool
 
 Across the six products, a longer-lived selection framework emerges. Evaluate an AI development environment across at least four dimensions:
 
@@ -128,7 +128,7 @@ Which repository, spec, skill, MCP server, plugin, branch, and historical decisi
 
 Does the task run in the current tree, a Git worktree, Docker, a remote container, or the cloud? When it fails, can the team discard the environment, restore the branch, retain logs, and rerun the task? Isolation reduces blast radius; it does not guarantee correct output.
 
-### 4. Verification and human gates
+### 4. Testing and human approval
 
 Does the environment compile, test, lint, review, or require human approval? Verification should exist both before and after side effects: first constrain what the agent can do, then inspect what it did.
 

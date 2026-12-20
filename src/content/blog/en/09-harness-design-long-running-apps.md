@@ -8,7 +8,7 @@ tldr:
   - "The Opus 4.5 full harness cost about US$200 on a six-hour game-maker task; a different Opus 4.6 DAW run cost US$124.70, not a controlled model comparison."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Harness Engineering","Evaluation","Architecture Patterns"]
 cluster: "ai-agent"
@@ -19,13 +19,13 @@ image: "/blog/09-harness-design-long-running-apps/title_image.webp"
 showToc: true
 ---
 
-You ask a coding agent to build a complete web app. It produces a UI, an API, and a database; the repository looks busy and productive. Then you click "Play" and the character does not move. What you need is not ten more generated features. You need **independent evidence that the application satisfies its actual user journey**.
+You ask a coding agent to build a web game. It creates the interface, API, and database. You press Play and the character won’t move. How did such an obvious bug get through? A test that only checks whether the page loads would happily pass this build.
 
 In [Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps), published March 24, 2026, Anthropic engineer Prithvi Rajasekaran examines two related tasks: subjective frontend design and verifiable multi-hour full-stack development. The harness makes specifications, external grading, tools, and feedback loops part of the system rather than simply instructing the model to "try harder."
 
 > **Huahua in one sentence**
 >
-> More generation is not the same as reliable delivery. Define acceptance first, then make builders and reviewers exchange testable evidence.
+> Before writing any code, agree on which key moves the character and where it should go. Then try it in the browser.
 
 ## 1. Two failures: long context and overconfident self-grading
 
@@ -77,7 +77,7 @@ Fail: only the drag start and end tiles change.
 
 This is an **illustrative QA contract derived from a defect in the report**, not an official JSON schema. Merely proving that the page loaded would miss the functional bug.
 
-## 4. Costs: better demonstrated behavior, much longer execution
+## 4. How much more did a playable game cost?
 
 The article compares a solo agent and the full harness on the same retro game-maker prompt:
 
@@ -104,9 +104,9 @@ With Opus 4.6, the author removed sprint decomposition while retaining a planner
 
 Do **not** interpret US\$200 → US\$124.70 as savings caused solely by a model upgrade. The **task, harness design, and model all changed**, so this is not a controlled A/B test.
 
-The evaluator still caught crucial problems in the DAW: timeline clips could not move, the record button did not capture audio, and some effects exposed only numeric sliders. A simpler harness may still benefit from external verification at the boundary of model competence.
+The evaluator still caught crucial problems in the DAW: timeline clips could not move, the record button did not capture audio, and some effects exposed only numeric sliders. Even with the simpler harness, the team still needed someone to try the controls.
 
-## 6. An acceptance-focused adoption pattern
+## 6. How to try this on your own team
 
 For engineering teams, a minimal version could be:
 
@@ -122,7 +122,7 @@ User requirement
 
 Start with **5–10 reproducible representative tasks** and compare solo versus full-harness execution on completion rate, severe defects, verification coverage, model cost, P95, and human review effort. For side-effecting operations involving funds, identities, or production databases, keep evaluator tools isolated and least-privileged.
 
-The takeaway is not that every build needs three agents. The value of a harness is turning "looks finished" into **reviewable evidence of actual behavior**. As models improve, revisit which pieces of orchestration remain worth paying for.
+Think back to the game. Whatever process built it, someone still needs to press the key and check that the character moves. When you change models, rerun the same tests to see which steps still catch bugs and which you can drop.
 
 ## Original source and further reading
 

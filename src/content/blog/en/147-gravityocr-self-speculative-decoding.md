@@ -39,7 +39,7 @@ Consider an illustrative example of the acceptance rule. Suppose `d1` and `d2` m
 
 That distinction gives draft quality a specific role. A poor draft first reduces how far the round advances, instead of directly placing every confident guess into the answer. The implementation must also discard rejected draft states and preserve a causal key/value (KV) cache for the next round. Otherwise, accepting only verified tokens would be a superficial safeguard. The [decode-path documentation](https://github.com/trillion-labs/GravityOCR/blob/main/docs/DECODE_PATHS.md) distinguishes a vision-prefix-only cache from full incremental caching, another reason that the name “self-speculative” alone does not determine performance.
 
-## Three speed measurements with progressively wider boundaries
+## What does each speed test include?
 
 The following are **author-reported results on one H100**, each comparing self-speculative decoding with the AR path of the same final GravityOCR checkpoint. They are not measurements reproduced for this article. Speed uses English data; quality is scored on the full evaluation set.
 
@@ -57,7 +57,7 @@ These ratios do not, however, establish layout analysis as the new dominant bott
 
 The authors' **9.7 tokens per forward** also counts both drafting and verification model calls, while excluding vision and prompt prefill. It measures decoding-step efficiency. It means neither one model call per round nor a 9.7× wall-clock speedup. The [official results](https://github.com/trillion-labs/GravityOCR#results) show it alongside the actual page rates.
 
-## Verification preserves a checkpoint's decoding contract, not the original model's score
+## Does the faster method produce the same text? Is that text accurate?
 
 Two different claims about preserving quality need to stay separate.
 
@@ -67,9 +67,9 @@ The second concerns quality before and after model adaptation. On the full **Omn
 
 > **Huahua's engineering note**
 >
-> Equivalence to a model's own token-by-token decoding is a decoding contract. Reading a particular document correctly still depends on the model, data, and quality evaluation. Assess those two properties separately.
+> Two decoding methods can misread the same number in exactly the same way. Compare their outputs with each other, then check both against the original document.
 
-## Fix the documents and the waiting pattern before comparing speed
+## Choose the same documents and timing criteria for both tests
 
 What I find useful here is the connection between predicting more tokens and safely committing more tokens, followed by an account of what that local improvement becomes inside a pipeline. Sharing parameters avoids another drafting model, but two full-model forwards still have a cost. The useful quantity is the accepted consecutive prefix and the sequential waiting it removes.
 

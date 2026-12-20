@@ -1,6 +1,6 @@
 ---
 title: "Mushroom Boy & His Plant Friends"
-description: "The nature-loving adorable little boy is here! From 'Shroom Morning' to 'Shroom Night,' he'll keep you company through every emotional day. Whether you're surprised, sad, or just want to go plant some flowers, these stickers perfectly express how you feel!"
+description: "From ‘Shroom Morning’ to ‘Shroom Night,’ Mushroom Boy has his ups and downs. Sometimes he’s startled, sometimes he’s sad, and sometimes he just wants to plant flowers."
 lineStoreUrl: "https://store.line.me/stickershop/product/33080106/zh-Hant"
 image: "preview.webp"
 spriteImages:

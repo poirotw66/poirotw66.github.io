@@ -1,5 +1,5 @@
 ---
-title: "CoT: Make the Model Write the Reasoning, but Do Not Treat It as an Agent That Moves"
+title: "Chain-of-Thought Prompting: When Do Worked Examples Help?"
 description: "A source-grounded reading of Wei et al., NeurIPS 2022: few-shot exemplars with intermediate steps elicit multi-step reasoning in large frozen models. PaLM 540B on GSM8K moves from 17.9 to 56.9; this is still a prompt, not tools, an environment, or memory paging."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
@@ -8,7 +8,7 @@ tldr:
   - "On GSM8K, PaLM 540B moves from 17.9 standard to 56.9 CoT (Table 1); the gain appears around 100B parameters, and smaller models often emit fluent but illogical chains that score worse (Table 2)."
   - "Ablations show equation-only, dummy compute, and reasoning-after-the-answer stay near the baseline (Figure 5); this is not a ReAct loop and not later self-consistency."
 audience:
-  - "AI engineers who need to pull CoT out of an agent loop and keep “reason without touching the world” as its own contract."
+  - "AI engineers comparing prompts that show worked examples with agents that interact with tools."
   - "Technical leads who must treat exemplar quality, model scale, and unfaithful chains as adoption boundaries."
 tags: ["Paper Reading", "Agent Systems", "Chain-of-Thought", "Prompting"]
 image: "/paperReading/29-chain-of-thought-prompting/title_image.webp"
@@ -50,14 +50,14 @@ To see where this note sits in the ReAct family, start with the [Agent foundatio
 
 - **Problem:** Standard few-shot prompting gives only $\langle$question, answer$\rangle$ pairs. Multi-step arithmetic, commonsense, and symbolic tasks stay weak, and scaling the model alone often leaves those curves flat.
 - **Core insight:** Change the exemplar to $\langle$question, intermediate reasoning, answer$\rangle$. The decision point moves from “answer immediately” to “write the work, then answer.” Weights stay frozen. This is still a prompt, not an agent.
-- **Strongest evidence:** PaLM 540B on GSM8K moves from 17.9 to 56.9, above Cobbe et al.’s finetuned GPT-3 + verifier at 55 (Table 1, Figure 2). Figure 4 / Table 2 show the gain appearing around 100B parameters.
-- **Main boundary:** No environment, no tools, no memory paging. Small models often get worse. A chain can be unfaithful, or luckily reach the right number. Self-consistency (Wang et al., 2022a) is a later paper; the main tables here use greedy decoding.
+- **Key evidence:** PaLM 540B on GSM8K moves from 17.9 to 56.9, above Cobbe et al.’s finetuned GPT-3 + verifier at 55 (Table 1, Figure 2). Figure 4 / Table 2 show the gain appearing around 100B parameters.
+- **Main limitation:** No environment, no tools, no memory paging. Small models often get worse. A chain can be unfaithful, or luckily reach the right number. Self-consistency (Wang et al., 2022a) is a later paper; the main tables here use greedy decoding.
 
 Core engineering takeaway: **CoT's most useful contribution is placing intermediate reasoning steps in the prompt before the model answers. It does not query tools, consume environment observations, or manage long-term memory, so it should not be treated as an agent.**
 
 > **Huahua in one sentence**
 >
-> Showing how to think is what gets the model to write the work. That still happens inside a frozen prompt. The world never returns an observation.
+> Show the model a few worked examples and it may follow the same steps on a new problem. It still has to do the arithmetic without calling a calculator.
 
 ## Version and reading scope
 
@@ -69,11 +69,11 @@ Beyond the abstract, the note checks Section 2’s exemplar format, Sections 3�
 
 This is a published NeurIPS paper, not a preprint.
 
-## The question the reader actually needs
+## The central question
 
 When a model cannot do multi-step reasoning, should engineering collect a large rationale corpus and finetune, or only change the text that sits in front of the answer inside a few-shot prompt? Wei et al. answer: on a large enough frozen model, writing intermediate steps into the prompt is enough to elicit a readable reasoning chain.
 
-The precise reading is not “is CoT an agent?” The real question is: **does writing the work before the answer move the score, on which tasks and at which scale, and where does it fail because the model is too small, the item is too easy, or the chain is unfaithful?**
+**Which tasks benefit from worked examples, and how large does the model need to be?** Even when the answer is correct, can we trust the steps that led to it?
 
 ## Evidence map
 
@@ -94,17 +94,17 @@ Section 1 splits the 2021–2022 landscape into two lines.
 
 **Standard few-shot prompting.** Brown et al. (2020) showed that $\langle$input, output$\rangle$ exemplars can solve many simple QA tasks. On tasks that need reasoning, the same recipe is weak, and scaling often does not lift the curve (the paper cites Rae et al., 2021).
 
-So the prior approach is insufficient not because nobody had thought of intermediate steps, but because **the control point was split**: either pay for finetuning and annotation, or demonstrate answers only and ask the model to jump the whole multi-step gap in one shot. CoT changes the text that sits in front of the answer inside the exemplar.
+What if a handful of worked examples in the prompt could teach the model to show its work without a large annotated dataset or additional training? That is the question behind CoT prompting.
 
 ## Core intuition
 
 Ignore the tables first. A student solving a word problem does not write only “the answer is 9.” They write “there were 23, 20 were used, 3 remain, 6 more are bought, so 9.” CoT asks a language model to do the same thing—and it asks that through few-shot demonstration, not a weight update.
 
-Keep three next moves that later get collapsed into one slogan:
+To see how these three approaches differ, look at what happens next.
 
 - **Standard prompting:** the next move can only be the final answer.
 - **CoT prompting:** the next move is a stretch of intermediate natural-language steps, then the answer. The environment does not change, and no observation comes back.
-- **[ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/):** a thought is a legal action that does not touch the world, and it can interleave with search / lookup; the environment does return an observation. That merge comes later. It is not this paper.
+- **[ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/):** the model can alternate between reasoning and actions such as search or lookup. The results of those actions inform its next step.
 
 WebGPT can act through a browser and asks for little explicit verbal reasoning. CoT is the opposite: reason without acting.
 
@@ -112,7 +112,7 @@ WebGPT can act through a browser and asks for little explicit verbal reasoning. 
 >
 > Do not read “the model wrote steps” as “the model called a tool.” The paper’s optional Python calculator runs `eval` on equations *after* generation. It is not an in-decoding API, and it is not a ReAct environment action.
 
-## Walk one example through the method
+## A worked example
 
 The following is the teaching example in Figure 1, not an independent experimental result. The test item is: *The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?* The correct answer is 9.
 
@@ -122,7 +122,7 @@ The following is the teaching example in Figure 1, not an independent experiment
 4. **Output:** Figure 1’s right-hand trace generates “23 originally, used 20, 3 left, bought 6, so 9.” The left-hand standard output is 27, marked wrong.
 5. **Likely failure point:** Smaller models emit fluent but illogical chains and score worse than standard prompting (Table 2). Even a correct final answer does not guarantee a correct chain: among 50 GSM8K items that LaMDA 137B answered correctly, two reached the right number coincidentally (Section 3.2, Section D.1). Among 50 incorrect items, 46% were almost right except for a small slip (calculator, symbol mapping, one missing step) and 54% had major semantic or coherence errors (Section D.2).
 
-The cafeteria item teaches **how the mechanism runs to completion**. To see scale lift the curve, go to Figure 4. To see whether “write the steps” is just extra tokens, go to Figure 5.
+The cafeteria example shows how to change the prompt. Figure 4 compares model sizes, and Figure 5 tests whether generating extra tokens alone improves accuracy.
 
 ## Technical mechanism
 
@@ -145,7 +145,7 @@ Operational constraints:
 - **Exemplar count.** Math items share eight human-written CoT traces (Appendix Table 20); AQuA uses four training-set solutions (Table 21). The authors say those eight traces were not prompt-engineered; robustness is in Section 3.4 and Appendix A.2.
 - **Optional post-hoc calculator.** Appendix B runs Python `eval` on equations in the generated chain after decoding, then substitutes the result into later equations. Table 1’s “+ ext. calc” column is that post-process. It is **not** an in-decoding tool call and it yields no environment observation.
 
-Contrast with later control points: CoT does not expand the action space; a thought is not a legal next move that can interleave with environment actions. For that contract, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). For inserting APIs into the training distribution, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/).
+To see how an agent can alternate between reasoning and external actions, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). For inserting APIs into the training distribution, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/).
 
 ![CoT Figure 1: standard prompting answers 27; with intermediate steps the model writes 23−20+6=9.](/paperReading/29-chain-of-thought-prompting/paper/figure-1-method.webp)
 
@@ -169,13 +169,13 @@ This table asks: for a frozen model, if exemplars change from “answer directly
 | PaLM 540B | Standard | 17.9 | 69.4 | 72.1 | 25.2 | 79.2 |
 | | CoT | 56.9 | 79.0 | 73.9 | 35.8 | 93.3 |
 
-Observation: on GSM8K, PaLM 540B moves from 17.9 to 56.9 (+39.0), above Cobbe et al.’s prior best of 55 and above Figure 2’s finetuned GPT-3 175B bar of 33. Figure 2 rounds 56.9 to 57. CoT also exceeds the then-supervised best on SVAMP and MAWPS; the authors note that standard prompting had already passed the prior best on SVAMP. On ASDiv and AQuA, PaLM CoT lands within two points of then-SOTA (73.9 vs 75.3; 35.8 vs 37.9).
+Observation: on GSM8K, PaLM 540B moves from 17.9 to 56.9 (+39.0), above Cobbe et al.’s prior best of 55 and above Figure 2’s finetuned GPT-3 175B bar of 33. Figure 2 rounds 56.9 to 57. CoT also exceeds the then-supervised best on SVAMP and MAWPS; the authors note that standard prompting had already passed the prior best on SVAMP. On ASDiv and AQuA, PaLM CoT trails the previous best by 1.4 and 2.1 percentage points respectively (73.9 vs 75.3; 35.8 vs 37.9).
 
 Codex CoT’s GSM8K 63.1 is **higher** than PaLM’s 56.9. That row is `code-davinci-002`, added in v5. The abstract still headlines PaLM 540B with eight exemplars against finetuned GPT-3 + verifier. Do not write 63.1 back into that sentence.
 
 The post-hoc calculator lifts PaLM GSM8K only from 56.9 to 58.6. It helps more on smaller UL2 / LaMDA runs. That supports “GSM8K’s bottleneck is closer to semantic decomposition than to the last addition.”
 
-The table **cannot** support a 2026 GSM8K SOTA, and it **cannot** make Codex 63.1 the official abstract protagonist.
+
 
 ### Figure 4 / Table 2: the gain appears only at scale
 
@@ -243,11 +243,11 @@ Several more boundaries appear when the tables are read as engineering evidence:
 6. **The headline models are not generally rerunnable.** PaLM and LaMDA weights are not public. What is public is a then-current GPT-3 API setup (many of those engines are gone) and supplementary inputs / outputs.
 7. **Keep later evidence separate.** Self-consistency, o1, o3, DeepSeek-R1, and 2025–26 GSM8K scores do not belong in these tables.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is CoT worth borrowing? When the task is multi-step, the model is large enough, you need a readable intermediate trace, and you **do not** need to touch the outside world. In that case, log “steps” and “final answer” as separate fields, and spot-check whether correct answers came from coincidental chains.
 
-When should this paper not be used as a construction drawing?
+When would following the paper’s approach be a poor fit?
 
 - If the next move must look up documents, change an environment, or wait for an observation, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). CoT has no such loop.
 - If the question is whether training should insert one API call, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/).
@@ -261,7 +261,7 @@ When should this paper not be used as a construction drawing?
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** the [arXiv abs](https://arxiv.org/abs/2201.11903), [v6 PDF](https://arxiv.org/pdf/2201.11903v6), and [HTML](https://arxiv.org/html/2201.11903v6) are readable under CC BY 4.0. The [NeurIPS 2022 abstract page](https://proceedings.neurips.cc/paper_files/paper/2022/hash/9d5609613524ecf4f15af0f7b31abca4-Abstract-Conference.html) opens; the matching Supplemental zip returns 404.
 - **Code and supplement:** [jasonwei20/chain-of-thought-prompting](https://github.com/jasonwei20/chain-of-thought-prompting) is reachable (created the same day as v1). Visible files include `chain-of-thought-zip.zip` (LaMDA 137B and GPT-3 `text-davinci-002` inputs / targets / predictions, plus SayCan outputs) and `LICENSE_COINFLIP_LAST_LETTER` (MIT / Copyright 2021 Google, applying only to the synthetic coin-flip and last-letter sets). This is not PaLM training code and not an official runtime.
@@ -274,7 +274,7 @@ The smallest useful reproduction is: take the eight math exemplars in Appendix T
 
 1. **Technical idea:** CoT changes few-shot demonstrations from $\langle x, y \rangle$ to $\langle x, r, y \rangle$; the control point is whether intermediate steps are written before the answer, not weights, tools, or an environment.
 2. **Evidence:** PaLM 540B on GSM8K moves from 17.9 to 56.9, and the ablation shows extra tokens or explain-after-answer are not enough; positive gains stabilize mainly at the largest models.
-3. **Boundary:** This is a frozen prompt. Small models can get worse; chains can be unfaithful; there is no observation. When you need acting, read ReAct, and do not write later reasoning-model scores back into these tables.
+3. **Boundary:** The researchers kept the model weights fixed. Smaller models sometimes performed worse, and the written steps may not faithfully reflect the model’s calculations.
 
 ## Further reading
 

@@ -1,15 +1,13 @@
 ---
-title: "Anthropic Introduces Claude Tag: Making Claude a Permanent AI Teammate for Your Team"
-description: "Anthropic has released Claude Tag, designed specifically for team collaboration. By tagging @Claude in Slack, AI becomes a virtual teammate that proactively participates in discussions, executes asynchronous tasks, and continuously learns. This article details its core features, usage, target audience, and billing model."
+title: "Using Claude Tag in Slack and Managing Team Access and Costs"
+description: "A support ticket illustrates how Claude Tag shares context across a Slack team, reports progress, and uses channel permissions and budgets."
 pubDate: 2026-06-29
 updatedDate: 2026-08-29
 tldr:
-  - "Anthropic has released Claude Tag, designed specifically for team collaboration"
-  - "By tagging @Claude in Slack, AI becomes a virtual teammate that proactively participates in discussions, executes asynchronous tasks, and continuously learns"
-  - "This article details its core features, usage, target audience, and billing model"
+  - "Mention @Claude in Slack so colleagues can follow the task and take over in the same thread. Check tool access, billing, and handoff procedures before rollout."
 audience:
   - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Readers who want a quick overview before deciding what to explore further"
 category: "Industry Pulse"
 tags: ["Anthropic","Claude","AI Agent","Multi-Agent"]
 cluster: "ai-agent"
@@ -19,82 +17,56 @@ kind: "article"
 showToc: true
 image: "/blog/30-introducing-claude-tag/title_image.webp"
 ---
-## Summary
+A support rep posts a ticket in Slack. An engineer wants to know whether the team saw the same error last week. With Claude Tag, the rep can mention `@Claude` in the thread and ask it to compare records it has permission to read. The engineer can pick up the conversation with “Which release introduced the error?” without repeating the background.
 
-Anthropic officially launched the new team collaboration feature **Claude Tag** in June 2026. This marks Claude's evolution from a single-user conversational AI to a "virtual teammate" that seamlessly integrates into team workflows. Teams can tag `@Claude` directly in Slack channels to assign tasks, authorize tool access, and let Claude autonomously plan and execute cross-system project work.
-
-This article takes you deep into the core advantages of Claude Tag and summarizes its **target audience**, **usage**, and the **billing model** that enterprises care about most.
+Anthropic introduced **Claude Tag** in June 2026 to replace Claude in Slack. This article covers the features, plans, and billing terms announced at launch.
 
 > **Huahua in one sentence**
 >
-> Huahua feels that Claude Tag is like having an omniscient electronic cat in the office! As long as you @ it in the group, it will obediently come to you with the information you need, so you no longer have to look up information alone!
+> When a teammate takes over, the Slack thread shows what Claude checked and what still needs attention. 🐾
 >
 > **Huahua's engineering note**
 >
-> When introducing AI into team communication channels (such as Slack), be sure to control the access permissions of the AI ​​agent through IAM roles and set appropriate execution budget limits to avoid unexpected API cost increases.
+> Try one ticket in a private channel. Check that Claude can access only the data it needs and measure how many tokens the investigation uses.
 
-## What is Claude Tag?
+## How teams use Claude Tag
 
-In the past, we were used to interacting with AI through one-on-one chat windows, but real work is often highly collaborative. Claude Tag is a brand new collaboration model: **bringing Claude directly into Slack channels as a team member.**
+1. **Continue a shared conversation.** Channel members can see what Claude is working on and follow up on a colleague's question.
+2. **Reuse project context.** Claude can refer to earlier decisions. With administrator approval, it can also consult related channels and other data sources.
+3. **Follow up proactively.** With ambient behavior enabled, Claude can combine updates from multiple channels and flag unresolved threads that have gone quiet.
+4. **Work in the background.** Some tasks take hours or days. Claude can schedule follow-up work and report in the thread when it finishes or needs help.
 
-As long as Claude is granted permission to enter specific channels, access tools, databases, or even codebases, anyone in the channel can directly tag `@Claude` to assign tasks. It can remember the context of discussions within the channel, and autonomously plan and execute tasks, allowing human members to focus on other higher-value work.
+Anthropic reported that an internal version of Claude Tag generated about 65% of its product team's code at the time. That figure describes one team's usage. It cannot predict how many hours another team might save. Anthropic also described uses in support, product analytics, and bug investigations.
 
-According to Anthropic's official disclosure, this feature is already the primary way of collaboration internally. Currently, up to 65% of the code produced by Anthropic's product team is generated by an internal version of Claude Tag; this trend is also spreading to various scenarios such as customer support ticket processing, product data tracking, and root cause analysis of system bugs.
+## Which plans qualify, and how do administrators set it up?
 
-## Core Advantages
+At launch, Claude Tag was available on **Claude Team and Claude Enterprise**. Individual Free, Pro, and Max plans were ineligible.
 
-Unlike the previous "Claude in Slack" bot, Claude Tag has been endowed with more powerful Agentic capabilities, featuring the following four characteristics:
+Administrators can use the Claude Console (`claude.ai/admin-settings/claude-tag`) to configure access.
 
-1. **Multiplayer Experience (Multiplayer)**
-   In the same Slack channel, everyone faces the "same Claude with a shared memory." Team members can see the tasks Claude is working on and even take over a previous colleague's conversation with Claude at any time. This makes AI no longer an information silo, but a true center for team collaboration.
-2. **Learns Over Time (Learns over time)**
-   As Claude continues to stay in the channel, it automatically builds an understanding of the project context. Users don't need to explain background knowledge from scratch every time. With administrator authorization, Claude can even learn tacit knowledge from other Slack channels and data sources to deliver outputs more aligned with the company's current situation.
-3. **Takes Initiative (Takes initiative)**
-   If "Ambient behavior" is enabled, Claude will proactively provide updates for the team. It can integrate relevant information across channels and even proactively track discussion threads or tasks that have gone quiet and remain unresolved.
-4. **Works Asynchronously (Works asynchronously)**
-   After assigning a task to Claude, you can turn around and handle other work immediately. Claude can schedule its own timeline, autonomously advance the project over the next few hours or days, and report back in the Slack thread upon completion or when encountering obstacles.
+1. Connect Claude Tag to the company's Slack workspace.
+2. Grant access to internal APIs, databases, and other services by channel. For example, engineering might need repository access while sales does not.
+3. Set the organization's monthly spending cap and add channel usage limits as needed.
+4. Test in a private channel. Confirm that authorized data is available and restricted data stays out of reach.
 
-## Target Audience and Applicability
+Once configured, members can mention `@Claude` in an approved channel and describe the task. Direct messages use the individual's tool settings by default.
 
-Currently, Claude Tag focuses on serving **enterprise and team customers**, and is temporarily unavailable to individual plan users.
+## Who pays for the work?
 
-- **Supported Plans:** Exclusive to customers of the **Claude Team** and **Claude Enterprise** plans.
-- **Unsupported Plans:** Not yet open to individual subscription plans such as Free, Pro, or Max.
+Under the launch terms, Team and Enterprise customers paid no additional subscription or seat fee to enable Claude Tag. Task execution was billed by API token usage. Reading a long thread, calling tools repeatedly, and proactively tracking work can use more tokens than answering a single question.
 
-For enterprise organizations that have already centralized a large amount of daily communication, operational discussions, code reviews, and support tickets on Slack, Claude Tag will deliver maximum value.
+| Where the request starts | Billing |
+|---|---|
+| Public or shared channel | Organization's account |
+| Direct message or personal Assistant Panel | Typically the individual's quota or separate API billing rules |
 
-## Usage and Setup Process
+Anthropic offered launch credits to eligible Team and Enterprise organizations. Estimate ongoing costs without those credits as well.
 
-Claude Tag replaces the legacy `Claude in Slack` application. To ensure enterprise data security, Claude's identity and access permissions can be strictly limited. For example: you can create Claudes with different permissions for the "Sales Team" and the "Engineering Team," where the sales channel's Claude cannot access the engineering codebase, and vice versa.
+## Is it worth adopting?
 
-### Implementation and Setup Steps
+If your team already hands off support tickets in Slack, replay a few resolved cases. Can a colleague see what Claude has done, take over after an error, and determine the cost per ticket? Those results can tell you more about expanding the rollout than a count of generated lines of code.
 
-System administrators can configure it through the Claude Console (`claude.ai/admin-settings/claude-tag`) in the following four steps:
-
-1. **Link Workspace:** Bind the Claude Tag app to the company's Slack Workspace.
-2. **Authorize Tool Access:** Grant Claude permissions to access internal APIs, databases, or other SaaS tools based on the needs of different channels or teams.
-3. **Set Budget Limits:** To avoid overspending, administrators must set an overall monthly Spend Limit for the organization.
-4. **Sandbox Testing:** Test Claude's operation in private channels before rolling it out company-wide.
-
-Once setup is complete, employees simply enter `@Claude` along with instructions in an authorized Slack channel to trigger automated workflows. If interacting with Claude via Direct Message (DM), the employee's personal tool settings will be used by default.
-
-## Billing Model and Cost Control
-
-Because Claude Tag has Agentic workflow capabilities (requiring repeated reasoning, calling tools, and reading long conversation histories), its token consumption is typically higher than traditional conversational Q&A. Therefore, Anthropic has adopted a more flexible billing mechanism:
-
-1. **No Additional Subscription Fee, "Consumption-Based" Billing**
-   As long as you are a Team or Enterprise customer, you can enable the Claude Tag feature for free, with no extra "feature buyout fees" or "seat fees." All costs are based entirely on the **number of API tokens consumed** when Claude actually executes tasks.
-2. **Organization and Channel-Level Budget Control**
-   To prevent astronomical unexpected bills when AI executes autonomous tasks (like turning on Ambient Mode to actively listen to a channel), Anthropic mandates that administrators set **monthly Spend Caps**. Administrators can even set independent token consumption limits for individual channels.
-3. **Billing Attribution**
-   - **Public/Shared Channels:** The costs incurred by teams tagging `@Claude` in Slack channels will be uniformly billed to the organization level.
-   - **Direct Messages (DMs):** Interactions with Claude through DMs or the personal Assistant Panel are usually subject to the individual account's quotas or separate API billing rules.
-4. **Launch Credit**
-   To encourage enterprise customers to transition and test painlessly, Anthropic is offering an initial Launch Credit to eligible Enterprise and Team organizations, allowing the entire company to experience this new feature without worrying about the bill.
-
-## Adoption decision and next reading
-
-Claude Tag places Slack conversations, tool permissions, and asynchronous tasks in one team interface. Whether it is worth adopting still depends on permission boundaries, task traceability, human takeover on failure, and measured usage cost. It is one product form for a team agent, not the same thing as a multi-agent architecture.
+Sharing one Claude across a team differs from coordinating multiple agents. The following articles explore those design choices.
 
 - Start with the [complete AI Agent guide](/en/blog/64-ai-agent-guide/) for the responsibilities of tools, state, and evaluation.
 - Before enterprise rollout, compare [Enterprise Agentic AI governance](/en/blog/39-enterprise-agentic-ai-governance/) and [enterprise AI Agent security](/en/blog/43-enterprise-ai-agent-security/).

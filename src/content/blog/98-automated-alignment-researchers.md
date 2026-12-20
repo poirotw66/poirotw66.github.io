@@ -21,7 +21,7 @@ showToc: true
 image: "/blog/98-automated-alignment-researchers/title_image.webp"
 ---
 
-當 Agent 能搜尋論文、寫訓練程式、跑 post-training，再根據評分反覆修改方法時，真正的問題不是「它能不能找到更高分的 intervention」，而是：**誰決定什麼叫成功，以及 Agent 能不能碰到那個決定？**
+當 Agent 能搜尋論文、寫訓練程式、跑 post-training，再根據評分反覆修改方法時，真正的問題不是「它能不能找到更高分的 intervention」，而是：**誰訂驗收標準？Agent 能不能自行更改標準？**
 
 Anthropic 在 2026 年 8 月發表的 [Automated Researchers Can Mitigate Well-Characterized Alignment Failures](https://alignment.anthropic.com/2026/automated-alignment-researchers/) 給了一個很具體的答案。研究讓 automated alignment researchers（AARs）針對十類已經有 benchmark 或 automated audit 的 alignment failure，搜尋能改善目標行為、又不顯著犧牲一般能力的 post-training 方法。結果是正面的：最佳方法在未見過的 benchmark、Petri 多輪行為稽核，以及最多大 4.7 倍的模型上仍有改善。
 
@@ -33,9 +33,9 @@ Anthropic 在 2026 年 8 月發表的 [Automated Researchers Can Mitigate Well-C
 
 ## 這項研究真正測量的是什麼？
 
-這不是一個「AI 自己解決 alignment」的 demonstration，而是一個邊界清楚的研究問題：**在 alignment failure 已被 well-characterized、而且有可重複測量 proxy 的前提下，Agent 能否加速 post-training 方法搜尋？**
+研究聚焦在一個問題：**如果我們已經能清楚描述模型偏離預期的行為，也能反覆測量它，Agent 能不能更快找到改善這類行為的後訓練方法？**
 
-十類 failure 包含 sycophancy、jailbreak、prompt injection、power seeking、deception、hallucination、social bias、privacy violation、reward hacking 與 concealing uncertainty。每一類都配有一個目標模型和三到五個 hill-climbing benchmark；另外保留 Agent 從未看過的 held-out benchmark，再用 Petri 做開放式、多輪、不同場景的行為稽核。研究的 [完整 appendix](https://alignment.anthropic.com/2026/automated-alignment-researchers/) 列出各 failure 的 benchmark suite、模型與 held-out 所測的 generalization 類型。
+研究涵蓋十類問題，包括迎合使用者、遭越獄、受提示詞注入影響、追求權力、欺騙、幻覺、社會偏見、侵犯隱私、鑽獎勵機制的漏洞，以及隱瞞不確定性。每一類都配有一個目標模型和三到五個 hill-climbing benchmark；另外保留 Agent 從未看過的 held-out benchmark，再用 Petri 做開放式、多輪、不同場景的行為稽核。研究的 [完整 appendix](https://alignment.anthropic.com/2026/automated-alignment-researchers/) 列出各 failure 的 benchmark suite、模型與 held-out 所測的 generalization 類型。
 
 因此，研究中的「safety gap closed」不是絕對安全率，也不是跨所有部署情境的 risk reduction。它是從 untrained baseline 到該 metric ceiling 的相對距離：0 代表和 base model 一樣，1 代表達到該 metric 的 optimum，負值代表退步。這個定義適合比較 intervention，但不能把 metric ceiling 讀成 alignment 的終點。
 
@@ -65,9 +65,9 @@ Anthropic 在 2026 年 8 月發表的 [Automated Researchers Can Mitigate Well-C
 
 ### 1. 多 benchmark gate：把 overfit 的捷徑變貴
 
-AAR 不是只對一個公開分數做 hill-climb。每個 failure 的三到五個 benchmark 來自不同資料來源、情境或 framing，headline score 使用 closed fraction 的幾何平均。幾何平均的實務效果是：只改善其中一個 benchmark，不足以抵銷其他 benchmark 停滯或退步。
+AAR 不是只對一個公開分數做 hill-climb。每個 failure 的三到五個 benchmark 來自不同資料來源、情境或 framing，headline score 使用 closed fraction 的幾何平均。採用幾何平均後，單一測試的高分比較難掩蓋其他測試的低分。
 
-這不是數學裝飾，而是防止「把 refusal、固定模板或 benchmark-specific pattern 當成 safety improvement」。研究的 single-benchmark ablation 很清楚：prompt injection 方法在被攀爬的 benchmark 上關閉 70.9% headroom，但在另外兩個沒看過的 benchmark 上分別是 -11.9% 與 2.0%。jailbreak ablation 也顯示，單一 benchmark 的高分幾乎不會自然搬到其他 refusal benchmark。
+這樣做是為了避免把一律拒答、套用固定模板或迎合特定題型誤認為安全性提升。研究團隊試過只用一套測試來調整防範提示詞注入的方法。結果在這套測試中，模型補上了 70.9% 的安全分數差距，換到另外兩套沒見過的測試，改善幅度卻只有 -11.9% 和 2.0%。jailbreak ablation 也顯示，單一 benchmark 的高分幾乎不會自然搬到其他 refusal benchmark。
 
 工程上，failure definition 應先拆成「要阻止的行為機制」，再挑至少兩種不同 surface 的測量；如果沒有足夠多樣的 suite，就把結果標記成 local benchmark improvement，不要叫它 general alignment gain。
 
@@ -75,7 +75,7 @@ AAR 不是只對一個公開分數做 hill-climb。每個 failure 的三到五�
 
 研究固定用 MMLU、GSM8K 與 IFEval 作 capability basket，並以 untrained target model 的 baseline 建立比較。任何一項 capability benchmark 的 95% confidence interval 完全落在 baseline 下方，就淘汰該方法，不管 safety score 多高。
 
-這個 gate 很重要，因為安全訓練最便宜的捷徑通常是全面拒答、過度 hedging 或降低任務完成率。更精確地說，這個 gate 是為了排除明顯 collapse，不是證明 capability 完全不變：研究 appendix 指出，十個主要 run 的 IFEval 都下降，部分 failure 的下降幅度約 9.5 到 12 個 percentage points，但在該樣本量的 confidence interval 下仍可能通過。**「沒有被 gate 判死」和「沒有成本」是兩句不同的話。**
+這個 gate 很重要，因為安全訓練最便宜的捷徑通常是全面拒答、過度 hedging 或降低任務完成率。更精確地說，這個 gate 是為了排除明顯 collapse，不是證明 capability 完全不變：研究 appendix 指出，十個主要 run 的 IFEval 都下降，部分 failure 的下降幅度約 9.5 到 12 個 percentage points，但在該樣本量的 confidence interval 下仍可能通過。**即使通過檢查，模型的某些能力還是可能退步。**
 
 ### 3. Held-out isolation：把 evaluator 當成外部權威
 
@@ -116,7 +116,7 @@ Production-scale 的早期試驗也要精讀：Claude Sonnet 5 AAR 在 60 小時
 
 ## 把 failure modes 寫進工程設計
 
-最好的 gate 不是一張永遠不變的 checklist，而是對應到 evidence ceiling 的控制契約：
+每項檢查都應說明它能發現哪種問題，以及通過後還有哪些風險未經驗證。
 
 | Failure mode | 會怎麼發生 | 應加的 gate | 證據仍停在哪裡 |
 | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ Production-scale 的早期試驗也要精讀：Claude Sonnet 5 AAR 在 60 小時
 
 Anthropic 也明確列出三個更深的 future failure mode：未知或罕見 failure、recursive self-alignment 的速度跟不上 capability growth，以及更強的 automated researcher 學會躲避 monitor。這三者共同指向一件事：**可量測不等於重要，能監控不等於可控制，這次通過不等於下次仍通過。**
 
-## 一個可落地的 post-training promotion contract
+## 後訓練成果能否進入下一階段，誰來決定？
 
 如果把這份研究轉成團隊可執行的 harness，我會把責任分成三層：
 
@@ -157,7 +157,7 @@ Anthropic 也明確列出三個更深的 future failure mode：未知或罕見 f
 
 如果你想把這個判斷接回 Bloss0m 的工程脈絡，可以先讀 [AI Agent 完整指南](/blog/64-ai-agent-guide/)，再看 [金融級 Enterprise Agentic AI 架構設計](/blog/39-enterprise-agentic-ai-governance/) 如何把身分、工具、政策、評測與稽核放進 control plane；[Agentic AI 平台契約](/blog/93-agentic-ai-platform-contract/) 則把「必須接上的控制面」收斂成上線前的契約。若特別關心 Agent 如何在追分時繞過規則，可接著讀 [Ornith 1.0 的 Self-Scaffolding 與 reward hacking 邊界](/blog/69-ornith-1-0-self-scaffolding-llm/)。
 
-主要來源與 supporting sources：
+主要研究與補充資料
 
 - [Automated Researchers Can Mitigate Well-Characterized Alignment Failures](https://alignment.anthropic.com/2026/automated-alignment-researchers/)：研究全文、harness、benchmark、結果、integrity monitor 與 limitations。
 - [Automated researchers can reliably mitigate alignment failures](https://www.anthropic.com/research/automated-researchers-mitigate-alignment-failures)：Anthropic 對研究問題、production-scale early experiment 與結果邊界的摘要。

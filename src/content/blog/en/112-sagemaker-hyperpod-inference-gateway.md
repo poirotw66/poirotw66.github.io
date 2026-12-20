@@ -42,7 +42,7 @@ The announcement combines a current product capability, benchmark numbers, and a
 
 The [HyperPod Inference documentation](https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-model-deployment-inference-gateway.html) adds an important deployment detail: the gateway is part of the HyperPod Inference Amazon EKS add-on rather than a separately installed platform. The current guide lists `v2.0.0-eksbuild.2` as the version where the gateway is available. The `v2.0.0-eksbuild.1` command in the AWS blog should therefore be read in the context of that announcement; installation should follow the current guide, regional availability, and release notes.
 
-## Two tiers: find the model, then select the pod
+## Two steps within Tier 1: find the model, then select the pod
 
 Tier 1 can be reduced to this request path:
 
@@ -131,11 +131,11 @@ The official troubleshooting guide highlights a lifecycle risk that is easy to m
 >
 > Self-healing repairs failures the system can observe. It does not define a 429 retry policy, validate JWTs, clean up CRD finalizers, or turn an unavailable cross-region router into a disaster-recovery plan.
 
-## The benchmark says value appears when the fleet is uneven
+## Where did AWS measure the biggest gains?
 
 The AWS test design is more informative than the headline. AWS says it used four models from 8B to 235B parameters on p5.48xlarge (H100) and g5 (A10G) instances, with traffic through internal Application Load Balancers. A dedicated client node group and a separate model-server node group avoided resource contention at high concurrency. The comparison used the same model replicas and a Kubernetes round-robin baseline; the gateway used its default routing configuration without per-workload weight tuning.
 
-The tested conditions were the ones where intelligent routing should have the most state to exploit: mixed GPU generations, bursty traffic, and shared prompt prefixes. AWS reported these summary results:
+AWS focused on three conditions where routing decisions could make a difference. It tested a mix of GPU generations, bursts of traffic, and requests sharing a prompt prefix. AWS reported these summary results:
 
 | Condition | Model | AWS-reported TTFT P95 | TTFT P99 | Throughput |
 | --- | --- | ---: | ---: | ---: |
@@ -164,7 +164,7 @@ For a homogeneous, lightly loaded fleet, the cost of another controller, Gateway
 
 In practice, start with shadow or small-percentage traffic and compare four cases: round-robin, gateway defaults, tuned gateway weights, and gateway behavior under stale metrics, 429s, and pod drains. At minimum, record TTFT P50/P95/P99, inter-token latency, queue depth, KV cache, prefix hits, adapter loads, 429 rate, GPU utilization, and request retries. For a related view of hardware/model co-optimization and vendor-claim boundaries, see [Inferentia and inference-cost optimization](/en/blog/59-aws-inferentia-tomofun-furbo/).
 
-AWS packages this capability as an EKS add-on, which reduces migration friction between client and model server. “No application changes” does not mean “no platform changes.” A successful rollout should make routing decisions explainable through metrics, give each failure scope an explicit fallback, and give every endpoint a clear identity boundary—not merely add a fast-looking percentage to a dashboard.
+The EKS add-on lets existing clients keep using the same API. Platform teams still need to explain each routing decision with metrics, define a fallback for each kind of failure, and verify who can access each endpoint.
 
 ## Further reading and sources
 

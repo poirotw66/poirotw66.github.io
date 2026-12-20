@@ -5,7 +5,7 @@ pubDate: 2026-10-03
 updatedDate: 2026-10-03
 tldr:
   - "The paper treats an agent as a configurable system, not a fixed model: task information, retained reasoning, verification instructions, runtime, and backbone can all change outcomes."
-  - "The four scientific tasks receive 8,640 runs in the main grid; among attempts that clear a minimum-signal hurdle, about 54% of score variance still comes from rerunning the same configuration."
+  - "The main experiment includes 8,640 runs across four tasks. For the three tasks where the specialist outperforms the base model, reruns of the same setup account for about 54% of score variance among attempts that cleared the minimum threshold."
   - "Task information has the largest measured effect across the three comparable gap-positive tasks. Extra time is more useful when the agent has enough information or capability to use it."
   - "Asking an agent to verify itself barely changes reference-based checking; an oracle tool makes that behavior roughly three times as common, but raises cost and runtime."
 audience:
@@ -44,10 +44,10 @@ series:
 
 - **Problem:** Agent benchmarks often treat a system as one fixed model configuration and report a success rate. In reality, task information, model, tools, reasoning state, runtime, and verification can all change behavior—and repeated runs of the same setup may differ.
 - **Core insight:** Evaluate the configurable agent system. Across four AI-for-science tasks, the authors vary five configuration axes and separately measure completion, minimum-signal success, distance from a specialist reference, cost, and whether an agent can assess its own result.
-- **Strongest evidence:** In the three tasks where gap-closed is defined, giving the agent more task information has the largest effect of the measured axes; it ranks first in at least 99% of bootstrap samples. The main experiment has 432 configurations per task, each repeated five times, for 8,640 runs.
-- **Main boundary:** About 54% of score variance among hurdle-clearing attempts comes from rerunning the same configuration, showing that a single score is unstable. But the study covers only four specialist-model tasks in astrophysics and genomics—not all agent benchmarks, long-running multi-agent systems, or workplace workflows.
+- **Key evidence:** In the three tasks where gap-closed is defined, giving the agent more task information has the largest effect of the measured axes; it ranks first in at least 99% of bootstrap samples. The main experiment has 432 configurations per task, each repeated five times, for 8,640 runs.
+- **Main limitation:** About 54% of score variance among hurdle-clearing attempts comes from rerunning the same configuration, showing that a single score is unstable. But the study covers only four specialist-model tasks in astrophysics and genomics—not all agent benchmarks, long-running multi-agent systems, or workplace workflows.
 
-This is not a contest to find “the strongest model.” It asks a more operational question: when a model must operate a scientific specialist model, should we change the backbone, provide more information, preserve reasoning, ask for verification, or allow more time? The authors hold the tasks and tools under control, vary five settings, then track completion, score, variability, cost, and self-assessment together. The counterintuitive result is that task information often matters more than a larger model or a longer budget, while repeat-run noise is large enough to make a one-off benchmark score misleading.
+When an agent struggles with a scientific task, should you switch models, add instructions, retain earlier reasoning, ask for verification, or allow more time? The authors vary these five settings and track completion, scores, variability, cost, and self-assessment. In the three tasks where they can measure how much of the gap to a specialist the agent closes, task information matters more than model size.
 
 This reading follows the arXiv v1 preprint submitted on October 1, 2026. The authors say they will release the code, benchmark, and 18,240 trajectories. As of October 3, the public GitHub README still says the full code and benchmark are coming soon and links to a trajectory dataset. The results below are therefore author-reported, not an independent rerun by Bloss0m or an external reproduction.
 
@@ -55,7 +55,7 @@ This reading follows the arXiv v1 preprint submitted on October 1, 2026. The aut
 >
 > One high agent score is not proof of stable capability. Check whether the run completed, whether it cleared a meaningful baseline, and how much repeated runs vary; otherwise, you may be measuring sampling luck.
 
-## Why the prior approach is insufficient: a fixed model score hides a configurable system
+## What a single score hides
 
 Model benchmarks often compare models under a fixed prompt, tool set, or single run. This can be useful: if the task is text-only and context and reasoning are controlled, differences between models can be a meaningful signal. An agent, however, is not just a mapping from input text to output text. It repeatedly reads state, calls tools, observes results, and chooses what to do next. A harness controls that loop, including tool interfaces, context handling, memory, policy, and resource limits. Changing only the backbone—or reporting one success rate—can attribute differences to the wrong part of the system.
 
@@ -79,7 +79,7 @@ The study varies five axes:
 
 Information and Verification are cumulative ladders. For example, *interface* includes the information level that names the specialist and adds how to load and call it; *protocol* adds a full recipe for that particular task. Reasoning is not simply “more thinking is better”: *act-only* shows no reasoning, *think-act* generates reasoning at each step but does not retain it, and *ReAct* keeps it in context. These levels let us ask more precise questions: did the agent improve because it learned the tool’s name, its invocation method, or the full procedure including data preparation?
 
-## Walk one example through the method: redshift estimation
+## A worked example: redshift estimation
 
 Imagine an agent receives 20 galaxy image cutouts and must predict their cosmological redshifts. The benchmark lets it read files, fetch web pages, use a terminal, write code, and run specialist models such as AstroCLIP in a prebuilt environment. The model is not exposed as a one-call answer API. The agent must identify the specialist, prepare the image input, load the model, run code, and return continuous predictions. The result is scored against spectroscopic measurements using $R^2$.
 
@@ -166,15 +166,15 @@ The authors define an axis effect as the range of that axis’s mean $\mathcal{G
 
 The Information ladder is more nuanced than pasting a paper into a prompt. It adds, in order: the identity of the specialist; its interface, including how to load and call it; and finally a task-specific protocol with a complete operating recipe. This distinguishes whether the agent fails because it does not know the model exists, cannot use it, or lacks the right data preparation and procedure. In Figure 3(b), more information coincides with higher average $\mathcal{G}$ and lower cost. The authors also report that protocol-level information lowers runtime and calibration error. This does not mean information is free or every task can be fully specified in advance. It suggests that unguided exploration may be slower, more expensive, and less effective than giving the agent enough context to act.
 
-### More time is not an automatic capability multiplier
+### Does more time improve the answers?
 
-The useful reading of Figure 3(a) is not “small models should never receive more time.” It is “time amplifies a system’s existing direction.” In the pooled analysis of three gap-positive tasks, extra budget can raise both completion and gap-closed for the large backbone. For small and medium models, it can raise completion while lowering mean $\mathcal{G}$. The appendix’s redshift × Information × Budget analysis is more specific: at the *none* information level, mean $R^2$ falls from -0.429 with a short budget to -0.713 with a long budget. At the *protocol* level, mean $R^2$ is 0.753 under all three budgets. This is a result for this benchmark, not proof that 20 minutes is generally worse than five; it illustrates how an under-informed agent may spend more time continuing an unproductive approach.
+Figure 3(a) shows why it helps to look at completion and score separately. In the pooled analysis of three gap-positive tasks, extra budget can raise both completion and gap-closed for the large backbone. For small and medium models, it can raise completion while lowering mean $\mathcal{G}$. The appendix’s redshift × Information × Budget analysis is more specific: at the *none* information level, mean $R^2$ falls from -0.429 with a short budget to -0.713 with a long budget. At the *protocol* level, mean $R^2$ is 0.753 under all three budgets. This is a result for this benchmark, not proof that 20 minutes is generally worse than five; it illustrates how an under-informed agent may spend more time continuing an unproductive approach.
 
 Information and backbone also interact. More time may be worthwhile for a capable model, while extending the budget for a weaker model may not help. Interface instructions or a task protocol may let the same time produce useful actions. For engineering, this means testing interactions, not using an average one-factor ranking to set production configuration. A practical experiment should record completion, hurdle rate, quality, token/API cost, wall time, and repeat variance under the same workload and versions before changing one axis at a time.
 
 ## Finding 3: asking for verification is not the same as building a verifier
 
-Verification ranks last among the five axes by score effect. When the authors strengthen the prompt from “do not check” to “do not submit until you are convinced,” reference-based verification rises only from 19% to 22%. About three-quarters of runs check only their answer’s format, not whether it matches an external reference. Asked “did you check?”, an agent may inspect a JSON field or reread its own work—not establish correctness.
+Verification ranks last among the five axes by score effect. When the authors strengthen the prompt from no mention of verification to “do not submit until you are convinced,” reference-based verification rises only from 19% to 22%. About three-quarters of runs check only their answer’s format, not whether it matches an external reference. Asked “did you check?”, an agent may inspect a JSON field or reread its own work—not establish correctness.
 
 The authors then provide a system-level oracle tool. At any point, the agent can compare its current submission with the benchmark’s reference answer. This raises scores for both tested backbones on every task and sharply reduces calibration error. Reference-based verification becomes roughly three times as common. There is a cost: more tool calls increase runtime and spending in every comparison. The authors also check whether agents repeatedly query the oracle to hill-climb toward an answer; this happens in 4.4% of runs, and removing those runs barely changes the results.
 
@@ -242,7 +242,7 @@ To turn the idea into a team experiment, choose a task with an acceptable refere
 ## Three things to remember
 
 1. **Technical idea:** Agent capability is the combination of a backbone, harness, task information, tools, and resource configuration. Evaluate the system, not just the model name.
-2. **Evidence:** Across these four AI-for-science tasks, Information ranks first by measured effect; valid repeat attempts still show about 54% same-configuration score variance, and prompted self-verification barely increases reference checking.
+2. **Scope matters.** Only three of the four tasks support a comparison of how much of the gap to a specialist the agent closes. Task information had the largest effect in all three. Among attempts above the minimum threshold, reruns of the same setup accounted for about 54% of score variance.
 3. **Adoption boundary:** These are author-reported findings from four controlled specialist-model workflows, not universal agent laws. The full benchmark runner is not yet released, and no independent rerun was found.
 
 Identify variables in [model and harness comparisons](/en/paper-reading/90-finding-right-fit-model-harness-evaluation/), then see what counts as a complete delivery in [MLOps-Bench](/en/paper-reading/104-mlops-bench-production-ml-agent-evaluation/).

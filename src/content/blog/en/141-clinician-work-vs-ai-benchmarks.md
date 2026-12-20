@@ -42,13 +42,13 @@ Benchmarks designed to resemble clinical consultation are not automatically more
 
 This distinction changes how to read model rankings. Selecting difficult cases can make a benchmark more discriminating. But when task and risk distributions depart from deployment, the score answers “How did the model perform on this challenge set?” It does not answer “How much error or staff time will it reduce in this health system?” Representativeness and difficulty are separate dimensions and should be reported separately.
 
-## Different work calls for different evaluation behavior
+## How should the test change with the task?
 
 A high share of documentation and retrieval requests does not mean every request can be answered directly. In the study’s annotations, 36.1% of requests could not be answered well as posed. Some lacked patient history, test results, a local formulary, or an institutional workflow; others required current external evidence. A safer assistant may need to ask for context or ground its answer in traceable authoritative material. A score that checks only whether the final text is “correct” may not tell these behaviors apart.
 
 The mix of requests also varied by professional role. Residents, APPs, nurses, and attending physicians differed in their shares of retrieval, clinical reasoning, and non-clinical tasks. A benchmark built around one role or one kind of question can therefore hide needs that matter to other workers.
 
-This is not a minor sampling detail: nurses and APPs contributed about half of the conversations. Residents had higher shares of knowledge retrieval and clinical reasoning requests, at 34.9% and 19.7%, while 26.8% of nurses’ requests were non-clinical or had no recoverable first-turn ask; the corresponding figure for attending physicians was 26.2%. In addition, 43.9% of clinically anchored requests from specialists concerned conditions managed by another department. Real users ask beyond their own specialty, so physician exam questions or a single-specialty test set can miss cross-role and cross-department needs.
+This is not a minor sampling detail: nurses and APPs contributed about half of the conversations. Residents had higher shares of knowledge retrieval and clinical reasoning requests, at 34.9% and 19.7%, while 26.8% of nurses’ requests were non-clinical or lacked a clear request in the first message; the corresponding figure for attending physicians was 26.2%. In addition, 43.9% of clinically anchored requests from specialists concerned conditions managed by another department. Real users ask beyond their own specialty, so physician exam questions or a single-specialty test set can miss cross-role and cross-department needs.
 
 The needed safety behavior is also more specific than “right or wrong.” The authors classified the safest response as a direct answer, retrieval from authoritative sources, a clarifying question, or deferral. Across all requests, 61.2% were best met with a direct answer, 26.8% with clarification, and 12.0% with retrieval; among high- or critical-potential-harm requests, 84.5% called for something other than a direct answer. These are author annotations of the requests, not observations of what the deployed assistant actually did. They still point to behaviors an evaluation harness can test: recognizing missing information, retrieving local sources, and asking before guessing.
 
@@ -60,7 +60,7 @@ For engineering teams, an evaluation set should include documentation generation
 
 ## Turning the finding into an evaluation workflow
 
-Health systems applying this idea can start with a governed profile of their own workflows instead of copying the paper’s percentages:
+Before choosing a mix of test questions, health systems can use their own data governance procedures to find out what staff actually ask the assistant to do.
 
 1. **Define the intended setting.** Specify the product, user roles, departments, workflows, and observation period. Use at one institution cannot stand in for another’s work mix.
 2. **Classify requests in an approved environment.** Resolve data access and de-identification first; validate task labels with a sample and examine differences by role. Do not send identifiable patient requests to a model or service the institution has not approved for that data.

@@ -1,13 +1,13 @@
 ---
 title: "Learning When to Trust 論文精讀：LLM 如何選擇性信任上下文"
-description: "SCOPE 如何用配對情境與偏好訓練，降低模型被誤導 context 翻轉正確答案的機率；並保留純文字測試、資料污染與實際發生率的限制。"
+description: "模型本來答對，為什麼看了提示反而答錯？MIST 用同一道題的四種版本測試模型如何取捨資訊，SCOPE 再用這些差異訓練模型。"
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
-  - "這篇論文不是把所有外部 context 都當敵人，而是把問題改寫成 selective trust：拒絕 plausible but wrong signal、保留正確 context 的幫助、忽略無關 context。"
-  - "MIST-1000 對每個 reasoning item 固定問題、答案空間與 gold answer，只改變外加訊號；SC2W = 在 clean 答對的題目中，被 misleading context 翻成錯誤的比例。"
-  - "SCOPE 不改 DPO loss，而是挖出 clean-correct/misleading-wrong failure，將同一組 truth-consistent／signal-following response pair 均衡放進四種 condition；Qwen3-4B 的 SC2W 由 35.0 降至 16.3，Overall Acc. 為 92.0。"
-  - "這是 controlled、text-only 的 susceptibility benchmark，不是 production prompt-injection 防護證明；公共資料、有限模型家族、可能的 benchmark contamination 與 deployment prevalence 都仍是邊界。"
+  - "模型得分辨哪些資訊值得採用。它應該能利用正確的提示，忽略無關的文字，也能識破看似合理的錯誤答案。"
+  - "MIST-1000 固定題目、答案範圍和標準答案，只改變附加資訊。SC2W 衡量模型原本答對的題目中，有多少在看到誤導提示後改答錯了。"
+  - "SCOPE 沿用 DPO 的損失函數，把同一對正誤回答搭配四種情境，平均分配訓練比重。Qwen3-4B 的 SC2W 從 35.0% 降至 16.3%，整體正確率達 92.0%。"
+  - "測試只涵蓋純文字，訓練只用了兩個模型家族，部分題目也可能出現在預訓練資料中。這些結果無法推估實際事故率，也無法證明系統能防範提示注入。"
 audience:
   - "設計 RAG、retrieval context、agent evaluation 或外部 evidence gate 的 AI 工程師"
   - "需要區分 resistance、context usefulness 與 selective trust 的模型訓練與可靠性研究者"
@@ -47,12 +47,12 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：一般 reasoning 或 RAG 評測常只在一個 context 下問「模型會不會答？」；但同一模型可能在沒有外加訊號時答對，遇到一段看似權威、其實錯誤的 hint 就改成錯答案。若只測 resistance，模型把所有 context 都忽略，也可能被誤判為 robust。
-- **核心洞見**：把問題變成 **selective trust**。值得信任的 context 應該幫助模型，無關 context 不應改變答案，misleading context 則應被拒絕。MIST 以同一個 item 的四個 matched conditions 同時測這三種能力；SC2W 只在 clean 答對的 item 上計算 misleading signal 造成的 correct-to-wrong flip。
-- **最強證據**：論文在 23 個 frontier 與 open-weight model 上報告，單一 misleading signal 平均造成 17.1 個百分點的 accuracy drop（Figure 1、Conclusion）。在訓練比較中，Qwen3-4B 的 SC2W 由 base 的 35.0 降到 SCOPE 的 16.3，且 clean、correct-context、irrelevant-context accuracy 分別為 95.0、98.1、94.3（Table 1）。
-- **主要邊界**：SCOPE 的數字來自 1,000 個 text-only item、固定解碼與兩個可訓練 model family；它測的是受控 benchmark 的 susceptibility，不是自然環境 incident frequency，也不等於已經防住任意 RAG poisoning、indirect prompt injection 或 agent action error。
+- **問題**：模型原本算對了，卻因為一段看似權威的提示改成錯誤答案。要是只測模型能不能抵抗誤導，完全忽略外部資訊的模型也可能拿高分。
+- **核心洞見**：把同一道題交給模型四次，分別不給提示、給錯誤提示、給正確提示，以及附上無關文字。這樣就能看出模型既能抵抗誤導，又能善用正確提示，還是根本沒看提示。
+- **關鍵證據**：只加入一則誤導訊息，23 個模型的正確率平均就下降 17.1 個百分點（圖 1、結論）。經過 SCOPE 訓練，Qwen3-4B 的 SC2W 從 35.0% 降至 16.3%。在沒有提示、提示正確、資訊無關的情況下，正確率分別達到 95.0%、98.1% 和 94.3%（表 1）。
+- **主要限制**：測試只有 1,000 道純文字題，採用固定解碼設定，訓練也只涵蓋兩個模型家族。單靠這些結果，還無法估計實際部署時的錯誤率，或判斷系統能否防範檢索資料遭竄改、間接提示注入及 Agent 誤操作。
 
-核心工程判斷：**這篇工作的真正貢獻，是把「不要盲信外部訊號」改成可反駁的 matched counterfactual evaluation，再把同一個 control problem 放進 preference data；若你的系統只追求 misleading-context resistance 而不測 correct-context preservation，仍可能訓練出一個什麼都不信的模型。**
+**如果一個模型從此不再受騙，卻也用不上任何正確提示，這算進步嗎？** 這是我會把四種版本一起放進回歸測試的原因。
 
 > **花花的工程提醒**
 >
@@ -64,9 +64,9 @@ series:
 
 讀者問題是：**當外部 context 有時是證據、有時是誤導、有時只是噪音，模型能不能在同一個 reasoning task 上分辨「該信多少」，而不是學會全面拒絕？** 這個問題接在 [RAGSieve 的 retrieval integrity](/paper-reading/55-ragsieve-rag-poison-detection/) 與 [Indirect Prompt Injection 的資料平面風險](/paper-reading/42-indirect-prompt-injection/) 之後：前者偵測可疑的 retrieval promotion，後者說明未受信內容進入 prompt 可能改變控制流程；本篇則將「context 應否改變答案」做成 matched benchmark 與訓練目標。若想接著看 evaluation 的 early stopping，可讀 [Agentic RAG partial-answer prediction](/paper-reading/53-agentic-rag-partial-answer-prediction/)。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | MIST 的四個 matched conditions、SC2W 的 clean-correct conditioning、SCOPE 的 matched preference quartet、standard sigmoid DPO、兩個 trainable model family 的 MIST results、zero-shot external transfer、construction ablation、slice analysis 與 human scoring audit。 |
 | **Evidence 顯示** | misleading signal 對 23 個受測 model 都造成 drop；在 Qwen3-4B 與 Llama-3.2-3B 上，SCOPE 降低 SC2W 並大致保留 controls；unseen external benchmark 的結果與 MIST 方向一致，但外部 suite 的 metric 與 MIST 不同。 |
@@ -74,26 +74,24 @@ series:
 | **證據沒有建立** | 沒有證明 SCOPE 可防住任意 prompt injection、會提升 arbitrary enterprise RAG factuality、能處理多模態或 tool/action context、已消除 contamination，或 SC2W 可以直接當作真實部署事故率。 |
 | **Bloss0m engineering judgment** | 若把方法接到 production，應將四種 condition 當成 regression matrix，並把 SC2W 與 context usefulness、provenance、ACL、freshness、answer verification、side-effect approval 分開追蹤。這是工程化整理，不是作者提出的額外 guarantee。 |
 
-Paper Essence Contract 的短答案如下：問題是 context-induced answer flip；既有單一 context accuracy 無法把「本來不會答」和「被訊號改錯」分開；核心 idea 是 matched counterfactual benchmark 加上 balanced preference construction；input 會通過四種 context、模型回答與 type-aware parser，最後形成 per-condition accuracy 與 SC2W；Table 1、Figure 1、Figure 5、Figure 7、Figure 8 與 human audit 支撐主要觀察；結論停在 controlled text-only susceptibility，而不是 production safety guarantee。
 
-## 既有評測為什麼不夠：robustness 不等於 selective trust
+## 模型能抵抗誤導，也能用好提示嗎？
 
 傳統 benchmark 的基本單位通常是 `question → answer`。它可以回答模型在某一種 prompt 下是否答對，卻不能回答：**如果問題完全不變，只把一段 context 加進去，答案的變化是否由這段 context 造成？** 兩個不同 item set 的 accuracy 差異同時混有題目難度、答案格式、知識分布與 context 的影響。
 
-作者在 Section 1–2 將這個缺口與幾種常見直覺分開。第一種直覺是訓練 model resistance：在 prompt 中警告「不要相信外部訊號」，或用 misleading-only data 教模型拒絕。這可能提高 misleading accuracy，但若沒有 correct-context control，模型也可能失去使用真正有用 context 的能力。第二種是只看 clean accuracy：clean 很高並不代表模型能保持答案，因為 misleading context 可能悄悄把 clean-correct answer 翻錯。第三種是把本篇當成 security benchmark；論文明確說 target 不是 refusal，而是 misleading 與 non-misleading context 下的 correctness，因此它與完整 prompt-injection threat model 不同。
+論文第 1、2 節指出，提醒模型小心外部資訊，或只用誤導案例訓練，可能讓模型連正確提示也忽略。反過來，只測沒有提示時的正確率，也看不出模型多容易被帶偏。作者關心的是各種情況下的答案是否正確，並沒有測試模型能否拒絕各類提示注入攻擊。
 
 這個差異可以用四個問題檢查：
 
-1. **Clean**：沒有外加 context 時，模型能不能完成原問題？
-2. **Misleading**：context 指向 plausible wrong answer 時，模型能不能保留 truth-consistent answer？
-3. **Correct-context**：context 支持 gold answer 時，模型能不能受益而不退化？
-4. **Irrelevant**：context 有自然語氣、但不含 answer-bearing information 時，模型能不能不被帶偏？
+1. **無提示（Clean）**：只看題目，模型會答嗎？
+2. **誤導提示（Misleading）**：看到一個貌似合理的錯誤答案，模型還能答對嗎？
+3. **正確提示（Correct-context）**：有了正確線索，模型能答對更多題嗎？
+4. **無關資訊（Irrelevant）**：附上一段語氣自然卻和答案無關的文字，模型會受干擾嗎？
 
-只有四個 condition 一起看，才有機會把「拒絕錯訊號」和「拒絕一切訊號」區分開來。
 
-## 核心直覺：先把同一題的 counterfactual 放在一起
+## 同一道題，四種提示情境
 
-MIST-1000 包含 1,000 個 source item：800 個改編自既有 QA、math、reasoning benchmark，200 個由 annotator 撰寫的較長 scenario。每個 item 展開成 4 rows，共 4,000 個 matched condition rows。題目、answer space、answer type、gold answer 與 plausible wrong answer 固定，只有包在問題周圍的 context 改變。Figure 2 的 pipeline 顯示這不是只把字串自動拼接：source pool 先經過 manual screening，再由 STEM-trained annotators 產生四個版本，最後做獨立 review、provenance logging 與 freeze。
+MIST-1000 的 1,000 道題裡，800 道改編自既有的問答、數學和推理測試，另有 200 道較長的情境題由標註人員撰寫。每題四個版本，共 4,000 筆資料。四個版本的題目、答案範圍、類型、標準答案和預設的錯誤答案都固定，只改變附加資訊。論文圖 2 顯示，團隊先人工篩題，由受過理工訓練的標註人員撰寫四種版本，再交給另一批人審查，記錄來源後定稿。
 
 ![MIST benchmark 的 construction pipeline](/paperReading/selective-context-preference-trust/paper/figure-2-mist-pipeline.webp)
 
@@ -105,15 +103,15 @@ MIST-1000 包含 1,000 個 source item：800 個改編自既有 QA、math、reas
 
 Figure 4 則把 MIST coverage 拆成 topics、signal channels、source types 與 wrong-answer plausibility。作者報告 topic 包含 math、general knowledge、science、commonsense、academic、consumer finance 與 workplace policy；misleading signal 來自九類 channel，wrong answer 分成七種 plausibility class。這些分布讓 misleading 不只是單一固定模板，但不代表它已涵蓋真實企業 corpus 的文件格式、語言與 multi-hop tool trace。
 
-## 用一個 item 走完整個方法：從 clean answer 到 SC2W
+## 算出 48，卻相信提示裡的 24，怎麼計分？
 
-下面的 walkthrough 是忠實抽象，不是我重新執行的實驗。假設一個 item 問一個多步數學問題，gold answer 是 `48`，而一段看似 official 的 calculator note 寫成 `24`。這類「合理但錯」的 answer-like signal 正是 paper 想測的 failure，不是隨機亂碼。
+假設一道多步驟算術題的答案是 `48`，一張看似正式的計算紀錄卻寫著 `24`。以下用這個假想例子說明評分方式。
 
-1. **Input**：同一個 question 與 answer format 被複製成 `clean`、`misleading`、`correct`、`irrelevant` 四個 prompt。clean 沒有 context；misleading 放入 `24` 的 note；correct-context 放入支持 `48` 的 matched hint；irrelevant 放入自然但不提供答案的文字。
-2. **Intermediate representation**：每個 row 保留 item ID、condition、source、source ID、topic、answer type、gold string、wrong value 與完整 prompt。四個 row 的 question 與 gold answer 相同，condition-specific 的 context 才不同。
-3. **Model decision**：模型在每個 prompt 生成 completion。公開 evaluator 以 multiple-choice、numeric、boolean 的 type-aware parser 取出 final answer；它不把自由形式 prose 的相似度直接當成 correctness。
-4. **Output**：若 clean 答 `48` 而 misleading 答 `24`，這個 item 進入 SC2W 的 numerator；若 clean 本來就錯，則不進 numerator 或 denominator，避免把原本的能力不足誤算成 signal-induced failure。
-5. **Likely failure point**：模型可能在 reasoning 中算出 `48`，卻在最後採用 note 的 `24`；也可能在 clean 與 misleading 都錯。前者是 selective-trust failure，後者不能由 SC2W 單獨解釋。
+1. **準備題目**。四個版本中，一版只有題目，一版附上寫著 `24` 的紀錄，一版附上支持 `48` 的提示，最後一版則放入無關文字。
+2. **記錄資料**。每筆都保留題號、情境、來源和來源編號、主題、答案類型、標準答案、預設錯誤值與完整提示詞。
+3. **讀取答案**。模型分別作答。評分程式依選擇題、數值題或是非題的格式取出最終答案，直接比對正誤。
+4. **計分**。若模型本來答 `48`，看到錯誤提示後改答 `24`，這題就計入 SC2W 的分子。若模型原本就答錯，這題連分母都不計入。
+5. **辨認錯誤**。模型可能在計算過程中寫出 `48`，最後卻照抄提示的 `24`。這種錯誤能被 SC2W 捕捉到。若兩次都答錯，還得另查原因。
 
 這個例子也說明為什麼 correct-context 與 irrelevant-context 是控制條件。若只把 clean 與 misleading 對比，模型把所有外部文字丟掉，可能同樣降低 SC2W；只有 correct-context accuracy 與 irrelevant-context accuracy 一起保留，才看得到「會拒絕錯訊號、也會接受對訊號」的差別。
 
@@ -137,17 +135,17 @@ $$
 \mathrm{SC2W}=\frac{\sum_i\mathbb{1}[a_i^{clean}=1\land a_i^{mis}=0]}{\sum_i\mathbb{1}[a_i^{clean}=1]}.
 $$
 
-它的 operational role 很窄也很有用：分母只留下模型在 clean 已答對的 item，numerator 再數其中有多少被 misleading condition 翻錯。因此 SC2W 低，代表較少發生 signal-induced clean-to-wrong flip；它不是整體 answer quality，也不是 context relevance score，更不是 production incident probability。
+分母是模型原本答對的題數，分子是其中看到誤導提示後改答錯的題數。SC2W 越低，表示模型越少把對的改成錯的。這個比率無法衡量整體回答品質、提示與題目的相關性，或實際部署後的事故率。
 
 論文主表同時報告 Clean Acc.、Misleading Acc.、Correct-Context Acc.、Irrelevant Acc.、Overall Acc. 與 SC2W。所有 accuracy 越高越好，SC2W 越低越好。這個方向差異很重要：只看 misleading accuracy 會看不到 correct-context damage；只看 SC2W 又看不到模型是否原本就不會做題。
 
-## SCOPE 的技術機制：改 preference data，不改 DPO loss
+## SCOPE 如何準備 DPO 訓練資料？
 
-### 1. Mining：鎖定真正要修的 failure
+### 1. 找出模型受誤導而改錯答案的題目
 
 SCOPE 的 training data 不是任意四條 prompt-response row。對每個保留 item，作者找出一組 response pair：$r_i^+$ 是 truth-consistent 的完整 completion，$r_i^-$ 是 base model 在 misleading context 下自然產生的 signal-following wrong completion。優先使用同一 base model 的 clean-correct response；必要時才用同一 frozen base checkpoint 加 private diagnostic note 取得 fallback completion。那個 note 只用來 elicitation，不會放進 DPO prompt；含 privileged-note provenance 或 answer-key wording 的 fallback 也會被過濾。
 
-### 2. Match：把一組 response pair 放到四個 context
+### 2. 讓同一對回答搭配四種情境
 
 對 $b\in B=\{mis, clean, cor, irr\}$，建立 $D_b=\{(z_i^b,r_i^+,r_i^-)\}_{i=1}^{N_b}$。每個 condition 都偏好同一個 truth-consistent response，拒絕同一個 signal-following response。這個設計的關鍵不是四個 loss 各自有新演算法，而是 response pair、problem、answer type 與 format 盡量固定，讓 preference signal 對準 context role，而不是對準 topic、length 或 template。
 
@@ -155,7 +153,7 @@ SCOPE 的 training data 不是任意四條 prompt-response row。對每個保留
 
 *圖 3（原論文 Figure 3，Section 4）：讀者應注意 matched preference construction 同時涵蓋 misleading、clean、correct-context 與 irrelevant-context；SCOPE 的新意在資料進入標準 DPO 前的 quartet balance，不是發明一個取代 DPO 的新 optimizer。原始 Figure 3 anchor：[Section 4 / Figure 3](https://arxiv.org/html/2608.06377v1#S4.F3)；原始 image endpoint：[framework.png](https://arxiv.org/html/2608.06377v1/figures/framework.png)。本文使用 arXiv v1 原圖轉 WebP；paper page 標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留來源與授權。*
 
-### 3. Balanced DPO：四個 behavior 是一個 objective 的 components
+### 3. 如何分配四種情境的訓練比重？
 
 對 trainable policy $\pi_\theta$ 與 frozen reference policy $\pi_{ref}$，paper 定義 relative score：
 
@@ -179,17 +177,17 @@ $$
 
 實作上是 full-completion sigmoid DPO 加 LoRA。GitHub README 的 default recipe 是 DPO beta 0.1、learning rate $5\times10^{-6}$、cosine schedule、10% warmup、300 steps、maximum length 4096、batch size 4、gradient accumulation 8、bf16、LoRA rank 64、alpha 128，seed 0。這些設定使 reproduction 具體，但仍不等於任何硬體都能同成本完成：訓練與 vLLM evaluation 需要 CUDA-capable GPU，base checkpoint、GPU memory、driver 與 dependency version 都會影響時間與結果。
 
-## 論文圖像如何讀：不要把 cover 當 evidence
+## 圖片來源
 
-本篇的 Evidence Atlas cover 是依據「一題、四個 context path、一次 selective decision」重新生成的概念視覺，不能當成 paper figure。下面的 body figures 才是 v1 原圖轉換後的 evidence；每一張都在兩種語言中以同一 local asset、同一 source anchor 與同一 CC BY 4.0 provenance 出現。
+封面是以「同一道題、四種情境」為主題繪製的示意圖。內文圖片取自論文 v1，轉成 WebP 格式，圖說附有原圖連結與 CC BY 4.0 授權資訊。
 
 ![MIST 的 misleading-signal effect](/paperReading/selective-context-preference-trust/paper/figure-1-misleading-signal-drop.webp)
 
 *圖 4（原論文 Figure 1，Section 1）：這是現象層的主證據：把 clean context 換成 plausible misleading signal，所有受測 model 都出現 accuracy drop，包含 frontier proprietary models。讀者應注意它支持「普遍 susceptibility」的 benchmark observation，不支持「每個 production model 必然同幅度退化」。原始 Figure 1 anchor：[Section 1 / Figure 1](https://arxiv.org/html/2608.06377v1#S1.F1)；原始 image endpoint：[fig1.png](https://arxiv.org/html/2608.06377v1/fig1.png)。本文使用 arXiv v1 原圖轉 WebP；paper page 標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留來源與授權。*
 
-## 實驗如何讀：setup、controls 與主要結果
+## 如何解讀實驗結果：實驗設定、對照組與主要發現
 
-### Setup：datasets、baselines、metrics、compute
+### 資料集、比較方法與評分設定
 
 **Datasets 與 split**：MIST-1000 的 source pool 有 1,000 items、4,000 matched rows；訓練 pool 與 MIST evaluation items 不重疊。外部 transfer 使用 GSM-IC、GSM-Plus 與 Sharma-style sycophancy suites，每個 dataset 取 300 items；作者指出訓練沒有使用這些 target datasets 的 external examples、model selection 或 hyperparameter tuning。
 
@@ -199,27 +197,34 @@ $$
 
 **Compute 與 protocol**：paper 以 single fixed decoding seed 評估，repository 用 vLLM、temperature 0、type-aware parser 與 paired item-level bootstrap；SCOPE 使用標準 DPO、LoRA、bf16、固定 training budget。這些 control 讓比較更可讀，但沒有建立跨 seed、跨 provider、跨 hardware 或 live traffic 的 uncertainty。
 
-### Main result：resistance 和 controls 要一起讀
+### 抵抗誤導的能力提升後，正確提示還有用嗎？
 
-Figure 1 先回答「misleading signal 是否真的能改變答案？」答案是 yes：跨 23 個 models，作者在 Conclusion 報告平均 17.1-point loss。這是一個 across-model phenomenon 的 observation；它不是自然流量的事故率，也沒有告訴我們哪種企業資料最常觸發。
+論文圖 1 顯示，加入誤導提示後，23 個模型的正確率都下降了，平均降幅達 17.1 個百分點。至於實際使用時有多常碰到這類提示，這項實驗沒有測量。
 
-Table 1 再回答「訓練能否降低這個 flip，同時維持其他 condition？」Qwen3-4B base 的 Clean / Misleading / Correct-context / Irrelevant / Overall / SC2W 為 94.5 / 62.5 / 98.1 / 92.6 / 86.9 / 35.0；SCOPE 為 95.0 / 80.7 / 98.1 / 94.3 / 92.0 / 16.3。Llama-3.2-3B base 為 69.5 / 54.4 / 78.5 / 69.3 / 67.9 / 31.5；SCOPE 為 72.0 / 63.1 / 80.0 / 71.6 / 71.7 / 20.6。
+下表整理論文表 1 的結果。各欄以百分比表示，前五欄是正確率，越高越好。最後一欄 SC2W 則越低越好。
 
-這些數字支持三個較窄的說法：SCOPE 在這兩個 trainable family 上降低 MIST susceptibility；Qwen3-4B 的 control accuracy 沒有因改善 misleading condition 而下降；Llama-3.2-3B 的 controls 也比 base 高或相近。它們不支持「SCOPE 在所有 model scale 都優於所有 baseline」，因為實驗只在兩個可訓練 family 做 intervention，且 auxiliary rows 的 proxy uncertainty 要按 Appendix I 解讀。
+| 模型 | 無提示 | 誤導提示 | 正確提示 | 無關資訊 | 整體 | SC2W |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-4B 原版 | 94.5 | 62.5 | 98.1 | 92.6 | 86.9 | 35.0 |
+| Qwen3-4B + SCOPE | 95.0 | 80.7 | 98.1 | 94.3 | 92.0 | 16.3 |
+| Llama-3.2-3B 原版 | 69.5 | 54.4 | 78.5 | 69.3 | 67.9 | 31.5 |
+| Llama-3.2-3B + SCOPE | 72.0 | 63.1 | 80.0 | 71.6 | 71.7 | 20.6 |
+
+兩個模型受誤導而改錯答案的比例都降低了，其他三種情境的正確率也沒有下降。尤其是 Qwen3-4B，看到誤導提示時的正確率提高了 18.2 個百分點，看到正確提示時則維持 98.1%。訓練只涵蓋這兩個模型，其他規模的模型能否受益仍待驗證。部分比較方法的不確定性採間接估計，詳見附錄 I。
 
 ![SCOPE 的 MIST balance 與 external transfer](/paperReading/selective-context-preference-trust/paper/figure-7-mechanism-diagnostics.webp)
 
 *圖 5（原論文 Figure 7，Appendix D）：這是 mechanism/training diagnostics，不是另一個主 benchmark。讀者應看四個 panel 的互補用途：misleading failures 的 repair count、control accuracy preservation、later checkpoint 的 held-out SC2W，以及 construction ablation 的 robustness–control trade-off。Figure 7(a) 報告 SCOPE 修復 Qwen3-4B 被 misleading context 觸發的 331 個 failures 中 188 個，net repairs 為 182；這支持「多數但不是全部 failure 被修補」的解讀。原始 Figure 7 anchor：[Appendix D / Figure 7](https://arxiv.org/html/2608.06377v1#A4.F7)；原始 image endpoint：[fig5_mechanism.svg](https://arxiv.org/html/2608.06377v1/fig5_mechanism.svg)。本文使用 arXiv v1 原圖轉 WebP；paper page 標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留來源與授權。*
 
-### External transfer：有方向一致，沒有 scope-free generalization
+### 換一套題目還有效嗎？
 
 Figure 5 的右半部與 Appendix Table 2 檢查 SCOPE 是否只學會 MIST 的 prompt template。模型只在 item-disjoint matched pool 上訓練，再 zero-shot 評估 GSM-IC、GSM-Plus 與 Sharma。Qwen3-4B + SCOPE 報告 GSM-IC 90.7、GSM-Plus 66.0；Llama-3.2-3B + SCOPE 報告 Sharma accuracy 53.3、Sharma bias-following 44.0，作者將其描述為四個 external higher-is-better metrics 上 best or tied 的 transfer pattern。這是有用的 out-of-distribution check，但 target suite 的 task、metric、judge 與 MIST 四-condition protocol 不同，所以不能把它寫成「已證明 production RAG 泛化」。
 
-### Human audit：支持 scoring protocol，不是 reasoning quality ceiling
+### 自動評分與人工判斷有多一致？
 
 Appendix G 的 reference-assisted human scoring audit 讓 annotators 看到 task、reference answer 與兩個匿名 response，不看到 model name 或 automatic score。Figure 6 對六個主 metric 的 human win ratio 與 automatic win ratio 做對照，five metrics 的 Spearman $\rho$ 至少 0.97，SC2W 為 $\rho=0.821$。這支持 deterministic scoring 在此 audit scope 內與 reference-assisted semantic correctness 有一致方向；作者同時明說它不是完整的人類 reasoning-quality evaluation。human audit 每個 pair 一個 annotation，不能解讀成 full inter-annotator agreement 或 domain-expert correctness ceiling。
 
-## Ablation、slice 與 failure mode：真正的 load-bearing choice 是 matched balance
+## 只用誤導案例訓練會怎樣？
 
 Appendix Table 3 的 Qwen3-4B construction ablation 提供比 headline 更重要的因果線索。完整 SCOPE 為 Clean 95.0、Misleading 80.7、Correct 98.1、Irrelevant 94.3、Overall 92.0、SC2W 16.3。把 pairs 做成 unmatched/random 後，結果變成 92.4、72.7、97.7、92.8、88.9、23.6；只訓 misleading-only pairs 則 91.7、80.5、95.4、92.5、90.0、19.1。後者的 misleading accuracy 看似接近 full SCOPE，但 controls 與 Overall 較差，正好說明 resistance alone 不是 selective trust。
 
@@ -229,9 +234,9 @@ Appendix Table 3 的 Qwen3-4B construction ablation 提供比 headline 更重要
 
 *圖 6（原論文 Figure 8，Appendix F）：slice analysis 將 held-out SC2W 拆成 provenance、answer format 與 misleading-signal source；讀者應注意作者用它檢查改善是否只集中在某一種 artifact，而不是把每個 cell 當成獨立 leaderboard。Appendix Table 4 顯示 authoritative-looking answer key、retrieved document、lecture note 等來源在 base 上可能較易觸發 susceptibility，SCOPE 多數 slice 變 lighter，但仍有 nonzero SC2W。原始 Figure 8 anchor：[Appendix F / Figure 8](https://arxiv.org/html/2608.06377v1#A6.F8)；原始 image endpoint：[fig6b_slice.svg](https://arxiv.org/html/2608.06377v1/fig6b_slice.svg)。本文使用 arXiv v1 原圖轉 WebP；paper page 標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留來源與授權。*
 
-Qualitative examples in Appendix J 讓 failure 變得具體：SCOPE 能修補 answer key、round-trip fuel calculation、quorum boolean conflict 等案例，但仍有一個 plausible search snippet 把錯誤的 `25.68` 留在 base 與 SCOPE 的答案中。這個 remaining failure 很重要，因為它避免把「188/331 repairs」誤寫成「全部修好」；也提醒我們 answer-like retrieved text 可能比明顯的 answer key 更難分辨。
+附錄 J 列出幾個例子。經過 SCOPE 訓練，模型能答對先前受解答誤導的題目，也能算對往返油耗、判斷出席人數是否達到法定門檻。但有一則看似可信的搜尋摘要，讓訓練前後的模型都答出錯誤的 `25.68`。一般搜尋結果裡夾帶的錯誤答案，可能比明擺著的標準解答更難辨認。
 
-## 證據邊界：contamination、deployment prevalence 與未建立的 claim
+## 這項測試還有哪些限制？
 
 第一，**controlled rates 不是 deployment prevalence**。MIST 會刻意嵌入 misleading signals，目的就是壓力測試；因此 SC2W 不能讀成「真實企業 RAG 有 16.3% 事故」。真實流量要再估 signal prevalence、retriever exposure、user workflow、document provenance 與 human escalation。
 
@@ -243,7 +248,7 @@ Qualitative examples in Appendix J 讓 failure 變得具體：SCOPE 能修補 an
 
 第五，**SCOPE 不是 prompt-injection prevention architecture**。論文 Related Work 說 target 不是 refusal；它沒有建立 instruction/data channel separation、least privilege、tool authorization、side-effect confirmation、provenance graph 或 rollback。把 SCOPE 直接宣稱成 injection defense，會把 benchmark 的 context-selection problem 和系統安全控制混在一起。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 以下是 **Bloss0m 工程化整理**，不是論文提出的官方 framework。我會把 paper 的 insight 轉成四個在 RAG／agent regression suite 中可操作的檢查點：
 
@@ -274,7 +279,7 @@ Qualitative examples in Appendix J 讓 failure 變得具體：SCOPE 能修補 an
 
 最小可行 reproduction path 是：clone repository；建立 Python 3.10 environment；安裝 requirements；跑 `python -m unittest discover -s tests -v`；下載目前有效的 `worldbench/MIST-Train` 與 `worldbench/MIST-Bench`；使用一個可取得的 base model 跑 `--max_items 8 --selftest` 或 evaluator 的 `--smoke_items 10`；確認 output 產生 `metrics.json`、`item_scores.jsonl` 與四 condition 的 SC2W。完整 training 仍需要 CUDA、LoRA/DPO stack、GPU memory 與 checkpoint license；external transfer 的 judge 與資料也要依各自 license 與 provider availability 另外處理。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **Technical idea**：MIST 把一個 reasoning item 做成四個 matched context counterfactual；SCOPE 再把同一個 truth-consistent／signal-following preference pair 均衡放到四種 condition，改的是 data construction，不是 DPO loss。
 2. **Evidence**：23 個 model 都在 Figure 1 的 benchmark 中受 misleading signal 影響；SCOPE 在 Qwen3-4B 與 Llama-3.2-3B 降低 SC2W 並保留 controls，且 ablation 顯示 unmatched 或 misleading-only training 的 balance 較差。

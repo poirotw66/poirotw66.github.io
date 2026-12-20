@@ -27,7 +27,7 @@ This is not a forecast that robots will soon replace three-quarters of jobs. The
 >
 > Robot exposure asks where a robot can do the work; cost competitiveness begins to answer whether a business has a reason to buy one now.
 
-## Read the denominators behind 74%, 34%, and 0.3%
+## What do 74%, 34%, and 0.3% measure?
 
 Anthropic starts with US Department of Labor O*NET occupation and task data, identifies physical tasks that would require robots to automate, and uses Claude to assess whether current robots can perform them and in what work settings. Under the study’s weighting, robots can perform about 74% of physical tasks in at least one setting; those tasks account for about 34% of all US work hours. Claude estimates the time each occupation spends on each task, and the study weights by occupational employment from the Bureau of Labor Statistics (BLS). So 34% is an estimated share of total work time—not 34% of jobs or hours already automated.
 
@@ -52,7 +52,7 @@ To aggregate work, the study estimates how much time each occupation spends on e
 
 The method also depends on the quality of its evidence and classification choices. O*NET task descriptions can be terse, so Claude must infer work instances. Source relevance, freshness, and the distinction between a demo and a commercial deployment can all affect a rating. The task data include reasoning and citations so readers can inspect those judgments instead of treating model output as direct measurement.
 
-## Why are only 0.3% of tasks cost-competitive if robots can do them?
+## Why are robots cost-competitive for just 0.3% of work?
 
 Capability exposure and cost competitiveness use different comparisons. For exposed tasks, the study asks Claude to estimate the deployment cost of the cited robots for the same annual task output. It includes annualized fixed costs such as purchase and installation, plus operating costs such as maintenance, energy, and some human supervision, then compares them with the occupation’s compensation allocated to the same share of task time. The model uses assumptions including an approximately ten-year hardware life and an 8% cost of capital; different workplace configurations also change deployment cost.
 
@@ -62,7 +62,7 @@ Anthropic estimates that robots are cost-competitive for only 0.3% of work today
 
 > **Huahua's engineering note**
 >
-> Compare the cost of the whole task chain: site changes, integration, maintenance, supervision, failure recovery, and throughput all belong in the ledger. Hardware price and a successful demo do not establish usable unit economics.
+> Compare the cost of the whole task chain: site changes, integration, maintenance, supervision, failure recovery, and throughput all belong in the ledger. A purchase price and a successful demo alone can’t tell you the cost of moving one box.
 
 ## What the backtest from 1977 onward can and cannot tell us
 
@@ -72,7 +72,7 @@ This remains an association in historical data. It does not prove that robot exp
 
 ## How enterprises can use the findings
 
-The report is most useful as a map for finding a first process worth testing. Operations and engineering teams can identify tasks with high exposure, controlled settings, and concentrated volumes. They can then use site data to test environmental variation, exceptions, and safety boundaries. Finally, they can compare labor and robot costs for the same output unit and measure availability, human intervention, maintenance downtime, quality, and bottlenecks across the workflow during a pilot.
+The report can help a team choose which process to test first. Operations and engineering teams can identify tasks with high exposure, controlled settings, and concentrated volumes. They can then use site data to test environmental variation, exceptions, and safety boundaries. Finally, they can compare labor and robot costs for the same output unit and measure availability, human intervention, maintenance downtime, quality, and bottlenecks across the workflow during a pilot.
 
 Companies should not turn exposure rankings directly into a layoff list. Robots may take on repetitive or hazardous steps while creating new bottlenecks in replenishment, inspection, exception handling, or coordination across tasks. The study itself estimates that costs, capability, regulation, and human preferences can all prevent scaled adoption; many physical tasks remain limited by dexterity. For investment decisions, the ability to standardize a setting and sustain high utilization may matter more than whether a robot can perform one motion once.
 

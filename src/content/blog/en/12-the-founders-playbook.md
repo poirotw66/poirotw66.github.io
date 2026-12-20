@@ -1,38 +1,36 @@
 ---
-title: "The New Rules of Startups in 2026: Why 'Building Capability' Is No Longer the Core Competency"
-description: "Standing at the startup scene in 2026, we are witnessing an unprecedented paradigm shift. In the AI-native era, development costs and time are extremely compressed, and the bottleneck for startups is no longer 'building capability,' but 'selection capability.' This article reveals the most disruptive core insights in the AI-driven startup ecosystem."
+title: "Starting a company in 2026: How do you decide what to build when AI speeds up development?"
+description: "A practical reading of Anthropic’s founder’s playbook for small teams deciding how to test demand, measure retention, and divide the work."
+
 pubDate: 2026-05-25
 updatedDate: 2026-05-25
 tldr:
-  - "Standing at the startup scene in 2026, we are witnessing an unprecedented paradigm shift"
-  - "In the AI-native era, development costs and time are extremely compressed, and the bottleneck for startups is no longer 'building capability,' but 'selection capability"
-  - "' This article reveals the most disruptive core insights in the AI-driven startup ecosystem"
+  - "Ask customers how they handled the problem last time before deciding what to build first."
+  - "After launch, track who comes back, pays, or recommends the product to friends."
 audience:
-  - "Engineers and product teams interested in Startup, implementation patterns, and technical trade-offs."
-  - "Readers who want actionable notes rather than marketing summaries."
+  - "Founders and small product teams testing a new idea"
+
 category: "Startup"
 tags: ["AI","AI Agent","Claude"]
 
 image: "/blog/12-the-founders-playbook/title_image.webp"
 showToc: true
 ---
-Original source:
-**Anthropic (2026). The founder's playbook: Building an AI-native startup.**
-URL: <https://claude.com/blog/the-founders-playbook>
+Imagine spending an evening building a meeting summarizer. Your friends love it, but nobody opens it again the following week. Would automatic translation and a nicer export bring them back?
+
+After reading [Anthropic’s introduction to The Founder’s Playbook](https://claude.com/blog/the-founders-playbook), I kept coming back to one question. **If you could ship a feature tomorrow, how would you find out today whether anyone needs it?**
 
 > **Huahua in one sentence**
 >
-> Meow~ In the AI ​​era, making things has become so fast and easy! So the most important thing when starting a business now is to "make the right choice" instead of just working hard!
+> Meow! Ask your friends what kept them at work late after their last meeting.
 >
 > **Huahua's engineering note**
 >
-> AI has greatly reduced development costs and time, making "construction capabilities" no longer the only bottleneck for entrepreneurship. The team should transfer its core competitiveness to "selection capabilities" and focus on product positioning, technical decision-making and understanding real market needs.
+> Write down what would change your mind before you start building. AI might give you three versions overnight, but you still have to decide which one to keep.
 
-## Compiled PDF
+## PDF reading notes
 
-For the official **The Founder's Playbook** introduced on Anthropic's blog, please refer to the original link above.
-
-The following PDF (`2026_AI_Startup_Blueprint-v1`) is compiled and reorganized by me for reading purposes, based on the official content and public materials, making it convenient to cross-reference with this article offline. The structure and expression may differ from the official version; **please refer to Anthropic's official publication as the standard**.
+I put together `2026_AI_Startup_Blueprint-v1` for offline reading using Anthropic’s article and other public material. See the article above for the original exercises and prompts.
 
 - [Download Compiled PDF](/blog/12-the-founders-playbook/2026_AI_Startup_Blueprint-v1.pdf)
 
@@ -58,127 +56,51 @@ If you prefer listening, below is a YouTube guided tour highlighting the key poi
 
 - [Listen on YouTube](https://youtu.be/ItWMxiIFx6o)
 
-## Introduction: The Complete Reconstruction of the Startup Model
+## 1. Which tasks should you give AI?
 
-Standing at the startup scene in 2026, we are witnessing an unprecedented paradigm shift. Previously, technical barriers were the boulder standing between ideas and products, but today, **the "10-person unicorn" is no longer an urban legend in Silicon Valley, but a deliberate execution blueprint for founders**.
+Founders once had to consider raising money and hiring engineers before they could show customers a working version. Today, a founder who knows the customer’s workflow can prototype with AI even without an engineering background. The idea of a ten-person unicorn is appealing, but someone still has to decide what to build, how to test it, and who is responsible.
 
-This article is compiled from [Anthropic's official blog explanation of The Founder's Playbook](https://claude.com/blog/the-founders-playbook), combined with my reading notes and practical interpretations; **it is not identical to the full official playbook**.
+Here’s how I’d divide the work with Claude.
 
-According to the 2026 AI-native startup context outlined in this guide, the long, traditional cycle of "Validation → Fundraising → Hiring → Development" is collapsing. In the AI-native era, development costs and time are extremely compressed, and the bottleneck for startups is no longer "building capability," but "selection capability."
+- **Claude Chat** works well for a quick discussion. Before a meeting, ask it to point out gaps in your pitch.
+- **Claude Cowork** can help compare dozens of customer interviews and identify recurring complaints.
+- **Claude Code** can edit the project, run tests, debug, and refactor.
 
-> The real turning point: from "What can I build?" to "What should I build?"
+## 2. How did customers solve the problem last time?
 
-Below, I will organize what I believe to be the most disruptive core insights to help you reposition yourself in the hyper-fast AI-driven competition. For the official exercises, frameworks, and prompts, please proceed directly to the original text.
+AI can quickly build a feature nobody needs. To check for problem-solution fit, start with three questions.
 
-## Core Insight 1: Evolving from "Executor" to "Orchestrator"
+1. **Who has the problem?** When did it last happen? How often does it happen, and how long does it take to resolve?
+2. **Which step causes the most trouble?** Customers may already have meeting summaries. They might spend hours afterward tracking down who agreed to do what.
+3. **What justifies another round of development?** Which incidents from customer interviews support your interpretation? What would you look for in a trial?
 
-The rise of AI has completely dissolved the wall between technical and non-technical founders. In 2026, founders are evolving from executors in front of a keyboard to **"Orchestrators"** conducting a symphony of AI Agents.
-
-### Choosing the Right Claude Weapon
-
-Different tasks require different tools:
-
-- **Claude Chat**: Handles quick conversations, rewriting, or brainstorming
-  - Applicable scenario: Quickly clarifying arguments before a meeting
-  - Features: Real-time interaction, rapid iteration
-
-- **Claude Cowork**: Handles time-consuming knowledge work
-  - Applicable scenario: Analyzing dozens of customer interview recordings and generating outcome documents
-  - Features: In-depth analysis, structured output
-
-- **Claude Code**: Designed specifically for engineering development
-  - Applicable scenario: Directly accessing the codebase for generation, testing, debugging, and refactoring
-  - Features: Code understanding, architectural design
-
-### Key Shift
-
-This shift allows those with **Subject Matter Expertise (SME)** but non-technical backgrounds to directly translate visions into production-grade software. You no longer need to learn how to code first; instead, you need to learn **how to collaborate with AI**.
-
-## Core Insight 2: Ideation Stage — Validation Over Building
-
-In the AI era, AI will implement a bad idea with the exact same enthusiasm. Therefore, **the goal of the ideation stage is rigorous validation**.
-
-### Exit Criteria: Achieving Problem-Solution Fit
-
-To move past this stage, you must be able to answer the following three questions in the affirmative:
-
-1. **Is the problem real and specific?**
-   - Can you name who has this problem?
-   - What is the frequency of occurrence?
-   - How deep is the impact?
-
-2. **Does your solution address the "real" underlying problem?**
-   - Rather than the problem you initially assumed
-   - Based on actual user feedback
-   - Has a clear value proposition
-
-3. **Are there enough signals to support development?**
-   - This must be a rational decision based on qualitative evidence
-   - Rather than blind faith or personal preference
-   - Has a clear validation path
-
-### Practical Tip: Using AI to Challenge Assumptions
-
-Use Claude to play the **"Devil's Advocate"**:
-- Challenge your assumptions
-- Seek disconfirming evidence
-- Avoid confirmation bias
-- Ask pointed questions
+Ask Claude to challenge your assumptions, then take those questions back to customers.
 
 ```markdown
 Prompt Example:
-"Please act as a skeptic and raise the 10 sharpest challenges against my startup idea, 
+"Please act as a skeptic and raise the 10 sharpest challenges against my startup idea,
 focusing specifically on market demand, competitive advantage, and execution risks."
 ```
 
-## Core Insight 3: MVP Stage — Measurement Framework and Technical Debt Management
+## 3. What should the first version prove?
 
-The MVP stage is about gathering evidence for the "solution." At this point, founders are most prone to falling into the **trap of feature creep caused by "zero-friction development."**
+If assigning follow-up work is the problem, your minimum viable product (MVP) could simply turn meeting notes into a list of tasks and owners. Find out whether people use it to assign work before adding more features.
 
-### Pre-launch "Measurement Framework"
+### Decide what to measure before launch
 
-⚠️ **Do not start tracking metrics only after launch**
+- **Activation**. Which first action shows someone used the core feature? Sharing a task list with a colleague might count.
+- **Retention**. Set targets for days 1, 7, and 30. Compare the share of returning users across customer groups.
+- **Business goals**. How many people should still be using the product or paying for it on days 7 and 30?
 
-Before the first user enters, use Claude to define:
+Likes, registrations, and sign-ins tell you little about willingness to pay. Try two more checks for product-market fit (PMF).
 
-- **Retention Benchmarks**
-  - Day 1, Day 7, Day 30 retention rate goals
-  - Expected performance across different user cohorts
+1. **The Sean Ellis test**. Ask users how disappointed they would be if they could no longer use the product. A “very disappointed” response from over 40% is a promising sign.
+2. **Step back**. When the founder stops sending personal reminders, do users return on their own? Do they recommend the product to others?
 
-- **Activation Criteria**
-  - What behavior represents a user "truly starting to use" the product
-  - Key milestones of activation
+### Record technical trade-offs in CLAUDE.md
 
-- **Day 7 and Day 30 Goals**
-  - Short-term and mid-term success metrics
-  - Quantifiable business objectives
+Quick prototypes can accumulate technical debt. Put your architectural principles, acceptable trade-offs, and coding conventions in `CLAUDE.md` so Claude can refer to them in future sessions.
 
-### Distinguishing Real PMF from Vanity Metrics
-
-Ask Claude to act as a **"Skeptic"** to raise objections against early hype:
-
-- Sign-ins ≠ Real usage
-- Registrations ≠ Active users
-- Likes ≠ Willingness to pay
-
-### Exit Criteria: Achieving Product-Market Fit (PMF)
-
-Two key tests:
-
-1. **The Sean Ellis Test**
-   - Over 40% of users say they would be "very disappointed" if they could no longer use this product
-   - This is the gold standard of PMF
-
-2. **The Effort Test**
-   - Retention no longer requires heroic interventions by the founder
-   - The product begins to drive its own growth autonomously
-   - Users organically recommend it to others
-
-### Technical Implementation: CLAUDE.md
-
-Before developing, define the architectural principles and trade-offs, and record them in `CLAUDE.md` as the AI's **"continuous memory."**
-
-**CLAUDE.md should include:**
 ```markdown
 # Architectural Principles
 - Prioritize simplicity over perfection
@@ -195,170 +117,51 @@ Before developing, define the architectural principles and trade-offs, and recor
 - Test coverage > 80%
 ```
 
-This prevents code architecture from collapsing as the number of conversation sessions increases.
+## 4. What still has to wait for the founder?
 
-## Core Insight 4: Launch Stage — Eliminating Founder Bottlenecks
+Once people start using the product, check whether the team can serve more customers consistently.
 
-The goal of the launch stage is to prove that your "business" is worth growing, not just that the product works.
+1. **Where do customers come from?** Calculate customer acquisition cost (CAC) by channel. The playbook suggests checking whether lifetime value (LTV) reaches at least 3 times CAC.
+2. **Can the system handle demand?** Check expected production loads, security and compliance requirements, and who gets alerted when something fails.
+3. **Does work stop when the founder steps away?** Look at support triage, routine reports, and sprint planning. Which tasks could teammates or tools take over?
 
-### Exit Criteria: Establishing a Growth Engine and Systematized Operations
-
-Three key metrics:
-
-1. **Growth is repeatable and channel-driven**
-   - You can clearly articulate and defend your CAC (Customer Acquisition Cost)
-   - LTV (Customer Lifetime Value) is at least 3x the CAC
-   - There is a clear growth formula
-
-2. **The product can handle production-grade workloads**
-   - Infrastructure is hardened
-   - Security and compliance are in place
-   - Monitoring and alerting systems are perfected
-
-3. **No founder bottlenecks**
-   - Automated systems have taken over tasks like support, triaging, and sprint planning
-   - The founder is no longer a blocker in the process
-   - The team can operate independently
-
-### Practical Tip: Workflow Audit
-
-Use Claude Cowork to conduct a **"Workflow Audit"**:
+Claude Cowork can help you review the routine.
 
 ```markdown
 Prompt Example:
-"Analyze my daily workflow and identify which tasks can be fully automated. 
+"Analyze my daily workflow and identify which tasks can be fully automated.
 Focus on: customer support, report generation, meeting scheduling, and data analysis."
 ```
 
-Goal: Free yourself from trivial matters and focus on strategic decisions.
+## 5. What changes when you start selling to enterprises?
 
-## Core Insight 5: Scaling Stage — From Developer to Public-facing Executive
+As the founder spends more time with prospective customers, the team needs to make decisions independently. Before signing a multiyear contract, prepare for three kinds of work.
 
-Entering the scaling stage, the founder's role will transform once again, shifting from an internal "builder" to an external **"Public-facing executive."**
+- **Sales**. Define your ideal customer profile (ICP), then adapt your pitch and sales guide to each segment.
+- **External communications**. Prepare analyst briefings, IPO roadshow scripts, technical white papers, or service-level agreements (SLAs) as needed.
+- **Support**. Use Claude Cowork to help document ticket routing, escalation, and SLA tracking. Assign responsibility for following up with customers.
 
-### Leveraging AI to Build a GTM Engine
+Try handling a ticket without involving the founder. Does everyone know whom to contact and where to find the commitments made to that customer? An IPO or acquisition will also bring scrutiny of financial controls, compliance, and risk management.
 
-Even small teams can demonstrate the professionalism of large organizations:
+## 6. What can competitors copy?
 
-#### Go-to-Market Strategy (GTM)
-- Use Claude to establish market segmentation
-- Design the messaging architecture
-- Produce sales playbooks
-- Define the Ideal Customer Profile (ICP)
+A competitor could quickly build another task list. It takes longer to learn which exceptions matter to customers. Did a speaker suggest an idea, report someone else’s commitment, or agree to take on the work?
 
-#### External Communications
-- Analyst briefings
-- IPO roadshow scripts
-- Technical whitepapers
-- SLAs required for enterprise procurement
-
-#### Enterprise-grade Support
-Use Claude Cowork to establish an automated enterprise-grade support system:
-- Ticket routing system
-- Escalation processes
-- SLA monitoring
-- Customer success management
-
-This is crucial when signing multi-year, high-value contracts.
-
-### Exit Criteria: Sustainable Business Maturity
-
-Two key standards:
-
-1. **Operational Independence**
-   - The company can continue to operate even without the founder's involvement in daily operations
-   - There is a clear organizational structure and decision-making process
-   - Key knowledge is documented
-
-2. **Governance Maturity**
-   - Possesses the capability to handle rigorous external scrutiny (e.g., IPO or M&A)
-   - Perfected financial controls
-   - Compliance in place
-   - Sound risk management mechanisms
-
-## Core Insight 6: Building an Insurmountable "Moat"
-
-Features are easy to copy, but a **proprietary knowledge layer** and **workflow lock-in** are difficult to cross.
-
-### Domain-specific Data
-
-Feed industry-specific content to Claude:
-- Edge Cases
-- Professional terminology
-- Business logic
-- Best practices
-
-**Your Test Suite is your "moat map" against competitors.**
-
-### Data Flywheel
-
-Continuously optimize using proprietary behavioral signals generated by user interactions:
+Turn these cases, domain terms, and business rules into tests. Run them after each change to catch recurring mistakes.
 
 ```
-Users interact → Generate data → Optimize model → 
+Users interact → Generate data → Optimize model →
 Improve experience → Attract more users → Generate more data
 ```
 
-This creates a competitive advantage that competitors cannot buy.
+For a legal technology product, a team could build test cases from court decisions it has permission to use, lawyers’ workflows, and common mistakes. Check the reasoning and compliance requirements. As customers report problems, update the knowledge base and tests.
 
-### Practical Example
+## Before opening Claude Code again
 
-Suppose you are building a legal tech product:
-
-1. **Collect Proprietary Data**
-   - Real-world case verdicts
-   - Lawyers' workflows
-   - Common legal pitfalls
-
-2. **Build a Test Suite**
-   - Cover various edge cases
-   - Validate the correctness of legal logic
-   - Ensure compliance
-
-3. **Continuous Optimization**
-   - Learn from user interactions
-   - Improve prediction accuracy
-   - Expand the knowledge base
-
-## Conclusion: The Future is Here, Are You Ready to Redefine Yourself?
-
-AI has already compressed the path from idea to success. On the startup battlefield of 2026, **the ability to build is no longer scarce; what is scarce is the judgment of value and the orchestration of systems**.
-
-### Key Shifts
-
-| Past | Present |
-|------|---------|
-| Technical capability is the barrier | Judgment capability is the core |
-| Hiring engineers | Orchestrating AI Agents |
-| Long development cycles | Rapid validation and iteration |
-| Feature competition | Insight competition |
-| Large teams | Small and nimble teams |
-
-### Final Actionable Advice
-
-Before you open Claude Code next time, spend an hour completing:
-
-1. **Create CLAUDE.md**
-   - Define architectural principles
-   - Document technical debt trade-offs
-   - Set coding standards
-
-2. **Define a Measurement Framework**
-   - Set retention benchmarks
-   - Define activation criteria
-   - Establish success metrics
-
-3. **Conduct Assumption Validation**
-   - Let AI challenge your ideas
-   - Seek disconfirming evidence
-   - Confirm the reality of the problem
-
-This is not only about managing AI but also about **ensuring your ship always sails toward the true North Star** while advancing at top speed.
+Spend an hour writing down three things. What went wrong for the customer last time? Which action would show that the first version helped? Which technical trade-offs belong in `CLAUDE.md`? If you can’t answer the first question yet, use that hour to arrange a customer interview.
 
 ## Further Reading
 
 - [What Is Vibe Coding: How AI IDEs and Code Agents Split the Work](/en/blog/01-note-to-self/)
 - [Agentic RAG: Vector Search Meets Agentic Reasoning](/en/blog/07-agentic-rag/)
 - [The founder's playbook: Building an AI-native startup (Anthropic Official)](https://claude.com/blog/the-founders-playbook)
-
-Are you ready to embark on this AI-native startup long march? 🚀

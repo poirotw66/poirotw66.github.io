@@ -1,12 +1,12 @@
 ---
-title: "AIPOCH Open Science：把科研 Agent 做成可治理工作台"
-description: "拆 AIPOCH Open Science v0.19.0：Skills、Notebook 依賴、OAuth 與 artifact provenance。版本號放進正文，搜尋入口是產品名與科研 Agent。"
+title: "AIPOCH Open Science：如何追查研究 Agent 產生的圖表與報告"
+description: "科研 Agent 產出的結果能追溯到哪一步？以 AIPOCH Open Science v0.19.0 為例，看看它如何管理 Skills、Notebook 的相依套件、OAuth 授權和研究成果的來源紀錄。"
 pubDate: 2026-08-26
 updatedDate: 2026-08-28
 tldr:
   - "Open Science 的核心不是再加一個聊天模型，而是把科學研究流程變成可執行、可檢查的本機工作台。"
   - "v0.19.0 把 Marketplace Specialists、Notebook stale detection、OAuth 與 Artifact preview 連成一個控制面。"
-  - "這是 release-level evidence：能證明工程邊界變清楚，不能直接證明研究成果或 Agent reliability 提升。"
+  - "版本說明列出了新功能。研究成果的品質和 Agent 的可靠性是否提升，仍需實測。"
 audience:
   - "想把 Agent 接進資料、Notebook 與科學工具的工程師"
   - "需要本機部署、可追蹤產物與權限控制的研究團隊"
@@ -21,9 +21,9 @@ showToc: true
 image: "/blog/90-aipoch-open-science-workbench/title_image.webp"
 ---
 
-AIPOCH 在 2026 年 8 月 24 日發布 [Open Science v0.19.0](https://github.com/aipoch/open-science/releases/tag/v0.19.0)。這是一個以 local-first、model-agnostic 為方向的開源 AI research workbench：Agent 可以讀取檔案、執行 Python 與 R、呼叫科學資料連接器，並把報告、表格與圖形連回可檢查的活動歷史。
+AIPOCH 在 2026 年 8 月 24 日發布 [Open Science v0.19.0](https://github.com/aipoch/open-science/releases/tag/v0.19.0)。這個開源 AI 研究工作台以本機執行為主，可搭配不同模型使用：Agent 可以讀取檔案、執行 Python 與 R、呼叫科學資料連接器，並把報告、表格與圖形連回可檢查的活動歷史。
 
-這個版本最值得看的地方，不是又多了一個模型或聊天入口，而是把原本藏在 UI 背後的狀態變成可治理的系統邊界。Marketplace Specialists 開始記錄套件來源，Notebook output 會標示是否過期，OAuth 補齊授權生命週期，Artifact 有穩定識別與預覽，session 啟動則改為先載入摘要。
+新版讓研究者能從介面直接檢查過去不容易看到的資訊。Marketplace Specialists 開始記錄套件來源，Notebook output 會標示是否過期，OAuth 補齊授權生命週期，Artifact 有穩定識別與預覽，session 啟動則改為先載入摘要。
 
 **這些改動正把 scientific agent 從「會回答問題的介面」，推向「能執行、能回看，也知道何時不該相信結果的本機工作台」。**
 
@@ -57,7 +57,7 @@ Installed 頁面則將 All、Custom、Marketplace、Built-in 分組，並把更�
 
 這和 [AI Agent 完整指南](/blog/64-ai-agent-guide/) 裡談的 execution envelope 是同一個方向：Agent 的能力不應只寫在 system prompt，而應被放進可觀察、可回滾的 runtime contract。
 
-### 2. Notebook 不再假裝所有 output 都是最新的
+### 2. Notebook 如何標示可能過期的結果
 
 Notebook 的危險不只在程式碼可能失敗，也在執行成功後，舊 output 仍會看起來像新結果。v0.19.0 會追蹤不同 Python 與 R 執行之間的依賴，並在程序內用 tree-sitter WASM 分析程式。
 
@@ -112,9 +112,9 @@ Context compaction 也會顯示清楚的 transcript boundary，讓使用者知�
 5. **在交付前檢查 freshness 與 provenance。** `clear` 只代表追蹤到的依賴沒有被判定為改變；`stale` 與 `unknown` 應觸發 rerun、人工審查或明確的限制說明，不能直接進入正式報告。
 6. **結束、壓縮與重開都保留邊界。** 終止的 notebook 以 read-only preview 保留；session 啟動先讀 SQLite summary；context compaction 以 transcript boundary 告知使用者。重新開啟時，系統應能分辨「摘要可供導航」和「完整 evidence 已被載入」是兩件事。
 
-這個流程的重點，是把「模型做了什麼」拆成幾種可以分別測試的狀態：身份是否正確、能力是否受控、程式結果是否新鮮、產物是否可定位、交付是否經過足夠審查。當其中一個狀態是 `unknown`，安全的行為不是補一段更有信心的文字，而是把不確定性傳遞到下一個 gate。
+這個流程的重點，是把「模型做了什麼」拆成幾種可以分別測試的狀態：身份是否正確、能力是否受控、程式結果是否新鮮、產物是否可定位、交付是否經過足夠審查。如果某項檢查的結果是 `unknown`，下一步審核時也要保留這個標記，讓審核者知道哪些地方仍待確認。
 
-## Provenance contract：至少要能回答這十個問題
+## 如何追溯研究結果？紀錄裡要能查到這十件事
 
 v0.19.0 的 release notes 描述了 artifact lineage、connector provenance、session metadata 與 notebook dependency tracking 等能力，但沒有宣稱以下欄位就是公開且固定的 AIPOCH schema。這是一份可用來設計團隊研究紀錄的建議 contract：
 
@@ -135,7 +135,7 @@ v0.19.0 的 release notes 描述了 artifact lineage、connector provenance、se
 
 這份 contract 的價值不是欄位越多越好，而是每個欄位都對應一個可執行的決策：缺少 dataset version 就不能宣稱可重現；`unknown` 就不能自動匯出；skill digest 改變就要跑 regression；artifact 找不到 parent run 就要標記 provenance 不完整。這也是把 release-level feature 轉成團隊 operating rule 的關鍵一步。
 
-## 用一個工程模型讀這個 release
+## 新版功能如何配合研究流程
 
 可以把 v0.19.0 的功能整理成研究工作流中的幾個決策點：
 
@@ -155,7 +155,7 @@ v0.19.0 的 release notes 描述了 artifact lineage、connector provenance、se
 
 第一，能力供應鏈有 origin、version 與 lifecycle。這讓團隊有機會對 skill 做 review、回滾與更新策略，而不是將所有操作指示視為同一種可信文字。
 
-第二，Notebook 的 freshness 變成一級狀態。即使分析不是完整的語言語義證明，至少 `unknown` 和 `stale` 能阻止 UI 默默把舊結果當成當前結果。
+第二，Notebook 會顯示輸出是否仍符合目前的變數狀態。即使程式分析有侷限，研究者至少能從 `unknown` 和 `stale` 看出哪些舊結果需要再確認。
 
 第三，身份與產物的可見性變好。OAuth connector、agent capability、artifact version、session summary 和 compaction boundary 都有更明確的 ownership 與查詢入口。
 
@@ -185,7 +185,7 @@ Review 採自願啟用，且只作用於個別紀錄，不能取代引用、單�
 >
 > 可見的 trace 只能證明系統留下了痕跡，不能單獨證明研究結果正確；每個 `clear` 都還需要適合問題的重跑、資料檢查與領域判讀。
 
-## Bloss0m 的判斷：真正的變化是從 chat history 走向 project state
+## 為什麼只保存聊天紀錄還不夠？
 
 Open Science v0.19.0 值得寫，不是因為它把所有 scientific agent 問題都解完，而是因為它示範了一條很務實的產品路線：把研究 Agent 的可靠性拆成一組可以被 UI、runtime 與資料層共同承擔的狀態契約。
 

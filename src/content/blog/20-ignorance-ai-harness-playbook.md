@@ -1,14 +1,14 @@
 ---
-title: "Ignorance.ai Playbook：OpenAI、Stripe、OpenClaw 收斂的 Harness 實踐"
-description: "深讀 2026 年 2 月橫向整理：工程師工作分裂為「建環境」與「管 Agent」、架構當護欄、工具即回饋、AGENTS.md 當系統紀錄，以及規劃與執行分離。"
+title: "Ignorance.ai 如何看 OpenAI、Stripe 和 OpenClaw 的 Harness 工程實務"
+description: "Charlie Guo 比較三個團隊如何分派 Agent 的工作、規範程式架構，並讓工具在檢查失敗時告訴 Agent 該怎麼修。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "深讀 2026 年 2 月橫向整理：工程師工作分裂為「建環境」與「管 Agent」、架構當護欄、工具即回饋、AGENTS.md 當系統紀錄，以及規劃與執行分離"
+  - "每次 Agent 卡住，都值得檢查開發環境少了哪些工具、規則或回饋。把修正方式寫進檢查流程，下次就能少花點時間盯進度。"
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","架構模式","Codex"]
 cluster: "ai-agent"
@@ -17,174 +17,80 @@ clusterOrder: 17
 image: "/blog/20-ignorance-ai-harness-playbook/title_image.webp"
 showToc: true
 ---
-2026 年 2 月，**Ignorance.ai**（Charlie Guo）發表了一篇橫向整理：**OpenAI 內部重組、Peter Steinberger（OpenClaw）、Stripe Minions** 規模與風險容忍度完全不同，卻在 **Harness Engineering** 上高度收斂。這不是單一公司的工程 memo，而是把「Agent 艦隊」時代 **工程師工作如何分裂、環境如何設計、管理如何演進** 寫成可對照的 playbook。
+一個人怎麼同時照看十個寫程式的 Agent？在 Stripe，工程師又怎麼敢把任務丟進 Slack，等 Agent 開了 PR 才回來看？
 
-若 [OpenAI 11](/blog/11-harness-engineering/) 是深度案例、[Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 是命名與逐行 AGENTS，本篇適合讀完 Phase 1 後問：**業界共同語言長什麼樣？** 本文為 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) Phase 2（清單 **#9**）。
+2026 年 2 月，Charlie Guo 在 Ignorance.ai 比較了 OpenClaw、OpenAI 和 Stripe 的做法。三者能承受的風險差很多，工程師卻都得一邊安排工作，一邊改善 Agent 使用的工具和開發環境。後者就是這個系列談的 **Harness Engineering**。
+
+本文是[閱讀地圖 13](/blog/13-harness-engineering-reading-map/)第二階段的第 9 篇。讀過 [OpenAI 11](/blog/11-harness-engineering/) 和 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 後，可以用這三個案例看看哪些做法也適合自己的團隊。
 
 > **花花的一句話**
 >
-> 大廠們在管理 Agent 艦隊的路上殊途同歸了喵！把規劃和執行拆開，再用 AGENTS.md 寫下系統紀錄，這本實戰手冊一定要收好喔！🐾📖
+> 每次都得提醒 Agent 同一件事？讓工具在它犯錯時就提醒它吧，喵！🐾
 >
 > **花花的工程提醒**
 >
-> 隨著系統規模擴大，工程團隊應明確切分「建立執行環境」與「管理 Agent 行為」的職責，並善用架構作為護欄，以工具回饋來引導模型。
+> 先請 Agent 寫下計畫，確認改動範圍後再動手。審查時發現反覆出現的問題，就把規則寫進 AGENTS.md 或自動檢查。
 
 原文出處：
 **Ignorance.ai（2026）. The Emerging "Harness Engineering" Playbook.**
 來源：[Ignorance.ai：The Emerging Harness Engineering Playbook](https://www.ignorance.ai/p/the-emerging-harness-engineering)
 
-## 背景：從 Demo 到生產級 Agent Fleet
+## 團隊怎麼分工？
 
-作者先前描述過工具演進：**Copilot → 聊天 → Agent → 背景 Agent → Agent 艦隊**，每一步都比上一步快。近月的質變在於：**整隊重組圍繞 Agent**，而不只是個人試新工具。
+Guo 以前談的是個人怎麼從用 Copilot 補全程式碼，一路走到讓多個 Agent 在背景同時工作。這次他注意到，整個團隊都開始調整分工。據 Greg Brockman 轉述，OpenAI 有些工程師過去只把單元測試交給 Codex，後來連大部分程式、維運和除錯工作也交給了 Agent。
 
-Greg Brockman（2026）轉述：OpenAI 內部已有工程師表示，自某時點起工作 **本質改變**——此前 Codex 多寫單元測試；如今 **幾乎所有程式與大量維運／除錯** 由 Agent 完成。尚未跟上者，瓶頸常在 **環境與流程**，而非模型能力天花板。
+以下是 Guo 引述的數字。各團隊統計的單位和期間不同，適合用來了解工作規模，無法直接比較生產力。
 
-### 三個錨點（校準量級，非精確審計）
+| 案例 | 工作量 | 人怎麼參與 |
+|---|---|---|
+| Peter Steinberger／OpenClaw | 曾在一個月內提交超過 6,600 次，平常同時跑 5 到 10 個 Agent | 親自決定架構，有些改動不逐行讀完就發布 |
+| OpenAI 內部產品 | 起初有 3 位工程師，5 個月內由 Agent 寫出約百萬行程式碼，平均每人每天約 3.5 個 PR | 工程師刻意不手寫程式碼，從頭建立開發與驗證環境 |
+| Stripe Minions | 每週合併超過 1,000 個 PR | 工程師在 Slack 指派任務，Agent 寫程式、跑 CI、開 PR，工程師再審查 |
 
-| 主體 | 現象（原文） | 解讀 |
-|------|----------------|------|
-| **Peter Steinberger / OpenClaw** | 單月 **6600+ commits**；常同時 **5–10** 個 Agent；程式可 **不必逐行讀完就 ship** | 極端個人實踐；架構由人當「善意獨裁者」 |
-| **OpenAI 小隊** | **3** 位工程師、**5** 個月、約 **百萬行**、刻意 **零手寫碼**；人均 **~3.5 PR/天** 且隨人數仍增 | 內部產品；harness 從零長出 |
-| **Stripe Minions** | 每週 **1000+** 已合併 PR；Slack 丟任務 → Agent 寫碼、過 CI、開 PR | 企業級 brownfield + 重型工具鏈 |
+Brockman 建議每隊指定一位 **agents captain**，負責安排 Agent 怎麼參與日常工作。Guo 自己開始用 Codex App 後，也花了更多時間界定範圍、指派工作和審查成果。
 
-**共同結論**：瓶頸常不是「模型會不會寫碼」，而是 **結構、工具、回饋**——與 OpenAI 11 一致。三案例風險容忍不同（開源實驗 vs 內部工具 vs 支付級 production），收斂相同，**信號更強**。
+這些工作會反過來影響環境設計。比方說，Codex 一再違反模組的依賴規則，工程師就得問，怎麼讓它在送審前自己發現並修正？這正是 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 談的做法。用 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 的說法，事前要有指引（guides），事後也要有工具檢查結果（sensors）。
 
-## 核心概念 1：工程師工作分裂成兩半（且同時進行）
+## 三個案例裡反覆出現的四種做法
 
-呼應「從 maker schedule 到 manager schedule」，但更細：
+### 1. 讓工具檢查架構規則
 
-### 一半 A：建環境（Building the harness）
+OpenAI 規定每一層可以依賴哪些模組，再讓 Codex 寫出 linter 和結構測試。規則只要寫一次，每次改動都能檢查。例如團隊可以用 ArchUnit 禁止跨層引用。Böckeler 推測，日後團隊選技術時，可能更在意能不能自動檢查這些限制。
 
-OpenAI 團隊表述：Codex 卡住時，問的不是「再試一次 prompt」，而是：
+Stripe 則預先啟動好開發環境（devbox），讓 Agent 和工程師使用相同的開發設定，同時隔離正式環境和外部網路。Agent 也能透過 MCP 服務 Toolshed 取用超過 400 種內部工具。
 
-> **環境缺什麼能力／結構／回饋，才讓 Agent 能可靠繼續？**
+### 2. 在錯誤訊息裡說明怎麼修
 
-包含：架構邊界、linter、CI、文件系統、可觀測工具——即 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 的 **「Agent 犯錯 → 工程化讓它不再犯」**。
+Brockman 建議列出團隊常用的工具，指定專人透過 CLI 或 MCP 讓 Agent 使用。測試跑得快、元件介面清楚，Agent 才能在每次修改後確認自己有沒有用錯。
 
-### 一半 B：管工作（Managing the work）
+Guo 發現，明確指定 Codex 提交前要跑哪些檢查，讓他更有把握接受改動。OpenAI 還把修正方法寫進 linter 的錯誤訊息。Agent 一旦違反架構規則，當場就知道該怎麼改。
 
-- Steinberger：**大量規劃後再執行**；OpenClaw 上當架構閘門，Discord 只談架構不談逐行 code。
-- Brockman：每隊設 **agents captain**，思考 Agent 如何嵌入工作流。
-- 作者自身：Codex App 改變節奏後，時間從 **實作** 轉向 **範圍、指揮、審查**。
+### 3. 留下接手工作需要的紀錄
 
-### 兩半的耦合
+AGENTS.md 可以當作寫給 Agent 的 README，說明怎麼建置、測試，以及常見的陷阱。Claude Code 預設讀的是 `CLAUDE.md`，團隊若混用工具，得留意它們各自讀得到哪些指引。
 
-**不是**「先建好 harness 再管 Agent」。兩者 **同時進行**：
+Hashimoto 在 Ghostty 的每條指引都對應一次實際發生過的錯誤。OpenAI 則把 AGENTS.md 寫成簡短目錄，指向 `docs/` 裡的設計文件、架構圖、執行計畫與品質評級，再讓背景 Agent 開 PR 修訂過時內容。
 
-- Agent 失敗 → 暴露環境缺口 → 補 harness
-- Harness 越好 → 管理摩擦越低 → 可並行更多 session
+[10](/blog/10-effective-harnesses-for-long-running-agents/) 介紹的 Anthropic 長任務實驗則像兩位沒見過面的工程師交班。下一輪 Agent 得從進度檔和功能清單看出還有哪些事沒做完。實驗中，用 JSON 記錄測試狀態，比用 Markdown 更不容易被 Agent 誤改。
 
-對照 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)：guides（前饋）與 sensors（回饋）要並用，不能只寫 AGENTS 不驗證。
+### 4. 先審計畫，再寫程式
 
-## 核心概念 2：建 Harness——四個反覆出現的實踐
+Cloudflare 的 Boris Tane 認為，把規劃和執行分開最有幫助。人可以先決定架構，省下重做的時間和 token。這也是許多程式開發工具提供規劃模式（Plan mode）的原因。
 
-### 2.1 架構當護欄（Architecture as guardrails）
+例如 [10](/blog/10-effective-harnesses-for-long-running-agents/) 提到的初始化 Agent 會把一段需求拆成 200 多項功能，逐項列出測試步驟，起初全標成「尚未通過」。後續的 Agent 可以一次挑一項處理，也能看出離全部完成還有多遠。
 
-**OpenAI**（Harness Engineering 文，Playbook 引用）：
+## 人該在哪些時候介入？
 
-- 嚴格 **分層領域模型**；依賴方向與邊由 **Codex 生成的 linter + 結構測試** 機械執行。
-- 在人類流程裡「囉嗦」的規則，在 Agent 世界變 **乘數**——編一次，到處適用。
+**先決定哪些工作可以放手。** Steinberger 同時照看 5 到 10 個工作階段，Guo 則是 3 到 4 個，兩人都會隨時調整方向。Stripe 有 devbox、Toolshed 和 CI，才有條件讓 Agent 獨立做到送審。團隊可以先挑範圍明確的工作試行，複雜的改動仍由人跟進。若要讓多個 Agent 同時動工，還可以參考 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 如何在 16 個容器之間用任務鎖避免重複工作。
 
-**Birgitta Böckeler**（martinfowler.com）：提高對 AI 產碼的信任，可能要 **縮小解空間** 而非擴大 prompt——未來可能選 **最好 harness 化** 的技術棧，而非最靈活。
+**再決定審查時要看什麼。** Brockman 強調，合併後的程式碼仍由人負責。即使 PR 堆積，審查標準也至少要和人寫的程式碼一樣。Steinberger 在 Discord 跟貢獻者討論時，尤其重視架構和擴充性。Guo 建議審查者問自己，這個寫法會不會太取巧？多加一層抽象有什麼好處？半年後別人還改得動嗎？
 
-**Stripe**：
+## 還沒解決的四個問題
 
-- **預熱 devbox**——與人類相同的開發環境，但與 production／外網隔離。
-- **400+** 內部工具經 **Toolshed（MCP）**——Agent 需要 **與人類相同的上下文與工具面**，不是事後補一條 API。
-
-| 組織 | 護欄型態 |
-|------|----------|
-| OpenAI 小隊 | 分層 + 機械 linter |
-| Stripe | 同構 devbox + 工具同權 |
-| 一般團隊 | ArchUnit、模組邊界、禁止跨層 import |
-
-### 2.2 工具是基礎也是回饋（Tools）
-
-Brockman 建議：
-
-> 維護團隊依賴的 **工具清單**，並指定負責人讓 Agent 能存取（CLI／MCP）。
-
-工具 **不只擴能力**——有 linter、測試、瀏覽器自動化，人對 **每一個 diff** 才有信心。作者親身：明確指示 Codex 跑哪些 linter／測試再 commit，信心顯著上升。
-
-**OpenAI 進階做法（Playbook 稱最聰明點之一）**：
-
-- **Linter 錯誤訊息 = 修復指引**——違反架構時，訊息不只 flag，還 **教 Agent 怎麼改**。
-- 工具在 **工作過程中教 Agent**（Böckeler 的 sensor 訊號為 LLM 設計）。
-
-Brockman 同場加料：**快測試 + 高品質元件介面**——讓 Agent 能在邊界內組裝，而非亂接線。
-
-### 2.3 文件是系統紀錄（Documentation）
-
-**AGENTS.md**（agents.md 共識）：給 Agent 的 README——build、test、慣例、架構、坑。Claude Code 預設仍用 `CLAUDE.md`，生態有輕微摩擦。
-
-**關鍵用法**（Brockman + Hashimoto）：
-
-- **每次 Agent 做錯就更新**——不是寫一次腐爛。
-- Hashimoto Ghostty 例：**每一行對應一個曾發生的 agent 失敗**，現在已被防止。
-
-**OpenAI 延伸**：
-
-- 短 **AGENTS.md 指向** `docs/` 深層真相（設計、架構圖、執行計畫、品質分級）。
-- **背景 Agent 做 doc gardening**——文件由 Agent 維護、PR 清理過時內容（與 11 一致）。
-
-**Anthropic 長任務**（Playbook 從另一方向呼應 [10](/blog/10-effective-harnesses-for-long-running-agents/)）：
-
-- Progress 檔、feature list；甚至 **JSON 追蹤** 比 Markdown 不易被 Agent 亂改——像 **從未見過面的工程師交班**。
-
-### 2.4 規劃是新版的「寫程式」（Planning）
-
-業界共識：**先書面計畫、人審後才執行**。多數 coding 工具已有 **Plan mode**。
-
-**Cloudflare Boris Tane**（Playbook 引用）：
-
-> 規劃與執行分離是我做的 **單一最重要** 的事——省 token、保住架構決策權、減少廢工。
-
-**Anthropic initializer**（[10](/blog/10-effective-harnesses-for-long-running-agents/)）：
-
-- 從高層 prompt 產 **200+** 條 feature，每條含測試步驟，初始全標 **failing**——防止 one-shot 或過早宣稱完成。
-
-作者體感：Codex App 顛覆日常後，**最重要工作在寫任何 code 之前**。
-
-## 核心概念 3：成為 AI 管理者——三項日常技能
-
-### 3.1 Say no to slop
-
-Brockman 第 5 點：
-
-> 合併的 code 仍要有人類負責；審查標準 **至少** 與人寫 code 相同。
-
-Agent PR 比審查快時，誘惑是 **降低門檻**——各來源都反對。
-
-Steinberger 雖不逐行讀，但 **deeply care 架構與可擴展性**——是 OpenClaw 的架構閘門；與貢獻者 Discord 只談大決策。Playbook 用 **資深木工／學徒** 類比：你雇的是 **成品與品味**，不一定是他親手鋸木。
-
-作者稱之 **bullshit detection**——產出量越大越需要：是否過 clever、六個月後難維護、抽象層級是否對。
-
-### 3.2 編排，不只是委派（Orchestration）
-
-| 模式 | 誰在做 | 特點 |
-|------|--------|------|
-| **Attended 並行** | Steinberger、作者 | 5–10 或 3–4 session；人持續 redirect |
-| **Unattended 並行** | Stripe Minions | Slack 丟任務即走；人只在 review 介入 |
-
-Unattended 需要 **更重的 harness**（Toolshed、devbox、CI）——多數團隊尚未到那裡。中間態：**複雜任務 attended，範圍清楚任務 unattended**。
-
-對照 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/)：16 平行 container 是極端 attended + 鎖任務設計；Stripe 是產品化 unattended。
-
-## 核心概念 4：仍困難的四個開放問題
-
-Playbook 誠實列出 **尚無說服力共識** 之處：
-
-1. **功能正確但難維護的 code（entropy）**
-   Brockman 收尾問：如何防止 slop 以不同形式滲透？OpenAI 開始用 **GC agent** 掃不一致——仍新興。
-
-2. **行為驗證缺口**
-   Böckeler 批 Harness 文：缺 **功能／行為** 驗證。Anthropic 長任務研究：Agent 常 **標完成但未 E2E 測**；瀏覽器自動化有 **jagged frontier**（例如 Puppeteer 看不到 native alert）。
-
-3. **Brownfield 翻新**
-   成功案例多為 **綠地** 或從零建 harness。十年老 codebase、無架構、測試稀疏——像第一次跑 static analysis **警報洪水**。如何 harness 化 brownfield，仍開放。
-
-4. **文化採納**
-   不會自動發生——需要有人建 harness、定流程、迭代。**好消息**：投資會複利——每條 AGENTS 更新、每條 linter 教學、每個 MCP 工具都加速後續任務。
+1. **能用的程式碼怎麼維護？** OpenAI 已經讓清理程式碼的 Agent 定期找出不一致的寫法，長期效果還有待觀察。
+2. **功能真的能用嗎？** Böckeler 指出，架構檢查無法證明功能正確。Anthropic 也發現，Agent 有時沒跑端對端測試就宣告完成。即使用了瀏覽器自動化工具，也可能漏掉原生警示視窗。
+3. **舊專案該從哪裡開始？** 在缺少測試的十年老專案裡一次啟用所有規則，可能立刻冒出大量警告。團隊還得決定哪些先修、哪些分階段處理。
+4. **誰負責持續改善？** 每次調整文件、檢查或工具，都可能替後續任務省時間，但得有人長期追蹤問題、維護流程。
 
 ## 與 Phase 1／Phase 2 系列對照
 
@@ -196,24 +102,13 @@ Playbook 誠實列出 **尚無說服力共識** 之處：
 | [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) | Harness 命名、錯誤驅動 AGENTS |
 | [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/) | 2026 戰略、build-to-delete |
 | [Parallel 19](/blog/19-parallel-ai-what-is-agent-harness/) | 定義與五步迴圈 |
-| [HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/) | 配置面戰術清單 |
+| [HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/) | 設定檢查清單 |
 
-Playbook 的獨特價值：**把案例合成 checklist**，方便自評「缺建環境、缺管工作、還是缺驗證」。
+## 團隊可以先改哪裡？
 
-## 啟示與建議（可執行）
+Steinberger 觀察到，喜歡把產品做出來的人往往比較快適應這種分工。對享受解演算法難題的人來說，把寫程式的樂趣交出去，可能更難。
 
-1. **角色**：指定 **harness owner** 或 **agents captain**；否則模型升級紅利被環境債吃掉。
-2. **Linter**：錯誤訊息要 **會教 Agent 修**，不只是擋 CI。
-3. **AGENTS.md**：短、活、指向深層 `docs/`；錯一次改一次。
-4. **Plan mode**：設為團隊預設，尤其架構與跨模組變更。
-5. **並行策略**：先強化 harness 再推 unattended；複雜任務保持 attended。
-6. **審查**：維持 slop 門檻；練 **高抽象審查**（架構、可維護性），不是逐行拼字。
-
-## 小結
-
-Ignorance.ai Playbook 記錄的是 **學科正在成形**：軟體架構、團隊管理、context engineering 交織。Steinberger 觀察：愛演算法謎題的人較難 agent-native；愛 **ship 產品** 的人適應快——「放手親手寫每一行」本身也是一種情感成本。
-
-對讀者而言，本篇最實用的 takeaway 是 **兩半工作 + 四項建環境實踐 + 三項管理技能 + 四個開放問題**——可用一張表對照自家組織，再決定下一季投資 linter、Toolshed 類整合，還是 Plan／AGENTS 紀律。
+團隊可以從最近幾個退回的 PR 開始。如果同一種錯誤反覆出現，就請負責人更新 AGENTS.md 或讓 linter 提供修正建議。如果問題總是到審查才發現方向錯了，就把跨模組改動的第一次審查提前到規劃階段。
 
 ## 系列導讀
 

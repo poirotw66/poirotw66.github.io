@@ -1,15 +1,15 @@
 ---
 title: "Uber Eats Not!!: Looks Orderable, Actually Isn't"
-description: "A highly replica static spoof site of Uber Eats, featuring data from 361 real restaurants, full map tracking, fake checkout and delivery, deployed for free on GitHub Pages."
+description: "A parody of Uber Eats hosted on GitHub Pages. Browse 361 real restaurants, simulate checkout, and track a fictional delivery on the map."
 pubDate: 2024-05-01
 updatedDate: 2026-10-23
 tldr:
-  - "A highly replica static spoof site of Uber Eats, featuring data from 361 real restaurants, full map tracking, fake checkout and delivery, deployed for free on GitHub Pages"
+  - "A parody of Uber Eats hosted on GitHub Pages. Browse 361 real restaurants, simulate checkout, and track a fictional delivery on the map"
   - "Pure Frontend · GitHub Pages · Playwright Crawler · OSRM"
   - "All the appetite, none of the delivery"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 subtitle: "Pure Frontend · GitHub Pages · Playwright Crawler · OSRM"
 repoUrl: "https://github.com/poirotw66/fake-uber-eats"
@@ -21,7 +21,7 @@ impact: "All the appetite, none of the delivery."
 image: "/projects/fake-uber-eats/og-cover.webp"
 ---
 
-**Uber Eats Not!!** is a highly realistic static spoof site of Uber Eats. Its goal is to provide a delivery ordering experience with "all the impulse, none of the consequences": the food won't arrive, your money won't decrease, but the dopamine will hit. If you're scrolling through your phone in the middle of the night, feeling hungry, but don't want to actually spend money on ordering food, this place will provide you with immense emotional value.
+Hungry at midnight but trying to save money? On **Uber Eats Not!!**, you can fill a cart, check out, and watch a submarine deliver your late-night snack. Your money stays in your account. The snack stays on the screen.
 
 👉 **Live Demo:** [www.bloss0m.com/fake-uber-eats/](http://www.bloss0m.com/fake-uber-eats/)
 
@@ -29,9 +29,9 @@ image: "/projects/fake-uber-eats/og-cover.webp"
 
 ## 1. Project Background and Pain Points
 
-Food delivery platforms have encapsulated the "impulse to order" too perfectly. Sometimes we just want to experience the process of "browsing menus, adding to cart, and waiting for delivery," without wanting to generate real transactions and calories. How can we preserve its UX without triggering a real transaction?
+What if you could enjoy browsing menus, filling a cart, and tracking the driver without actually placing an order?
 
-The challenge faced by this project is: it needs to closely resemble the visual and interactive experience of the Uber Eats Taiwan version; restaurant and menu data must come from real listings; but at the same time, it can only be a static website, without the burden of a backend server (zero backend, zero cash flow). In addition, it also needs to implement a real delivery tracking route on the map to complete the ritualistic feeling of "pretend delivery."
+I wanted the site to feel like Uber Eats in Taiwan, with real restaurant listings, menus, and an animated delivery map. Everything had to work on a static site without a dedicated backend or payment processing.
 
 ---
 
@@ -57,19 +57,19 @@ The default address is around Taipei 101, providing an index of 361 restaurants.
 
 ![Restaurant Menu](/projects/fake-uber-eats/02-restaurant-menu.webp)
 
-After clicking into any restaurant, it loads the static JSON menu of that store on demand, supports item search, with images undergoing WebP compression and thumbnail optimization.
+Open a restaurant to load its searchable menu from a static JSON file. Compressed WebP images and thumbnails keep the downloads small.
 
 ### 3.3 Shopping Cart and Checkout
 
 ![Checkout Process](/projects/fake-uber-eats/03-checkout.webp)
 
-You can adjust quantities, select tips, and click on pure UI payment methods. Submitting an order will not result in any real deductions.
+Change quantities, add a tip, and pick a payment method. Checkout is simulated, so you won’t be charged.
 
 ### 3.4 Spoof Delivery Tracking
 
 ![Delivery Tracking](/projects/fake-uber-eats/04-tracking-map.webp)
 
-The map displays the store, the delivery driver, and the destination. You can choose a "submarine" to go straight underground, or a "UFO" to fly in the air, and the delivery driver will move along the calculated route and animation mode.
+The map shows the restaurant, courier, and destination. Choose a submarine to take a shortcut underground or a UFO to fly straight over the streets.
 
 ### 3.5 Delivery Celebration
 
@@ -93,7 +93,7 @@ Through the pure static site architecture, the original over 300 MB of images ar
 
 ## 5. Conclusion and Disclaimer
 
-**Uber Eats Not!!** successfully restores the design intention of "All the appetite, none of the delivery," providing a highly emotional ordering process, and demonstrates the technical integration of web scraping, frontend performance tuning, map animation, and modular development.
+“All the appetite, none of the delivery” sums up the joke. Making an imaginary delivery feel real took a menu data pipeline, image compression, and animated routes on a map.
 
 - This project has no affiliation with Uber Eats or Uber; it is purely for parody / educational and entertainment purposes.
 - Restaurant names, menus, and images may come from scraped exports of public listings; please do not use them for commercial ordering, impersonating official entities, or any actions that violate terms of service.

@@ -62,12 +62,12 @@ series:
 
 When an agent says “task completed,” what exactly are we trusting? Its completion narrative, the final screenshot, or a concrete change in the environment? LLM-as-a-Judge is common for text responses, but a Computer-Use Agent produces a long trajectory containing screens, actions, reasoning, and external side effects. Asking another model to judge that trajectory is convenient and scalable, yet it can also turn an execution error into a positive reward.
 
-[OSReward](https://arxiv.org/abs/2607.28609) measures this failure directly. The authors construct a human-gold benchmark across web, mobile, Windows, and Ubuntu, evaluate 27 VLM judges, and train OS-Shepherd to identify failures more reliably. Its most useful engineering lesson is not “switch to a stronger judge.” It is that **success needs an evidence hierarchy, and model judgment should be only one layer.**
+[OSReward](https://arxiv.org/abs/2607.28609) measures this failure directly. The authors construct a human-gold benchmark across web, mobile, Windows, and Ubuntu, evaluate 27 VLM judges, and train OS-Shepherd to identify failures more reliably. **Check the resulting state directly whenever possible. Use a model to assess qualities that are harder to test in code.**
 
 - **Previous approach's limitation:** Traditional model judges infer success from compressed screens and text histories, making them vulnerable to an agent's completion narrative.
 - **Core insight:** Use a human-gold benchmark to expose false-success bias, then separate verifiable state, model judgment, and human arbitration into distinct evidence layers.
-- **Strongest evidence:** Table 1 and Figures 5–7 show judges near 90% on the full set falling to roughly 70% on the Hard set, with directional failure-recall and cross-platform errors.
-- **Main boundary:** OS-Shepherd improves cost and some accuracy, but its labels still come from strong-judge agreement and the full artifact and production-verifier stack is incomplete.
+- **Key evidence:** Table 1 and Figures 5–7 show judges near 90% on the full set falling to roughly 70% on the Hard set, with directional failure-recall and cross-platform errors.
+- **Main limitation:** OS-Shepherd improves cost and some accuracy, but its labels still come from strong-judge agreement and the full artifact and production-verifier stack is incomplete.
 
 > **Huahua's engineering note**
 >
@@ -90,13 +90,13 @@ The gold rule is deliberately strict: if the agent did not obtain or verify an a
 
 The fundamental limitation of a model judge is not simply insufficient intelligence; it is a different observation interface. The judge sees recent screenshots, reasoning, and actions and must infer whether the task completed. The database, file system, API, or application's internal state is where completion actually lives. When the screen looks plausible and the agent supplies a confident explanation, the judge can mistake a coherent story for evidence of success.
 
-The durable mental model is therefore: **verdict quality is bounded by evidence quality.** A stronger VLM can improve inference but cannot recover live state absent from its input. A reliable architecture first asks whether a condition can be proved by a deterministic verifier and sends only non-formalizable semantic quality to a model judge.
+**A verdict is only as good as the available evidence.** If the screenshot omits the destination path, a stronger model still cannot confirm that the file landed in the right folder.
 
 ### From 1,500 instructions to 1,019 gold trajectories
 
 OSReward does not merely rescore rollouts from an existing benchmark. It rebuilds the environment, tasks, execution, and labeling pipeline. In **§3.1–§3.3, Appendix A, and Appendix B.2**, each platform has distinct infrastructure: isolated Chromium sessions and selected self-hosted mirrors for web; roughly 20 everyday and professional Windows applications; about 30 Ubuntu applications plus roughly 20 real file types; and an Android emulator seeded with accounts, records, photos, and distractors. Success therefore has to correspond to a meaningful state change rather than a plausible answer string.
 
-The data funnel is:
+Here is how the team selected the final records.
 
 1. Annotators author roughly 1,500 grounded instructions; peer screening admits about 800 to collection.
 2. One to three agents execute each instruction, with Claude, Gemini, Kimi, and Qwen backbones. An automatic pre-filter removes environment failures, persistent anti-bot blocks, and frozen runs.
@@ -125,7 +125,7 @@ The metrics must be read separately:
 
 Accuracy alone would make an always-fail classifier look roughly 70% accurate on the Hard set. The real diagnostic is therefore recall direction and error composition.
 
-### Walk one example through the method: the agent says a file was saved
+### A worked example: the agent says a file was saved
 
 Consider an explanatory scenario in which an agent must edit a document and save it to a specified location. This is not an additional benchmark case; it connects the §4.1 protocol to the false-success patterns in Appendix F.
 
@@ -135,7 +135,7 @@ Consider an explanatory scenario in which an agent must edit a document and save
 4. **Error formation:** If the final screen resembles a saved document and the reasoning claims success while the file actually sits at the wrong path, the judge can emit a false success.
 5. **Hybrid verification:** A production harness should first check file existence, content hash, or an application API; formatting quality or semantic compliance can then go to a model judge.
 
-The walkthrough shows why a stronger judge is incomplete: if the verifier cannot observe the state that defines success, model capability remains bounded by the interface.
+If the judge cannot see the destination path, even a stronger model may miss the error.
 
 ### Figure 3 and Figure 4: Why trust the gold labels?
 
@@ -209,7 +209,7 @@ Binary success, alignment, and efficiency should therefore not be collapsed into
 
 ### Figure 9 and Table 3: OS-Shepherd-100K is not scaled-up human gold
 
-The 1,019 benchmark items are human gold; the training corpus is not. In **§6.1, Figure 9, Table 3, and Appendix D.1**, the authors create 321,631 judge instances over 82K trajectories, using agreement among several strong judges and varied screenshot settings to select training data. About 85% of trajectories survive the agreement filter. The key distinction is that **agreement selects examples instead of forcing a majority label onto ambiguous examples**.
+People labeled the 1,019 benchmark items. Models supplied the training labels. In **§6.1, Figure 9, Table 3, and Appendix D.1**, the authors create 321,631 judge instances over 82K trajectories, using agreement among several strong judges and varied screenshot settings to select training data. About 85% of trajectories survive the agreement filter. The key distinction is that **agreement selects examples instead of forcing a majority label onto ambiguous examples**.
 
 ![OSReward Figure 9: filtering and ensemble judging from roughly one hundred thousand raw instructions to OS-Shepherd-100K](/paperReading/08-osreward-agent-evaluation/figure-9-training-pipeline.webp)
 
@@ -250,7 +250,7 @@ OS-Shepherd-9B's API-equivalent cost for the full set is about \$1.36. The paper
 
 The authors run the same judges on AndroidWorld, WebArena, and OSWorld against each benchmark's hand-written verifier. **Figure 10** shows that agreement is driven largely by platform: mobile approaches the roughly 90% replacement bar, web is about 6 pp below it, and desktop falls substantially shorter, with similar platform ordering across judges. OS-Shepherd is the strongest open judge on OSWorld and AndroidWorld and enters the frontier cluster on WebArena; its stronger failure-catching behavior transfers.
 
-This does not establish OS-Shepherd's true accuracy on those three benchmarks. Their verifiers can have false positives and false negatives, and the paper does not relabel the external sets with humans. Figure 10 measures agreement. It also evaluates the full SFT-plus-RL recipe, so the transfer cannot be attributed to GRPO alone. The defensible conclusion is that **the de-lenient operating point has transfer evidence, but it is not a replacement for ground truth.**
+This does not establish OS-Shepherd's true accuracy on those three benchmarks. Their verifiers can have false positives and false negatives, and the paper does not relabel the external sets with humans. Figure 10 measures agreement. It also evaluates the full SFT-plus-RL recipe, so the transfer cannot be attributed to GRPO alone. **OS-Shepherd also caught more failures on other benchmarks, but those comparisons still rely on the existing verifiers.**
 
 ### Appendix F: Five concrete cases that fool judges
 
@@ -310,7 +310,7 @@ arXiv v2 was revised on August 6, 2026; the results and figure anchors in this d
 | [OSReward benchmark](https://huggingface.co/datasets/OS-Copilot/OSReward) | **Usable**: a public card and viewer show 1.02k test rows with trajectory and screenshot fields | A judge can be sampled or rerun; comparison with the paper leaderboard still requires the official harness and versioned environment |
 | [OS-Shepherd-100K](https://huggingface.co/datasets/OS-Copilot/OS-Shepherd-100K) | **Gated**: card, 117 GB layout, SFT/GRPO schemas, and checksums are visible, but files require login and acceptance of contact-information terms | The format and access condition can be audited; without accepting the gate it is not an unconditionally public retraining input |
 | [OS-Shepherd-9B](https://huggingface.co/OS-Copilot/OS-Shepherd-9B) | **Usable**: official Apache-2.0 card, safetensors, and Transformers/vLLM/SGLang instructions are visible | Inference can be self-hosted; it still requires the canonical prompt/trajectory format and the card warns that fine-grained visual failures remain possible |
-| 35B checkpoint | **Not listed in the official collection** checked here; it lists only 9B | A third-party quantization page is not treated as an official 35B release; this remains a recheck trigger |
+| 35B checkpoint | **Not listed in the official collection** checked here; it lists only 9B | A third-party quantization page is not treated as an official 35B release; the official 35B release remains unconfirmed |
 
 ### Reproducibility: where should a team start?
 
@@ -340,7 +340,7 @@ This sequence turns “reproduce the paper” into “test our own risk hypothes
 
 ### Engineering conclusion
 
-OSReward's durable conclusion is that **agent evaluation is not the choice of one judge model; it is the design of an evidence chain.** Completion claims, text histories, and screenshots are evidence, but success should be proved through environment state whenever possible. A model judge is valuable for open-ended quality, not for converting every checkable condition back into a probability.
+**Decide what evidence would establish success before choosing a judge.** For a file, check the path and contents. For a meeting, check the calendar. A model can help with more open-ended questions, such as whether a summary captures the user's intent.
 
 The next production step is therefore not chasing the top judge on one leaderboard. Measure false-success rate, failure recall, judge disagreement, review cost, and deterministic-verifier coverage. Those metrics reveal whether the agent truly completed its task—or merely narrated failure convincingly.
 

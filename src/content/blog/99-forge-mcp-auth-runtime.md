@@ -21,7 +21,7 @@ showToc: true
 image: "/blog/99-forge-mcp-auth-runtime/title_image.webp"
 ---
 
-Forge v0.18.1 在 2026 年 8 月 20 日發布。官方 [v0.18.1 release notes](https://github.com/initializ/forge/releases/tag/v0.18.1) 將這一版定位成 delegated per-user MCP auth、OAuth 2.1 discovery／DCR、`forge try`，以及 egress、approval、PDP、audit 的一組 runtime 能力。它真正值得拆解的問題不是「MCP 有沒有 OAuth」，而是：**當同一個 Agent runtime 同時服務很多人時，誰的身分取得 token、誰同意、哪一條 connection 執行、哪一個 policy 決定放行，以及最後能不能把整次 invocation 串回同一條 audit trail？**
+Forge v0.18.1 在 2026 年 8 月 20 日發布。官方 [v0.18.1 release notes](https://github.com/initializ/forge/releases/tag/v0.18.1) 將這一版定位成 delegated per-user MCP auth、OAuth 2.1 discovery／DCR、`forge try`，以及 egress、approval、PDP、audit 的一組 runtime 能力。當多名使用者共用同一套 Agent 執行環境時，**誰同意授權？系統用誰的身分取得權杖？哪條規則允許這次操作，最後又是透過哪條連線執行？** 要回答這些問題，就得看稽核紀錄能否還原整次呼叫。
 
 本文把證據分成三層：release note 與 changelog 是 Forge maintainers 的官方宣稱；v0.18.1 tag 的文件與原始碼是可檢查的實作細節；「這套設計適不適合你的 production boundary」則是 Bloss0m 的工程推論。開源代表可以閱讀與測試，不等於已完成獨立安全稽核或被證明能承受所有多租戶威脅模型。
 
@@ -29,7 +29,7 @@ Forge v0.18.1 在 2026 年 8 月 20 日發布。官方 [v0.18.1 release notes](h
 >
 > Forge v0.18.1 的核心不是把 Agent 變得更有權限，而是把「以誰的身分、經過哪個同意閘門、用哪個工具連線」變成 runtime contract。
 
-## 先把 user principal 與 agent principal 分開
+## 先分清楚 Agent 用的是誰的身分
 
 多數 MCP 範例只有一個 server credential，所以「Agent 呼叫工具」看起來像單一事件；多使用者部署則至少有兩個 principal：代表整個服務的 agent principal，以及提出這次請求的 user principal。兩者若共用 token 或共用 connection，稽核上就很難回答「這次寫入到底是誰授權的」。
 
@@ -85,7 +85,7 @@ Forge 的 standalone `forge mcp login` 會依序處理明確設定、已保存�
 
 managed token endpoint 收到的是 `{server: ref}`（agent principal）或 `{server: ref, subject}`（delegated user）。請求帶 platform agent identity 的 bearer，以及可選的 `Org-Id`／`Workspace-Id` tenancy headers。endpoint 回傳 `access_token` 與可選的 `expires_in`；若省略，Forge 以五分鐘作預設。
 
-v0.18.1 的 `SubjectTokenStore` 預設是 process 內記憶體快取，只保存 access token、不保存 refresh token；過期時會清除，並在到期前約 30 秒提早重新取得。delegated token 還有五分鐘的 cache TTL 上限，即使 provider 給的 lifetime 更長，也會讓 platform 在這個視窗內重新決定 grant 是否仍有效。這是良好的斷線上限設計，但不是即時 revocation 的保證：下游、platform、cache 與 replica 的行為仍要實測。
+v0.18.1 的 `SubjectTokenStore` 預設是 process 內記憶體快取，只保存 access token、不保存 refresh token；過期時會清除，並在到期前約 30 秒提早重新取得。delegated token 還有五分鐘的 cache TTL 上限，即使 provider 給的 lifetime 更長，也會讓 platform 在這個視窗內重新決定 grant 是否仍有效。這能限制舊授權在快取中保留的時間，但撤銷能否立即生效，還要實測平台、快取、各個副本與下游服務的反應。
 
 若 deployment 有多個 replica 或需要 restart 後仍保留 grant，應換成 shared／durable store，並測試 token rotation、跨 replica 的 cache miss 與撤銷。`${VAR}` endpoint／identity 在 request/use 時展開，因此旋轉 platform secret 不必依賴整個 runtime 重啟；這仍不代表已解決 secret manager、audit redaction 或 process memory 的風險。
 
@@ -95,13 +95,13 @@ v0.18.1 的 `SubjectTokenStore` 預設是 process 內記憶體快取，只保存
 
 `POST /mcp/consent` 只接受已驗證的 `{subject, server, granted}` 訊號，不攜帶 token。platform 必須先能從 token endpoint 回傳 access token，才應送出 `granted:true`；Forge 收到後會重新 resolve token 並喚醒所有 parked calls。`granted:false` 讓等待中的 call 快速失敗；timeout／canceled 則產生對應 audit event。這把「使用者已經完成 provider OAuth」與「某一個工具操作該不該放行」分成兩件事。預設 gate 等待十分鐘。
 
-### 3. Subject pool 把 identity 綁在 connection
+### 3. 每位使用者都有自己的 MCP 連線
 
 `subjectConnPool` 的語意不是一個更大的共用 connection cache，而是每個 user subject 一條獨立的 MCP connection。第一次使用會在該 subject 的 auth identity 下執行 factory 與 `Initialize`，之後重用；同一 subject 的 burst 由 single-flight 合併成一次建立，不同 subject 不互相阻塞。連線錯誤可 `Evict`，讓下一次 call 重新建立；`Close` 則會拆掉所有 subject connections。
 
-實作還刻意用 background-derived context 與約 30 秒的 establish timeout，避免某個 caller 在共用 connection 建立中取消，就把其他等待者一起砍掉。這是有意義的 concurrency contract，但也提醒我們：MCP server 若把 connection state 當成 user session，就必須測試 server 端 identity binding、重連後的狀態與跨 pod routing，不能只測 token endpoint 回了 200。
+實作還刻意用 background-derived context 與約 30 秒的 establish timeout，避免建立連線時，單一請求取消就連帶中斷其他等待中的請求。這是有意義的 concurrency contract，但也提醒我們：MCP server 若把 connection state 當成 user session，就必須測試 server 端 identity binding、重連後的狀態與跨 pod routing，不能只測 token endpoint 回了 200。
 
-### 4. Audit 把 invocation 串起來，但不是資料內容記錄器
+### 4. 稽核紀錄能還原呼叫順序，預設不保存完整內容
 
 MCP tool call、tool result、auth required／resolved／timeout、PDP decision、DEFER、egress allowed／blocked 等事件都可以帶著同一組 correlation ID、task ID 與 invocation-scoped monotonic sequence。MCP tool audit 預設只記錄 arguments size、result size、duration 與 reason，不把完整 arguments／results 寫進 audit；這降低資料暴露，但會讓事後重播需要額外的受控 evidence。
 
@@ -145,7 +145,7 @@ SOCKS5 的 allowlist 是 host:port 或 wildcard 加 exact port。這裡有個很
 
 這個設計把「可連到哪裡」納入 runtime contract，但不會自動回答「這個 user 是否有權呼叫該 API」。egress allow、MCP delegated token、PDP allow 與下游 service authorization 是四個不同的 gate，應在 audit 與測試中分開觀察。
 
-## Rollout／migration checklist
+## 上線與遷移檢查表
 
 - [ ] 先畫出每個 MCP server 的 principal：哪些 read／write 操作需要 end-user delegation，哪些只需要 agent service identity。
 - [ ] `type:user` 使用 `required:false`，預先 materialize 並版本化 `tools.schemas`；測試 schema stale、工具 rename 與上游 capability 變更。
@@ -157,7 +157,7 @@ SOCKS5 的 allowlist 是 host:port 或 wildcard 加 exact port。這裡有個很
 - [ ] 對 HTTP 與 SOCKS5 分別測 host、port、private CIDR、metadata／loopback、DNS、redirect 與 audit attribution；如果要求 per-invocation socket attribution，限制 raw no-auth SOCKS5 或補上 identity channel。
 - [ ] 先用 `forge try --audit` 建立本機 smoke baseline，再在 staging 以真實 MCP server 驗證 consent、token、pool、policy、egress 與 recovery；不要把 `forge try` 的成功當成多租戶安全證據。
 
-## Failure modes 與 operational trade-offs
+## 常見故障與維運取捨
 
 | Failure mode | v0.18.1 路徑 | 團隊要處理的 trade-off |
 | --- | --- | --- |
@@ -169,9 +169,9 @@ SOCKS5 的 allowlist 是 host:port 或 wildcard 加 exact port。這裡有個很
 | PDP 與 static DEFER 同時設定 | PDP enabled 時 static map 被忽略 | 配置看似更完整，實際可能讓操作者以為有兩層 approval；應在 CI 檢查唯一 decision source |
 | DCR 缺 registration endpoint，或只接受 confidential client | discovery／login fail closed | 可互通性下降，但不應為了登入成功而把 client secret 或未知 callback 變成持久化風險 |
 | `allowed_hosts` 意外放寬 SOCKS5 port | HTTP hostname allowlist 可能跨到任意 TCP port | 方便與精確隔離互相拉扯；高風險服務應用 `allowed_tcp` 做明確 port boundary |
-| raw SOCKS5 沒有 invocation identity | audit 仍可記 host:port 與 decision，但不保證 task／user attribution | 網路通要和合規可追溯分開評估；必要時停用 raw path 或在上游代理補強身份 |
+| raw SOCKS5 沒有 invocation identity | audit 仍可記 host:port 與 decision，但不保證 task／user attribution | 能否連線、能否追溯到使用者，必須分開評估；必要時停用 raw path 或在上游代理補強身份 |
 
-## `forge try` 是 onboarding ladder，不是 auth security test
+## `forge try` 能測到什麼？
 
 `forge try` 的價值在於讓工程師快速看到 Forge runtime，而不是宣稱多使用者 MCP 已被驗證。官方 CLI reference 描述它會在不到一分鐘內啟動 keyless demo agent，帶 weather skill 與 `http_request`、`datetime_now`、`math_calculate` built-ins；它使用與 `forge run` 相同的 tool registry、egress、audit 與 progress hooks，但在 process 內執行，不啟動 A2A server、daemon 或 port。
 
@@ -186,7 +186,7 @@ forge try --keep
 
 credential resolution 依序看 explicit flags、環境變數 API key、保存的 OpenAI OAuth、local Ollama 與 picker；除非使用 `--keep`，一般不會把暫存 workspace 留在磁碟。要測真正的 `auth.type:user`，應以 `--keep` 保存本機配置，加入受測 MCP server，再刻意測「無 grant → consent → token → per-user connection → tool call」的完整路徑。即使這條 smoke test 通過，也只證明本機 happy path 可走，不包含繞過測試、租戶壓力、replica recovery 或獨立安全審查。
 
-## 限制：可檢查的 code 不等於已證明的 production security
+## 讀完原始碼後，哪些風險還需要實測？
 
 這篇依 v0.18.1 release、changelog、repository docs 與 tag source 做靜態分析，沒有把 maintainers 的描述升格成外部驗證。至少有幾個邊界必須保留：
 
@@ -196,7 +196,7 @@ credential resolution 依序看 explicit flags、環境變數 API key、保存�
 - PDP 的 v0.18.1 request 把 caller subject 表示成 agent principal；是否足以支援你的 end-user authorization，不能從「PDP enabled」推導，必須檢查 adapter 與 policy input。
 - open-source 讓團隊能看見 resolver、gate、pool、egress 與 audit 的控制點；它不保證上游 provider、部署設定、secret store、網路與下游 API 已經安全。
 
-因此，Forge v0.18.1 最合理的定位是：一個把多使用者 MCP 授權與 Agent governance 寫成可閱讀 runtime contract 的開源基線。它值得拿來做 architecture spike 與 contract testing，但正式採用的 proof obligation 仍在每個團隊自己的 threat model、tenant model、SLO 與 incident response。
+Forge v0.18.1 公開了多使用者 MCP 授權和 Agent 權限管理的實作，適合用來試做原型、測試介面。正式上線前，各團隊仍要確認它能否滿足自己的安全需求、租戶隔離規則、服務等級目標和事件應變要求。
 
 ## 延伸閱讀
 

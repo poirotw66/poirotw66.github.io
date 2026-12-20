@@ -1,114 +1,62 @@
 ---
-title: "Google Releases Agentic Resource Discovery Specification: The 'Yellow Pages of Capabilities' for the AI Agent Era"
-description: "An in-depth analysis of the open specification Agentic Resource Discovery (ARD) released by Google in June 2026. This specification aims to standardize how AI Agents discover, verify, and connect with tools, skills, and other Agents in distributed systems, solving the core pain point of multi-agent collaboration: 'How do I find a trusted partner?'"
+title: "How Google’s Agentic Resource Discovery Specification Helps Agents Find Tools"
+description: "A customer support example shows how ARD catalogs and registries work together and where MCP and A2A come in."
 pubDate: 2026-06-23
 updatedDate: 2026-08-29
 tldr:
-  - "An in-depth analysis of the open specification Agentic Resource Discovery (ARD) released by Google in June 2026"
-  - "This specification aims to standardize how AI Agents discover, verify, and connect with tools, skills, and other Agents in distributed systems, solving the core pain point of…"
-  - "Standardize agent capability discovery, authentication, and secure connectivity to build a trustworthy multi-agent ecosystem"
+  - "Providers publish catalogs on their own domains. Agents can read a catalog directly or search a registry, then check the source and permissions before connecting."
 audience:
   - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Readers who want a quick overview before deciding what to explore further"
 category: "Cloud & Platform"
 tags: ["MCP","Multi-Agent","Google","AI Agent"]
 cluster: "ai-agent"
 clusterRole: "support"
 clusterOrder: 2
-subtitle: "Standardize agent capability discovery, authentication, and secure connectivity to build a trustworthy multi-agent ecosystem"
+subtitle: "Where ARD, MCP, and A2A fit in the path from a catalog search to a working connection"
 image: "/blog/28-google-agentic-resource-discovery/title_image.webp"
 kind: article
 showToc: true
 ---
-As AI Agents move from the laboratory to production environments today, an urgent engineering problem has surfaced: **When an Agent needs to call another Agent or use an external tool, how does it know where the other party is, whether they are trustworthy, and how to securely establish a connection?**
+A bank's customer service agent needs help with a regulatory question. Several lookup services are available. Which covers the customer's region? Which one does the compliance team publish? If the service moves, who updates the URL in the support application?
 
-This is exactly the problem that the open specification **Agentic Resource Discovery (ARD)**, announced by Google on June 17, 2026, attempts to fundamentally solve.
-
-Spearheaded by Google Senior Staff Software Engineer **Junjie Bu** and Distinguished Software Engineer **Srinivas Krishnan**, this specification is not a proprietary Google protocol, but an open standard open-sourced under the **Apache 2.0** license, with industry partners publicly invited to co-contribute. Its emergence marks the formal entry of Agentic AI infrastructure development into the standardization phase.
+On June 17, 2026, Google announced **Agentic Resource Discovery (ARD)**, a common format for publishing information about tools, skills, and agents so other systems can find them. Junjie Bu and Srinivas Krishnan led the work. The specification is available under Apache 2.0 and open to contributions from other organizations.
 
 > **Huahua in one sentence**
 >
-> Huahua feels like this is like giving cats a "JinJin Yellow Pages"! In the future, AI assistants will ask their companions for help. They will no longer have to deal with blind cats and dead mice. Just look through the catalog and you will know who is the best at catching mice!
+> A catalog can point you to a lookup tool. Check who runs it and whether you can use it before sending a request. 🐾
 >
 > **Huahua's engineering note**
 >
-> When implementing a multi-agent collaboration system, introducing a resource discovery mechanism similar to ARD can not only reduce the coupling between agents, but also ensure the security and credibility of the connection through standardized identity verification.
+> Check discovery, identity, and authorization separately. Even with an internal service, confirm which data the agent may send for this task.
 
-## §1 The Root of the Problem: The "Discovery Dilemma" in Distributed Agent Ecosystems
+## 1. How providers list tools and users find them
 
-### The Status Quo: Many Tools, But Hard to Find and Untrustworthy
-
-Imagine an enterprise scenario: A large financial institution is deploying multiple AI Agents, each responsible for customer service, risk assessment, regulatory compliance, and market analysis. These Agents possess different capabilities and will continue to expand in the future.
-
-When the "Customer Service Agent" needs to conduct a "Regulatory Query," it faces three core problems:
-
-1. **Capability Location**: Where is the Agent or tool that provides this capability?
-2. **Selection Criteria**: Among multiple candidates, which one should be chosen? What is the basis for this?
-3. **Safety Verification**: How do I verify the identity of the other party? How to prevent spoofed malicious tools?
-
-Before the advent of ARD, the answers to these three questions were mostly "hardcoded" or "relied on manual maintenance by developers." This is both fragile and unscalable.
-
-### The Positioning of ARD
-
-ARD is not intended to replace existing protocols like **MCP (Model Context Protocol)** or **A2A (Agent-to-Agent Protocol)**. Those protocols solve the problem of "communication format and language"—how two Agents exchange messages once they've agreed to talk.
-
-ARD, on the other hand, solves a more upstream problem: **"How do you find someone to talk to?"** It is a fundamental infrastructure standard for **Capability Discovery**, providing the ecological soil for protocols like MCP and A2A to operate.
-
-## §2 The Core Architecture of ARD: Two Key Roles
-
-The design of ARD is built around two main concepts: **Catalogs** and **Registries**.
+When agents hardcode service URLs, a change of address means updating every client. ARD separates the **catalog** each provider maintains from the **registry** that indexes multiple catalogs.
 
 ![ARD Architecture Diagram: The Operational Relationship between Catalog and Registry](/blog/28-google-agentic-resource-discovery/ard-infographics.webp)
 *ARD Architecture Diagram: The organization on the left publishes `ai-catalog.json` on its own domain; the Registry crawls and indexes it; the Agent on the right establishes a direct connection with the target service after querying the Registry.*
 
-### Catalogs: Self-Declaration of Capabilities
+### Providers maintain catalogs
 
-Every organization (or individual developer) can publish an `ai-catalog.json` file at a standard path under their domain, declaring the AI capabilities they provide.
+An organization or individual developer can publish `/.well-known/ai-catalog.json` on a domain they control. The file can describe available tools and agents, when to use them, the protocols they support (such as MCP, A2A, or REST), and public information for checking their identity.
 
-There is an ingenuity to this design: it **uses domain ownership as the root of trust**.
+For example, `google.com/.well-known/ai-catalog.json` tells a client where to look for a catalog published under Google's domain. Establishing where a file came from still leaves a separate question. May this service handle a particular customer's data?
 
-Just as you can trust that `google.com/.well-known/ai-catalog.json` is published by Google and not an imposter—because only the person who truly owns that domain can place a file under the `.well-known/` path. This is a natural Cryptographic Trust Anchor, establishing initial trust without the need for an additional central certification authority.
+### Registries make catalogs searchable
 
-A typical `ai-catalog.json` might contain:
+If the support agent does not know which domain to check, it can search a registry. The registry collects catalogs from multiple providers, indexes them, and returns matching services and verification metadata. The agent can narrow the candidates by region and purpose.
 
-- Which Agents or tools the organization provides
-- A functional description and applicable scenarios for each capability
-- The protocol type required for connection (e.g., MCP, A2A, REST)
-- The keys or credential information required for security verification
+## 2. Four steps from publication to connection
 
-### Registries: The Search Engine for Capabilities
+1. **Publish.** The compliance team lists its lookup service in a catalog and updates the entry as the service changes.
+2. **Discover.** The support agent can fetch the catalog directly if it knows the provider's domain or search a registry to compare options.
+3. **Verify.** The client checks signature information to determine whether the service comes from the expected organization.
+4. **Connect.** Once authorized, the agent connects directly to the service using the protocol listed in the catalog, such as MCP, A2A, or REST.
 
-If the Catalog is the "capability advertisement" published by various parties, then the **Registry** is the "search engine"—it continuously crawls the Catalogs published by various organizations, builds an index, and returns a list of resources matching the criteria and verification metadata when an Agent has a query requirement.
+## 3. What Google Cloud's Agent Registry manages
 
-The role of the Registry is similar to DNS (Domain Name System), but it serves Agent capabilities instead of URL resolution. It allows Agents to use natural language or structured queries to find "what tools exist in the world that can help me do X."
-
-## §3 Four Operational Stages: From Discovery to Connection
-
-The ARD specification standardizes the capability discovery process for Agents into **four stages**, forming a complete closed loop:
-
-### Stage 1: Catalog Publication
-
-The provider of a tool or Agent publishes a capability description under a standard path on their domain (`.well-known/ai-catalog.json`). This step is done manually and remains valid after a one-time configuration.
-
-### Stage 2: Capability Discovery
-
-The consuming Agent has two ways to find capabilities:
-- **Direct Fetch**: If the other party's domain is known, directly fetch its Catalog file.
-- **Query via Registry**: Send a query request to a Registry, which returns the matching results.
-
-### Stage 3: Cryptographic Verification
-
-Once a candidate capability is found, the Agent must verify its authenticity. ARD employs a cryptographic signature mechanism to ensure that an "Agent claiming to be from Organization X" is truly an Agent from Organization X, rather than an imposter. This is the crucial line of defense in the entire trust model.
-
-### Stage 4: Runtime Connection
-
-After verification passes, both parties establish a connection according to the native protocol (MCP, A2A, REST, etc.) declared in the Catalog and begin formal task collaboration.
-
-## §4 Enterprise-Grade Integration: Google Cloud's Agent Registry
-
-For large enterprises, maintaining Catalogs and managing Registries internally still presents considerable operational complexity. To this end, Google Cloud has launched the **Agent Registry** service within its **Gemini Enterprise Agent Platform**, acting as a managed implementation of the ARD specification.
-
-The enterprise-grade capabilities provided by Agent Registry include:
+Teams that prefer a managed registry can evaluate **Agent Registry** in Google Cloud's Gemini Enterprise Agent Platform. The announcement describes the following features.
 
 | Feature | Description |
 | :--- | :--- |
@@ -118,34 +66,16 @@ The enterprise-grade capabilities provided by Agent Registry include:
 | **Egress Policy Enforcement** | Controls which external resources Agents can connect to |
 | **Compliance Support** | Supports regulatory requirements through Cryptographic Trust Manifests |
 
-This makes ARD not just a standard on paper, but a cloud infrastructure that can be deployed immediately.
+## 4. How different platforms work together
 
-## §5 Why Does This Matter?
-
-### From "API Integration" to "Ecosystem Discovery"
-
-In the past, the approach to software integration was "people finding people": developers reading documentation, manually configuring API keys, and writing integration code. This human-centric process was slow and hard to scale.
-
-The vision of ARD is to have this process automated by Agents: When executing a task, an Agent can **dynamically discover** the capabilities it needs, **automatically verify** the other party's identity, and **automatically establish a connection**—the entire process requiring no human intervention.
-
-This is the necessary infrastructure for Agentic AI to upgrade from a "tool" to an "ecosystem."
-
-### The Significance of Open Standards
-
-ARD's choice to launch as an open standard rather than a proprietary Google protocol holds profound strategic significance:
-
-- **Lowering the Barrier to Adoption**: Any organization can implement ARD without barriers, requiring no payment or licensing.
-- **Establishing Interoperability**: Agent platforms from different vendors can discover and collaborate with each other, provided they all follow the ARD specification.
-- **Preventing Ecosystem Fragmentation**: Avoiding the problem of the AI tool layer becoming siloed and fragmented.
+An open specification lets several platforms read the same catalog format. The compliance team can maintain one service description, and both customer support and risk analysis teams can find it with compatible tools. Each team still decides which providers to trust and which data it can share.
 
 ![ARD Industry Partners](/blog/28-google-agentic-resource-discovery/ard-logo-wall.webp)
-*The ARD specification is spearheaded by Google and co-developed with numerous industry partners, demonstrating cross-vendor ecosystem cohesion.*
+*Google and industry partners involved in ARD.*
 
-Drawing an analogy from historical precedents: SMTP allowed different email providers to communicate; HTTP allowed different web servers to be accessed by any browser. ARD's ambition is to become the foundational connection protocol of the Agentic AI world.
+### Where MCP and A2A fit
 
-### The Complementary Relationship with MCP and A2A
-
-These three specifications together form the infrastructure stack for multi-agent systems:
+ARD helps a client find a service. Once the client knows where to connect, it might use MCP (Model Context Protocol) to call a tool or A2A (Agent-to-Agent Protocol) to exchange messages and delegate work to another agent.
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -159,34 +89,18 @@ These three specifications together form the infrastructure stack for multi-agen
 └─────────────────────────────────────────────┘
 ```
 
-All three are indispensable: With ARD, the Agent knows where to go; with MCP/A2A, the Agent knows how to speak; with business logic, the Agent knows what to do.
+## 5. What to check in a trial
 
-## §6 How to Get Started?
+Start with the specification's catalog schema, registry API, and signature verification sections. Then follow the quickstart to publish an `ai-catalog.json` file. The specification and reference implementations are on GitHub, where developers can raise issues or propose changes through pull requests.
 
-Google provides three entry paths for developers:
-
-1. **Read the Specification Documentation**: The complete technical specification of ARD has been published on the official documentation website, covering the Catalog Schema, Registry API definitions, and details of cryptographic verification.
-
-2. **Follow the Quickstart Guide**: Suitable for developers who want to get up to speed quickly, guiding them through the complete process from publishing their first `ai-catalog.json` to being discovered via a Registry.
-
-3. **Participate in the Open Source Community**: The ARD specification and reference implementations are hosted on GitHub under the **Apache 2.0** license. All developers are welcome to submit Issues or Pull Requests.
-
-## Conclusion: An Infrastructure Moment
-
-The release of ARD marks an important maturation stage for Agentic AI—an **Infrastructure Moment**.
-
-This moment occurs in the developmental trajectory of every transformative technology. The internet had the explosion of the WWW only after HTTP and DNS; cloud computing had the prosperity of SaaS only after API standardization.
-
-Agentic AI is greeting its own such moment. Only when Agents can reliably find, verify, and connect to any capability in the world will we truly see the full potential of multi-agent collaboration—a world where AI systems can autonomously form temporary teams, divide labor among themselves, and complete complex tasks.
-
-ARD is not just a technical specification; it is the first cornerstone of this future world.
+For the support example, I would start with two tests. When the compliance team changes the service URL, can the agent find the new address? If an unapproved service with a similar name appears in the search results, can the system block the request before it sends customer data? The first test checks catalog updates. The second checks authorization.
 
 > **Original Source**:
 > This article is an in-depth analysis based on the official announcement on the Google Developers Blog:
 > - [Announcing the Agentic Resource Discovery specification](https://developers.googleblog.com/announcing-the-agentic-resource-discovery-specification/) (2026/06/17)
 > - Authors: Junjie Bu (Senior Staff Software Engineer) and Srinivas Krishnan (Distinguished Software Engineer)
 
-## Next reading
+## What to read next
 
 - [MCP: the standard interface between models and tools](/en/blog/34-model-context-protocol-mcp/) covers the protocol layer used after a capability has been discovered.
 - The [complete AI Agent guide](/en/blog/64-ai-agent-guide/) supplies the larger model, tool, state, evaluation, and governance picture.

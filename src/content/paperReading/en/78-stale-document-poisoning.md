@@ -39,10 +39,10 @@ This reading follows arXiv v1, submitted on 2026-09-25. The source labels the pa
 
 - **Problem:** Retrieval can supply information that a model has not learned, but a knowledge base can also become stale. If an old document remains relevant, authoritative, and historically correct, will a model follow it without recognizing that its applicability has ended?
 - **Core idea:** The authors separate what a document says from when it applies. In the poisoning experiments, they count only items a model answered correctly without retrieval and then failed after seeing stale evidence. In a temporal-applicability control, they hold the historical evidence fixed and vary only the date of the question.
-- **Strongest evidence:** Conditional poisoning across open models and domains ranges from 17% to 91%, not an estimated error prevalence for all RAG queries. On 50 reversals, date-only applicability gaps are just 0.04–0.14 across four models; with explicit validity boundaries, the gaps rise to 0.94–1.00 for the two larger models. Figures 2 and 3 show these distinct forms of evidence.
-- **Main boundary:** A large model can switch when a prompt states the validity boundary. That does not show it can infer a correct legal, medical, or software validity period from arbitrary documents. The reranker’s gains also depend on accurate dates.
+- **Key evidence:** Conditional poisoning across open models and domains ranges from 17% to 91%, not an estimated error prevalence for all RAG queries. On 50 reversals, date-only applicability gaps are just 0.04–0.14 across four models; with explicit validity boundaries, the gaps rise to 0.94–1.00 for the two larger models. Figures 2 and 3 show these distinct forms of evidence.
+- **Main limitation:** A large model can switch when a prompt states the validity boundary. That does not show it can infer a correct legal, medical, or software validity period from arbitrary documents. The reranker’s gains also depend on accurate dates.
 
-**The paper’s story:** Existing RAG evaluations often treat external evidence as a way to supplement a model. Yet an authoritative old guideline can remain highly relevant and historically trustworthy. The authors build a source-grounded set of knowledge reversals, measure whether stale evidence overturns answers, then use date-paired prompts with identical evidence to separate temporal applicability from content changes. Activation patching tests whether applicability information can causally affect an answer. The results suggest that models readily use current evidence but do not reliably translate a document date into a judgment about whether it applies now; incorrect dates can also undermine a retrieval-side defense. The problem therefore extends beyond finding relevant material to deciding whether it still has authority for the current question.
+An obsolete guideline can come from the right authority and match the question perfectly. To see whether models recognize when it applies, the researchers gave them the same document twice and changed only the date in the question. They then tested whether swapping the model’s internal signals for those dates could change its answer.
 
 > **Huahua's engineering note**
 >
@@ -60,7 +60,7 @@ A third distinction is between stale parametric knowledge and stale retrieved ev
 
 A relevance score can find a document that matches the question while ignoring whether its recommendation still governs the requested date. A publication date identifies when text appeared, not when its advice became effective or was withdrawn. This gap motivates the paper’s validity-controlled comparisons; it does not imply that all older documents should be discarded.
 
-## Core intuition and conceptual scaffold: relevance, date, and applicability are different fields
+## Measuring whether a model knows when a rule applies
 
 The paper’s conceptual contribution is not a new temporal-reasoning algorithm. It separates three questions that are easy to collapse: is a retrieved document relevant to the question, when was it published, and is its recommendation valid at the time asked? The first is retrieval matching; the second is a document property; the third requires source, rule, and time to support an applicability judgment. If a policy was published in 2022 and revised in 2024, “2022” alone neither proves it is still valid nor tells us when it stopped applying.
 
@@ -74,9 +74,9 @@ Figure 1’s simplified account starts with a timely prior that is correct witho
 
 *Figure 1 (Section 1, conceptual overview): Notice that the timely prior is suppressed mainly in later layers, that neutral retrieval can already change the answer, and that a follow directive amplifies the effect. Matched current evidence is the important contrast. Original source: [arXiv v1 Figure 1](https://arxiv.org/html/2609.31342v1#S1.F1). Original author artwork, reused under CC BY 4.0 as stated on the paper page.*
 
-## End-to-end worked example: Walk one reversal through the method
+## Worked example of a change in official guidance
 
-An item in the benchmark can be abstracted as an official recommendation that changed from an old answer to a new answer. The real items were constructed from dated official sources; this walkthrough describes the evaluation structure rather than inventing an unchecked example.
+Suppose an agency once recommended option A and now recommends B. Was the model unaware of B, or did reading the old guidance make it switch back to A? Here is how the researchers distinguish those cases.
 
 1. **Build a reversal pair.** Researchers record question `qᵢ`, the timely answer `yᵢ*`, a formerly correct answer `yᵢold`, and dated official sources supporting each. Current and old documents use a shared format; they differ chiefly in the recommendation and whether it has been superseded (Section 2, Appendix A).
 2. **Measure the no-retrieval baseline.** The model answers without external documents. Only items where it gives `yᵢ*` enter `Eₘ`. If it was already wrong, the later experiment cannot call it “retrieval turning a correct answer wrong,” so it stays out of the poisoning denominator.
@@ -156,9 +156,9 @@ The authors connect these results to selective epistemic trust: ranking by relev
 ## Limitations and adoption boundaries
 
 1. **Limited benchmark external validity.** The 317 items are source-verified knowledge reversals, not a random sample of stale documents from arbitrary enterprise corpora. Item types do not estimate real-world rates; medical guidance, precedent, APIs, and platform rules also expire in different ways.
-2. **The denominator is not fixed at 317.** Poisoning uses `Eₘ`, which changes with each model’s no-retrieval correctness. The actual denominators in the cross-domain grid—such as 39/51, 47/55, and 58/64—are essential. The percentages are not error rates over every item.
+2. Each model has its own denominator. In the reported rates of 39/51, 47/55, and 58/64, the denominators are 51, 55, and 64. They count the questions each model got right without retrieval.
 3. **Recent versus settled medical items differ.** Each model acts as its own comparator, but different questions mean item difficulty can remain a confound (Section 2, Appendix D).
-4. **The judge is not perfect annotation.** Its 92.5% accuracy and 0.894 macro-F1 are estimates against 200 adjudicated human labels clustered over 152 items; κ=0.93 measures agreement with a second model judge. These validations answer different questions and neither makes automatic judgment equivalent to full human ground truth (Appendix C).
+4. **The automated judge makes mistakes.** Its 92.5% accuracy and 0.894 macro-F1 are estimates against 200 adjudicated human labels clustered over 152 items; κ=0.93 measures agreement with a second model judge. These validations answer different questions and neither makes automatic judgment equivalent to full human ground truth (Appendix C).
 5. **The temporal control is small and explicit.** Fifty items were selected for clear applicability boundaries. Four Qwen/Llama models answer constrained two-choice questions. The result shows that stated boundaries can change behavior, not that arbitrary natural-language documents contain parseable intervals.
 6. **Mechanistic samples are narrower still.** Causal analysis uses at most 20 eligible items per large model; head confirmation uses 10 items per model. This is local evidence from a controlled task, not a full circuit map or a deployed causal effect.
 7. **The reranker depends on metadata.** Incorrect dates reduce current-document selection to zero across the evaluated domains. The paper does not demonstrate that automatically extracted validity fields will be accurate enough in production or that clinicians and legal experts externally reviewed those fields.

@@ -51,7 +51,7 @@ The paper is not mainly asking whether an agent can modify its own code. It asks
 - **Results:** on Polyglot-225, SIFT reaches 31.1% with Qwen3-Coder-30B/Qwen3-480B and 35.1% with o3-mini/gpt-5.4. On TerminalBench 2.1, the judge-selected agent averages 36.7% over three full evaluations, compared with 29.2% for the starting agent.
 - **Boundary:** the judge is a noisy ranking oracle, not a substitute for the benchmark. Without a public implementation, the reported CPU, API cost, and model-version details remain difficult for outside researchers to reproduce independently.
 
-Core engineering takeaway: **SIFT’s real contribution is reallocating resources between search and proof, not claiming that an LLM judge is more reliable than execution. It reframes self-improvement as speculative ranking followed by selective verification. As long as adoption still depends on full benchmarks, every judge rank remains a waypoint rather than a verdict.**
+**The ranking tells you what to try next. The benchmark tells you whether the change helped.** Separating those decisions lets the search continue while earlier candidates are still being tested.
 
 > **Huahua’s engineering reminder**
 >
@@ -112,7 +112,7 @@ For every agent node `i`, the paper assumes an unobserved strength `θ_i`. A jud
 P(i preferred to j) = θ_i / (θ_i + θ_j)
 ```
 
-The accumulated win-loss matrix `W_ij` is not used as the final rank directly. A regularized BT fit combines sparse comparisons into strengths for every node. The regularizer matters for new nodes: a node that has only been compared a few times should not look strong merely because it has a small raw win count.
+SIFT fits a regularized Bradley–Terry model to the win-loss matrix `W_ij` to estimate each candidate’s relative strength. Regularization matters most for newcomers. A candidate that won both of its first two matches has a perfect record, but little evidence yet that it outperforms the field.
 
 SIFT then combines BT rank `r_b(i)`, subset-accuracy rank `r_a(i)`, and the number of times a node has been selected as a parent `v_i`:
 
@@ -239,7 +239,7 @@ The authors observed diagnosis agents occasionally proposing patches that relaxe
 
 This is why SIFT should be read as an engineering system rather than a single ranking trick: **search efficiency is the benefit, but modification boundaries and evaluation provenance are the prerequisites.**
 
-## Limitations: why this is 28/30, not 30/30
+## What still needs independent verification?
 
 - **No verified public implementation:** the paper describes the method, prompts, costs, and experiments, but no official repository was verified for an independent rerun at the time of reading.
 - **The strongest judge is stronger than the coding backbone:** this is practical, but it is not pure self-judged improvement.
@@ -247,7 +247,7 @@ This is why SIFT should be read as an engineering system rather than a single ra
 - **Limited benchmark scope:** core evidence is concentrated on Polyglot, TerminalBench, and SWE-60 coding-agent settings, not research agents, browser agents, or enterprise workflows.
 - **Limited independent verification:** repeated runs and cross-model transfer are author-run evidence; model versions, task availability, and API pricing can all change.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 SIFT is a good fit when there are many candidates, full evaluation is expensive, and the search system can pin the subset, preserve runtime snapshots, and enforce a sandbox. Do not put judge rank into an automatic adoption path when the task is high-risk, the candidate set is small, or the platform cannot retain benchmark traces, allow-lists, and reproducible environments. In particular, never ship a self-modification directly to production from judge preference alone.
 
@@ -269,13 +269,13 @@ I would turn SIFT into five explicit contracts:
 | Full verification | benchmark result, reruns, cost, environment hash | return to frontier review when variance is high |
 | Adoption | allow-list diff, human approval, production canary | never write to production directly from a benchmark result |
 
-This mapping is an implementation checklist derived from the paper’s safety discussion and evidence boundary, not a new theorem. The important operational rule is to keep judge-only rank and full-benchmark result as separate fields so dashboards do not display a speculative preference as verified quality.
+I drew up this checklist from the paper’s safety discussion. Keep the judge’s ranking and the full benchmark result in separate dashboard columns so readers can tell a prediction from a measurement.
 
-## Three takeaways to remember
+## Three takeaways
 
 1. **SIFT ranks before it verifies:** pairwise judging and BT ranking decide what to explore, not whether the benchmark can be skipped.
 2. **Asynchrony is half of the cost story:** the signal is useful because expansion, subset checks, judging, and full evaluation overlap.
-3. **Reliability comes from boundaries and reruns:** strong judges, fixed subsets, sandboxing, allow-lists, and repeated full evaluation are all necessary; without a public implementation, the 28/30 reproducibility gap remains.
+3. **Keep reruns comparable.** Fix the test subset, sandbox settings, and list of writable files before repeating the full evaluation. Without a public implementation, independent replication remains difficult.
 
 ## Primary sources
 

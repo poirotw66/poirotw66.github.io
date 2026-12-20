@@ -1,15 +1,15 @@
 ---
 title: "Comprehensive Property Management System"
-description: "A local/cloud dual-mode property management system built with React + TypeScript + Tailwind CSS, covering tenants, properties, contracts, maintenance requests, assets, and potential leads, supporting LocalStorage and Google Sheets synchronization."
+description: "Track tenants, leases, rent, repairs, assets, and prospective tenants. Keep records in the browser or sync them to Google Sheets."
 pubDate: 2025-02-28
 updatedDate: 2026-10-23
 tldr:
-  - "A local/cloud dual-mode property management system built with React + TypeScript + Tailwind CSS, covering tenants, properties, contracts, maintenance requests, assets, and…"
+  - "Check expiring leases, outstanding rent, and repair requests in one place."
   - "React · TypeScript · Tailwind · Vite · Google Sheets"
   - "Local + cloud dual mode · Google Sheets sync"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 subtitle: "React · TypeScript · Tailwind · Vite · Google Sheets"
 repoUrl: "https://github.com/poirotw66/pms_react"
@@ -22,9 +22,9 @@ impact: "Local + cloud dual mode · Google Sheets sync"
 image: "/projects/pms-react/0_homepage.webp"
 ---
 
-**Comprehensive Property Management System** is a comprehensive property management application that helps you manage owned or managed properties, tenants, contracts, maintenance requests, and asset information. The system supports two modes: local LocalStorage and Google Sheets cloud synchronization, aiming to simplify daily management processes, increase information transparency, and ensure all events are recorded.
+The **Comprehensive Property Management System** keeps tenant, lease, payment, and maintenance records together. You can check which leases expire soon, which payments are overdue, and whether the air conditioner a tenant reported is still under warranty.
 
-This system is suitable for individual landlords, small to medium-sized property management companies, or sublet/management agencies, serving as a lightweight tool for centralized management of tenants, contracts, and maintenance tasks.
+Individual landlords can keep records in the browser. Property management teams can sync them to Google Sheets for shared access.
 
 ---
 
@@ -44,14 +44,14 @@ This system is suitable for individual landlords, small to medium-sized property
 
 ![Home Dashboard](/projects/pms-react/0_homepage.webp)
 
-Upon logging in, the home page displays soon-to-expire contracts, pending payment reminders, and main navigation entrances, allowing administrators to grasp urgent tasks that need immediate attention at a glance.
+After you sign in, the dashboard highlights expiring leases and outstanding payments.
 
 ### 2.2 Tenant and Property Management
 
 ![Tenant Management Settings](/projects/pms-react/1_custom.webp)
 ![Property and Asset Management](/projects/pms-react/2_item.webp)
 
-In the tenant and property management section, you can configure and check the appliances, furniture, and amenities included in the property in detail, and bind specific tenants to properties.
+Select the appliances, furniture, and nearby amenities for each property, then assign its tenants.
 
 ### 2.3 Contract Management and Period Status
 
@@ -63,7 +63,7 @@ The system automatically generates the rent period and receivable amount for eac
 
 ![System Settings and Cloud Sync](/projects/pms-react/4_setting.webp)
 
-You can switch between local LocalStorage and Google Sheets cloud synchronization modes at any time, and configure the corresponding Apps Script Web App URL.
+You can switch between browser storage and Google Sheets cloud synchronization modes at any time, and configure the corresponding Apps Script Web App URL.
 
 ---
 
@@ -83,7 +83,7 @@ You can switch between local LocalStorage and Google Sheets cloud synchronizatio
 
 ## 4. Project Development and Deployment
 
-The project structure is clearly divided, facilitating future expansion:
+Here’s how the project files are organized.
 
 ```text
 components/                 # React UI components (Home, Contract Management, Property Management, etc.)

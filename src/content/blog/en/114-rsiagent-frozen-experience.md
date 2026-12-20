@@ -6,7 +6,7 @@ pubDate: 2026-09-22
 updatedDate: 2026-09-22
 tldr:
   - "RSIAgent's training-free self-improvement keeps model parameters fixed while writing procedures, failure conditions, and causal clues into external memory."
-  - "A Curriculum Agent selects practice, an Actor Agent executes and distills it, and a Verifier Agent checks the environment independently enough to ground the loop."
+  - "The Curriculum Agent chooses exercises, the Actor carries them out and records lessons, and the Verifier checks results against the environment."
   - "Broad Recursive Self-exploration builds coverage, Deep Recursive Self-exploration targets gaps and boundary conditions, and memory is frozen before evaluation."
   - "The reported aggregates include selected retries, different budgets, and retained baselines rather than matched independent reruns of every task; they are system evidence, not a universal capability law."
 audience:
@@ -52,7 +52,7 @@ RSIAgent decomposes recursive self-improvement into a multi-agent harness rather
 
 The engineering value of the separation is that memory updates do not depend only on the model's narration of its own trajectory. A complete agent architecture still needs to connect state, tools, evaluation, and failure recovery; the [AI Agent guide](/en/blog/64-ai-agent-guide/) is a useful map for deciding which boundaries should become separate services or permission scopes.
 
-## Broad to deep: build the map, then chase the cracks
+## Explore broadly, then practice the difficult cases
 
 RSIAgent's curriculum is not simply repeating the same task. It explores broadly first, then deeply. The paper calls the two exploration stages Broad Recursive Self-exploration (BRS) and Deep Recursive Self-exploration (DRS), followed by frozen-memory evaluation.
 
@@ -100,13 +100,13 @@ This is the part most likely to disappear under a headline. The paper's appendix
 - The records include selected retries, different evaluation budgets, local corrected grades, and protocol variants. This is not every task rerun independently with the same budget and averaged as matched pairs.
 - Tasks without new exploration remain in the benchmark denominator, but retained baselines are not independent RSI evaluations. OSWorld T082 is also counted as zero under the reported setup-failure convention.
 
-The right reading is therefore: “this reporting workflow shows improvement across a selected and partially completed task set,” not “RSI improves every task equally.” If a team uses the result for procurement or model selection, it should additionally preserve the task cohort, whether RSI actually ran, retry count, budget, grader version, and missingness.
+The combined scores improved, but the comparison cannot show how much each task would benefit from RSI. If a team uses the result for procurement or model selection, it should additionally preserve the task cohort, whether RSI actually ran, retry count, budget, grader version, and missingness.
 
 > **Huahua's take**
 >
 > RSIAgent's most useful lesson is not “win without training.” It is how to turn exploration cost into an auditable experience asset; without matched reruns and third-party reproduction, the scores support feasibility, not a universal advantage.
 
-## Failure analysis is closer to engineering truth than the demos
+## How mistakes can persist in memory
 
 The paper groups its failure analysis into three mechanisms that can reinforce one another:
 

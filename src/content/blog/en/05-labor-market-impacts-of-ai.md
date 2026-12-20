@@ -1,43 +1,42 @@
 ---
 title: "The Impact of AI on the Labor Market: A New Measure from 'Theoretical Capability' to 'Observed Exposure'"
-description: "A summary based on Anthropic's 'Labor market impacts of AI: A new measure and early evidence': introduces the 'observed exposure' metric, explains which occupations are most exposed to AI, its relationship with employment growth and unemployment rates, and implications for policy, businesses, and individual careers."
+description: "Anthropic compares Claude usage across occupations with US unemployment data and the rate at which young workers enter new jobs."
+
 pubDate: 2026-03-17
 updatedDate: 2026-11-16
 tldr:
-  - "A summary based on Anthropic's 'Labor market impacts of AI: A new measure and early evidence': introduces the 'observed exposure' metric, explains which occupations are most…"
+  - "Only some tasks that AI could speed up appear frequently in Claude usage data."
+  - "Unemployment did not rise significantly in high-exposure occupations, but the rate at which 22–25-year-olds entered those jobs fell."
 audience:
-  - "Engineers and product teams interested in Industry Pulse, implementation patterns, and technical trade-offs."
-  - "Readers who want actionable notes rather than marketing summaries."
+  - "Job seekers, employers, and researchers interested in how AI affects hiring and careers"
+
 category: "Industry Pulse"
 tags: ["Anthropic","AI","Research"]
 
 image: "/blog/05-labor-market-impacts-of-ai/title_image.webp"
 showToc: true
 ---
-Economic Research Notes
-The Impact of AI on the Labor Market: A New Measure from 'Theoretical Capability' to 'Observed Exposure'
+Imagine a company that uses AI for routine support requests. It keeps the entire team but hires just two new people this year. The unemployment rate might barely budge. To see whether it’s getting harder to start a career in support, you also need to track who gets hired.
 
 > Original source: [Labor market impacts of AI: A new measure and early evidence](https://www.anthropic.com/research/labor-market-impacts) (Massenkoff & McCrory, 2026) \[English\]
 
-The audio version is not currently publicly available. The complete article remains below.
-
 > **Huahua in one sentence**
 >
-> Meow~ Will AI really take away jobs? In fact, it depends on how we integrate AI into daily life! Follow Huahua to learn together and don’t be afraid to master the latest trends!
+> Meow! Can AI answer emails? Is the company still hiring? Those are two different questions.
 >
 > **Huahua's engineering note**
 >
-> When assessing the impact of AI on the industry, we should shift from "theoretical capabilities" to "actual tool exposure and application scenarios", and plan corporate transformation and personal careers from a more pragmatic perspective.
+> Check the denominator when you see an exposure score of 75%. It tells you how much of the work involves AI. It doesn’t mean three out of four workers will lose their jobs.
 
-## Why Do We Need Another Study on "AI and Jobs"?
+## Why study AI and jobs again?
 
-In the past few years since the popularization of generative AI, "Will AI take my job?" has become a cliché. However, looking back at predictions over the last two decades, many "seemingly severe" warnings ultimately did not come true:
+Identifying tasks that technology could change is easier than predicting who will lose a job. The past two decades offer a few examples.
 
 - **Offshoring risk**: Studies once estimated that about 1/4 of US jobs were highly "offshorable," but ten years later, employment in most of these occupations still grew steadily.
 - **Government employment forecasts**: The Department of Labor's occupational growth forecasts, while generally correct in direction, were practically not much better than "extrapolating past trends."
 - **The effects of major shocks are hard to untangle**: The true impact of industrial robots and the "China shock" on the labor market is still debated in academia today.
 
-What this study aims to do is to establish an **iteratively updatable measurement framework** before "the impact of AI fully materializes," to track AI's effect on various jobs and demographics, rather than guessing the causes in hindsight.
+The researchers want a measure they can update as AI use changes, so they can track different occupations and groups over time.
 
 ## The Core of the Study: From "Theoretically Capable" to "Actually Used"
 
@@ -59,29 +58,16 @@ Specifically, the study combines three types of data:
 - **Eloundou et al. (2023) task automatability metric β**:
   - β = 1: LLMs alone can double the speed of a task.
   - β = 0.5: Requires additional tooling (e.g., retrieval, image processing).
-  - β = 0: Even with LLMs, task completion time would not be significantly halved.
+  - β = 0: Even with LLMs, the task would still take more than half its usual time.
 
 The study finds that this "theoretical capability" is highly correlated with "actual usage":
 **97% of tasks observed in actual usage fall within the scope of tasks that can theoretically be accelerated by AI (β = 0.5 or 1).**
 
 ## Observed Exposure: A Risk Metric Closer to Reality
 
-The new metric proposed by the authors is called **"observed exposure."** The central question is:
+To calculate **observed exposure**, the authors select tasks that language models could speed up and that appear frequently in Claude’s usage records. They exclude conversations unrelated to work.
 
-> Among all tasks that "AI can theoretically do," **how many are actually already being automated or semi-automated by AI?**
-
-Their measurement approach includes several key designs:
-
-- **Tasks must be theoretically accelerable by LLMs** (derived from the β metric).
-- **Substantial AI usage is observed in practice** (from Anthropic's internal usage data).
-- **Focus on "work contexts"**: Filter out non-work uses.
-- **Distinguish between automation vs. augmentation**:
-  - Fully automated workflows receive higher weighting.
-  - Human-AI collaboration and augmentative uses receive only half the weighting.
-- **Weighted average based on "time spent on the task relative to the whole job"**:
-  Some highly exposed tasks might only account for a small fraction of a job, and vice versa.
-
-The resulting **occupation-level exposure metric** reflects not just "what AI can do," but "what AI is **actually** being used for currently, and to what extent it has penetrated the core tasks of that occupation."
+Two factors determine how much each task counts. How much did AI do? A human working with AI receives half the weight of full automation. How much of the workday does the task take? Even a fully automated task contributes little to the occupation’s score if it only takes a few minutes a day.
 
 Looking at the chart results (Original Figure 2):
 
@@ -125,13 +111,9 @@ The authors then link observed exposure with the 2024–2034 occupational employ
 
 ### The Relationship Between Employment Growth Projections and Exposure
 
-- Running a weighted regression at the occupation level (weighted by current employment numbers), the results show:
-  - **For every 10 percentage point increase in observed exposure, the occupation's projected employment growth rate declines by approximately 0.6 percentage points.**
-- While this relationship is not drastic, it at least demonstrates:
-  **The exposure metric formed from "actual usage data" is consistent with the direction of mainstream labor market analysis forecasts.**
-- Interestingly: if only the "theoretical feasibility metric" β from Eloundou et al. is used, this correlation is not evident.
+The researchers compared occupations, giving more weight to those with more workers. **A 10 percentage point difference in observed exposure corresponded to about 0.6 percentage points lower projected employment growth for the more exposed occupation.**
 
-In other words, **what truly matters is not how much AI can do, but where people actually use AI.**
+The relationship was less clear when the researchers used only Eloundou’s theoretical measure, β. These are forecasts. They can’t establish that AI has already cost people jobs.
 
 ![Scatter plot of the relationship between occupational exposure and 2024–2034 projected employment growth rate](/blog/05-labor-market-impacts-of-ai/%20BLS%20projected%20employment.webp)
 
@@ -226,91 +208,27 @@ Starting in 2024, the graph shows a clear divergence (Original Figure 7):
 - The probability of entering a high-exposure occupation fell by about 0.5 percentage points;
 - Cumulatively, **after ChatGPT, the "inflow rate" of young people into high-exposure occupations declined by roughly 14% (compared to 2022).**
 
-This result perfectly corroborates the findings of Brynjolfsson et al.:
-**In the short term, AI doesn't seem to have created mass unemployment, but it may have already started "quietly shifting which good jobs young people can enter."**
-
-The authors also caution that there are other possible explanations:
-
-- Young people might choose to return to school;
-- They might enter other industries or occupations;
-- Or there might be high survey error when measuring job-switching behavior.
+This pattern is consistent with the hiring slowdown Brynjolfsson and colleagues reported. The cause remains uncertain. Some young people may have returned to school or changed industries, and survey responses can miss job changes.
 
 ![Changes in job opportunities for 22–25-year-old young workers entering high-exposure and zero-exposure occupations](/blog/05-labor-market-impacts-of-ai/%20New%20job%20starts%20among%20workers%20.webp)
 
-## Implications of This Study
+## What can we do with these findings?
 
-Synthesizing the above, the signals provided by this framework so far can be roughly summarized in several points:
+Programmers, support staff, and data entry workers use AI in different ways. Across these jobs, unemployment can stay flat even as newcomers find it harder to get in. Here are the questions I’d take away from the study.
 
-- **AI's "theoretical capability" far exceeds its current actual impact.**
-  In many white-collar occupations, AI can theoretically cover the vast majority of tasks, but the proportion actually covered by AI currently is still just a small fraction.
+### What should policymakers track?
 
-- **Those most exposed to AI are not the lowest-paid workers, but the higher-paid, higher-educated white-collar cohorts.**
-  Especially occupations like computer programming, customer service, financial analysis, and data entry.
+Track the share of young workers entering each occupation every month alongside overall unemployment. If access keeps narrowing, consider transition subsidies, training for recent graduates, and changes to vocational and university courses. Update the usage data regularly and let independent researchers repeat the analysis where possible.
 
-- **So far, we have not observed that "AI is causing unemployment rates in specific high-exposure occupations to spike significantly."**
-  This does not mean the risk doesn't exist; rather, it suggests that within existing data, if an impact exists, its magnitude is still too small to be easily distinguished from other cyclical economic factors.
+### How might employers redesign jobs?
 
-- **What truly merits attention may be changes in "entry opportunities," rather than "immediate unemployment."**
-  The chances for young people to enter high-exposure, high-paying white-collar jobs seem to have begun a slight decline; this could be where the labor shock of AI first appears.
+Return to the support team in the opening example. When AI handles routine replies, who deals with complaints, settles disputes between departments, and takes responsibility for decisions? If new hires used to learn the product by answering simple questions, they now need other opportunities to practice and get feedback.
 
-## Practical Advice for Policy and Individual Careers
+### What can workers and job seekers try?
 
-From this study, we can extrapolate several concrete directions for policymakers, businesses, and individuals to consider.
+List the tasks you do in a typical day. Try AI on one repetitive task and record what time you save and what you have to redo. Early in your career, practice checking sources, clarifying requests, and explaining decisions. Those skills travel well across roles.
 
-### For Policymakers
-
-- **Don't just stare at headline unemployment rates**:
-  Unemployment might remain stable, but the employment structure and "who can get into good jobs" are already shifting.
-- **Continuously track young workers in high-exposure occupations**:
-  If entry barriers keep rising, there may be a need for:
-  - Transition subsidies and training programs designed for fresh graduates;
-  - Integrating AI into the core curricula of vocational and higher education.
-- **Strengthen data and measurement frameworks**:
-  Exposure metrics like this that combine theoretical capability with actual usage data should be continuously updated and made as open to external research communities as possible.
-
-### For Businesses
-
-- **Treat AI as a tool to augment manpower, not just a means to cut headcount**:
-  In practice, current AI usage in many high-exposure occupations still leans toward "augmentation" rather than "replacement."
-- **Rethink job design**:
-  Intentionally preserve or enhance those tasks that are temporarily hard for AI to cover, such as:
-  - Higher-level decision making and accountability;
-  - High-degree interpersonal interaction and trust building;
-  - Cross-departmental communication and integration.
-
-### For Individual Workers
-
-- **Don't just ask, "Will my job be replaced by AI?"**
-  The more critical questions are:
-  - Which tasks can be delegated to AI, freeing up my time for higher-value activities?
-  - Can I become someone who "uses AI exceptionally well"?
-- **If you are in a high-exposure occupation (e.g., engineer, customer service representative, analyst)**:
-  - This study shows the risk of being "immediately laid off en masse" in the short term is not high;
-  - However, **those who do not know how to use AI are very likely to be at a disadvantage in promotions and job transitions in the future**.
-- **If you are still in school or early in your career**:
-  - Treat "how to collaborate with AI" as a foundational skill, not just a bonus;
-  - Stay flexible—choose skills and disciplines that can transfer across functions.
-
-## Conclusion: The AI Labor Shock is Currently More Like an "Undertow" than a "Tsunami"
-
-The value of this study lies not in offering a sensational conclusion, but in providing an **updatable observation dashboard**:
-
-- By combining theoretical capabilities with real usage data for "observed exposure,"
-  this framework can be updated whenever AI's functionalities and penetration levels change;
-- Once we see:
-  - Unemployment rates for certain high-exposure occupations begin to rise noticeably, or
-  - Entry opportunities for certain groups (like youth) steadily worsen,
-  it can be detected earlier, rather than waiting to assess the damage in hindsight.
-
-Currently, what we see is:
-
-- **There is no statistical evidence of "mass unemployment" yet;**
-- But **career entryways, occupational structures, and skill demands have quietly begun to shift.**
-
-If you care about positioning your career in the AI era, rather than being spooked by alarmist headlines, refer to this kind of research grounded in actual usage data and calmly ask yourself:
-
-> In my job, which tasks are easiest for AI to cover?
-> Am I actively learning, positioning myself on the "side of utilizing AI," rather than being a passive waiter of outcomes?
+The researchers can update this measure as tools and habits change. In the next round of data, I’d look for two things. Is unemployment rising persistently in highly exposed occupations? Is the share of 22–25-year-olds entering those jobs recovering?
 
 Original Link:
 **Massenkoff, M. & McCrory, P. (2026). Labor market impacts of AI: A new measure and early evidence.**

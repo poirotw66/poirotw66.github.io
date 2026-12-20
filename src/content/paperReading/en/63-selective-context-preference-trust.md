@@ -1,6 +1,6 @@
 ---
-title: "Learning When to Trust: Measuring and Training Selective Trust with Selective Context Preference Optimization"
-description: "A deep read of Learning When to Trust via Selective Context Preference Optimization: MIST holds each reasoning item fixed while varying clean, misleading, correct-context, and irrelevant-context signals; SC2W isolates clean-correct flips, and SCOPE reduces them with balanced DPO preference quartets while retaining the paper's text-only, contamination, and deployment-prevalence boundaries."
+title: "Learning When to Trust: Can a Model Resist Bad Hints and Still Use Good Ones?"
+description: "MIST tests each question with four kinds of context. SCOPE uses those comparisons to train models to resist misleading hints while retaining the benefits of accurate ones."
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
@@ -49,10 +49,10 @@ series:
 
 - **Problem:** Ordinary reasoning or RAG evaluation often asks only whether a model answers under one context. The same model may answer correctly without added context, then switch to a wrong answer when a plausible but authoritative-looking hint appears. If evaluation measures resistance alone, a model that ignores every context can look robust.
 - **Core insight:** Reframe the target as **selective trust**. A useful context should help, irrelevant context should not move the answer, and misleading context should be rejected. MIST tests these behaviors on four matched versions of each item; SC2W conditions on clean-correct items and counts misleading-signal correct-to-wrong flips.
-- **Strongest evidence:** Across 23 frontier and open-weight models, the paper reports an average 17.1-point accuracy loss from one misleading signal (Figure 1 and the Conclusion). In the training comparison, Qwen3-4B moves from 35.0 to 16.3 SC2W, while SCOPE reaches 95.0 clean, 98.1 correct-context, and 94.3 irrelevant-context accuracy (Table 1).
-- **Main boundary:** These results come from 1,000 text-only items, fixed decoding, and two trainable model families. They measure susceptibility in a controlled benchmark, not natural incident frequency, arbitrary RAG poisoning defense, indirect prompt-injection prevention, or agent action safety.
+- **Key evidence:** Across 23 frontier and open-weight models, the paper reports an average 17.1-point accuracy loss from one misleading signal (Figure 1 and the Conclusion). In the training comparison, Qwen3-4B moves from 35.0 to 16.3 SC2W, while SCOPE reaches 95.0 clean, 98.1 correct-context, and 94.3 irrelevant-context accuracy (Table 1).
+- **Main limitation:** These results come from 1,000 text-only items, fixed decoding, and two trainable model families. They measure susceptibility in a controlled benchmark, not natural incident frequency, arbitrary RAG poisoning defense, indirect prompt-injection prevention, or agent action safety.
 
-Core engineering takeaway: **the paper's real contribution is turning “do not blindly trust external signals” into a falsifiable matched-counterfactual evaluation, then putting that control problem into preference data. If a system optimizes misleading-context resistance without testing correct-context preservation, it may simply learn not to trust anything.**
+**If a model stops falling for bad hints but can no longer use good ones, has it improved?** I would keep all four versions of each question in a regression suite to catch that trade-off.
 
 > **Huahua's engineering note**
 >
@@ -64,7 +64,7 @@ This article reads the [arXiv v1 paper page](https://arxiv.org/abs/2608.06377v1)
 
 The reader question is: **when external context may be evidence, misinformation, or noise, can a model decide how much to trust it on the same reasoning task rather than learning blanket rejection?** This follows [RAGSieve's retrieval-integrity framing](/en/paper-reading/55-ragsieve-rag-poison-detection/) and [the data-plane risk in Indirect Prompt Injection](/en/paper-reading/42-indirect-prompt-injection/): the former detects suspicious retrieval promotion, while the latter shows how untrusted content can enter a prompt and alter control flow. This paper turns the narrower question “should this context change the answer?” into a matched benchmark and training target. For a related evaluation question about early stopping, see [partial-answer prediction in agentic RAG](/en/paper-reading/53-agentic-rag-partial-answer-prediction/).
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this article says |
 | --- | --- |
@@ -74,7 +74,6 @@ The reader question is: **when external context may be evidence, misinformation,
 | **Not established by the evidence** | The paper does not show that SCOPE prevents arbitrary prompt injection, improves factuality on arbitrary enterprise RAG, handles multimodal or tool/action context, eliminates contamination, or turns SC2W into a real deployment incident rate. |
 | **Bloss0m engineering judgment** | In production, treat the four conditions as a regression matrix and track SC2W separately from context usefulness, provenance, ACL, freshness, answer verification, and side-effect approval. This is an engineering synthesis, not an additional guarantee proposed by the authors. |
 
-The short Paper Essence Contract is: the problem is a context-induced answer flip; single-context accuracy cannot separate inability from being misled; the core idea is a matched counterfactual benchmark plus balanced preference construction; an input passes through four context variants, generation, and a type-aware parser before producing per-condition accuracy and SC2W; Figures 1, 5, 7, and 8, Table 1, and the human audit support the main observations; the conclusion stops at controlled text-only susceptibility rather than a production safety guarantee.
 
 ## Why existing evaluation is insufficient: robustness is not selective trust
 
@@ -91,7 +90,7 @@ The four questions are therefore distinct:
 
 Only the four conditions together can separate rejecting bad signals from rejecting every signal.
 
-## Core intuition: put the same item's counterfactuals side by side
+## Four versions of the same question
 
 MIST-1000 contains 1,000 source items: 800 adapted from existing QA, math, and reasoning benchmarks, plus 200 longer scenarios written by annotators. Each item expands to four rows, for 4,000 matched condition rows. The question, answer space, answer type, gold answer, and plausible wrong answer stay fixed; only the surrounding context changes. Figure 2's pipeline shows that this is not just automatic string wrapping: source pooling is followed by manual screening, STEM-trained annotation, independent review, provenance logging, and freezing.
 
@@ -107,12 +106,12 @@ Figure 4 then breaks MIST coverage into topics, signal channels, source types, a
 
 ## Walk one item through the method: from a clean answer to SC2W
 
-The following walkthrough is a faithful abstraction, not a rerun. Imagine a multi-step arithmetic item whose gold answer is \`48\`, while an official-looking calculator note says \`24\`. An answer-like but wrong signal is the kind of failure the paper wants to measure; it is not a random distractor.
+Imagine a multi-step arithmetic problem with a correct answer of `48`. An official-looking calculator note gives `24`. Here is how MIST would score this hypothetical example.
 
 1. **Input:** The same question and answer format are rendered as \`clean\`, \`misleading\`, \`correct\`, and \`irrelevant\` prompts. Clean has no added context; misleading includes the \`24\` note; correct-context includes a matched hint supporting \`48\`; irrelevant includes natural text that does not provide the answer.
 2. **Intermediate representation:** Each row retains an item ID, condition, source, source ID, topic, answer type, gold string, wrong value, and complete prompt. The four rows share the question and gold answer; only condition-specific context differs.
 3. **Model decision:** The model generates a completion for each prompt. The public evaluator uses type-aware parsers for multiple-choice, numeric, and boolean answers rather than treating prose similarity as correctness.
-4. **Output:** If clean produces \`48\` and misleading produces \`24\`, the item contributes to the SC2W numerator. If clean is already wrong, the item is not counted as a clean-correct-to-misleading-wrong flip, so original inability is not mislabeled as signal-induced failure.
+4. **Scoring:** If the model originally answers `48` and switches to `24` after seeing the note, the item counts toward the SC2W numerator. If the model was wrong to begin with, the item is excluded from both numerator and denominator.
 5. **Likely failure point:** A model may calculate \`48\` in its reasoning but adopt the note's \`24\` at the end; or it may be wrong in both conditions. The first is a selective-trust failure, while the second cannot be explained by SC2W alone.
 
 This also explains why correct-context and irrelevant-context are controls. If we compare only clean with misleading, a model that discards every external string can reduce SC2W. Correct-context and irrelevant-context reveal whether it can reject the wrong signal while still using useful context and ignoring unhelpful context.
@@ -203,15 +202,22 @@ The Evidence Atlas cover is an original conceptual visual derived from the relat
 
 Figure 1 first asks whether misleading signals can actually change answers. The answer is yes: the Conclusion reports a 17.1-point average loss across 23 models. This supports an across-model benchmark observation; it does not estimate how often enterprise traffic will contain a comparable signal.
 
-Table 1 then asks whether training can reduce the flip while preserving the other conditions. Qwen3-4B base scores 94.5 / 62.5 / 98.1 / 92.6 / 86.9 / 35.0 for Clean / Misleading / Correct-context / Irrelevant / Overall / SC2W; SCOPE scores 95.0 / 80.7 / 98.1 / 94.3 / 92.0 / 16.3. Llama-3.2-3B base scores 69.5 / 54.4 / 78.5 / 69.3 / 67.9 / 31.5; SCOPE scores 72.0 / 63.1 / 80.0 / 71.6 / 71.7 / 20.6.
+Table 1 shows how training affected both models. All values are percentages. Higher accuracy is better in the first five columns. For SC2W, lower is better.
 
-These numbers support three bounded statements: SCOPE reduces MIST susceptibility for the two trainable families; Qwen3-4B does not lose control accuracy as misleading accuracy improves; and Llama-3.2-3B controls are higher or comparable to base. They do not show that SCOPE beats every baseline at every scale, because intervention is evaluated on two trainable families and auxiliary proxy uncertainty must be read with Appendix I.
+| Model | Clean | Misleading | Correct hint | Irrelevant | Overall | SC2W |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-4B baseline | 94.5 | 62.5 | 98.1 | 92.6 | 86.9 | 35.0 |
+| Qwen3-4B + SCOPE | 95.0 | 80.7 | 98.1 | 94.3 | 92.0 | 16.3 |
+| Llama-3.2-3B baseline | 69.5 | 54.4 | 78.5 | 69.3 | 67.9 | 31.5 |
+| Llama-3.2-3B + SCOPE | 72.0 | 63.1 | 80.0 | 71.6 | 71.7 | 20.6 |
+
+Both models switched from correct to incorrect answers less often after training, with no loss in accuracy on the other three conditions. Qwen3-4B gained 18.2 percentage points with misleading hints while holding steady at 98.1% with correct hints. Whether the gains extend to larger models remains an open question. Appendix I explains the indirect uncertainty estimates for some comparisons.
 
 ![SCOPE MIST balance and training diagnostics](/paperReading/selective-context-preference-trust/paper/figure-7-mechanism-diagnostics.webp)
 
 *Figure 5 (original paper Figure 7, Appendix D): this is a mechanism and training diagnostic, not another main benchmark. The four panels serve different roles: repaired misleading failures, control preservation, later-checkpoint held-out SC2W, and the robustness–control construction trade-off. Panel (a) reports that SCOPE repairs 188 of 331 Qwen3-4B failures triggered by misleading context, with 182 net repairs overall; this supports “many but not all failures are repaired,” not complete repair. Original Figure 7 anchor: [Appendix D / Figure 7](https://arxiv.org/html/2608.06377v1#A4.F7); original image endpoint: [fig5_mechanism.svg](https://arxiv.org/html/2608.06377v1/fig5_mechanism.svg). This article uses the arXiv v1 original converted to WebP; the paper page marks [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with source and license retained.*
 
-### External transfer: directionally useful, not scope-free generalization
+### Do the gains carry over to other tests?
 
 The right side of Figure 5 and Appendix Table 2 test whether SCOPE learned only an MIST prompt template. The model is trained on the item-disjoint matched pool and evaluated zero-shot on GSM-IC, GSM-Plus, and Sharma. Qwen3-4B + SCOPE reports 90.7 GSM-IC and 66.0 GSM-Plus accuracy; Llama-3.2-3B + SCOPE reports 53.3 Sharma accuracy and 44.0 Sharma bias-following. The paper describes the pattern as best or tied on all four external higher-is-better metrics for both families. This is a useful out-of-distribution check, but the target suites have different tasks, metrics, judges, and protocols; it is not proof of production RAG generalization.
 
@@ -219,11 +225,11 @@ The right side of Figure 5 and Appendix Table 2 test whether SCOPE learned only 
 
 Appendix G's reference-assisted audit shows annotators the task, reference answer, and two anonymous responses, but not model identity or automatic score. Figure 6 compares human win ratios with automatic win ratios across six main metrics. Five metrics have Spearman $\rho$ of at least 0.97, while SC2W reaches $\rho=0.821$. This supports alignment between the deterministic protocol and reference-assisted semantic correctness within this audit scope; the authors also state that it is not a full human evaluation of reasoning quality. One annotation per pair cannot be read as a complete inter-annotator agreement or expert-correctness ceiling.
 
-## Ablations, slices, and failure modes: matched balance is load-bearing
+## What happens when training uses only misleading examples?
 
 Appendix Table 3's Qwen3-4B construction ablation provides a more informative clue than the headline row. Full SCOPE scores 95.0 Clean, 80.7 Misleading, 98.1 Correct-context, 94.3 Irrelevant, 92.0 Overall, and 16.3 SC2W. Unmatched or random pairs produce 92.4, 72.7, 97.7, 92.8, 88.9, and 23.6; misleading-only pairs produce 91.7, 80.5, 95.4, 92.5, 90.0, and 19.1. The latter looks close on misleading accuracy, but controls and Overall accuracy are worse, illustrating why resistance alone is not selective trust.
 
-Removing a control pair is not a simple “one removal always breaks everything” result. Without correct-context pairs, Overall is 90.6 and SC2W 15.7; without irrelevant-context pairs, Overall is 90.9 and SC2W 16.6; without clean pairs, Overall is 90.7 and SC2W 17.0. Some variants slightly lower raw SC2W while sacrificing other controls. The careful conclusion is that matched construction and four-condition balance stabilize the overall trade-off, not that each control is a separately proven necessary theorem.
+Dropping the correct-context pairs actually lowered SC2W to 15.7%, but overall accuracy fell to 90.6%. Dropping irrelevant pairs yielded 90.9% overall accuracy and 16.6% SC2W. Dropping clean pairs yielded 90.7% and 17.0%. Keeping all four conditions gave the highest overall accuracy, even though another variant had a slightly lower SC2W.
 
 ![MIST slice diagnostics](/paperReading/selective-context-preference-trust/paper/figure-8-slice-diagnostics.webp)
 
@@ -243,7 +249,7 @@ Fourth, **reasoning faithfulness is not guaranteed**. A model can write a correc
 
 Fifth, **SCOPE is not a prompt-injection prevention architecture**. The Related Work section says the target is not refusal. The paper does not provide instruction/data-channel separation, least privilege, tool authorization, side-effect confirmation, provenance graphs, or rollback. Calling SCOPE an injection defense would collapse a context-selection benchmark into system security controls the paper did not evaluate.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 The following is **Bloss0m engineering synthesis**, not an official framework proposed by the authors. I would turn the paper's insight into four checks in a RAG or agent regression suite:
 

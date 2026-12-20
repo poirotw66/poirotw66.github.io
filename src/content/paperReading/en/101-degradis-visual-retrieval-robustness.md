@@ -1,10 +1,10 @@
 ---
 title: "Degradis: Measuring Visual Retrieval on Degraded Pages"
-description: "A calibrated corruption grid reveals where visual and OCR retrieval lose quality, and why the comparison depends on the reader."
+description: "Can a search engine still find the right number on a blurred annual report? Degradis compares image retrieval with text search after OCR."
 pubDate: "2026-12-17"
 updatedDate: "2026-12-17"
 tldr:
-  - "A fixed page grid separates corruption type and severity."
+  - "Each system searches the same pages under matching types and levels of damage."
   - "Blur dominates losses, especially on financial pages."
   - "OCR comparisons depend on the engine, while single-vector models struggle with value-only differences."
 audience:
@@ -42,7 +42,7 @@ paper:
 
 ## Does a changed page mean worse retrieval?
 
-Degradis applies blur, rotation, compression and other damage to the same pages, then searches them with the original text queries. This arXiv v1 preprint contributes a measurement instrument. On the tested systems and datasets, retrieval loss generally tracks how another OCR engine reads the page more closely than how much the pixels change. Rotation is an important exception. The association does not establish that the model internally performs OCR.
+Degradis applies blur, rotation, compression and other damage to the same pages, then searches them with the original text queries. The authors describe this benchmark in an arXiv v1 preprint. On the tested systems and datasets, retrieval loss generally tracks how another OCR engine reads the page more closely than how much the pixels change. Rotation is an important exception. The association does not establish that the model internally performs OCR.
 
 ## Make damage comparable
 
@@ -53,7 +53,7 @@ A visual retriever encodes page images into vectors and ranks them against a tex
 ![One page across corruption types and levels](/paperReading/101-degradis-visual-retrieval-robustness/figure-1.webp)
 *Figure 1, Section 3. Compare the same region across damage types and notice how legibility differs at the same level. [Original](https://arxiv.org/html/2612.20428v1), CC BY 4.0, Lal et al.*
 
-Levels one to four order damage within a type. The authors calibrate with docTR, an engine absent from the evaluated systems. They compare its clean and corrupted transcripts using character error rate, denoted $\Delta CER$. This measures changes in docTR’s reading, with its clean transcript as reference rather than human ground truth. A 175-page panel covers seven subsets and 13 types including one additional compound type. Figure 3 shows non-decreasing means for all 13 ladders. Individual pages and other engines need not follow the same order.
+Levels one to four order damage within a type. The authors calibrate with docTR, an engine absent from the evaluated systems. They compare its clean and corrupted transcripts using character error rate, denoted $\Delta CER$. This measures changes in docTR’s reading, with its clean transcript as reference rather than human ground truth. A 175-page panel covers seven subsets and 13 types including one additional compound type. For all 13 types, the mean error rate either rises or stays the same as severity increases (Figure 3). Individual pages and other engines need not follow the same order.
 
 ## From ranking to retained quality
 
@@ -66,13 +66,13 @@ The authors weight ViDoRe V1 subsets equally so that subsets with more queries d
 ![Two look-alike bank statements](/paperReading/101-degradis-visual-retrieval-robustness/figure-2.webp)
 *Figure 2, Section 3. The template is shared while printed values differ. [Original](https://arxiv.org/html/2612.20428v1), CC BY 4.0, Lal et al.*
 
-For example, first read the interest amount in the query, then compare the eight candidate page representations and finally rank the pages. Figure 2 shows fictitious bank statements that share their layout, company and month, but amounts, balances and chart values differ. A query names an interest amount, such as 557.50. The retriever must rank the right page first among eight near-identical pages. Recognizing the bank and layout alone leaves all eight candidates tied, with credit divided among tied pages.
+Figure 2 shows fictitious bank statements that share their layout, company and month, but amounts, balances and chart values differ. A query names an interest amount, such as 557.50. The retriever must rank the right page first among eight near-identical pages. Recognizing the bank and layout alone leaves all eight candidates tied, with credit divided among tied pages.
 
 When the value remains clear, BM25 can distinguish pages using the transcribed number. If blur causes an OCR transcription error, that route can fail too. Multi-vector matching has more opportunity to retain local information, although performance depends on training and resolution. Real slides often provide other clues, such as the year or company.
 
 ## Blur dominates, especially on financial pages
 
-[Figure 4 and Table 4](https://arxiv.org/html/2612.20428v1) cover ten visual systems on the full grid. Across 4,800 system–subset–condition cells, the correlation between $R$ and $\Delta CER$ is −0.574. After controlling for character error, pixel structural similarity offers no additional positive protection. Cells share calibration values, so they are not independent measurements. Averaging over the 48 conditions gives a correlation of −0.701. Rotation confuses docTR yet costs only 3.1% of mean relative V1 quality at maximum severity.
+[Figure 4 and Table 4](https://arxiv.org/html/2612.20428v1) cover ten visual systems on the full grid. Across 4,800 system–subset–condition cells, the correlation between $R$ and $\Delta CER$ is −0.574. After controlling for character error, pages with more similar pixel patterns do not consistently retain more of their retrieval score. Cells share calibration values, so they are not independent measurements. Averaging over the 48 conditions gives a correlation of −0.701. Rotation confuses docTR yet costs only 3.1% of mean relative V1 quality at maximum severity.
 
 
 Table 5 and Figure 6 show that strongest defocus blur reduces mean nDCG@5 by 44.6% on V1 (95% CI 43.1–46.1%) and 90.3% on the equally weighted financial subsets (88.5–92.0%). Smaller financial slides may be more sensitive to kernels specified in pixels. Synthetic damage does not directly estimate failure rates for phone photographs.
@@ -91,7 +91,7 @@ Figure 7 and H5 compare table-answered and text-answered annual-report queries. 
 
 Section 5.4 holds BM25 fixed while swapping Tesseract for Surya. On 49 shared corrupted combinations, mean $R$ rises from 0.772 to 0.944, with Surya ahead on 45. In Figure 8, Surya with BM25 ties or beats visual retention on 10 of 12 types, versus zero for Tesseract. Removing arxivqa reduces the former count to seven. Both Surya pipelines still trail under strong blur. Low clean baselines can magnify ratio fluctuations, making absolute scores important for deployment.
 
-The look-alike test asks for a printed value among eight template siblings, with chance accuracy 0.125. In Section 5.6, clean-page accuracy is 0.125 for DSE, 0.131 for jina single-vector, 0.591 for jina multi-vector and 0.942 for Surya with BM25. One vector summarizes a page, whereas multiple vectors retain patch representations. Exact term matching can match a transcribed value directly. The results support differences in fine-detail discrimination among tested systems.
+The look-alike test asks for a printed value among eight pages with the same layout, with chance accuracy 0.125. In Section 5.6, clean-page accuracy is 0.125 for DSE, 0.131 for jina single-vector, 0.591 for jina multi-vector and 0.942 for Surya with BM25. One vector summarizes a page, whereas multiple vectors retain patch representations. Exact term matching can match a transcribed value directly. The results support differences in fine-detail discrimination among tested systems.
 
 ## Engineering use and limits
 
@@ -109,7 +109,7 @@ Table 3 reports lower retention on financial pages at defocus level four for all
 
 The [repository](https://github.com/utkarsh-lal/degradis) and [dataset](https://huggingface.co/datasets/utkarsh-lal/degradis) were accessible on December 17, 2026, and provide loaders, calibration data and images whose licenses permit redistribution. Appendix D describes source pages that must be acquired separately before regeneration. The [archival DOI](https://doi.org/10.5281/zenodo.24406003) may have access restrictions. Stored fp16 score matrices allow metric recomputation; re-encoding requires models, compute and appropriate licenses. OpenCV and NumPy platform paths can change pixels, so check manifests. The models have not been independently rerun for this reading.
 
-## A yearly report as a retrieval example
+## Finding interest income in an annual report
 
 Suppose a reader wants the interest income of a company in a particular year. Two annual-report pages may share a table layout while differing in year and amount. A visual retriever maps the query and page into comparable representations and ranks them by similarity. An OCR pipeline first transcribes the image, then ranks text. Both paths can rank the wrong page if the distinguishing number becomes hard to read.
 

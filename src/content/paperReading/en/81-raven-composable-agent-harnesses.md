@@ -1,6 +1,6 @@
 ---
 title: "Raven Paper Reading: How a Harness of Harnesses Plans Multi-Agent Work"
-description: "Raven composes model–harness pairs as specialists and asks a Host Agent to plan a dependency DAG. This reading unpacks harness composition, the MAOB benchmark, and what its +10.4/+10.5 percentage-point result actually measures: graph planning match, not successful worker execution."
+description: "How does Raven decide which agents to use and which jobs can run in parallel? A look at what MAOB measures across 140 tasks before any worker starts."
 pubDate: 2026-10-01
 updatedDate: 2026-10-01
 tldr:
@@ -45,7 +45,7 @@ series:
 - **Main evidence:** The authors build the Multi-Agent Orchestration Benchmark (MAOB), with 140 occupation-inspired tasks and reviewed reference DAGs. With Qwen3.8-27B and DeepSeek-V4-Flash-0731 backbones, Raven's exact graph match is reported to exceed the strongest baseline by 10.4 and 10.5 percentage points, respectively.
 - **Critical boundary:** MAOB stops before workers are dispatched. It measures how closely specialist nodes and task dependencies match reference graphs—not whether workers complete the task, the final content is correct, or the total multi-agent cost is lower. The repository is marked pre-alpha, and no independent rerun was found.
 
-The most useful question for this paper is not “Has Raven proved that multi-agent systems beat single agents?” It is: “If we compose specialists with different harnesses, what must the planner decide, and which layer does the benchmark actually measure?” Raven treats models, tools, and execution behavior as a single specialist unit. Its Host Agent produces a task graph with nodes, inputs, and dependencies; MAOB then measures whether that graph matches a reviewed reference. This separation has engineering value: planning can be measured before execution, but graph quality remains a precondition for system success, not a substitute for it.
+Suppose three agents need to verify requirements, change code, and write documentation. If coding starts before the requirements are clear, all three agents could finish and still leave you with a rewrite. Raven asks a Host Agent to map out the dependencies before dispatch. MAOB compares that plan with a human-reviewed reference graph. Whether the work passes final review is a separate question.
 
 This reading follows arXiv v1, submitted on September 27, 2026. The author field identifies EverMind AI; the inspected sources do not establish peer review or formal acceptance. The paper links a public Apache-2.0 repository, but its README labels the project pre-alpha. Inspectable code is not the same as an independent reproduction of MAOB.
 
@@ -53,7 +53,7 @@ This reading follows arXiv v1, submitted on September 27, 2026. The author field
 >
 > A plausible-looking agent DAG does not mean the task is done. First ask where the benchmark's scoring boundary lies: if workers have not run, the score can support “the plan better matches a reference graph,” not “agent success improved.”
 
-## Where prior approaches fall short: model choice and free-form delegation lack a checkable collaboration contract
+## Where prior approaches fall short: who needs to wait for whom?
 
 Comparing foundation models alone hides differences introduced by tools, memory, skills, and failure recovery. But wiring several agents into free-form conversation also makes it hard to tell who owns each task, which outputs are prerequisites, and how to localize a failure. Another simple baseline is to launch every subtask in parallel. That fails when tasks depend on one another: even if both workers return, a workflow may still be wrong if implementation starts before requirements are verified. A fixed workflow makes ordering explicit, but may not adapt when different requests need different specialists.
 
@@ -61,9 +61,9 @@ These are design tensions Raven addresses; they are not evidence that every exis
 
 ## Core intuition: decide who does what and what it depends on before work starts
 
-Think of Raven as a workshop with several specialist workbenches. Each bench is not just an expert (the model), but also the tools, operating rules, memory approach, and failure-recovery method around that expert (the harness). The Host receives a job, splits it into nodes, and draws which nodes must wait for which artifacts. The runtime checks that each node has an available workbench and that dependencies do not form a cycle before dispatch.
+The Host checks which agents are available and divides the job into tasks. Each task becomes a node, with links to the tasks whose output it needs. Before dispatch, the runtime checks that every node has a capable agent and that no chain of dependencies loops back on itself.
 
-This mental model separates two quality questions. First: is the graph a sensible decomposition, with the right specialists and dependencies? Second: can the workbenches execute their nodes well, and does the final result pass acceptance? MAOB evaluates the first question against author-assembled reference graphs. Treating its exact-match score as an answer to the second question confuses planning quality with completion quality.
+Did the planner assign the right tasks in a workable order? Did the agents then deliver acceptable results? MAOB scores only the first question.
 
 ## From “choose a model” to “compose a specialist”
 
@@ -94,7 +94,7 @@ The system path described in the paper can be reconstructed in this order. This 
 1. **Read the request and capability registry:** The Host receives the task and descriptions of registered specialists. The system stage-loads a concise orchestration guide; it loads the full guide only when it determines that a multi-agent graph is needed.
 2. **Choose specialists and decompose the work:** The Host turns the request into nodes, assigning an agent, summary, prompt template, inputs, and optional shared execution context. Nodes represent work; they should not merely copy one prompt to several models.
 3. **Express dependencies and resource limits:** The Host connects tasks that have prerequisites into a DAG. It preserves parallelism where possible while respecting the execution environment, budget, and approval conditions.
-4. **Planning admission/preflight:** The runtime checks schema, unique IDs, cycles, dependency and path references, agent registration/enabled state, and capability. It returns a locatable rejection before execution on failure, without starting partial workers.
+4. **Check the plan before dispatch.** The runtime validates the schema, node IDs, dependencies, paths, and agent capabilities. If any check fails, it reports the first error before any worker starts.
 5. **Dispatch ready nodes:** Only nodes whose dependencies are complete, whose verdict state permits execution, and for which a concurrency semaphore has capacity can run. Each specialist executes its own harness and returns outputs and artifacts to the runtime.
 6. **Judge state, retain artifacts, handle exceptions:** A judge provides a workflow verdict from the prompt, output, and transcript tail; the runtime updates node state. Completed artifacts can be referenced downstream, while exceptions return to the Host to continue, stop, or replan.
 7. **Integrate and verify:** The Host may synthesize node artifacts, but final quality still needs a verifier, test, or human approval appropriate to the task. The MAOB planning comparison stops around step 3; it does not establish worker outcomes for these 140 tasks.
@@ -209,7 +209,7 @@ MAOB makes one intermediate question measurable, but leaves a planner-to-executi
 - tokens, wall-clock time, API/GPU cost, and queueing for agents, tools, and judges;
 - artifact provenance, source dependencies, write permissions, rollback state, and human approvals;
 - whether tasks have multiple valid DAGs and how scoring treats equivalent plans;
-- ablations against a single agent and a fixed workflow, so only increasingly complex systems are not compared with each other.
+- how the system compares with a single agent and a fixed workflow on the same tasks.
 
 These are proposals for extending MAOB, not measurements already completed by the Raven paper. Planner metrics can remain in place to evaluate the planning layer. To measure system value, workers must actually run, outcome reviewers should be independent of planning, and coordination costs must be counted. Reporting the two layers side by side would reveal whether plans closer to the reference more often produce good outcomes—or merely resemble the decomposition preferred by benchmark authors.
 
@@ -229,7 +229,7 @@ If a system writes to external services, deploys, pays, or changes production co
 
 Conversely, do not introduce multiple agents just because the DAG looks elegant. If specialists overlap, handoffs are hard to verify, context/API costs are high, or the task is one continuous reasoning process, a single agent or fixed workflow may be more stable. Raven offers a composable design and a planner benchmark. Whether it belongs in a deployment still needs testing on your own tasks, models, tools, cost budget, and failure consequences.
 
-## Seven teach-back questions
+## Seven questions about the study
 
 1. **What is Raven's composable unit?**
    Not a bare model, but a model paired with an executable harness, including tools, context, memory, skills, policies, and recovery behavior.

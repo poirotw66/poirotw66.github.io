@@ -1,15 +1,15 @@
 ---
 title: "SWE-bench: Real GitHub Issues as Evaluation, but 1.96% Is Not a Model Ceiling"
-description: "A source-grounded reading of Jimenez et al., ICLR 2024 Oral: the evaluation unit is a real GitHub issue, a full Python repository, and tests. Claude 2 resolves 1.96% under BM25; that number is a protocol, not a model ranking."
+description: "SWE-bench tests whether a patch fixes a real GitHub issue without breaking existing behavior. Why did Claude 2 resolve 1.96% of issues with BM25 and 4.80% with oracle retrieval?"
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
   - "SWE-bench's evaluation unit is a real GitHub issue plus a full Python repository plus tests: the model must emit a patch that applies and that passes both fail-to-pass and pass-to-pass tests. The 2,294 tasks come from 12 popular Python packages."
-  - "Headline numbers need a protocol label. Claude 2 resolves 1.96% under BM25 with a 13k context (abstract / Table 2). Under oracle retrieval, Claude 2 is 4.80% and GPT-4 is 1.74% (Table 18; GPT-4 on a 25% subset). Do not write those two pairs as one sentence about model ability."
-  - "Resolve is binary. It does not score patch maintainability, untested behavior, review quality, or traces. Python plus issue-fix is the denominator; this site's SWE-Bench ProMax note is a later change of that evaluation device, not proof that models got 41% better on the same test."
+  - "Claude 2 resolves 1.96% of issues with BM25 and a 13k context window (Table 2). Given the files that actually need editing, it resolves 4.80%. GPT-4 resolves 1.74% in that setting on a 25% subset (Table 18)."
+  - "Pass or fail tells us little about maintainability, untested behavior, or how the patch was produced. SWE-Bench ProMax uses a different set of tasks, so its results are not directly comparable."
 audience:
   - "AI engineers putting coding-agent scores into internal reports who first need to ask whether the number measures the model, retrieval, or the test suite."
-  - "Technical leads who need to separate SWE-bench, ReAct, Toolformer, and later ProMax into an evaluation substrate, an acting contract, a training filter, and a later harder slice."
+  - "Technical leads comparing the roles of SWE-bench, ReAct, Toolformer, and ProMax in coding-agent research."
 tags: ["Paper Reading", "Agent Systems", "Evaluation", "Software Engineering", "Benchmark"]
 image: "/paperReading/26-swe-bench-github-issue-evaluation/title_image.webp"
 field: "AI Engineering"
@@ -48,15 +48,15 @@ For the broader relationship among SWE-bench and agent methods, start from the [
 ## The paper in 90 seconds
 
 - **Problem:** Coding benchmarks such as HumanEval compress success into writing a self-contained function. Real software engineering is: read a GitHub issue, edit a repository with thousands of files, and let tests decide whether the issue is fixed. Prior scores do not measure that job.
-- **Core insight:** Change the evaluation unit to a real issue plus a full Python repository plus tests. The model emits a patch; after unix `patch` applies it, every fail-to-pass and pass-to-pass test must pass before the instance is resolved. The changed control point is not a new agent architecture; it is **what counts as success**.
-- **Strongest evidence:** Under BM25 retrieval and a 13k context, Claude 2 resolves **1.96%** (abstract, Section 1, Table 2). In the same protocol, Table 5 lists Claude 2 at 1.97% and also includes Claude 3 Opus at 3.79%. Under oracle retrieval, Claude 2 rises to 4.80% (Table 18). SWE-Llama reaches only 0.70% under BM25 and still mostly solves the simplest issues.
-- **Main boundary:** Python, issue-fix, binary tests. Resolve does not score maintainability, uncovered behavior, or review. BM25 and oracle are different retrieval conditions. Later SWE-bench Verified, SWE-agent, and ProMax use different setups, so their scores do not belong in this paper's tables.
+- **Core insight:** Change the evaluation unit to a real issue plus a full Python repository plus tests. The model emits a patch; after unix `patch` applies it, every fail-to-pass and pass-to-pass test must pass before the instance is resolved. Both fixing the reported problem and preserving existing behavior count toward success.
+- **Key evidence:** Under BM25 retrieval and a 13k context, Claude 2 resolves **1.96%** (abstract, Section 1, Table 2). In the same protocol, Table 5 lists Claude 2 at 1.97% and also includes Claude 3 Opus at 3.79%. Under oracle retrieval, Claude 2 rises to 4.80% (Table 18). SWE-Llama reaches only 0.70% under BM25 and still mostly solves the simplest issues.
+- **Main limitation:** Python, issue-fix, binary tests. Resolve does not score maintainability, uncovered behavior, or review. BM25 and oracle are different retrieval conditions. Later SWE-bench Verified, SWE-agent, and ProMax use different setups, so their scores do not belong in this paper's tables.
 
 Core engineering takeaway: **SWE-bench's most useful contribution is defining success through a real issue, a complete repository, and execution tests. The 1.96% result applies only to Claude 2 under the paper's retrieval and one-shot setup; it is neither an ability ceiling nor directly comparable with later agent-scaffold scores.**
 
 > **Huahua in one sentence**
 >
-> 1.96% first answers how hard this protocol is, and only then which model is stronger. The protocol includes retrieval, a context cap, patch format, and the test suite; change one of those and the number is no longer the same object.
+> Before comparing models, check how each one retrieved files, how much code it could see, what patch format it had to produce, and which tests it had to pass. All four can affect the 1.96% figure.
 
 ## Version and reading scope
 
@@ -68,11 +68,11 @@ As of **2026-08-27**, [swebench.com](https://www.swebench.com/), [SWE-bench/SWE-
 
 This is a published ICLR Oral paper, not a preprint. Table 5 in v3 already lists Claude 3 Opus and GPT-4-turbo; those rows belong to this camera-ready snapshot, not to a later leaderboard. This article does **not** use SWE-agent, SWE-bench Verified, or SWE-Bench ProMax scores to explain this paper.
 
-## The question a reader should actually answer
+## The central question
 
 When language models already “write functions” on HumanEval, can we say they fix bugs in real repositories? SWE-bench's answer is no: success must become “for this real issue, on this full codebase, emit a patch that tests accept.”
 
-The precise reading is not “does Claude 2 have only 2% coding ability.” The real question is: **once success moves from single-function generation to fail-to-pass tests, how much of the remaining score is the model, how much is retrieval, how much is the test suite, and what can this binary number not tell an engineering team?**
+Why did Claude 2 resolve fewer than 2% of the issues? **The model may have missed the right file or found it and made the wrong change. A single pass rate hides the difference.**
 
 ## Evidence map
 
@@ -89,13 +89,13 @@ The rest of the article keeps reported numbers, author claims, and engineering j
 
 Section 1 states the 2023 gap cleanly. Benchmarks such as HumanEval are appealing because program outputs can be checked with unit tests, but the items are mostly self-contained problems invented for the benchmark and solvable in a few lines. Real bug-fixing requires locating code in a large repository, understanding cross-file dependencies, and changing a small error without breaking prior behavior. Prior scores were therefore both too easy to saturate and too far from production work.
 
-The previous approach is insufficient not because “the model is not large enough,” but because **the success definition sits in the wrong place**: it measures single-function generation rather than whether a real issue is judged resolved by tests. SWE-bench changes that control point.
+SWE-bench asks whether a model can turn a real bug report into a patch that passes the project’s tests.
 
 ## Core intuition
 
 Ignore the tables for a moment. Imagine an engineer receiving a Django GitHub issue: a documentation string is formatted wrongly under a specific setting. The job is not to write a function in an empty file. It is to clone that repository snapshot, read the issue, edit a few files, and run tests. Only passing tests counts as a fix.
 
-SWE-bench writes that work contract into evaluation:
+SWE-bench divides this process into four parts:
 
 1. **Issue text** $P$: titles and descriptions of linked GitHub issues; discussion after the pull request's first commit is kept out of the prompt to avoid leaking the solution.
 2. **Repository snapshot** $C$: the pull request's base commit. On average 3,010 non-test files and 438K lines (Table 1).
@@ -114,7 +114,7 @@ This is not [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/): R
 
 *Figure 1, paper Section 1: issue plus repository snapshot on the left, a model-generated patch in the middle, real tests judging resolve on the right. The figure teaches the evaluation unit, not a model score. The original figure is at [Figure 1](https://arxiv.org/html/2310.06770v3#S1.F1); the SVG endpoint is [teaser.svg](https://arxiv.org/html/2310.06770v3/teaser.svg). From the arXiv HTML, marked CC BY 4.0.*
 
-## Walk one example through the method
+## A worked example
 
 The following walkthrough is the Sphinx task `sphinx-doc__sphinx-8713` from Section 5.1 and Figure 6, under **oracle retrieval**. It is the paper's own qualitative example, not an independent experimental score.
 
@@ -140,7 +140,7 @@ Figure 2 / Section 2.1 reduce about 90,000 pull requests (Table 10 lists 93,139)
 2. **Attribute-based filtering.** Keep only pull requests that are **merged**, that **resolve at least one GitHub issue** (`fixes` / `closes` / `resolves` links in the title, body, or commits), and that **edit test files**. This step reduces 93,139 pull requests to 11,407 candidates (Table 10).
 3. **Execution-based filtering.** Install $C$ in a version-specific conda environment, run tests, apply the gold patch, and run tests again. At least one test must change from fail to pass. Installation or runtime errors are dropped, as are tests that call functions or classes **first introduced in the gold patch**, because that naming is unfair even for humans. 2,294 instances remain.
 
-Django contributes 850 tasks; Flask contributes 11 (Table 10). The headline rate is shaped by this denominator; it is not an equal average across 12 ecosystems.
+Django contributes 850 tasks; Flask contributes 11 (Table 10). The overall score weights each issue equally, so Django has much more influence than Flask.
 
 ![SWE-bench Figure 2: tasks come from merged, issue-resolving, test-editing pull requests that then pass execution filters.](/paperReading/26-swe-bench-github-issue-evaluation/paper/figure-2-pipeline.webp)
 
@@ -208,11 +208,11 @@ Table 5 reports the main BM25 results and also SWE-bench Lite (300 instances cov
 | SWE-Llama 7b | 0.70 | 51.74 | 1.33 | 38.00 |
 | ChatGPT-3.5 | 0.17 | 26.33 | 0.33 | 10.00 |
 
-Claude 2's 1.97 versus the abstract's 1.96 is a one-tenth-point rounding difference; this article treats 1.96 as the headline and 1.97 as the Table 5 row, not as two experiments. Claude 3 Opus at 3.79% is a v3 table cell and is still BM25 one-shot generation, not a later agent scaffold. Apply rates of 26–54% against resolve below 4% mean most patches that apply still fail the tests.
+Table 5 reports 1.97% for Claude 2, **0.01 percentage points** above the abstract’s 1.96%. The paper does not explain the discrepancy, so both figures are shown as published. Claude 3 Opus scored 3.79% under the same one-shot BM25 setup. Across models, roughly 26–54% of patches applied, but fewer than 4% of issues were resolved. Most patches that applied still failed the tests.
 
 This table **supports** “under this BM25 protocol, the strongest proprietary models of the time still resolve only a single-digit percentage.” It **does not support** substituting Lite's 3.00% for the full 1.96%, nor mixing GPT-4-turbo's 1.31% with Table 20's GPT-4 BM25 0.00% on the 25% subset into “the GPT-4 score.”
 
-### Table 18: oracle is a retrieval upper bound, not a model gap in the same sentence
+### Table 18: how much does it help to know which files to edit?
 
 | Model | Oracle % Resolved | % Apply |
 | --- | ---: | ---: |
@@ -252,18 +252,18 @@ Section 7's author limits can be used as an engineering checklist:
 
 These boundaries also have to stay on the table when reading the numbers:
 
-- **1.96% and 4.80% are not a model gap in one sentence.** The difference is BM25 versus oracle.
+- **Claude 2 scored both 1.96% and 4.80%.** The first run used BM25, and the second used oracle retrieval.
 - **GPT-4's 1.74% carries a star.** It is a 25% subset; on that same subset, GPT-4 BM25 27k is 0.00% (Table 20).
 - **Django is 850 instances.** An unstratified total is not an equal sample of 12 ecosystems.
 - **SWE-Llama's 0.70% under BM25 is a distribution shift.** It was fine-tuned on oracle files.
 - **The paper's execution context is per-version conda, not Docker.** The official repository moved to a containerized harness on 2024-06-27. As of 2026-08-27, Docker is **later infrastructure**; do not write the 2024 camera-ready 1.96% as a Docker result.
 - **Later Verified / Lite leaderboard / SWE-agent / ProMax numbers are not this paper's tables.** Lite's 300 instances already appear in v3 and may be cited from Table 5's Lite columns; the Verified 500 and ProMax 170 may not.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is SWE-bench worth borrowing? When you need to measure whether a model can emit a test-passing patch on a real repository, and you are willing to write retrieval, context, patch format, and the test suite into the protocol note. Record separately: BM25 versus oracle, the context cap, % Apply versus % Resolved, and whether failures die on F2P or P2P.
 
-When should this paper not be used as a construction drawing?
+When would following the paper’s approach be a poor fit?
 
 - If you need a thought–action–observation loop, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). SWE-bench's baseline has no such loop.
 - If you need a training-side filter for when to call a tool, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/).
@@ -277,7 +277,7 @@ When should this paper not be used as a construction drawing?
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** the [arXiv abs](https://arxiv.org/abs/2310.06770), [v3 PDF](https://arxiv.org/pdf/2310.06770v3), and [HTML](https://arxiv.org/html/2310.06770v3) are readable; the license is CC BY 4.0. The OpenReview forum id is [VTF8yNQM66](https://openreview.net/forum?id=VTF8yNQM66).
 - **Project page:** [swebench.com](https://www.swebench.com/) loads; it now includes later leaderboards and variants. **Do not** treat later numbers on that page as v3 Table 2.
@@ -290,7 +290,7 @@ Direct endpoint status as of **2026-08-27**:
 
 1. **Technical idea:** SWE-bench redefines success as a real GitHub issue plus a full Python repository plus a test-passing patch, not HumanEval-style single-function generation.
 2. **Evidence:** under BM25 13k, Claude 2 resolves 1.96%; oracle retrieval reaches 4.80%. Apply rates far exceed resolve rates; SWE-Llama is close to Claude 2 under oracle and almost cannot solve BM25.
-3. **Boundary:** Python plus issue-fix plus binary tests. The score is a protocol. Later agent scaffolds, the Verified slice, and ProMax refactor tasks change the evaluation device and cannot be written back into this table.
+3. **Boundary:** The study covers Python bug fixes and scores each issue as a pass or fail. Later agent frameworks, the Verified subset, and ProMax refactoring tasks use different evaluation setups, so report their results separately.
 
 ## Further reading
 

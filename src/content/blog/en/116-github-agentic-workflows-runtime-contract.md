@@ -1,13 +1,13 @@
 ---
-title: "GitHub Agentic Workflows: Turning Runnable Agent CI into a Runtime Contract"
+title: "GitHub Agentic Workflows: What to Check Before Putting Agentic CI into Production"
 description: "A focused engineering reading of gh-aw v0.89.17: how log audits, MCP Gateway and firewall boundaries, grading, model-cost signals, and incident monitoring move Agentic CI beyond a demo."
 pubDate: 2026-09-22
 updatedDate: 2026-09-22
 tldr:
-  - "An Agentic CI production contract is more than a workflow that runs: every execution needs auditable evidence, guarded boundaries, consistent evaluation, and a path back into the incident loop."
-  - "gh-aw v0.89.17 puts cached logs, multi-target fairness, MCP Gateway/AWF versions, native tool-call grading, and AIC accounting into one runtime-hardening story."
-  - "Model aliases and pricing catalogs are cost-control signals, not cost guarantees; prices, actual tokens, retries, and tool traffic still need separate observation."
-  - "This article cross-checks GitHub’s own release, PR, workflow, and incident artifacts; it does not turn first-party evidence into an independent reliability benchmark."
+  - "In production, each Agentic CI run needs an audit trail, access controls, and consistent grading. Teams also need a way to investigate failures."
+  - "gh-aw v0.89.17 updates log caching, fairness across targets, MCP Gateway and AWF versions, grading for native tool calls, and AIC accounting."
+  - "Model aliases and price lists help estimate costs. To track actual spending, monitor unit prices, token usage, retries, and tool traffic separately."
+  - "This review draws on GitHub’s own release notes, pull requests, workflows, and incident reports. Reliability still needs independent testing."
 audience:
   - "Engineers designing Agentic CI, AI workflow runtimes, and MCP platforms"
   - "Platform and SRE teams connecting agent demos to auditability, cost, evaluation, and on-call operations"
@@ -23,7 +23,7 @@ image: "/blog/116-github-agentic-workflows-runtime-contract/title_image.webp"
 
 The easiest moment to misjudge Agentic CI is the first successful run. A workflow can receive an event, call a model, use tools, and open an issue, and already look like a product. Production needs a different answer: can every run explain what happened, why it was allowed, how it was graded, what it consumed, and who takes over when it fails?
 
-In its [September 21, 2026 weekly update](https://github.github.com/gh-aw/blog/2026-09-21-weekly-update/), GitHub Agentic Workflows (`gh-aw`) described v0.89.17 as reliability hardening: better log auditing, an updated model catalog, new MCP Gateway and `gh-aw-firewall` versions, and native Copilot tool calls in automatic grader traces. These changes are useful as a set of runtime-contract surfaces, not as isolated release-note bullets.
+In its [September 21, 2026 weekly update](https://github.github.com/gh-aw/blog/2026-09-21-weekly-update/), GitHub Agentic Workflows (`gh-aw`) described v0.89.17 as reliability hardening: better log auditing, an updated model catalog, new MCP Gateway and `gh-aw-firewall` versions, and native Copilot tool calls in automatic grader traces. Taken together, these changes show what teams need to record to investigate a run.
 
 > **Huahua in one sentence**
 >
@@ -33,7 +33,7 @@ This article focuses on five connected controls: log audits, MCP Gateway and fir
 
 ## What is missing from “it runs”?
 
-A production-operable agentic workflow should answer at least five questions:
+A workflow running in production should answer at least five questions:
 
 | Contract question | Runtime evidence it should provide | Risk when absent |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ The point is the contract fields, not a list of components. Adding a model or MC
 
 The v0.89.17 log changes have three layers. First, `logs --cached-jsonl --audit` no longer bypasses local run data and downloads artifacts again; [PR #61871](https://github.com/github/gh-aw/pull/61871) says audit mode reuses matching usage-only cache on a best-effort basis and generates a partial audit when details are incomplete. Second, [PR #61027](https://github.com/github/gh-aw/pull/61027) changes multi-target log queries to round-based scheduling: each active target gets one opportunity per round before the next round, while global count, storage, rate-limit, timeout, and cancellation controls remain. Third, the weekly update says per-run download duration and size are added to the end-of-run statistics summary; the official linked source is [PR #60951](https://github.com/github/gh-aw/pull/60951).
 
-Together, these changes answer a question teams often miss: **can the audit itself alter the system being audited?** If every query redownloads artifacts, cost, latency, and API pressure contaminate the operation. If the fastest target keeps consuming batches, some repositories’ evidence is delayed. Cache reuse, fair scheduling, and download statistics make log audit closer to a repeatable observation process.
+Together, these changes answer a question teams often miss: **can the audit itself alter the system being audited?** Downloading artifacts on every query raises costs, adds delays, and puts extra load on the API. If the fastest target keeps consuming batches, some repositories’ evidence is delayed. Cache reuse, fair scheduling, and download statistics make log audit closer to a repeatable observation process.
 
 But a cache hit is not complete evidence. The public review on PR #61871 also records an important limitation: incomplete cached run evidence can produce inaccurate comparison deltas. A runtime contract should therefore record cache source, completeness, partial status, run status, and audit timestamp. An audit JSON file is not automatically ground truth.
 
@@ -91,7 +91,7 @@ A useful cost view should separate catalog price, actual input/output tokens, to
 
 > **Huahua's take**
 >
-> A model catalog is not mainly a way to pick the “cheapest” model; it lets model, price, usage, and workflow outcome reconcile on the same run account.
+> A model catalog helps teams check which model ran, what it cost at the time, how much they used, and what that run accomplished.
 
 ## 5. Incident monitoring: close the loop from failure to improvement
 
@@ -111,13 +111,13 @@ To move Agentic CI from demo to a controlled environment, ask each workflow to p
 - **Cost evidence:** a model alias resolves to a versioned catalog and reconciles with tokens, retries, AIC/credits, and tool traffic.
 - **Incident evidence:** a deployment failure connects to the run, commit, environment, and deduplicated issue, and the fix returns to regression tests.
 
-This checklist does not guarantee agent reliability. It makes “reliable” less of an ownerless adjective. Each field still needs retention, access, sampling, and human ownership decisions. Without those operating decisions, even a precise trace can become a log archive nobody reads.
+For each type of record, decide who can access it, how long to retain it, how to sample it, and who will review it. Without those operating decisions, even a precise trace can become a log archive nobody reads.
 
-## Conclusion: an operational contract adds a closed loop
+## Can the workflow run reliably over time?
 
-The value of this GitHub Agentic Workflows update is not that one fix is spectacular. It connects runtime concerns that are often managed separately: log audits make observation comparable; Gateway and firewall make capability bounded; grading brings intermediate actions into evaluation; the model catalog and AIC accounting make cost attributable; and incident monitoring sends failures back into operations and engineering.
+Suppose a workflow finally succeeds after repeated retries. Can the platform team tell from the logs which connection the firewall blocked? Did the grader account for the failed tool calls? Where did the extra charges show up? These questions tie access controls, audits, grading, costs, and incident tracking together.
 
-The engineering conclusion is narrow but useful: **Agentic CI becomes an operational contract not by adding autonomy, but by placing every autonomous action inside a loop that can authorize, observe, grade, account for, and recover it.** The evidence boundary is just as important: this article checked GitHub’s own release, PRs, workflow, and issue. It did not independently rerun the fleet or derive a reliability percentage or SLA from those materials. Real adoption still requires external validation against your own deployments, permissions, model billing, and incident data.
+This article checked GitHub’s own release, PRs, workflow, and issue. It did not independently rerun the fleet or derive a reliability percentage or SLA from those materials. Real adoption still requires external validation against your own deployments, permissions, model billing, and incident data.
 
 For a broader reading path, start with the [AI Agent guide](/en/blog/64-ai-agent-guide/) for runtime components, then read [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/) for turning Evidence, Policy, Judge, and Trace into a production review. If your harder problem is long-running execution and handoff, continue with [Long-running Agent Harness](/en/blog/10-effective-harnesses-for-long-running-agents/).
 

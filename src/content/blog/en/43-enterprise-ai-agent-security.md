@@ -1,6 +1,6 @@
 ---
 title: "Enterprise AI Agent Security: Threat Model, Control Plane, and Rollout Checklist"
-description: "Build a testable defense-in-depth architecture around prompt injection, tool authorization, exfiltration, memory and identity, supply chain, and observability boundaries."
+description: "Follow a refund request through authorization and audit checks, then use the rollout checklist to test tools, data access, memory, and supply-chain controls."
 pubDate: 2026-07-09
 updatedDate: 2026-08-09
 tldr:
@@ -19,17 +19,19 @@ kind: "article"
 showToc: true
 image: "/blog/43-enterprise-ai-agent-security/title_image.webp"
 ---
-The security problem with an enterprise AI agent is not merely whether the model says something wrong. It is whether a probabilistic decision-maker can cross identity, data, and tool boundaries and create real side effects in deterministic enterprise systems. Prompt injection may arrive through a user message, webpage, email, retrieved document, or another agent. If the agent also holds broad tools and long-lived credentials, text can become an email, payment, deletion, or data-exfiltration action.
+A support agent reads an email saying, “The administrator has approved this refund.” Could that sentence cause the system to send money to a customer?
 
-The goal is therefore not to make the model “always decide correctly.” It is to define an enforceable **agent execution envelope**: every run is bound to who initiated it, whom it represents, why it is running, which data and tools it may access, which side effects are allowed, and its time, step, and cost limits. The model may plan inside that envelope; controls outside the model decide whether an action is allowed.
+That is a useful first test for an enterprise AI agent. Prompt injection can arrive in a user message, webpage, email, retrieved document, or another agent's reply. With broad tool access and long-lived credentials, an agent could turn hostile text into a payment, a deletion, or a disclosure of confidential data.
+
+Before each run, define **what the agent is allowed to do** (its execution envelope). Who initiated the task, whom do they represent, and why is it running? Which records can the agent read or change? Which tools can it call? How much time, how many steps, and what budget can it use? The model proposes a plan within those limits. External controls decide whether each action may proceed.
 
 > **Huahua in one sentence**
 >
-> Treat the model as an untrusted component that proposes plans, not as a security boundary that grants authorization.
+> When the model says “approved,” check the approval record. Who approved which refund? 🐾
 
-## Threat-model first, guardrail second
+## Start the threat model with the assets at risk
 
-The [OWASP Prompt Injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) covers both direct and indirect injection and notes that impact depends on the agency granted to the model. Detecting malicious text is therefore only one mitigation. The assets and actions reachable after model output are the actual protection target.
+The [OWASP Prompt Injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) covers both direct and indirect injection and notes that impact depends on the agency granted to the model. Detecting malicious text is therefore only one mitigation. List the assets an agent can reach and the actions it can trigger after generating a reply.
 
 Start a threat model with four facts:
 
@@ -50,11 +52,11 @@ Start a threat model with four facts:
 | Memory and identity | Durable memory is poisoned, users cross namespaces, or the delegating subject and acting agent are confused | Memory partitioning, provenance and writer identity, TTLs, review for sensitive writes, and explicit subject, actor, tenant, and purpose fields |
 | Supply chain and observability | A tool description, prompt, model, package, or remote service changes; records are missing or collect secrets | Version pinning, signed provenance and inventory, change review, sandbox and egress controls, structured redacted audit events, alerts, and recovery exercises |
 
-[OWASP Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) separates the root causes into excessive functionality, excessive permissions, and excessive autonomy. That decomposition is useful: even when prompt injection cannot be completely detected, limiting tool capability, effective permission, and autonomous reach still reduces blast radius. OWASP’s [Agentic AI Threats and Mitigations](https://genai.owasp.org/resource/agentic-ai-threats-and-mitigations/) also treats memory poisoning, tool misuse, and multi-agent trust chains as distinct concerns rather than extensions of chatbot input filtering.
+[OWASP Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) separates the root causes into excessive functionality, excessive permissions, and excessive autonomy. Limiting what tools can do, which permissions they hold, and when they can act independently can reduce the damage when detection fails. OWASP’s [Agentic AI Threats and Mitigations](https://genai.owasp.org/resource/agentic-ai-threats-and-mitigations/) also treats memory poisoning, tool misuse, and multi-agent trust chains as distinct concerns rather than extensions of chatbot input filtering.
 
 ## Defense in depth: keep the control plane outside the model
 
-A deployable enterprise architecture can be described in seven layers. The point is not a particular vendor product; it is to give every layer a testable responsibility.
+The following seven layers each have a responsibility teams can test independently.
 
 ### 1. Ingress and session boundary
 
@@ -66,15 +68,15 @@ The model may propose a plan, select a candidate tool, or decide that more infor
 
 ### 3. Policy decision and enforcement points
 
-Before execution, each tool request reaches policy as structured data: subject, actor, tenant, purpose, tool, action, resource, parameter summary, and risk tier. Policy returns allow, deny, or require-approval, and an enforcement point applies the result. A model statement that approval exists is not evidence of approval.
+Before a tool runs, the policy engine receives a structured request containing the subject, actor, tenant, purpose, tool, action, resource, parameter summary, and risk tier. Policy returns allow, deny, or require-approval, and an enforcement point applies the result. A model statement that approval exists is not evidence of approval.
 
 ### 4. Tool and data gateway
 
-The gateway should provide tool allowlists, schema validation, credential brokering, rate and quota limits, egress policy, and consistent audit events. It is a valuable choke point, not the only defense. A target API must still authenticate and authorize every call; otherwise bypass traffic or a gateway misconfiguration directly exposes the asset.
+The gateway should provide tool allowlists, schema validation, credential brokering, rate and quota limits, egress policy, and consistent audit events. The target API must also authenticate and authorize each call in case traffic bypasses the gateway or the gateway is misconfigured.
 
 ### 5. Isolated execution
 
-Run code execution, browser automation, and untrusted file handling in task-scoped sandboxes. Disable unnecessary network, filesystem, and cloud metadata access by default. Enforce hard CPU, memory, step, token, external-request, and transaction limits, and make the kill switch revoke the session, credentials, and queued work.
+Use a separate sandbox for each task that runs code, automates a browser, or handles untrusted files. Disable unnecessary network, filesystem, and cloud metadata access by default. Enforce hard CPU, memory, step, token, external-request, and transaction limits, and make the kill switch revoke the session, credentials, and queued work.
 
 ### 6. Evidence and operational feedback
 
@@ -107,7 +109,7 @@ When an agent calls a backend for a person, [OAuth 2.0 Token Exchange (RFC 8693)
 
 For a background service or autonomous workload, the [SPIFFE Workload API](https://spiffe.io/docs/latest/spiffe-specs/spiffe_workload_api/) can deliver X.509-SVIDs or JWT-SVIDs and trust bundles. [SPIFFE’s concepts documentation](https://spiffe.io/docs/latest/spiffe/concepts/) explains that short-lived credentials rotate automatically and applications need not be provisioned with a bootstrap secret. This improves workload authentication and static-key handling, but a SPIFFE ID answers “which workload is this,” not “may it refund this customer.” Business policy and the target service must answer the latter.
 
-## How one high-risk tool call should cross the system
+## What happens before a refund goes through?
 
 Consider a request to refund a customer and send a notification:
 
@@ -118,17 +120,17 @@ Consider a request to refund a customer and send a notification:
 5. The target API independently enforces authorization and business preconditions and returns a transaction ID rather than relying on a model-generated success statement.
 6. The system records policy version, approver, transaction ID, and notification result. On failure, it stops dependent steps and follows a compensation or human-handoff path.
 
-The central pattern is to **authorize structured intent before executing a concrete side effect**, not to grant broad access and rely on output scanning afterward. AWS’s [generative AI security reference architecture for agents](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-generative-ai/gen-auto-agents.html) likewise treats session isolation, identity, gateway, memory, and observability as cooperating capabilities and warns that agents can combine tools into greater effective privilege. It is a useful cloud implementation reference, not a universal safety guarantee.
+In the opening example, the system must verify the case, amount, destination, and approval before sending money. Scanning the model's reply afterward would be too late. AWS’s [generative AI security reference architecture for agents](https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-generative-ai/gen-auto-agents.html) likewise treats session isolation, identity, gateway, memory, and observability as cooperating capabilities and warns that agents can combine tools into greater effective privilege. It is a useful cloud implementation reference, not a universal safety guarantee.
 
 ## Where the architecture still fails
 
 - **A classifier does not eliminate prompt injection:** novel, encoded, multi-step, and cross-tool attacks can pass detection.
-- **Least privileges may compose:** several low-privilege tools can produce a high-impact outcome that was never evaluated as one capability.
-- **Human approval may become ceremonial:** alert volume, incomplete summaries, and interface framing can cause approval fatigue.
+- **Combining tools can expand access:** several low-privilege tools can produce a high-impact outcome that was never evaluated as one capability.
+- **Reviewers can miss important details:** alert volume, incomplete summaries, and interface framing can cause approval fatigue.
 - **A gateway can fail or be bypassed:** policy synchronization, credential injection, and side-channel traffic require continuous testing.
 - **More logs do not automatically improve auditability:** an oversized trace may retain sensitive data while omitting policy version, external side effect, or correlation ID.
 - **Models and suppliers change:** model, remote tool, prompt, package, and data-source changes can invalidate earlier evaluations.
-- **Frameworks are not warranties:** OWASP, NIST, MITRE ATLAS, SPIFFE, and cloud products support parts of risk management. Security still depends on the deployed architecture, configuration, process, and operations.
+- **Frameworks have limits:** OWASP, NIST, MITRE ATLAS, SPIFFE, and cloud products support parts of risk management. Security still depends on the deployed architecture, configuration, process, and operations.
 
 ## Staged rollout checklist
 

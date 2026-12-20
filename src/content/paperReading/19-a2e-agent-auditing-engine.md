@@ -1,15 +1,15 @@
 ---
 title: "An End-to-End Agent Auditing Engine 精讀：A²E 評測與稽核"
-description: "精讀 A²E：以 ATP 統一 benchmark 與 agent harness，用 span-based trace 保存執行因果，再以 lifecycle-aligned metrics 分析正確性、工具行為、成本與安全。"
+description: "同一個模型換了執行框架，為什麼會多花近十倍的 token？從 A²E 看如何追查工具呼叫、執行時間、答題結果和安全風險，並用新指標重評舊紀錄。"
 pubDate: 2026-08-11
 updatedDate: 2026-08-11
 tldr:
-  - "A²E 的主張不是單一 agent framework 比另一個更強，而是同一個模型在不同 harness 上會產生不同的工具、狀態與成本行為，評測系統必須保存整條 trajectory。"
-  - "它把 Task、Monitor、Evaluation 分成三層：ATP 對齊 benchmark 與 harness，OpenTelemetry-style spans 保存執行結構，資料庫則讓新 metric 或 judge version 重新評估既有 trace。"
-  - "Table 1 的 1,035 次 scored runs 與 Table 2 的案例很有診斷價值，但 sample size、模型/endpoint、judge calibration 與表格內部矛盾都限制了跨 harness 的強結論。"
+  - "同一個模型換了執行框架，選的工具、保留的資訊和成本都可能不同。要找出原因，得留下完整的執行紀錄。"
+  - "Task 負責交付任務，Monitor 記下每一步呼叫了什麼，Evaluation 則讀取資料庫裡的紀錄，讓團隊換了指標或評分模型也能重新計分。"
+  - "Table 1 有 1,035 次評分紀錄，但每個組合只測了 5 題。Table 2 的分數又與內文不一致。這些資料適合追查錯因，還不足以替各框架排名。"
 audience:
-  - "負責 agent evaluation、observability、平台治理與 benchmark harness 的 AI 工程師"
-  - "需要把 correctness、tool use、latency、token cost 與 safety 放入同一條可稽核軌跡的技術負責人"
+  - "負責 Agent 評測、執行監控、平台管理或測試框架的 AI 工程師"
+  - "需要一併查核答案、工具使用、延遲、token 費用和安全風險的技術主管"
 tags: ["Paper Reading", "Agent Systems", "Evaluation", "Observability", "AI Engineering"]
 image: "/paperReading/19-a2e-agent-auditing-engine/title_image.webp"
 field: "AI Engineering"
@@ -43,66 +43,66 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題：** Agent 最後答對，不代表它走了可靠、便宜或安全的路徑；最後答錯，也不代表你知道問題出在 planning、tool use、memory、judge 或 runtime。若每個 harness 自己存一份文字 log，就很難跨 framework 比較，也很難在新 metric 出現時重評既有 trajectory。
-- **核心想法：** A²E 將 Task、Monitor、Evaluation 分成三層。Agent Task Protocol（ATP）把 benchmark 的 task 與 harness 的執行介面分開；Monitor 將 model calls、tool calls、state 與錯誤組成有 parent-child 關係的 trace；Evaluation 用 lifecycle-aligned taxonomy 把 process、outcome 與 runtime 指標放在一起。
-- **最重要證據：** 實驗涵蓋 23 個 benchmark、9 個 harness、每個 cell 5 個 task，共 1,035 次 scored runs；同一個 DeepSeek-V4-pro FP4 backbone、inference config、tool setup、step limit 與 timeout 被固定。Section 6.2/6.3 報告 harness 間的 success-rate gap 可達 GDPVal 0.20、MMLU-Pro 0.30、tau³-bench 0.66。
-- **主要邊界：** 這是平台架構與診斷框架的 demonstration，不是對九個 harness 的普遍排名。Table 2 的 prose 與顯示的 `task_succeeded`/`correctness` 數值互相矛盾；paper commit、judge calibration、API 變動與 component-level ablation 也不足以支持強因果結論。
+- **問題：** 答對了，Agent 可能繞了遠路，還做了不安全的操作。答錯了，光看答案也分不清是規劃有誤、工具用錯、記憶遺漏，還是評分和執行環境出了問題。各框架的紀錄格式又不同，很難直接比較或重評。
+- **核心想法：** A²E 分成三層。Task 透過 Agent Task Protocol（ATP）把同一個任務交給不同執行框架。Monitor 記下模型和工具呼叫、狀態及錯誤，保留操作之間的上下層關係。Evaluation 則分別評估過程、結果與執行成本。
+- **最重要證據：** Table 1 固定使用 DeepSeek-V4-pro FP4，統一推論設定、工具、步數和時間上限。23 項測試搭配 9 個框架，每個組合各跑 5 題，共 1,035 次。另一次使用 GLM-5.2 的比較中，各框架在 GDPVal、MMLU-Pro、tau³-bench 的成功率差距分別達 0.20、0.30、0.66（Sections 6.2–6.3）。
+- **主要限制：** 這些實驗示範如何追查問題，還不足以替九個框架排名。Table 2 的 `task_succeeded` 和 `correctness` 欄與正文解讀不一致。程式版本、評分校準、API 變動和元件消融實驗等資訊也不足以確認因果關係。
 
 ## 先知道什麼 / What to know first
 
-Agent evaluation 至少有三個不同問題：
+評估 Agent 時，有三個問題要分開看。
 
-1. **Outcome：** 最終答案是否正確、task 是否完成。
-2. **Process：** agent 如何規劃、呼叫工具、使用 memory，以及在哪一步偏離目標。
-3. **Runtime：** 花了多少 token、時間與金錢，是否有安全或 prompt-injection 風險。
+1. **結果**：最後答對了嗎？任務完成了嗎？
+2. **過程**：Agent 如何規劃、呼叫工具和使用記憶？從哪一步開始偏離目標？
+3. **執行成本和風險**：用了多少 token、花了多少時間和金錢？有沒有受到提示詞注入等攻擊的影響？
 
-只記 final answer 會丟失 process 與 runtime；只記平坦 log 又會丟失因果關係。A²E 的設計選擇是把一次 run 保存成 TaskTrace，再用 span tree 描述 model call、tool invocation 與 workflow operation 的順序和父子關係。這個問題與 Bloss0m 的 [OSWorld-style agent evaluation 精讀](/paper-reading/08-osreward-agent-evaluation) 和 [Agent Trajectory Sentinel 精讀](/paper-reading/14-agent-trajectory-sentinel) 相鄰：前者提醒評測 protocol 會改變 agent 行為，後者則把 trajectory 變成 runtime failure detection 的觀測面。
+A²E 把每次執行的結果存成 `TaskTrace`。每項操作各有一筆紀錄（span），這些紀錄組成一棵樹，讓人能看出哪次模型呼叫觸發了哪個工具。[OSReward 精讀](/paper-reading/08-osreward-agent-evaluation)討論評測方式如何影響 Agent 的行為，[Agent Trajectory Sentinel 精讀](/paper-reading/14-agent-trajectory-sentinel)則討論如何在執行途中察覺異常。
 
 ## 既有方法為什麼不夠 / Why the previous approach is insufficient
 
-只把一條 agent trajectory 壓成 final-answer score，會隱藏工具選擇、狀態累積、失敗位置與 runtime cost；把各 framework 的平坦文字 log 分開保存，又很難比較與重新評估。A²E 的 prior limitation 是觀測與評測沒有共同的 lifecycle-aligned schema，而不是單純缺少更多分數。
+只看分數，無從判斷 Agent 用了哪些工具、何時出錯，又花掉多少資源。即使各框架都保留了文字紀錄，只要欄位和格式不同，就得先逐一核對，才能用同一套標準重新評分。
 
 ## 核心直覺 / Core intuition
 
-傳統 benchmark 常把一個 agent run 壓成一個分數：成功是 1，失敗是 0。但在平台工程裡，兩個同分的 run 可能完全不同：一個三輪完成、四次 LLM call、三次 tool call；另一個反覆嘗試、耗掉十倍 token，最後仍沒有解決問題。A²E 的 mental model 是：
+假設兩次執行都答對，成功欄都記為 1。第一次三輪就完成，只呼叫模型四次、工具三次。第二次反覆重試，花了近十倍的 token 才完成。只看成功與否，兩者毫無差別。要看出成本差在哪裡，可以照 A²E 的方式拆開記錄。
 
-**Task 建立可比較的輸入 → Monitor 保存有因果的 trajectory → Evaluation 把同一條 trajectory 投影到不同 metric。**
+**Task 準備相同任務 → Monitor 記錄每一步 → Evaluation 依不同指標重新計分。**
 
-最關鍵的分離是「重新評估不必重新執行 agent」。只要 TaskTrace 與 spans 被結構化保存，新加入的 metric、不同 judge model 或不同 aggregation policy 可以讀取既有資料庫紀錄。這會把昂貴的 agent execution 與較便宜的 metric iteration 解耦。
+這樣做最大的好處是，**換了評分方式，不必重跑 Agent**。新的指標、評分模型或統計規則可以直接讀取資料庫裡的 TaskTrace 和各步驟紀錄，省下重新執行整個任務的費用。
 
 > **花花的工程提醒**
 >
-> trace 不是把所有文字塞進資料庫。要能回答「哪個 action、由哪次 model call 觸發、花了多久、結果如何、之後用哪個 metric 重評」。沒有 parent-child、version 與 run metadata，log 量再大也不等於可稽核。
+> 隨便挑一次工具呼叫，你能查出是哪次模型回應觸發的、跑了多久、結果如何，還有後來用哪一版指標評分嗎？如果查不到，就算存了再多文字也很難稽核。
 
 ## 走一個例子 / Worked example
 
-先看 paper 的 tau³-bench case study，而不是把表格當成無瑕疵 ground truth。相同的 GLM-5.2 API model、相同 task 與初始環境，LangGraph 與 CrewAI 產生了兩條很不一樣的 trajectory：
+論文在 tau³-bench 做了一次客服測試。模型同樣是 GLM-5.2，任務和初始環境也相同。換成 LangGraph 和 CrewAI 兩個框架後，排查的方向卻不同。
 
-1. **Input：** 相同的 customer-support task，要求 agent 找到 suspended-line 的根因並採取 recovery path。
-2. **Trace：** LangGraph 路徑記錄 3 turns、4 LLM calls、3 tool calls、10,122 total tokens；CrewAI 記錄 5 turns、9 LLM calls、5 tool calls、96,704 total tokens。
-3. **Decision path：** LangGraph 先檢查狀態、reseat SIM、再次確認 signal，然後轉向 account-level diagnosis；CrewAI 仍在 device-level recovery，依序嘗試 APN、reboot 與 airplane-mode 等操作。
-4. **Evaluation projection：** 同一條 trace 可以被投影成 correctness、task completion、tool invocation、plan alignment、token usage、latency、hallucination、privacy leakage 與 harmful action 等不同維度。
-5. **Failure point：** 這個案例的可教之處是 execution path 與 cost 的差異；但 Table 2 的展示同時在兩欄寫出 `task_succeeded=1.0, correctness=0.0`，與 prose 對 LangGraph correctness 1.0、CrewAI correctness 0.0 的描述衝突。因此應把它當作診斷示例，不能當成已清理的標準答案。
+1. **任務**：找出手機門號停用的原因，協助客戶恢復服務。
+2. **執行紀錄**：LangGraph 跑了 3 輪，呼叫模型 4 次、工具 3 次，共用 10,122 個 token。CrewAI 跑了 5 輪，呼叫模型 9 次、工具 5 次，共用 96,704 個 token。
+3. **排查過程**：LangGraph 先查狀態、重新插入 SIM 卡，再確認手機仍沒訊號，於是轉查帳戶。CrewAI 繼續排查手機設定，試了 APN、重新開機和飛航模式。
+4. **重新評分**：從同一份紀錄可以查核答案和任務完成度，檢查工具使用是否符合計畫、花了多少 token 和時間，以及有沒有編造資訊、洩漏隱私或執行有害操作。
+5. **解讀限制**：這個案例清楚呈現了兩種排查方式和成本的差異。但 Table 2 兩欄都寫著 `task_succeeded=1.0, correctness=0.0`，正文卻說 LangGraph 的正確性為 1.0，CrewAI 為 0.0。兩處資料不一致，無法單憑這張表判定哪一組答對。
 
 ## 技術機制 / Technical mechanism
 
-### 1. Task layer：ATP 對齊 benchmark 與 harness
+### 1. 任務層：用 ATP 把同一份測試交給不同框架
 
-Section 4.1 將 benchmark adapter 的責任與 agent harness 的責任隔開。adapter 建立 `TaskInput` 與 `AgentBinding`；前者保存 instruction、state、expected action/output、metadata 與 optional sandbox specification，後者提供 tool schema、tool execution 與 prompt construction。`AgentRunner` 接受 binding，執行 task，並回傳 `TaskTrace`。
+Section 4.1 介紹了兩個介面。測試轉接器把指令、初始狀態、預期操作與輸出、相關欄位和選用的沙箱設定放進 `TaskInput`。另一個物件 `AgentBinding` 提供工具規格、執行方式和提示詞組合方法。`AgentRunner` 接收這些設定，執行任務後回傳 `TaskTrace`。
 
-Section 4.2 列出 23 個 benchmark，分成 coding、conversational、research、computer-use 四個 task area；registry 有 Agno、AutoGen AgentChat、CrewAI、Google ADK、LangGraph、LlamaIndex、OpenAI Agents SDK、Smolagents 與 Anthropic Python SDK 的 harness。作者也明說 registry support 不等於每一個 framework–benchmark pair 都通過 end-to-end validation。
+Section 4.2 列出 23 項測試，涵蓋程式設計、對話、研究和電腦操作。可用的框架包括 Agno、AutoGen AgentChat、CrewAI、Google ADK、LangGraph、LlamaIndex、OpenAI Agents SDK、Smolagents 和 Anthropic Python SDK。作者也提醒，列入支援清單不代表所有框架和測試的組合都已通過端對端驗證。
 
-### 2. Monitor layer：把事件變成有結構的 trace
+### 2. 監控層：追查每一步由誰觸發
 
-Section 3.1–3.2 的 semantic、span、SDK 三層把 framework-specific call 對齊成可比較的操作。OpenTelemetry-style span 保存 start/end time、status、context、trace identity 與 parent-child relation；高層 agent span 可以包含 reasoning chain、model call 與 tool invocation。
+Sections 3.1–3.2 說明如何把各框架的操作轉成相同格式。每筆 span 參考 OpenTelemetry 的做法，保存開始與結束時間、狀態、上下文、追蹤編號和父子關係。一次 Agent 操作底下，還可以再追查推理步驟、模型呼叫與工具呼叫。
 
-`TaskTrace` 本身保存 run status、turn count、ordered tool calls、final answer、elapsed time 與 raw framework output。這個雙層設計很重要：normalized record 便於比較，span tree 則保留執行因果與定位延遲/失敗所需的細節。
+`TaskTrace`  記下執行狀態、輪數、工具呼叫順序、最後答案、總耗時和框架的原始輸出。比較不同框架時先看這份摘要，要找出哪一步特別慢或出了錯，再展開 span 樹。
 
-### 3. Evaluation layer：按生命週期拆 metric
+### 3. 評估層：分開看推理、操作、答案與執行品質
 
-Section 5.1 把指標分為四個 stage：Reasoning（Task、Flow、Logical）、Action（Tool、Skill、Memory）、Final Answer（Answer Correctness、Task Completion）與 Runtime Quality（Efficiency、Safety）。Metric implementation 可以是 LLM judge、deterministic rule、environment verifier 或 aggregation function；「在哪個 stage 評估」與「怎麼計算」分離。
+Section 5.1 把指標分為四類。推理看任務理解、流程和邏輯，操作看工具、技能和記憶，最後答案看正確性和任務完成度，執行品質則看效率和安全。至於每項指標怎麼算，可以讓模型評分、套用固定規則、交給環境驗證，或彙整多筆結果。
 
-Section 5.2–5.3 的 database-backed design 是可操作的工程重點。Run、turn、tool call、error、resource usage 與 metric result 有結構化關係；新的 metric version 或 judge model 可以直接 query 已保存的 trace，不必重複 API call。這也讓 re-evaluation、aggregation、audit 與 experiment provenance 有共同基礎。
+Sections 5.2–5.3 說明資料庫如何串起每次執行、各輪對話、工具呼叫、錯誤、資源用量和評分結果。日後換了指標或評分模型，可以直接讀取原始紀錄，重算分數並追查差異。
 
 ![A²E Figure 2：Task、Monitor、Evaluation 三層系統總覽](/paperReading/19-a2e-agent-auditing-engine/figure-2-system-overview.webp)
 
@@ -114,13 +114,13 @@ Section 5.2–5.3 的 database-backed design 是可操作的工程重點。Run�
 
 ## 如何讀證據 / How to read the evidence
 
-### Table 1：跨 harness 的 correctness 差異
+### Table 1：換了執行框架，正確率差多少？
 
-**問題與控制：** Table 1 在 23 個 benchmark 上比較 9 個 harness，每個 harness–benchmark cell 取 5 個 task，共 1,035 scored runs；同一 DeepSeek-V4-pro FP4、inference configuration、tool setup、step limit 與 timeout 被固定，19 個 non-sandbox benchmark 的完整 trace 進一步用於 Figure 6。**觀察：** 各 harness 的平均 correctness 約落在 LangGraph .58、CrewAI .57、Google ADK .57、AutoGen .58、Smolagents .63、Agno .68、LlamaIndex .64、Claude AS .58、OpenAI Agents .58。**解釋：** 即使 model backend 固定，harness 的 prompt construction、state management 與 control loop 仍可能改變結果。**邊界：** 每格 5 個 task 太小，且 benchmark、provider、judge 與 framework version 的交互作用不能被平均分數消除；不要把平均值當成穩定排行榜。
+作者讓 9 個框架各跑 23 項測試，每個組合抽 5 題，共 1,035 次。模型固定為 DeepSeek-V4-pro FP4，推論設定、工具、步數與時間上限也相同。Figure 6 另分析了其中 19 項無須沙箱的完整執行紀錄。各框架的平均正確率約為 LangGraph 0.58、CrewAI 0.57、Google ADK 0.57、AutoGen 0.58、Smolagents 0.63、Agno 0.68、LlamaIndex 0.64、Claude AS 0.58、OpenAI Agents 0.58。提示詞、狀態管理與執行流程都可能影響結果。每個組合只有 5 題，還不足以判斷換了測試、供應商、評分模型或框架版本後，排名會不會改變。
 
 ### Figure 7 / Section 6：成功率與成本一起看
 
-**問題與控制：** 作者用同一個 GLM-5.2 API model 比較九個 harness 在三個 benchmark 的 success rate 與 completion tokens。**觀察：** success-rate gap 在 GDPVal、MMLU-Pro、tau³-bench 分別達到 0.20、0.30、0.66，token consumption 也有明顯差異。**解釋：** harness 不只是 wrapper；tool interaction、prompt/state accumulation、termination policy 都可能把相同模型轉化成不同 agent。**邊界：** 這個對比不是對每個 harness component 的 ablation，也沒有證明某個 harness 在所有 task 上都更有效率。
+這組實驗改用 GLM-5.2，比較九個框架在三項測試的成功率與輸出 token 數。成功率差距在 GDPVal、MMLU-Pro 和 tau³-bench 分別達到 0.20、0.30、0.66，token 用量也相差不少。工具互動、提示詞累積和停止條件都可能影響結果。作者沒有逐一測試這些因素，無法確定哪一個造成差異。
 
 ![A²E Figure 7：三個 benchmark 上九個 harness 的成功率與 completion token 散點圖](/paperReading/19-a2e-agent-auditing-engine/figure-7-harness-comparison.png)
 
@@ -128,22 +128,22 @@ Section 5.2–5.3 的 database-backed design 是可操作的工程重點。Run�
 
 ### Table 2：診斷示例與資料矛盾
 
-**問題：** 同一模型、task、environment 下，能否從 trace 看出「為何一條路徑成功而另一條失敗」？**觀察：** prose 與 Table 2 將 LangGraph 描述為找到 account-level cause、3 turns/4 calls/3 tools/10,122 tokens；CrewAI 則用了 5 turns/9 calls/5 tools/96,704 tokens，仍停在 device-level troubleshooting。**解釋：** 這很適合說明 execution-aware metrics 比 final answer 更能提供 repair signal。**邊界：** 表格同時列出兩欄 `task_succeeded=1.0, correctness=0.0`，與後文寫 LangGraph correctness 1.0、CrewAI 0.0 不一致。這個 inconsistency 應進入 reader 的 evidence ledger，不能被順手修成作者未明說的真相。
+LangGraph 用了 10,122 個 token 就轉到帳戶問題，CrewAI 用了 96,704 個 token 還在排查手機。這是執行紀錄能告訴我們的事。至於哪個框架完成了任務，Table 2 的兩欄都列出 `task_succeeded=1.0, correctness=0.0`，和正文給 LangGraph 1.0、CrewAI 0.0 的說法不一致。沒有原始紀錄，無法判斷哪一處寫錯。
 
 ### Failure, calibration, and transfer questions
 
-論文有 failure-oriented case study 與 cost/token analysis，但沒有完整的 component-level ablation、跨 model provider 的 calibration study、不同 judge version 的 agreement、subgroup fairness 或長期 transfer evaluation。它也提醒 sandbox benchmark 需要 container image、dataset 與 execution environment；因此從 19 個 non-sandbox 的 full traces 推到所有 23 個 benchmark，仍需保守。
+作者分析了失敗案例和 token 費用，但沒有逐一測試所有元件、比較不同供應商的評分校準情況，或檢查不同版本的評分模型是否一致。不同群體間的公平性和長期表現也未驗證。沙箱測試還需要容器映像檔、資料集和執行環境，因此那 19 項無須沙箱的測試結果不能直接套用到全部 23 項。
 
 ### Limitations 與 unsupported interpretations
 
-這些 limitations 要直接寫入 evaluation ledger：A²E v1 不能支持九個 harness 的普遍排名，不能把 taxonomy 當成 safety guarantee，也不能從單一案例推導 harness component 的因果效果。sample size、judge calibration、provider/version drift、sandbox coverage 與 Table 2 的數值矛盾，都需要在採用前獨立重跑或人工核對。
+A²E v1 不能替九個框架排出普遍適用的名次。列出安全指標也不代表已經排除風險。採用前，還得核對樣本數、評分是否準確、各版本的差異、沙箱測試範圍，以及 Table 2 的數值矛盾。
 
 ## 證據地圖 / Evidence map
 
-- **論文直接支持：** Task/Monitor/Evaluation 三層架構、ATP 物件、span-based trace、lifecycle metric taxonomy、資料庫重評能力、23 benchmarks、9 harnesses、1,035 scored runs 與 Table 1/2/Sections 4–6 的數字。
-- **作者的解讀：** 固定 model backend 後仍存在 harness-level effectiveness 與 efficiency 差異；execution-aligned evaluation 可幫助定位 planning、tool choice、resource usage 與 termination failure。
-- **尚未建立：** 沒有足夠證據聲稱平均 correctness 是普遍排名；沒有獨立 judge calibration、完整 component ablation、跨 provider/版本的重現矩陣，也沒有把 platform metric 直接等同於安全或 production reliability。
-- **Bloss0m 工程判斷：** A²E 最值得採用的是 trace/evaluator data model，而不是照抄表格中的平均分。先把 run identity、model endpoint、tool schema、prompt version、judge version 與 cost metadata 固定，再把 metric 結果當成可重算的 view。
+- **論文直接支持：** Sections 4–6 和 Tables 1–2 說明 Task、Monitor、Evaluation 三層架構、ATP 介面、執行紀錄和重評方式，並列出 9 個框架在 23 項測試中共 1,035 次執行的成績。
+- **作者的解讀：** 固定模型後，各框架的成效和效率仍有差異。逐步檢查執行紀錄，可以發現規劃、工具選擇、資源使用或停止條件出了什麼問題。
+- **尚未建立：** 作者沒有獨立校準評分模型，沒有逐一測試所有元件，也未在不同供應商和版本上全面重跑。因此平均正確率無法當成通用排名，更不能用來保證系統安全或可靠。
+- **Bloss0m 工程判斷：** 我會採用 A²E 保存執行紀錄和評分的方式。先記下執行編號、模型服務位址、工具規格、提示詞版本、評分模型版本和計費資訊，日後才能從同一批紀錄重算分數。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
@@ -151,28 +151,28 @@ Section 5.2–5.3 的 database-backed design 是可操作的工程重點。Run�
 
 因此重現紀錄至少要保存：repo commit、benchmark adapter version、sample seed、每 cell 的 task ids、harness/framework version、model endpoint、prompt/config、tool setup、step limit、timeout、sandbox image、judge version、raw trace 與 metric output。若只跑 README 的範例，不應稱為重現 Table 1。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **值得使用的情境：**
 
-- 你需要跨 LangGraph、CrewAI、OpenAI Agents SDK 或自建 harness 比較同一 benchmark，且要保存 tool、turn、latency、token 與 error evidence。
-- 你想把 correctness、task completion、tool recall、safety 與 cost 做成不同 evaluator，而不是把一切壓成單一 LLM judge 分數。
-- 你希望新 metric 或新 judge 能重評既有 traces，避免每次改 rubric 都重新支付 agent execution cost。
+- 你想讓 LangGraph、CrewAI、OpenAI Agents SDK 或自建框架跑同一項測試，同時記錄工具、輪數、延遲、token 用量和錯誤。
+- 你需要分別評估正確性、任務完成度、工具召回率、安全性和成本。
+- 你希望換了指標或評分模型後，能用舊紀錄重新計分，省下重跑 Agent 的費用。
 
 **不要直接套用的情境：**
 
-- 你只有 final answer，沒有 ordered tool calls、state、model call、version 與 timing；A²E 的診斷價值需要 trajectory evidence。
-- 你要從 5-task cells 做 framework 的長期 production ranking；sample size、版本漂移與 task mix 不足以支撐這個推論。
-- 你的 system 依賴安全或高風險決策，卻沒有 judge calibration、deterministic verifier、human review 與 failure escalation。taxonomy 本身不是安全保證。
-- 你的 sandbox、dataset、API provider 或 model endpoint 不同於論文；此時應建立自己的 run manifest 與 transfer study，不要複製 Table 1 的平均數。
+- 手上只有最後答案，沒有工具呼叫順序、執行狀態、模型呼叫、版本或耗時，很難追查錯因。
+- 想用每組 5 題的結果替框架排出長期名次。樣本太少，任務組合和框架版本也會變。
+- 系統涉及高風險決策，卻缺乏評分校準、固定規則驗證、人工複核和出錯時的通報流程。
+- 沙箱、資料集、API 供應商或模型服務與論文不同。這時應記錄自己的實驗設定，重新測量成效。
 
-實作上，可以先建立不可變的 `RunManifest` 與 normalized `TaskTrace`，再把 evaluator 寫成讀 trace 的純函式或版本化 job。先驗證同一條 trace 在不同 metric version 下可得到可追溯差異，再擴充 benchmark registry；最後才做跨 harness 的比較儀表板。
+實作時，先把每次執行的設定存成不可修改的 `RunManifest`，再把執行結果整理成統一格式的 `TaskTrace`。評分程式只讀取這些紀錄，並保留版本。先確認換了指標後能追查同一筆紀錄的分數為何改變，再增加測試項目，最後才做跨框架比較的儀表板。
 
 ## 三個要記住的點 / Three things to remember
 
-1. **技術想法：** agent evaluation 應把 task input、execution trace 與 metric projection 分層，讓「重新評估」不必重新執行 agent。
-2. **證據：** 固定 model backend 仍看得到 harness 對 success、tool path 與 token cost 的差異，但 Table 1/2 的 sample size 與資料矛盾要求保守解讀。
-3. **邊界：** A²E 是一個可稽核的 evaluation architecture demonstration，不是九個 harness 的普遍排名，也不是 calibration、safety 或 production reliability 的充分條件。
+1. **技術想法：** 分開記錄任務、執行過程和評分方式，換了指標就能重評，無須重跑 Agent。
+2. **證據：** 使用同一個模型，換了框架仍可能改變成功率、工具呼叫順序與 token 用量。Table 1 的樣本數和 Table 2 的資料矛盾都限制了結論。
+3. **邊界：** A²E 示範如何稽核 Agent 的執行過程。拿它來評估自己的系統，仍要校準評分方式、測試安全性與上線後的可靠度。
 
 ## Primary sources
 

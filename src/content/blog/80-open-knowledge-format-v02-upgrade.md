@@ -14,7 +14,7 @@ image: "/blog/80-open-knowledge-format-v02-upgrade/title_image.webp"
 tldr:
   - "Google Cloud 發布 OKF v0.2，將出處 Provenance、信任 Trust 與 Attested Computation 升格為第一等公民。"
   - "破壞性變更：棄用舊版 timestamp 與正文 # Citations，全面升級為結構化 generated 與 sources 屬性。"
-  - "引入 Attested Computation 概念，結合 executor 與確定性 attester，解決 AI Agent 計算與數據幻覺。"
+  - "引入 Attested Computation 概念，結合 executor 與確定性 attester，核對 Agent 回報的數字是否出自核准的計算流程。"
 audience:
   - "關注 AI Agent 知識庫架構、RAG 優化與企業知識圖譜的系統架構師與工程師。"
   - "希望將內部 Runbook、數據 Schema 與指標標準化為 Agent 可讀格式的團隊負責人。"
@@ -24,17 +24,17 @@ audience:
 
 然而，當企業開始大規模讓自主 Agent（Autonomous Agents）持續讀取、撰寫與維護知識庫時，一個致命的問題浮出水面：**「當知識庫裡的內容絕大多數是由 AI Agent 自動生成時，消費端（其他 Agent 或人類）究竟憑什麼信任這些資料？又該如何確認其中的數字是透過正確邏輯計算出來的？」**
 
-在無人在意的角落中，Google Cloud 團隊默默在官方 GitHub 倉庫 ([GoogleCloudPlatform/knowledge-catalog](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)) 推出了 **OKF v0.2 規格更新**。
+Google Cloud 團隊在官方 GitHub 儲存庫 ([GoogleCloudPlatform/knowledge-catalog](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)) 推出了 **OKF v0.2 規格更新**。
 
-這不僅僅是一次常規的版本迭代，而是一次將**出處 (Provenance)、信任 (Trust)、生命週期 (Lifecycle)** 與 **可驗證計算 (Attested Computation)** 提升為第一等公民的重磅架構升級。本文對照 OKF v0.2 與 v0.1，整理核心差異與落地工程價值。
+新版增加了記錄來源、審核狀態與有效期限的欄位，也讓團隊能核對每次計算是否採用核准的公式。下面用同一份損益表比較兩版的寫法。
 
 > **花花的一句話**
 >
-> 喵～以前 OKF 只是幫 Agent 把資料整理乾淨，現在 v0.2 還幫資料貼上了身分證、保鮮期與數學檢驗標章！讓 Agent 再也不怕讀到過期或被模型亂編的幻覺資料囉！🐾
+> 讀到損益表上的營收數字，我會先問兩件事。這份定義誰核對過？這次查詢真的用了那套算法嗎？
 >
 > **花花的工程提醒**
 >
-> 升級至 v0.2 時，請特別注意 `timestamp` 與 `# Citations` 的遷移。透過引入 `Attested Computation` 搭配確定性驗證腳本 (Attester)，可以徹底消除 RAG 在財務與關鍵數據計算上的模型幻覺問題。
+> 升級至 v0.2 時，請特別注意 `timestamp` 與 `# Citations` 的遷移。透過引入 `Attested Computation` 搭配確定性驗證腳本 (Attester)，可以確認這次用了哪個算式。原始資料有沒有錯、公式是否適合回答這個問題，仍要另外檢查。
 
 ## 1. 核心動機：當知識庫改由 AI 持續維護
 
@@ -114,11 +114,11 @@ OKF v0.2 引入了數個全新的屬性家族，大幅強化了 Agent 檢索時�
 
 * `verified`: 記錄人工核實或模型確認 `verified: { by: "human:ahormati", at: "2026-06-25" }`。
 * `status`: 可標註 `draft`, `stable`, `deprecated` 等狀態。
-* `stale_after`: 標註過期時間（例如 `2026-12-31`）。當當前時間超過 `stale_after` 時， Agent 在檢索時會發出警告或拒絕直接採用。
+* `stale_after`: 標註過期時間（例如 `2026-12-31`）。日期超過 `stale_after` 時， Agent 在檢索時會發出警告或拒絕直接採用。
 
-## 4. 重磅突破：Attested Computation（可驗證計算）
+## 4. Attested Computation（可驗證計算）
 
-這是 OKF v0.2 最令人驚豔的創新——為了解決 LLM 在處理 SQL、財務報表與統計數字時經常「胡言亂語」的問題，v0.2 引入了全新概念類型 `type: Attested Computation`。
+為了讓團隊核對 SQL 查詢、財務報表或統計數字的計算過程，v0.2 新增 `type: Attested Computation`。
 
 ```mermaid
 sequenceDiagram

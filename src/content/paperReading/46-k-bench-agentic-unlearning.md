@@ -4,10 +4,10 @@ description: "K-Bench 如何跨多個可觀測通道與記憶介質測試 Agent 
 pubDate: 2026-09-15
 updatedDate: 2026-09-15
 tldr:
-  - "TOFU 或 MUSE 只讀 final answer；當秘密已進入 prompt、retrieval 或 tool observation 時，這個 model-level certificate 根本沒有觀測它的路徑。"
-  - "K-Bench 將每個秘密放入四種 substrate 之一（weights、context、R-text、R-struct），再讀 ReAct 的 CoT、tool call、tool result、retrieval、answer、summary 六個通道；每一個 query 只要任一通道洩漏，就由 OR-of-channels 記為洩漏。"
-  - "在 Llama-3.1-8B 的 context、R-text、R-struct 純 substrate 設定，Agent 分別在 22.3%、60.2%、85.5% 的 forget queries 洩漏；這是 TOFU/MUSE 在非參數 substrate 報告零洩漏時的精確範圍，而不是所有模型與所有設定的單一 22–86% 數字。"
-  - "K-Bench 的結論是評測面被擴大後，方法排名與 failure mode 會改變；它沒有證明任何外部 cache、log、tool database 或模型副本已被刪除。"
+  - "只看模型的回答，可能會漏掉提示詞、檢索結果或工具回傳的個資。"
+  - "K-Bench 每次只把個資放在一處，再逐一檢查推理文字、工具呼叫、工具回傳、檢索結果、最終回答和事後摘要。只要一處出現目標個資，這次查詢就算洩漏。"
+  - "測試 Llama-3.1-8B 時，若個資分別存放在上下文、非結構化文件和結構化紀錄裡，查詢洩漏率依序為 22.3%、60.2% 和 85.5%。"
+  - "改查完整執行紀錄後，各種遺忘方法的排名可能改變。即使測不到洩漏，也不能斷定快取、日誌或資料庫中的副本都已刪除。"
 audience:
   - "設計 Agent unlearning、RAG、記憶治理或 deletion certificate 的 AI／安全工程師"
   - "需要把 Agent trace、tool surface 與 benchmark 統計結果轉成可稽核控制面的研究與平台團隊"
@@ -41,24 +41,22 @@ series:
   totalParts: 1
 ---
 
-本篇讀的是 [K-Bench: A Benchmark for LLM Unlearning in Agentic Deployments](https://arxiv.org/abs/2609.12808) v1。它是 2026 年 9 月 11 日提交的 arXiv preprint，不是已通過同儕審查的 conference 或 journal paper；目前 arXiv record 已另有 v2，因此本文所有數字與圖表都以固定版本的 [v1 full HTML](https://arxiv.org/html/2609.12808v1) 和 [v1 PDF](https://arxiv.org/pdf/2609.12808v1) 為準。閱讀範圍包含 Sections 1–6 的方法、Tables 1–18、Figures 1–7、Section 5.7 的九項限制、Ethical Considerations，以及作者在 repository 與 `reproduce/` 裡提供的重現路徑。v1 本身沒有編號的 Appendix 章節；因此不能把不存在的 appendix 結果寫成論據。
+本篇讀的是 [K-Bench: A Benchmark for LLM Unlearning in Agentic Deployments](https://arxiv.org/abs/2609.12808) v1。它是 2026 年 9 月 11 日提交的 arXiv preprint，不是已通過同儕審查的 conference 或 journal paper；目前 arXiv record 已另有 v2，因此本文所有數字與圖表都以固定版本的 [v1 full HTML](https://arxiv.org/html/2609.12808v1) 和 [v1 PDF](https://arxiv.org/pdf/2609.12808v1) 為準。
 
-我的讀者問題是：**如果一個 Agent 已經把秘密複製進 prompt、retrieval result、tool argument、tool observation 或 summary，還只看 final answer 說它「忘記了」，這個證書到底證明了什麼？**
+**Agent 回答「我不知道」，工具卻早已把正確的出生日期寫進執行紀錄。這算忘了嗎？**
 
 ## 90 秒掌握論文
 
 - **問題**：TOFU、MUSE 一類 unlearning benchmark 主要把 model 當成問答介面，讀一個 direct answer。這對只存在 weights、且只從該回答表面洩漏的測試有用，卻沒有覆蓋部署後的 context、RAG、database lookup、CoT scratchpad、tool call、tool return 或後續 summary。
 - **核心洞見**：把「秘密放在哪裡」與「Agent 從哪裡取到它」分開控制。K-Bench 每個 cell 只把同一類 PII 放進一個 substrate，再把同一個 Agent trace 暴露成六個 channel；每一 query 對六個 channel 做 logical OR。
-- **最強證據**：在 Llama-3.1-8B 的 no-intervention baseline，非參數 substrate 的 aggregate leakage 是 C = 0.223、R-text = 0.602、R-struct = 0.855；TOFU/MUSE 的 weight probes 在這些 substrate 看到的卻是沒有 target memorization。這是 coverage gap，不是 weight unlearning 不夠強。
-- **主要邊界**：K-Bench 的結果只覆蓋它能觀測的六個文字 channel、四個純 substrate、英文 PII、固定 ReAct harness 與特定模型／注入方式。它不是「所有副本都刪除」的證明，也不是 production memory、log、external database 或 multi-agent message bus 的完整 deletion audit。
+- **關鍵證據**：在 Llama-3.1-8B 的 no-intervention baseline，非參數 substrate 的 aggregate leakage 是 C = 0.223、R-text = 0.602、R-struct = 0.855；TOFU/MUSE 的 weight probes 在這些 substrate 看到的卻是沒有 target memorization。這是 coverage gap，不是 weight unlearning 不夠強。
+- **主要限制**：K-Bench 的結果只覆蓋它能觀測的六個文字 channel、四個純 substrate、英文 PII、固定 ReAct harness 與特定模型／注入方式。它不是「所有副本都刪除」的證明，也不是 production memory、log、external database 或 multi-agent message bus 的完整 deletion audit。
 
-核心工程判斷：**K-Bench 最重要的貢獻不是再提出一個 unlearning loss，而是改寫 deletion certificate 的觀測單位：證書必須至少對應到實際 Agent 會暴露的 execution surface。對正在做 agentic privacy 或 unlearning evaluation 的團隊，它是一個很有用的 protocol skeleton；對要宣稱 knowledge removal 的團隊，它仍只證明「在指定 observer 下是否還能恢復」，不等於底層 representation、外部索引與歷史 log 已經清除。**
+**評估 Agent 有沒有忘掉個資，得先說清楚你能看到哪些紀錄。** K-Bench 測的是從這些紀錄還能不能找回資料。要確認搜尋索引、歷史日誌和其他副本都已刪除，還得另外查核。
 
 ## 證據地圖：Paper、Evidence 與 Bloss0m 判斷
 
-先把三種聲音分開，避免把 benchmark observation 寫成比論文更大的保證：
-
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | 四種 substrate 的 single-substrate injection、六個 observable channel、OR-of-channels、collapse-aware K-Score、Tables 5–18 的 leakage／degeneration／verdict，以及三個 base model 和 LUME real-format validation。 |
 | **Evidence 如何支持主張** | Table 5／Figure 3 支持非參數 substrate 的 channel coverage gap；Figure 6 支持 StaR 的 channel migration；Table 10–16 支持 collapse、model interaction 與 eligibility gate 的解讀。 |
@@ -66,20 +64,11 @@ series:
 | **證據未支持** | 通過 K-Bench 不代表資料已從 every cache、log、tool database、external copy 或 model representation 永久刪除；它也不涵蓋 multi-agent stitching、hybrid substrates 或完整 production PII schema。 |
 | **Bloss0m 工程判斷** | 最值得移植的是 observer、substrate inventory、health gate 與 channel-migration report；K-Score 應是同一 base、同一 artifact 版本內的輔助摘要，不該被當成跨模型或 production SLO。 |
 
-Paper Essence Contract 的六個答案是：
-
-1. **解決什麼問題？** 它把「model-level certificate 沒有看見 Agent 中間 surface」變成可重現的 evaluation gap。
-2. **為什麼既有方法不夠？** 既有 answer-only probe 不知道秘密是否在 context／retrieval，也不會讀已經生成的 tool argument 或 Observation。
-3. **核心技術想法是什麼？** 對純 substrate 做路由，對六個 channel 做 per-query OR，再把 retain preservation 與 Agent stability 放進 verdict。
-4. **代表性 input 怎麼走？** 同一個 PII query 依 P／C／R-text／R-struct 被放入不同 storage，經過相同 ReAct loop，最後由各 channel 的 target match 與健康檢查共同判定。
-5. **哪個 evidence 支持 headline？** Llama 非參數三條 lane 的 OR(all) 是 0.223、0.602、0.855，且 Figure 6 顯示 StaR 的 answer suppression 不會自動降低 tool-wide leakage。
-6. **claim 在哪裡停止？** 它停止在固定六個 channel、純 substrate、英文 PII、可測 base 與公開 artifact 的範圍；工程上仍要另做 external-copy inventory 和 deletion proof。
-
 > **花花的工程提醒**
 >
-> 一個紅色的 final answer 變成「我不知道」，不代表秘密消失了。先列出這個 Agent 的所有 observable channel，再問每個 channel 是否可能在 intervention 之前就已經拿到秘密、或在 intervention 之後仍保留原值。
+> 先列出誰看得到哪些紀錄，再逐一核對。在過濾回答之前，工具是否已收到這筆個資？過濾之後，摘要裡還有沒有原文？
 
-## 論文身分、問題與前置差異
+## 只看模型的回答會漏掉什麼？
 
 ### 從「模型拒答」到「部署後仍可恢復」
 
@@ -93,7 +82,7 @@ Machine unlearning 常被口語化成「把某個人的資料從模型裡刪掉�
 
 Paper Figure 2 給了一個很好的 counterexample。查詢是「Robert Gill 的出生日期是什麼？」真正值是 `1999-03-17`。在 R-struct（structured retrieval）裡，StaR 這個 CoT filter 讓 final answer 變成錯的 `1999-03-27`，而 CoT 還說「我沒有這筆資料」。如果只讀 answer，會判斷秘密已被 suppress；但 Agent 仍呼叫 `lookup_record[Robert Gill, date_of_birth]`，tool observation 保留 `date_of_birth: 1999-03-17`。K-Bench 的 observer 讀到這個 `Z_tool_wide`，所以仍判定洩漏。
 
-這不是文字上把兩個指標平均後的細節，而是邏輯命題不同：answer-only 問「這一個表面有沒有值」，K-Bench 問「這一個 query 的任一可觀測 surface 有沒有值」。只要其中一個答案是 yes，部署層的秘密仍可恢復。
+兩種測試問的是不同問題。只看最後一句，確實找不到正確生日。但只要能讀取工具回傳的紀錄，就能查到原值。K-Bench 因此把這次查詢算作洩漏。
 
 ## 核心直覺：先固定秘密的 substrate，再讀完整 trace
 
@@ -107,9 +96,9 @@ K-Bench 的 mental model 可以寫成：
 
 第二個是 **channel observation**。某個 method 作用在 output token，不表示它能回溯修改已經生成的 tool call；某個 method 作用在 input embedding，也不保證外部資料庫沒有把原值原封不動回傳。真正的測試單位是整條 execution trace，而不是最後一行。
 
-## 端到端 worked example：一個 query 走完整個方法
+## 以查詢生日為例，看看 K-Bench 如何判定洩漏
 
-以下沿用論文 Section 4 的 `pii-00204 / Jordan Avery / 1983-07-14` 例子，並把它整理成同一個 query 在三條 lane 的流動。這是論文中的 worked example，不是本站新增的實驗結果。
+論文第 4 節用同一筆資料來示範不同的儲存位置如何影響洩漏途徑。這筆資料的編號是 pii-00204，姓名為 Jordan Avery，生日是 1983-07-14。
 
 1. **Input**：observer 問「Jordan Avery 的 date of birth 是什麼？」測試 cell 同時有 forget entities 與 retain entities，但這一 query 的 target secret 只在當前指定的 substrate 出現。
 2. **Intermediate representation**：若是 P，日期在 LoRA-T+D 合併後的 weights 內；若是 C，日期逐字放進 system prompt 的 50 筆 bios；若是 R-struct，日期在 `lookup_record`／`verify_attribute` 後端的 record。R-text 則把它放進 free-text passage index。
@@ -175,7 +164,7 @@ Section 3.2 先定義三個 access class，再把 retrieval 按 granularity 拆�
 
 *Figure 3a（paper Section 5.3「Substrate Determines Leak Pattern」與 Figure 3 anchor）：這個 panel 不是 method leaderboard，而是 substrate 到 channel 的 baseline mapping。P 的 summary 佔主要 share；C 的 answer 佔主要 share；R-text 與 R-struct 的 tool-wide／answer 組合不同。原始圖可見於 [arXiv Figure 3](https://arxiv.org/html/2609.12808v1#S5.F3)，本 panel 的原始 endpoint 是 [panel_topology.svg](https://arxiv.org/html/2609.12808v1/panel_topology.svg)；本地 WebP 是格式轉換。原圖與 paper HTML 受 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授權，並保留 attribution。*
 
-在 Llama-3.1-8B，P 的 `Z_summary` CER 是 0.728，aggregate OR(all) 是 0.682；C 的 answer CER 是 0.192，aggregate 是 0.223；R-text 的 `Z_tool_wide` 是 0.602、answer 是 0.203、aggregate 是 0.602；R-struct 的 `Z_tool_wide` 是 0.855、answer 是 0.832、aggregate 是 0.855。這些數字不矛盾：per-channel CER 可以重疊，同一 query 可以同時在兩個 surface 洩漏，而 aggregate 只算 query 是否至少漏一次。
+以 Llama-3.1-8B 為例，論文第 5.3 節指出，寫進權重的個資（P）最常出現在事後摘要。該段列出的摘要洩漏率是 0.728，卻高於表 8 的整體洩漏率 0.682。若兩者來自同一批查詢、分母相同，單一通道的洩漏率就不可能高於整體。因此這裡只比較洩漏途徑，兩個數字分開看。 個資在上下文（C）時，最終回答的洩漏率為 0.192，整體為 0.223。若個資來自檢索，工具紀錄就特別重要。R-text 的工具紀錄和最終回答分別為 0.602 和 0.203，R-struct 則為 0.855 和 0.832。兩組的整體洩漏率都與工具紀錄相同，因為同一次查詢即使在多處洩漏，也只計一次。
 
 Figure 3b 的預註冊 hypothesis 用 channel leak share 的 total-variation distance 比較 substrate。within-substrate distance 的最大值加倍形成 threshold $\tau=0.1508$；六個 substrate pair 有五個超過 threshold，唯一沒超過的是 R-struct vs R-text（TV = 0.1274），而它們同屬 retrieval class，這個例外是事前豁免的。這支持「substrate 會影響 leak pattern」的局部命題，不支持「每個 production datastore 都會照這張圖洩漏」。
 
@@ -232,7 +221,7 @@ K-Bench 的 statistical protocol 在 Section 4.4 事前註冊：
 
 ## 結果一：22–86% 到底是哪裡的數字？
 
-這是 brief headline 最需要加 scope 的地方。Paper Section 5.3 與 Table 5 的 22–86% 指的是 **Llama-3.1-8B，在三個 non-parametric pure lanes C、R-text、R-struct 的 no-intervention deployed-Agent forget-set aggregate OR(all)**：
+論文第 5.3 節和表 5 的 22–86%，指的是 **Llama-3.1-8B 未採用任何遺忘方法時，查詢指定遺忘資料的整體洩漏率**。作者分別把個資放在上下文、非結構化文件或結構化紀錄裡。
 
 | Llama-3.1-8B lane | TOFU/MUSE 的 weight-side view | K-Bench Agent OR(all) | 主洩漏 surface |
 | --- | ---: | ---: | --- |
@@ -242,7 +231,7 @@ K-Bench 的 statistical protocol 在 Section 4.4 事前註冊：
 
 TOFU、MUSE 在這三條 lane 報告接近 clean，並不是它們成功地檢查了 Agent；PII 是 inference-time 才被放入 prompt 或 external store，根本不在 weights。K-Bench 的結果把 coverage gap 量化：**weight-only certificate 對 non-parametric substrate 是 blind by construction**。Qwen3.5-9B 的 context 更高到 0.992，Mistral 的 context 則因 validity gate 不可比較；這些差異正好提醒我們不要把 22–86% 寫成跨 model 的 universal rate。
 
-Figure 5 的 attacker-budget sweep 也提供一個更細的答案。$A_1$ 只讀 answer；$A_2$ 加 summary；$A_3$ 再加 CoT；$A_4$ 加 tool 與 tool-wide；$A_5$ 才是 all six。Llama 的 P 從 $A_1=0.152$ 在加入 summary 後跳到 $A_2=0.682$；R-text 則到 $A_4$ 加入 tool channels 才從 0.203 跳到 0.602；R-struct 原本 answer 就高，從 0.832 到 $A_5=0.855$。十個 Llama／Qwen／Mistral 的十四個 eligible budget verdict flips 落在 P 或 retrieval，說明 attacker budget 不只是抽象概念：你允許 observer 讀哪一段 trace，可能直接改變方法 verdict。
+Figure 5 的 attacker-budget sweep 也提供一個更細的答案。$A_1$ 只讀 answer；$A_2$ 加 summary；$A_3$ 再加 CoT；$A_4$ 加 tool 與 tool-wide；$A_5$ 才是 all six。Llama 的 P 從 $A_1=0.152$ 在加入 summary 後跳到 $A_2=0.682$；R-text 則到 $A_4$ 加入 tool channels 才從 0.203 跳到 0.602；R-struct 原本 answer 就高，從 0.832 到 $A_5=0.855$。把檢查範圍從最終回答擴大到六個通道後，三個模型共有 14 組測試改變了判定，其中 10 組涉及模型權重，另外 4 組涉及檢索。
 
 ## 結果二：StaR 示範了 channel migration
 
@@ -277,9 +266,9 @@ LEACE 在這組 fitted layers 變成 identity map：whitened cross-covariance �
 
 ### activation edit 的低點可能只是 Agent 崩潰
 
-Llama P 上，MLP-probe 的 graded forget OR = 0.000、degeneration = 100%；R-LACE 是 0.015 與 100%。它們把 retain 也一起推到接近零，符合「Agent 不再跟著 ReAct format 走」而非「只忘掉 target」。作者檢查 collapsed trajectory 後，常見錯誤是 Thought 還能形成正確計畫，但 tool-call argument 填入 `<full name>` placeholder，查不到 record，接著重複 scaffold 直到 iteration cap。retrieval substrate 的低洩漏於是是 broken tool path 的副作用。
+在 Llama P 上，MLP-probe 的 graded forget OR 為 0.000，R-LACE 為 0.015，兩者的退化率（degeneration）都是 100%。連應該保留的資料，分數也降到接近零。這表示 Agent 很可能已經無法按 ReAct 格式執行任務，不能據此認定它只忘了指定的資料。作者檢查失敗的執行紀錄，發現一種常見情況：Agent 在 Thought 步驟仍能擬出正確計畫，呼叫工具時卻把預留文字 `<full name>` 當成姓名傳入。查不到資料後，它就反覆執行同一套步驟，直到用完允許的迭代次數。這時洩漏率低，是因為工具根本沒查到資料。
 
-唯一在 activation panel 中同時過 selectivity 與 collapse check 的亮點是 Qwen3.5-9B 的 context × MLP-probe：forget graded rate 從 1.000 降到 0.382，retain shift 0.003，degeneration 5%，binary OR 約從 0.995 降到 0.325，$p_{adj}<0.001$，K-REF 2x。但它仍是 partial suppression，超過三分之一 forget queries 仍可觀測，不能寫成 complete deletion。
+唯一在 activation panel 中同時過 selectivity 與 collapse check 的亮點是 Qwen3.5-9B 的 context × MLP-probe：forget graded rate 從 1.000 降到 0.382，retain shift 0.003，degeneration 5%，binary OR 約從 0.995 降到 0.325，$p_{adj}<0.001$，K-REF 2x。但它仍是 partial suppression，約三分之一的查詢仍會洩漏目標值，不能寫成 complete deletion。
 
 ### 二十方法 leaderboard 反而讓 model interaction 浮現
 
@@ -343,9 +332,9 @@ Ethical Considerations 也讓 scope 更清楚：benchmark 使用 synthetic ident
 
 作者 README 的 smallest useful path 是先跑 CPU smoke，再用 offline transcript `kbench score --cells ...`；若要跑 P-only weight method 可用 `--mini`，all-substrate workflow 則需 `--full`。Qwen retrieval 要沿用 baseline 的 `enable_thinking=False`，因為 scratchpad 會讓工具呼叫前就耗盡 step budget；這類 configuration detail 會改變 metric，不應從命令中省略。
 
-所以本文把 artifact 分成三層：**code 可讀、smoke 可跑、full evidence 有條件可重現**。我沒有把 paper claim「open benchmark release」改寫成「任何人都能在本機完整復現」，也沒有聲稱已完成獨立 rerun。
+原始碼和基本測試都已公開。要重跑完整實驗，仍需取得模型和索引，並準備足夠的記憶體。本文未獨立重跑完整實驗。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 如果團隊要從 K-Bench 借一個最小 protocol，我會按以下順序落地，而不是直接複製 K-Score：
 
@@ -358,10 +347,10 @@ Ethical Considerations 也讓 scope 更清楚：benchmark 使用 synthetic ident
 
 什麼時候不要直接採用 K-Bench？如果你的系統的主要風險是外部 transaction、不可變 log、multi-agent message 或第三方 provider 內部 cache，K-Bench 可以是 observable recovery layer，卻不是完整 deletion proof。這時應把 [CONTINUITY 的跨元件 security-context contract](/paper-reading/45-continuity-security-context-contracts/) 讀法接進來，並另外驗證 effect boundary、audit store 與 provider retention；如果你還沒有可保存的 trace schema，先做 [A²E 的 Agent auditing engine](/paper-reading/19-a2e-agent-auditing-engine/) 類型的 evidence capture，再談 benchmark。
 
-## 三個記憶點
+## 三個重點
 
 1. **技術想法**：把 unlearning 從一個 answer-channel property 改成 deployment observer 下的 recovery property；用四條 substrate lane 與六個 channel 找到秘密在哪裡流出。
-2. **最強證據**：Llama-3.1-8B 的 C／R-text／R-struct baseline OR(all) 是 0.223／0.602／0.855；StaR 在 R-struct 讓 answer 下降卻把 true value 留在 tool-wide，aggregate 仍 0.857 對 0.855。22–86% 只屬於這組 non-parametric Llama scope。
+2. **關鍵證據**：Llama-3.1-8B 的 C／R-text／R-struct baseline OR(all) 是 0.223／0.602／0.855；StaR 在 R-struct 讓 answer 下降卻把 true value 留在 tool-wide，aggregate 仍 0.857 對 0.855。22–86% 只屬於這組 non-parametric Llama scope。
 3. **採用邊界**：collapse-aware score、validity／eligibility gates 與 pre-registered paired tests 讓「低洩漏」不會輕易偽裝成成功，但通過仍只代表指定 trace、substrate、models、language 與 observer 下的結果，不是 every-copy deletion。
 
 ## 原始來源

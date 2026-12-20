@@ -43,10 +43,10 @@ series:
 
 - **Problem:** A standard dense RAG system embeds the user's question and compares it with declarative document chunks. The question sounds like “what do I need to find?” while the document sounds like “what is described here?” The mismatch is stylistic as well as semantic.
 - **Core insight:** HyPE (Hypothetical Prompt Embeddings) moves hypothetical-content generation from query time to indexing time. An LLM creates several likely questions for each chunk; those questions are embedded and linked back to the original chunk. Online retrieval becomes question-to-question matching.
-- **Strongest evidence:** In the six-dataset aggregate in Table IV, HyPE's Retriever claim recall is `71.5 ± 12.5` versus `53.6 ± 19.0` for Naive RAG; context precision is `63.5 ± 13.8` versus `42.3 ± 17.4`. The numbers come from fixed bge-m3, Mistral-NeMo, RAGChecker, and the paper's preprocessing.
-- **Main boundary:** HyPE is not a free vector replacement. Every chunk needs at least one indexing-time LLM call, and the index stores multiple vectors for the same chunk. Prompt quality, chunking, corpus freshness, and query distribution decide whether offline cost buys online value.
+- **Key evidence:** In the six-dataset aggregate in Table IV, HyPE's Retriever claim recall is `71.5 ± 12.5` versus `53.6 ± 19.0` for Naive RAG; context precision is `63.5 ± 13.8` versus `42.3 ± 17.4`. The numbers come from fixed bge-m3, Mistral-NeMo, RAGChecker, and the paper's preprocessing.
+- **Main limitation:** HyPE is not a free vector replacement. Every chunk needs at least one indexing-time LLM call, and the index stores multiple vectors for the same chunk. Prompt quality, chunking, corpus freshness, and query distribution decide whether offline cost buys online value.
 
-Core engineering takeaway: **HyPE's important contribution is a cost-placement decision. It uses one-time hypothetical-question generation to improve alignment for long or stylistically distant corpora, so serving does not need a new generation call for every request. It is a useful retrieval-layer experiment, but the paper does not establish that it will beat Naive RAG or HyDE for every corpus, embedding model, or generator.**
+**Compare the wording of real questions with the wording of your documents.** If the two differ substantially, try HyPE on a sample before paying to index the entire collection. The six datasets in the paper cannot tell us how well the method will work with other embedding models or generators.
 
 > **Huahua's engineering note**
 >
@@ -65,7 +65,7 @@ The paper is a **retrieval method and empirical benchmark paper**. It changes ho
 | **Not established by the evidence** | Improvement for every domain, equal behavior for every embedding model, guaranteed lower total cost, freshness under rapidly changing corpora, or production faithfulness guarantees. |
 | **Bloss0m engineering synthesis** | Treat HyPE as a versioned indexing contract that records the source chunk, generated prompt, generator version, embedding version, rebuild reason, and query-to-chunk evidence path. |
 
-### Paper Essence Contract: six short answers
+### Six questions about HyPE
 
 1. **What problem does it solve?** It addresses the embedding-alignment gap between interrogative user queries and explanatory corpus chunks.
 2. **Why are existing approaches insufficient?** Naive RAG compares a query with a document; HyDE generates a hypothetical answer at every query, which can help alignment but adds online inference and may lack niche-domain knowledge.
@@ -74,7 +74,7 @@ The paper is a **retrieval method and empirical benchmark paper**. It changes ho
 5. **What evidence supports the headline?** Cross-dataset and cross-depth results in Table III, mean ± sd aggregates in Table IV, the distributions in Figures 4, 5, and 7, dataset-level F1 in Figure 8, and the Wilcoxon/Cliff's delta analysis in Table V.
 6. **Where does the claim stop?** It stops at six benchmarks, fixed bge-m3, fixed Mistral-NeMo, and the authors' chunking and prompt-generation choices. Corpus churn, more generators and embedding models, real traffic, and full indexing cost are not tested.
 
-## Prior approach limitation: why the obvious alternatives are insufficient
+## What do the alternatives miss?
 
 Raw vector retrieval is efficient, but it asks a question-like query to match a chunk whose language is usually explanatory. HyDE addresses that mismatch by asking a model to generate a hypothetical answer at query time, yet that adds an online generation call and can be unreliable when the model does not know the niche domain. Lexical document expansion such as Doc2Query can help first-stage matching, but it expands text rather than changing dense prompt-to-chunk alignment, and generated expansions can bloat the index or introduce irrelevant wording. HyPE's claimed gap is therefore narrower: preserve real source chunks, keep the online path simple, and prepare question-like dense representations before serving.
 
@@ -108,7 +108,7 @@ HyPE reverses that placement. When a document enters the corpus, the system asks
 
 *Figure 1 (original paper Figure 1, framework overview at the end of Section II): the source chunk is on the left, hypothetical questions/embeddings are in the middle, and query-time retrieval returns to the original context on the right. The key observation is that generation belongs to indexing, not every request. [Original Figure 1 anchor](https://arxiv.org/html/2607.29402v1#S2.F1) · [Original SVG endpoint](https://arxiv.org/html/2607.29402v1/flow.svg). The arXiv HTML page marks the paper CC BY 4.0; this article uses the v1 image directly with attribution, subject to the original license and copyright conditions.*
 
-## Walk one example through the method
+## A worked example
 
 The following is a faithful explanatory example derived from the mechanism, not a new experiment from the paper.
 
@@ -200,7 +200,7 @@ Table IV reports these six-dataset means:
 
 The relevant-context noise result is the one not to skip. The paper treats a higher value as worse and suggests that several nearby vectors may retrieve repeated copies of relevant chunks. Alignment can improve while duplicated or perturbed evidence becomes more damaging to the generator. Retrieval precision and generator robustness are different optimization targets.
 
-## Result 2: Is the generator actually better? First, notice that it is the same generator
+## Result 2. How do different passages affect the same generator?
 
 HyPE directly changes retrieval, while the generator remains Mistral-NeMo. Therefore the Figure 7 changes in faithfulness, hallucination, context utilization, and related metrics should be read as downstream effects of different retrieved context passed through the same generator. They do not show that HyPE is itself a better language model.
 
@@ -210,7 +210,7 @@ HyPE directly changes retrieval, while the generator remains Mistral-NeMo. There
 
 Table V uses paired Wilcoxon signed-rank tests, Holm adjustment, and Cliff's $|\delta|$ to compare HyPE with both baselines. The effect sizes are medium to large for many metrics. Two cautions remain. First, there are only six dataset-level paired observations, which is why a distribution-free test is appropriate but not a substitute for broader sampling. Second, adjusted p-values and the minimum attainable exact level must be read from the table; “five metrics meet the stricter threshold” should not become “everything is statistically significant.”
 
-## Result 3: Distance is not the main character
+## Result 3. Changing the distance metric made little difference at k = 5
 
 At $k=5$, the paper compares cosine and Euclidean distance. Figure 6 shows no major difference between the two distance choices for claim recall and context precision across the three pipelines. The practical interpretation is not that distance never matters. Under this bge-m3, index, dataset, and $k=5$ configuration, the main difference is more plausibly the representation and indexing stage than the distance metric alone.
 
@@ -218,7 +218,7 @@ At $k=5$, the paper compares cosine and Euclidean distance. Figure 6 shows no ma
 
 *Figure 6 (original paper Figure 6, Section V Results): this controlled comparison helps separate question-question representation from the distance choice. It does not establish that all embedding models are distance-insensitive. [Original Figure 6 anchor](https://arxiv.org/html/2607.29402v1#S5.F6) · [Original SVG endpoint](https://arxiv.org/html/2607.29402v1/retriever_combined_k5.svg). The original page marks the paper CC BY 4.0; this article uses the v1 image with attribution, subject to the original license and copyright conditions.*
 
-## Result 4: Dataset-level F1 says that not every corpus needs a style bridge
+## Result 4. Which datasets saw the largest F1 gains?
 
 Figure 8 breaks F1 down by dataset. HyPE separates more clearly on RAG-dataset-12000, Single-Topic, and WikiQA, which contain longer or more specialized material; on MS MARCO, all three pipelines are close. That distribution is more useful for engineering than the headline average because it suggests a selection rule: first measure query/document style mismatch, then decide whether to generate hypothetical prompts for the corpus.
 
@@ -248,14 +248,14 @@ Fixing Mistral-NeMo improves comparability, but it does not show that another ge
 
 The paper reports six-dataset means ± sd and paired Wilcoxon tests with Holm–Bonferroni adjustment. That exposes cross-dataset variation and paired differences, but six datasets are not a large independent sample of production users. Prompt generation, chunking, retrieval depth, and model choices are also researcher-controlled. The effect signal is interesting; external validity still requires more corpora, more backbones, multilingual tests, and long-lived update experiments.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### Conditions for a bounded pilot
 
 The following is a **Bloss0m engineering interpretation**, not a checklist proposed by the authors:
 
 1. The corpus is relatively stable, or the team can rebuild prompts incrementally after source changes.
-2. Query volume is high enough that a query-time LLM call costs more than an offline indexing pass.
+2. The combined cost of generating a hypothetical answer for every query exceeds the cost of generating questions during indexing.
 3. Queries are interrogative while the corpus is long-form, explanatory, or domain-specific.
 4. The team can preserve source chunks, prompts, model versions, embedding versions, and generation timestamps for audit and rollback.
 5. Evaluation includes recall, precision, faithfulness, duplicate context, and relevant-context noise sensitivity rather than only one top-k metric.
@@ -291,7 +291,7 @@ As of 2026-09-19, the reading covers the [arXiv full HTML](https://arxiv.org/htm
 
 This is why the article does not call HyPE “one-click reproducible.” A sound reproduction path would pin six dataset snapshots, use the same chunking, bge-m3, Mistral-NeMo, RAGChecker, and the authors' hypothetical-prompt template, then rerun Naive, HyDE, and HyPE. Without exact prompts, indexing parameters, and full logs, that is a method-level reproduction rather than a claim-level reproduction.
 
-## Next reading
+## What to read next
 
 Read this after [RAG-ANYTHING: bringing multimodal data into retrieval](/en/paper-reading/03-RAG-ANYTHING/), [Dense Passage Retrieval: the unit of vector retrieval](/en/paper-reading/32-dense-passage-retrieval/), [RAGSieve: checking retrieval integrity](/en/paper-reading/55-ragsieve-rag-poison-detection/), and [Predicting Partial Answer Quality in Agentic RAG](/en/paper-reading/53-agentic-rag-partial-answer-prediction/). HyPE adds a decision about indexing representation and query-time budget rather than another generator.
 

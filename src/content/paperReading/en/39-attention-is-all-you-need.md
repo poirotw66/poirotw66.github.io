@@ -1,14 +1,14 @@
 ---
-title: "Transformer: Drop Recurrence for Self-Attention, but WMT 2017 BLEU Does Not Represent Later LLMs"
-description: "A source-grounded reading of Vaswani et al., NeurIPS 2017 / arXiv:1706.03762: stacked encoder-decoder with multi-head self-attention and positional encodings replaces RNNs and convolutions for machine translation. On WMT 2014, the big model reaches 28.4 BLEU EN-DE and 41.8 BLEU EN-FR; this is 2017 sequence-transduction evidence, not a BERT, GPT-3, or ViT contract."
+title: "How the Original Transformer Used Self-Attention for Translation"
+description: "How did the Transformer translate sentences without recurrence? We follow one example through the encoder and decoder, then compare translation quality and training cost on WMT 2014."
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "Transformer changes the control point: parallel global self-attention replaces recurrence and convolutions in the encoder-decoder, so every position can interact with the full sequence in constant sequential steps; positional encodings restore order information."
+  - "Self-attention lets distant words exchange information directly. Training can process multiple positions in parallel, while positional encodings preserve word order."
   - "Base setup uses N=6, d_model=512, h=8 heads, d_ff=2048; on 8xP100 GPUs the base model trains in about 12 hours (100K steps). Table 2: Transformer (big) on WMT 2014 newstest2014 reaches 28.4 BLEU EN-DE and 41.8 BLEU EN-FR, with lower training FLOPs than GNMT / ConvS2S ensembles."
-  - "This is an MT encoder-decoder, not a pretrained LM, not bidirectional BERT, not decoder-only GPT, and not ViT. Bahdanau-style seq2seq+attention is the named prior; BERT, GPT-2/3, T5, and LLaMA numbers are outside this PDF."
+  - "The paper tests English-to-German and English-to-French translation. Later systems such as BERT, GPT, T5, and ViT use different training objectives and benchmarks."
 audience:
-  - "ML practitioners who finished AlexNet, ResNet, and YOLO and need to separate CV backbones from sequence-transduction control points."
+  - "Developers moving from image classification and detection to sequence models."
   - "Technical leads deciding whether WMT-era BLEU and training cost transfer to 2026 LLM product SLAs."
 tags: ["Paper Reading", "Transformer", "Attention", "Machine Translation", "NLP", "Deep Learning"]
 image: "/paperReading/39-attention-is-all-you-need/title_image.webp"
@@ -49,14 +49,14 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 - **Problem:** Before 2017, state-of-the-art sequence transduction (seq2seq) relied on RNN/LSTM/GRU encoder-decoders whose computation unfolds along time steps, limiting within-example parallelism on long sequences. Bahdanau et al. already attached attention to RNNs, but recurrence remained the backbone (Sections 1-2).
 - **Core insight:** The **Transformer** stacks **multi-head self-attention** and **position-wise FFN** in both encoder and decoder, injects order with **sinusoidal positional encodings**, and removes recurrence and convolutions entirely. The control point is **parallel global attention** versus **sequential hidden states**; path length for long-range dependencies is $O(1)$ per layer (Table 1).
-- **Strongest evidence:** WMT 2014 newstest2014 (Table 2): **Transformer (big) reaches 28.4 BLEU EN-DE** (above prior bests including ensembles) and **41.8 BLEU EN-FR**; big-model training takes **3.5 days** on 8xP100 GPUs (300K steps). The base model reaches **27.3 BLEU EN-DE** with training FLOPs of **$3.3\times10^{18}$**, below GNMT+RL at **$2.3\times10^{19}$**. Hardware text: base training **12 hours** / 100K steps at **0.4 seconds per step** (Section 5.2).
-- **Main boundary:** The task is **supervised MT encoder-decoder**, not a pretrained language model, not bidirectional BERT, not decoder-only GPT, and not ViT. **BERT, GPT-2/3, T5, LLaMA, and ChatGPT benchmarks are not in this PDF**; YOLO VOC mAP and ResNet ImageNet 4.49% are not MT contracts either.
+- **Key evidence:** WMT 2014 newstest2014 (Table 2): **Transformer (big) reaches 28.4 BLEU EN-DE** (above prior bests including ensembles) and **41.8 BLEU EN-FR**; big-model training takes **3.5 days** on 8xP100 GPUs (300K steps). The base model reaches **27.3 BLEU EN-DE** with training FLOPs of **$3.3\times10^{18}$**, below GNMT+RL at **$2.3\times10^{19}$**. Hardware text: base training **12 hours** / 100K steps at **0.4 seconds per step** (Section 5.2).
+- **Main limitation:** The main experiments evaluate **supervised machine translation**. They cannot predict how later models such as BERT, GPT, or ViT perform on other tasks.
 
-Core engineering takeaway: **Transformer's lasting contribution is making attention a new sequential inductive bias while enabling parallel training. WMT 28.4 / 41.8 BLEU and 12-hour / 3.5-day training times cannot serve as 2026 LLM product SLAs.**
+**Self-attention lets distant words interact directly and allows parallel training.** How much time this saves depends on sequence length, model size, and hardware.
 
 > **Huahua's one-liner**
 >
-> RNNs pass hidden state one step at a time; Transformer lets every token attend across the whole sentence—but Table 2 BLEU is a translation contest score, not a ChatGPT user contract.
+> An RNN passes information along one step at a time. In a Transformer encoder, the last word can refer directly to the first.
 
 ## Version and reading scope
 
@@ -68,7 +68,7 @@ The reading covers Section 3 architecture and attention, Section 4 complexity ve
 
 When you need **sequence-to-sequence** transformation (here, English-German and English-French translation), should you keep an RNN encoder-decoder with Bahdanau attention, or replace recurrence with self-attention throughout? Vaswani et al. choose the latter and report WMT BLEU **together with** training FLOPs and wall-clock time.
 
-The precise read is not "Transformer is the best 2026 LLM." The real question is: **how global parallel attention rewires seq2seq data flow and training cost, what WMT-era numbers actually support, and which later pretrained-LM scores must not be copied into this paper's tables.**
+**Does processing more positions in parallel mean doing less computation overall?** Longer sentences make the distinction especially clear.
 
 ## Evidence map
 
@@ -93,20 +93,20 @@ Sections 1-2 set the context. **RNN/LSTM/GRU seq2seq** (Sutskever et al., Cho et
 
 Before the equations, picture English-to-German translation. An **RNN encoder** reads left to right into a hidden chain; an **RNN decoder** generates German step by step, optionally attending back to encoder positions. **Transformer** lets every English subword **attend to all English positions** in each encoder layer (self-attention). The decoder uses **masked self-attention** (left context only) plus **encoder-decoder attention** (full English), with **no $h_{t-1}$ recurrence**.
 
-Three easy confusions:
+Here’s how the architectures differ.
 
 - **Bahdanau seq2seq + attention:** attention links encoder and decoder, but both sides stay RNN-based.
 - **Transformer (this paper):** encoder/decoder stacks are **self-attention + FFN**; order comes from **positional encodings**.
 - **Later methods:** BERT bidirectional MLM, GPT decoder-only pretraining, T5 text-to-text, ViT patch attention—**different tasks and numbers than this 2017 PDF**.
 
-## Walk one example through the method
+## A worked example
 
 The following walks **inference** on a simplified English-to-German fragment (a Bloss0m teaching example, not a numbered paper experiment).
 
 1. **Input:** English subword tokens, e.g. `The / cat / sat` (BPE in practice, ~37K vocabulary, Section 5.1).
 2. **Intermediate representation:** Token embeddings ($d_{\text{model}}=512$) plus positional encodings enter **six encoder layers**; each layer applies **8-head self-attention** ($d_k=d_v=64$ per head) then **FFN (512 to 2048 to 512)** with residual connections and LayerNorm (Sections 3.1-3.3).
 3. **Model or system decision:** The decoder has already emitted `Die / Katze`; the next step combines **masked self-attention** over the left context with **encoder-decoder attention** over all English positions; beam search (beam 4, $\alpha=0.6$, Section 6.1) picks the next subword.
-4. **Output:** A full German hypothesis such as `Die Katze saß` for English *sat*.
+4. **Output:** One possible translation is `Die Katze saß` for *The cat sat*.
 5. **Likely failure point:** Long sequences make self-attention computation and memory grow as $O(n^2)$; splitting rare words into BPE pieces does not guarantee correct translation. Appendix Figures 3-5 show selected qualitative head patterns, not reliable syntax or coreference understanding.
 
 ## Technical mechanism
@@ -153,7 +153,7 @@ Sine and cosine features inject position because there is **no recurrence**. Tab
 
 ### Table 3: Ablations (Section 6.2)
 
-**Question:** Which knobs move BLEU on EN-DE dev? **Observation:** Base (six layers, eight heads) reaches **25.8 BLEU** on newstest2013; a single head drops to **24.9**; $N=2$ reaches only **23.7**; $d_{\text{model}}=1024$ improves to **26.0**. **Boundary:** All rows are **EN-DE dev**, not EN-FR test.
+**Question:** How do the number of heads, depth, and model width affect English-to-German validation scores? **Observation:** Base (six layers, eight heads) reaches **25.8 BLEU** on newstest2013; a single head drops to **24.9**; $N=2$ reaches only **23.7**; $d_{\text{model}}=1024$ improves to **26.0**. **Boundary:** All rows are **EN-DE dev**, not EN-FR test.
 
 ### Appendix Figures 3-5: Attention visualizations (Section 4, appendix)
 
@@ -183,7 +183,7 @@ A four-layer Transformer reaches **91.3 F1** on WSJ with WSJ-only training and *
 4. **Do not mix in later results:** BERT, GPT-2/3, T5, ViT, LLaMA, and ChatGPT benchmarks **are outside this PDF**.
 5. **Keep CV foundations separate:** ResNet / YOLO ImageNet and VOC numbers **must not** enter MT evidence tables.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **When to borrow this paper:** If your system needs **global dependencies between sequence elements** and can pay $O(n^2)$ attention cost, the encoder-decoder Transformer remains the textbook starting point. Measure **per-layer attention memory and latency** before chasing BLEU or downstream scores.
 
@@ -196,7 +196,7 @@ A four-layer Transformer reaches **91.3 F1** on WSJ with WSJ-only training and *
 
 > **Huahua's judgment**
 >
-> YOLO shows how to report latency beside quality; Transformer demonstrates a new sequential inductive bias. **WMT 2017 BLEU supports machine translation, not later LLM product performance.**
+> For YOLO, we looked at both speed and detection quality. For the Transformer, compare translation quality with the time and computation required to train the model.
 
 ## Artifacts and reproducibility
 

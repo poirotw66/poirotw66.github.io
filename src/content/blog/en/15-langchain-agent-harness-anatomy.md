@@ -1,14 +1,17 @@
 ---
-title: "LangChain Dissects Agent Harness: From Model Capabilities to Deliverable Work Engines"
-description: "A deep dive into LangChain's long-form article: The formal definition of Harness, the component chain deduced from expected behaviors (Files, Bash, Sandbox, Memory, Context Rot, Ralph Loop), and the insights from model-harness co-training and Terminal Bench."
+title: "Inside an agent harness: How LangChain connects models to files, commands, and tests"
+description: "Follow a bug fix to see why an agent needs files, Bash, a sandbox, memory, and tests. Then compare how different harnesses affect benchmark scores."
+
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "A deep dive into LangChain's long-form article: The formal definition of Harness, the component chain deduced from expected behaviors (Files, Bash, Sandbox, Memory, Context Rot,…"
+  - "List the actions the agent needs to perform, then choose its tools, permissions, and feedback."
+  - "The same model can score differently across harnesses. Evaluate the combination on your own tasks."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","Multi-Agent","LangChain"]
 cluster: "ai-agent"
@@ -17,145 +20,72 @@ clusterOrder: 12
 image: "/blog/15-langchain-agent-harness-anatomy/title_image.webp"
 showToc: true
 ---
-**Agent = Model + Harness.** If you are not a model, you are the Harness—Vivek Trivedy of LangChain opens with this statement, but the focus is not on the slogan, but on the **deductive method**: working backward from "what we want the Agent to do," where each capability corresponds to a piece of engineering within the Harness.
+Ask a model to fix a login bug. It might suggest a patch, but applying it requires finding the file, reproducing the problem, running tests, and trying the page in a browser. Where do those capabilities come from?
 
-This article compares with [Birgitta Böckeler's control loops](/en/blog/14-martin-fowler-harness-engineering-review/) (guides/sensors) and [OpenAI repo governance](/en/blog/11-harness-engineering/) (scale and architecture), adding a component map from a **framework and product perspective**. It is recommended to first read [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
+LangChain’s Vivek Trivedy puts it this way. **Agent = Model + Harness**. He includes all the code, configuration, and execution logic outside the model. His definition extends beyond [Birgitta Böckeler’s outer controls](/en/blog/14-martin-fowler-harness-engineering-review/) to include practices such as [OpenAI’s repository management](/en/blog/11-harness-engineering/). New to the topic? Start with the [series guide](/en/blog/13-harness-engineering-reading-map/).
 
 > **Huahua in one sentence**
 >
-> Meow! If you don't equip your model with tools, it's just a talking brain. With the addition of sandbox, memory and command execution, you can turn it into a real working helper!
+> Meow! If you want me to fix a door, hand me the key and let me try opening it afterward.
 >
 > **Huahua's engineering note**
 >
-> The naked model is not an Agent, and the Harness components (such as sandbox environment, Bash execution, memory mechanism and Context management) required to infer the expected behavior must be used. By productizing these primitives, model capabilities can be transformed into deliverable working engines.
+> List the actions the task requires. For each one, choose a tool, limit its permissions, and make sure the agent can inspect the result.
 
-## The Boundaries of Harness: What Counts and What Doesn't
+## What goes into a harness?
 
-**Harness** = everything outside the model: code, configuration, execution logic.
-**A bare model is not an Agent**; it only becomes a work engine when augmented with state, tool execution, feedback loops, and enforceable constraints.
+A chat interface is a simple example. Each time you ask a follow-up question, the application includes earlier messages so the model can tell what you’re referring to. A coding agent needs more support.
 
-Specifically, it can include (as listed in the original text):
+| Desired action | What the harness provides |
+| --- | --- |
+| Recall previous changes | Chat history, progress notes, Git history |
+| Edit code and run tests | File tools, Bash, and an execution environment |
+| Check a new API | Web search or a documentation tool connected through MCP |
+| Hand work to another agent | Task assignment, model selection, and handoff rules |
 
-- System prompts
-- Tools, Skills, MCP, and their descriptions
-- Built-in infrastructure (file systems, sandboxes, browsers)
-- Orchestration logic (sub-agents, handoffs, model routing)
-- Hooks/Middleware (compaction, continuation, lint)
+System prompts, skills, tool descriptions, hooks, and middleware for summarizing conversations, continuing tasks, and running checks also count.
 
-The boundaries can be debated, but Trivedy's reason for choosing this division is very practical: **it forces us to design the system around the model's intelligence**, rather than treating the Agent as a "chatty API."
+## Files and Git let the next session pick up the work
 
-## The Starting Point: What Models Natively Cannot Do
+To fix the login page, the agent reads the spec and locates the code. If a test report is too long, the agent can save it to a file and keep just the failures in the conversation. Another agent or a teammate can open the same report later.
 
-Models (in most cases) take text/multimodal input and output text. Out of the box, they **cannot**:
+Git records changes so the team can find the version that introduced a bug, compare revisions, and revert if necessary.
 
-| Gap | Why Harness is Needed |
-|------|------------------|
-| Persistent state across interactions | Otherwise, amnesia happens in every conversation |
-| Execute code | Otherwise, unable to change the world |
-| Real-time knowledge | Otherwise, stuck at the training cutoff date |
-| Prepare execution environments | Otherwise, unable to install dependencies or run tests |
+## Bash fills gaps in the tool list
 
-**Chat UI** was the earliest Harness: a while loop that appends historical messages into the context—you have already used it, just didn't call it a Harness.
+Imagine searching ten thousand lines of logs for failed logins. Where permissions allow, a model can write a script, run it through Bash, inspect the results, and decide what to do next. This alternation of reasoning and action is known as ReAct. Browsers and databases can still have dedicated tools.
 
-LangChain's deduction template:
+In [Böckeler’s terminology](/en/blog/14-martin-fowler-harness-engineering-review/), a script or test runner acts as a computational sensor when it detects a failure and reports it to the agent.
 
-> **Desired behavior (or bad behavior to fix) → Harness designed for it**
+## A sandbox gives code a place to run
 
-This aligns with Böckeler's steering loop: see the problem → change the guide or sensor (in LangChain's context, this often means adding a tool, hook, Skill, or script).
+Decide which commands the agent can run, whether it needs network access, and where it can install dependencies. Create the sandbox on demand and remove it afterward. If tests need Node or Playwright, provide them up front or allow a controlled installation.
 
-## File System: The Most Fundamental Primitive
+The agent can then launch the app, run tests, inspect logs and screenshots, and revise the code. [Anthropic’s long-running agent experiment](/en/blog/10-effective-harnesses-for-long-running-agents/) follows a similar sequence, starting the development server before using Puppeteer MCP to operate a browser.
 
-**Desired Behavior**: The Agent can touch real data, offload content that doesn't fit into the context, and continue working across sessions.
+## Memory and search supply information acquired after training
 
-**Harness Design**: Provide file system abstractions and fs operation tools. The world naturally works with files, and the model has been trained on a massive number of tokens on "how to use files," making this an almost natural solution.
+Store project conventions in `AGENTS.md` for later sessions. For a new API, try web search or a documentation tool such as Context7 through MCP. [OpenAI’s team](/en/blog/11-harness-engineering/) keeps project knowledge in the repository so agents can look it up without retraining.
 
-Unlocked Capabilities:
+## Keeping important details visible in long conversations
 
-1. **Workspace**: Read code, documents, and specifications.
-2. **Increment and Offload**: Write intermediate results to files, avoiding stuffing everything into the context.
-3. **Collaboration Surface**: Humans and multiple Agents coordinate through shared files (Agent Teams architectures rely on this).
+As old messages and tool output accumulate, models can overlook important constraints. This effect is often called **context rot**. Three techniques help manage the available space.
 
-**Git** adds versioning on top of the file system: tracking, rollbacks, and branching. The later mentioned plan files, Ralph Loop, and long-running tasks all assume that "the source of truth is in the repo."
+| Technique | How it works |
+| --- | --- |
+| Compaction | Summarize older messages as the context window fills up. |
+| Tool output offloading | Keep the beginning and end of a long result in context. Save the full text for later lookup. |
+| Progressive disclosure of skills | Start with short descriptions. Load the full instructions after selecting a tool. |
 
-## Bash + Code: General-Purpose Tools, Not Infinite Pre-built Tools
+## What if the agent stops too soon?
 
-**Desired Behavior**: Autonomous problem solving, without humans needing to pre-write tools for every action.
+Long tasks can generate millions of tokens of intermediate output. Without a clear breakdown, a later session may mistake partial work for a finished task. The article describes three complementary techniques.
 
-**Harness Design**: ReAct loop + **Bash/Code Execution**. The model can write scripts and call CLIs on the fly—this is much closer to "giving it a computer" than a fixed set of tools.
+1. **Files and Git**. Save the plan, history, and test results.
+2. **Ralph Loop**. When the model tries to stop, a hook checks whether the task is complete. If work remains, a fresh context receives the original goal and reads the saved progress before continuing.
+3. **Planning and verification**. Break the task into steps. After each one, run tests and return failures to the model or ask it to check the result.
 
-The Harness can still provide specialized tools (browsers, DBs), but the **default problem-solving path** is now code execution: the model can **dynamically invent tools**, rather than being locked down by a tool list.
-
-Comparing with [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/): Bash outputs + test runners are the carriers of **computational sensors**.
-
-## Sandboxes and Environments: Where to Run and What to See
-
-**Desired Behavior**: Safe execution, observable results, and the ability to install dependencies.
-
-**Harness Design**:
-
-- **Sandbox**: Isolated execution, on-demand creation/destruction, allow-listed commands, and network isolation (often required by enterprises).
-- **Default Toolchain**: Language runtimes, packages, git, test CLIs, browsers—**the model will not install Node or Playwright by itself**; this is entirely the Harness's responsibility.
-
-**Self-Verification Loop**: Browser, logs, screenshots, test runners → Agent writes app → runs tests → checks logs → fixes.
-"Where to run, what can be used, how to verify" are all Harness-level design decisions, not something a prompt can replace.
-
-This is on the same "observable behavior" track as [Anthropic's long task article 10](/en/blog/10-effective-harnesses-for-long-running-agents/) which emphasizes Puppeteer MCP and running the dev server successfully before E2E.
-
-## Memory and Search: Knowledge Beyond Weights
-
-**Desired Behavior**: Remember what has been seen, and access new knowledge post-training.
-
-**Harness Design**:
-
-| Mechanism | Approach |
-|------|------|
-| Cross-session memory | Standards like AGENTS.md; Agent edits → injected into context on next startup (simplified continual learning) |
-| Knowledge cutoff | Web Search, MCP (e.g., Context7) to check new version APIs and real-time data |
-
-When weights cannot be changed at runtime, **context injection** is the only standard channel—this is also why [OpenAI 11](/en/blog/11-harness-engineering/) makes knowledge into repo artifacts.
-
-## Context Rot: Harness as a Context Delivery System
-
-**Desired Behavior**: Reasoning quality should not collapse during prolonged tasks.
-
-**Context Rot**: The fuller the context, the worse the reasoning and task completion. The Harness must manage this scarce resource.
-
-| Primitive | What it Solves |
-|-----------|----------|
-| **Compaction** | Summarize/offload when the window is almost full; otherwise, the API simply errors out—the Harness **must** have a strategy and cannot leave it to the user |
-| **Tool output offloading** | Massive tool outputs: keep the head and tail tokens in the context, write the full text to a file, and read it when needed |
-| **Skills (Progressive Disclosure)** | Avoid stuffing all MCPs/tool descriptions at startup; the model doesn't choose to "load everything at the beginning"—it's the Harness protecting the model |
-
-This complements the compaction discussion in [blog 10](/en/blog/10-effective-harnesses-for-long-running-agents/): Anthropic says compaction alone isn't enough; LangChain says compaction is a Harness necessity, which also needs to be paired with files, plans, and git.
-
-## Long-Running Autonomy: How Primitives Stack Up
-
-**Desired Behavior**: Complex tasks, long durations, correctness, and autonomy.
-
-Pain points of current models (original text):
-
-- **Early stopping**
-- **Poor decomposition capabilities**
-- **Incoherence across multiple context windows**
-
-**Composite Solution** (all are indispensable):
-
-1. **Files + Git**
-   Long tasks can generate intermediate products on the scale of millions of tokens; files persist progress; git allows new Agents to quickly read history; multiple Agents share a "work ledger."
-
-2. **Ralph Loop (Harness Pattern)**
-   - Hooks **intercept** the model's attempts to "finish."
-   - Re-inject the original goal into a **clean context**.
-   - Read the previous round's state from files, forcing it to continue until the completion goal is met.
-   Without a file system, it's impossible to "read old states in a new round."
-
-3. **Planning + Self-Verification**
-   - Goal decomposition is written into a plan file (filesystem).
-   - Prompts remind how to use the plan.
-   - After each step is completed: run a test suite (hooks feed errors) or use prompts for self-evaluation.
-   Verification anchors the solution to tests, forming a self-improvement signal.
-
-Here we can see the **conceptual alignment** between [blog 10](/en/blog/10-effective-harnesses-for-long-running-agents/)'s initializer/coding agent, feature list, and LangChain's product primitives: both externalize "handoffs and completion definitions."
+[Anthropic’s handoff process](/en/blog/10-effective-harnesses-for-long-running-agents/) also stores feature lists and acceptance criteria in files. The original requirements remain available even after compaction.
 
 ## Model Training and Harness Co-Evolution
 
@@ -174,7 +104,7 @@ Useful primitive → Enters Harness → Next generation model becomes better at 
 
 **Practical Conclusion**: Choosing a model requires looking at its performance "on your tasks, on your harness," not just looking at the leaderboard. The ROI of investing in a harness might be greater than switching models.
 
-## Will Harnesses Decrease? Why You Still Need to Learn Harness Engineering
+## Will better models need less support?
 
 Models might build in more planning, self-verification, and long-term consistency → some context injection will decrease.
 But LangChain believes that **Harness Engineering will persist in the long term, just like Prompt Engineering**:
@@ -199,20 +129,16 @@ But LangChain believes that **Harness Engineering will persist in the long term,
 
 ## Insights and Recommendations: From Component List to Implementation Order
 
-If you are going to build or evaluate a Coding Agent product, you can check the order of dependency:
+When evaluating a coding agent, try these checks in order.
 
-1. Are **Files + git** first-class citizens?
+1. Can the agent read and write files and inspect Git history?
 2. Is **Bash/code exec** enabled by default and safe (sandboxed)?
 3. Are **Compaction + tool offload** enabled by default for long tasks?
 4. Do **AGENTS.md / memory files** have a clear lifecycle?
 5. Do **Plan + test hooks** define "done"?
 6. Do you mistakenly believe that a **longer system prompt** can replace any of the above?
 
-During team discussions, mapping LangChain's vocabulary (filesystem, Ralph, Skills) to Böckeler's vocabulary (guide, sensor) can help avoid the pitfall of thinking "we already have a linter," when it actually only covers a tiny corner of sensors.
-
-## Conclusion
-
-The value of this LangChain article lies in making the Harness **components and deduction chain clear**: every capability answers "what does the model natively lack → what does the Harness supplement." When implementing, one still needs to go back to Böckeler: **which ones are computational, which ones are inferential**, and whether the **behaviour harness** is merely supported by AI testing.
+Try the login bug again. Can the agent find the file, reproduce the failure, fix the code, and verify the login in a browser? Start improving the harness at the first step that fails.
 
 Original Source:
 [Vivek Trivedy, “The Anatomy of an Agent Harness” (LangChain)](https://blog.langchain.com/the-anatomy-of-an-agent-harness/)

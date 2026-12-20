@@ -1,82 +1,56 @@
 ---
-title: "Step into the Agent Era: Deconstructing the Four Core Pillars of Cursor / Claude Code / Codex"
+title: "When to Use Skills, Subagents, Commands, and Hooks in Cursor, Claude Code, and Codex"
 mobileLead: "Use skills for reusable knowledge and subagents for separate tasks. Commands start work on demand, while hooks run checks at specified events."
-description: "An in-depth analysis of the four Harness mechanisms of modern AI editors—Skills, Subagents, Commands, and Hooks. Clarify the actual configuration formats, trigger timings, and collaborative relationships of each platform, evolving from 'prompt engineering' to 'AI workflow architect'."
+description: "A Cursor code review illustrates when to load task instructions, delegate research, run a command, or automate a check."
 pubDate: 2026-06-24
 updatedDate: 2026-06-24
 tldr:
-  - "An in-depth analysis of the four Harness mechanisms of modern AI editors—Skills, Subagents, Commands, and Hooks"
-  - "Clarify the actual configuration formats, trigger timings, and collaborative relationships of each platform, evolving from 'prompt engineering' to 'AI workflow architect'"
+  - "Start a review with a command. The agent can load review criteria from a skill, delegate searches to subagents, and use hooks for mandatory checks."
 audience:
   - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Readers who want a quick overview before deciding what to explore further"
 category: "Cloud & Platform"
 image: "/blog/29-agent-era-skills-subagents-commands-hooks/title_image.webp"
 tags: ["AI Agent","Harness Engineering","MCP","Codex","Cursor"]
 cluster: "ai-agent"
 clusterRole: "support"
 clusterOrder: 19
-subtitle: "Skills, Subagents, Commands, Hooks — how four mechanisms turn a typing AI into a senior engineer who can own the work"
+subtitle: "How the four features work together in a code review"
 kind: guide
 showToc: true
 ---
-## Introduction: From "Prompt Engineering" to the "Agent Ecosystem"
+Every code review starts with pasting the same team guidelines. A change spanning several modules fills the conversation with search results. At the end, you still have to ask whether the tests ran. Each problem calls for a different tool.
 
-Entering 2026, if your impression of AI-assisted development is still stuck at "typing a Prompt in the dialog box, then copy-pasting the code," then you have underestimated the evolution of modern tools.
+In [LangChain's definition](/en/blog/15-langchain-agent-harness-anatomy/), **Agent = Model + Harness**. The model handles reasoning. The harness includes prompts, tools, workflows, and project knowledge. Settings in `.cursor/` or `.claude/` affect when the agent sees instructions and how it can use tools.
 
-From **Cursor** (Agent / Composer mode), the terminal-native **Claude Code**, to OpenAI's **Codex** and various **MCP (Model Context Protocol)** tool ecosystems, modern AI editors have evolved from "semantic auto-completion tools" into Agent systems equipped with **autonomous planning, tool calling, and feedback loops**.
-
-Using [LangChain's definition](/en/blog/15-langchain-agent-harness-anatomy/): **Agent = Model + Harness**. The model is responsible for reasoning; Harness is everything outside the model—prompts, tools, orchestration, safety valves, and project knowledge. What you configure in directories like `.cursor/`, `.claude/`, etc., is essentially engineering this Harness layer.
-
-When studying these configuration files, you will repeatedly encounter four core terms: **Skills**, **Subagents**, **Commands**, and **Hooks**. They are not four independent features, but rather four knobs on the same **Harness configuration surface**—each solving a different problem, yet capable of linking together into a closed loop.
-
-This article deconstructs these four major mechanisms one by one, from **workplace analogies**, **underlying logic**, to the **actual configuration formats of each platform**, and clarifies common misconceptions.
+The examples below use Cursor, followed by a comparison with Claude Code and Codex. File locations and feature support vary by version.
 
 > **Huahua in one sentence**
 >
-> Huahua feels that today’s AI is like a newbie cat employee who has just arrived! To make it a mouse-catching master, you must equip its claws through Skills and set patrol routes with Hooks. This is the art of Cat Manager!
+> Save your team's review instructions once and start the next review with `/review-code`. 🐾
 >
 > **Huahua's engineering note**
 >
-> When setting the Harness of the AI ​​Editor, don’t confuse Skills with Commands! Skills expand the ability of AI to be actively used, while Commands focus on specific workflow instructions triggered by users.
+> Use a skill when the agent should choose instructions based on the task. Use a command when you want to decide exactly when a review starts.
 
-## What do the Four Mechanisms Solve in the Harness?
+## Which feature fits the job?
 
-Before diving into the details, let's build a mental model with a table. Imagine AI is a newly onboarded senior intern: you need an SOP manual, an outsourced task force, shortcut commands, and an automated safety net.
+| Need | Feature | Code review example |
+|---|---|---|
+| Load specialized knowledge when needed | Skills | Read the team's review criteria |
+| Keep large searches separate | Subagents | Find callers of a changed API and return file names and line numbers |
+| Start a routine manually | Commands | Enter `/review-code` |
+| Run checks on an event | Hooks | Test before the agent finishes |
 
-| Core Concept | Workplace Analogy | Technical Essence | Core Problem Solved |
-| :--- | :--- | :--- | :--- |
-| **Skills** | An SOP manual consulted on-demand | Progressive Context injection | AI **lacks knowledge and process** for specific tasks |
-| **Subagents** | Outsourced investigation task force | Context Isolation | The main conversation is **clogged with massive intermediate outputs** |
-| **Commands** | One-click standard work orders | User-triggered Prompt templates | The team needs **repeatable, version-controlled** workflow entry points |
-| **Hooks** | Access control and automated pipelines | Event Interceptors | Needs **deterministic** allowance, rejection, or post-processing |
+## 1. Skills give agents a manual to consult on demand
 
-> **Important Clarification:** These four are juxtaposed with **MCP** and **Rules / AGENTS.md**, but their responsibilities differ. MCP mainly extends **external tools**; Rules / AGENTS.md are global guidelines injected **permanently or conditionally**. Skills are domain knowledge loaded **on-demand**—the four complement each other, rather than replace one another.
+Deployment, pull requests, and security reviews each have their own procedures. Putting every rule in a system prompt or AGENTS.md adds irrelevant detail to most conversations. Changing one deployment rule also means editing a file shared across tasks.
 
-## 1. Skills — The On-Demand Work Manual
+Skills use **progressive disclosure**. An agent reads the `name` and `description` first. If the skill fits the task, the agent reads `SKILL.md` and follows its directions to consult `reference.md` or use scripts in `scripts/` as needed. [HumanLayer's Harness analysis](/en/blog/21-humanlayer-skill-issue-harness/) recommends this approach for reusable guidance.
 
-### Workplace Analogy
+### File structure in Cursor
 
-A company's SOP knowledge base won't be crammed into an employee's head entirely on their first day. When the intern encounters specific tasks like "deployment," "writing PRs," or "running security reviews," they flip to the corresponding chapter to follow along. Skills are exactly this **chapter-divided, on-demand** manual.
-
-### Underlying Logic
-
-The traditional approach is to stuff all rules into the System Prompt or AGENTS.md, bringing two problems:
-
-1. **Instruction budget explosion**: The context is filled with massive amounts of text, diluting the truly important information (Needle in a Haystack).
-2. **High update costs**: Changes to SOPs in one domain might affect the entire global prompt.
-
-Skills adopt **Progressive Disclosure**:
-
-- Normally, only the `name` + `description` (minimal metadata) are kept for the Agent to judge "whether to read this skill".
-- Only after determining relevance is the full `SKILL.md` body (and optionally `reference.md`, `scripts/`) injected into the context.
-- The Agent can further read the attached files under the skill directory on-demand, rather than dumping everything at once.
-
-This is consistent with [HumanLayer's Harness analysis](/en/blog/21-humanlayer-skill-issue-harness/): **Skills are reusable, lazy-loaded guides**, not another bloated AGENTS.md.
-
-### Actual Configuration Format (Using Cursor as an Example)
-
-Skills are stored in **directories**, with the core file being `SKILL.md`:
+Each skill has its own directory. Here is a deployment example.
 
 ```
 .cursor/skills/
@@ -111,7 +85,7 @@ When executing a deploy task, follow these steps strictly:
 
 | Misconception | Actual Situation |
 |------|----------|
-| Skills are triggered by an array of keywords like `triggers: ["deploy"]` | Cursor Skills **do not** have an independent triggers field; triggering relies on `description` semantics + Agent judgment |
+| Skills are triggered by an array of keywords like `triggers: ["deploy"]` | Cursor Skills **do not** have an independent triggers field; triggering relies on how the agent interprets `description` |
 | A Skill is a single `.md` file | The standard format is the **`skill-name/SKILL.md` directory structure** |
 | Skill equals Slash Command | Skills can be **automatically selected** by the Agent; Commands are **manually triggered by the user with `/`** (see below) |
 
@@ -124,22 +98,11 @@ When executing a deploy task, follow these steps strictly:
 
 Claude Code also has a similar skill mechanism (commonly found in `~/.claude/skills/` or plugin ecosystems); Codex's skill support varies by product version, but the design ethos of "on-demand loading of domain knowledge" is the same.
 
-## 2. Subagents — Context Firewalls, Not Role-Playing
+## 2. Subagents keep search results in a separate conversation
 
-### Workplace Analogy
+Suppose you need to know which modules still call an older API. A search may return dozens of files, yet only a handful of calls matter for the decision. As the conversation fills with output, the model may struggle to find the relevant details. This decline in performance as context grows is known as *context rot*.
 
-When a PM receives a massive task like "investigate the API usage across the entire codebase," they won't flip through every file themselves—instead, they dispatch a team of investigators to grep, read files, and organize, ultimately reporting back only the **conclusions and file locations**. The PM's desk remains clean to make the next decision.
-
-### Underlying Logic
-
-The Context window is limited, and research shows that the longer the context, the more likely the model's performance on critical information drops (**context rot**). When the Agent needs to:
-
-- Extensively `grep` / read files / explore an unknown codebase
-- Generate lengthy intermediate tool outputs
-
-If all this remains in the main conversation, the main Agent's "effective attention" will be overwhelmed.
-
-The core value of Subagents is **Context Isolation**:
+A subagent searches, reads files, and sorts the results in its own context. Only the findings and file locations need to return to the main agent.
 
 ```
 [User Request]
@@ -160,33 +123,15 @@ The core value of Subagents is **Context Isolation**:
 
 In Cursor, Subagents are initiated via the **Task tool**, specifying the `subagent_type` (e.g., `explore`, `shell`, `generalPurpose`). The main Agent writes clear subtask prompts; the subagent executes in an **independent context**; upon completion, it returns a summary to the parent Agent.
 
-### Three Practical Advantages
+Independent searches can run in parallel. One subagent might inspect the database schema while another checks test coverage. Where supported, a stronger model can plan while a lighter model searches files. Claude Code also supports subagents, though names and launch mechanisms vary.
 
-1. **Clean Context**: The parent Agent doesn't have to swallow the grep results of 50 files; it only receives "issue found in file X, line Y."
-2. **Parallelizable**: Independent subtasks can be dispatched simultaneously (e.g., one checking the schema, another checking test coverage).
-3. **Cost Tiering**: The parent Agent can use a stronger model for planning, while subagents use lighter models for extensive exploration (depending on platform support).
+In [HumanLayer’s experience](/en/blog/21-humanlayer-skill-issue-harness/), assigning titles such as “frontend engineer” or “backend engineer” helped little. Specify what to investigate and which evidence to return. For a few small edits, using Multi-file Edit with one agent can save the time spent delegating and merging results.
 
-### Common Misconceptions Corrected
+## 3. Commands let you start a routine manually
 
-| Misconception | Actual Situation |
-|------|----------|
-| Subagent = Persona division like "Frontend Agent", "Backend Agent" | [HumanLayer practical experience](/en/blog/21-humanlayer-skill-issue-harness/): **Role-playing subagents perform poorly**; what works is the **context firewall** |
-| Subagent = Cursor Multi-file Edit | Multi-file Edit is a batch file modification by the same Agent; Subagent is an **independent session + isolated context** |
-| Subagents are always faster than a single Agent | There is delegation overhead; suitable for tasks with **massive exploration and lengthy intermediate outputs**, not for every minor modification |
+Save your team's review criteria in a Markdown file. In Cursor, type `/` and select a command to use the file's contents as the prompt for this turn. The prompt can reference project files with `@`.
 
-Claude Code similarly supports the subagent mode; the names of subagent types and initiation methods vary slightly across platforms, but the architecture of "parent plans, child executes, summary returned" is consistent.
-
-## 3. Commands — User-Triggered Workflow Entry Points
-
-### Workplace Analogy
-
-Instead of verbally explaining every time, "Please do a Code Review according to our team standards, focusing on X, Y, Z," it's better to agree on a secret signal in the office: "**The usual, review.**" Upon hearing the signal, the other party knows which process to run.
-
-### Underlying Logic
-
-Commands are Prompt templates **proactively triggered by the user**. When typing `/` in Cursor, the IDE lists the available commands; once selected, the entire text of that Markdown file becomes the prompt for the current turn, bringing in the current project context (including `@` referenced files).
-
-Key differences from Skills:
+Here is how commands and skills differ.
 
 | Dimension | Commands | Skills |
 |------|----------|--------|
@@ -220,38 +165,19 @@ Output format:
 - **Suggestions** (nice to have)
 ```
 
-Commands are **not** JSON configuration files. If you see formats like `"commands": { "/review": { "prompt": "..." } }`, that is the syntax of other tools or outdated documentation, not Cursor's current slash command mechanism.
+Commit `.cursor/commands/` to Git so new teammates get the commands when they clone the project. If review criteria change often, reference `@docs/code-style.md` in the command to avoid maintaining two copies.
 
-Cursor also supports migrating Commands into **Skills** (by adding `disable-model-invocation: true` to prevent the Agent from auto-calling, preserving the "user-triggered only" semantics).
+Cursor commands use Markdown. If you migrate a command to a skill and want to keep manual activation, set `disable-model-invocation: true`. Claude Code can provide commands through plugins or `~/.claude/commands/`. Codex CLI has its own interface. Check paths and formats when moving between tools.
 
-Claude Code has its own slash command ecosystem (often via plugins or paths like `~/.claude/commands/`); Codex CLI's `/commands` is another interface—**the concept is the same (reusable prompt entry points), but paths and formats vary by platform.**
+## 4. Hooks run checks when an event occurs
 
-### Why Commands are Valuable to Teams
+If every edit needs formatting, attach a formatter to the `afterFileEdit` event. The system runs the script when it detects an edit, saving you from having to remind the agent each time.
 
-- **Version Controllable**: `.cursor/commands/` is committed to git; newcomers get the same workflows upon cloning.
-- **Lower Expression Cost**: No need to describe "what our review standards are" from scratch every time.
-- **Composable**: You can use `@` to reference project files within a Command (e.g., `@docs/code-style.md`), ensuring the prompt stays synced with the repo.
+Depending on the event, a hook can record an action, block a dangerous command, modify tool inputs, or process a file after a write. Scripts exchange JSON through standard input and output.
 
-## 4. Hooks — Deterministic Safety Nets and Post-Processing
+### Common Cursor hook events
 
-### Workplace Analogy
-
-A company wouldn't just rely on employees' self-discipline to remember to "turn off the AC after work"—the system automatically shuts it down at 18:00. The same goes for AI Agents: you can't count on them to "remember to run lint"; the system must forcefully intervene **when events occur**.
-
-### Underlying Logic
-
-Hooks are implementations of **Event-Driven Architecture** in the Agent loop. At specific lifecycle nodes, the system spawns a process (or an LLM prompt hook) to exchange data with the Agent via **JSON stdin/stdout**, which can:
-
-- **Observe**: Record analytics, audit logs
-- **Allow / Deny**: Intercept dangerous shell commands, block subagent initiation
-- **Modify**: Rewrite tool inputs, inject extra context
-- **Post-process**: Automatically format after a file is written
-
-This is the mechanism closest to **"deterministic control flow"** in the Harness—bridging the gap where LLMs inherently cannot guarantee behavioral consistency.
-
-### Common Hook Events (Cursor)
-
-Cursor's hooks are divided into three surfaces: **Agent hooks**, **Tab hooks** (inline completion), and **App lifecycle hooks**. Developers most commonly use Agent hooks:
+Cursor supports hooks for agents, Tab completions, and application lifecycle events. Here are common agent events.
 
 | Event | Trigger Timing | Typical Use |
 |------|----------|----------|
@@ -302,62 +228,35 @@ Hook scripts read JSON from stdin and write JSON responses to stdout. Taking `be
 
 **Key Behaviors:**
 
-- Exit code `0`: Success, stdout JSON is adopted
+- Exit code `0`: Use the JSON response from stdout
 - Exit code `2`: Blocks the action (equivalent to `permission: "deny"`)
 - Other non-zero exit codes: Defaults to **fail-open** (action continues); if `failClosed: true` is set, it becomes fail-closed
 
 Hooks are divided into **command-based** (shell scripts, deterministic) and **prompt-based** (LLM evaluation, suitable for policies hard to script). For scenarios requiring auditable behaviors, like approving dangerous operations, prioritize using command hooks.
 
-### Stop Hook and Back-pressure
+### Let failed tests guide the next edit
 
-[HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/) specifically emphasizes the value of the **Stop hook**: When the Agent claims "it's done," the hook automatically runs `typecheck` + `test`:
+[HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/) recommends using a `stop` hook to run type checks and tests when the agent tries to finish. Skip verbose logs when checks pass. On failure, send relevant diagnostics back to the agent so it can fix the problem. Using check results to determine whether the agent should keep working is called **back-pressure**.
 
-- **Success → completely silent** (do not dump 4000 lines of pass logs into the context)
-- **Failure → lengthy stderr is fed back to the Agent**, driving the next round of fixes
-
-This is called **back-pressure**: allowing the Agent to **self-verify** instead of just relying on "I think it's good." Compared to simply writing `CRITICAL: always run tests` in AGENTS.md, hooks are **deterministic**.
-
-## How Do the Four Connect? A Complete Workflow
-
-These four mechanisms are not a multiple-choice selection, but different checkpoints on the same Agent loop:
+## How the pieces fit together in a code review
 
 ```
-[User inputs /review-code]             ← Commands (Explicit trigger)
-        │
-        ▼
-[Agent judges the need to load 
- code-review Skill]                    ← Skills (On-demand review standards injection)
-        │
-        ▼
-[Main Agent finds 40 modules to scan,
- dispatches explore subagents in 
- batches to investigate]               ← Subagents (Isolate massive exploration outputs)
-        │
-        ▼
-[Subagents modify files → afterFileEdit hook
- automatically runs Prettier + ESLint] ← Hooks (Deterministic post-processing)
-        │
-        ▼
-[Agent claims completion → stop hook runs test
- If failed, stderr flows back to drive 
- the next round]                       ← Hooks (Back-pressure)
-        │
-        ▼
-[Review report is presented to the user]
+Enter /review-code (command)
+  ↓
+Load the team's review criteria (skill)
+  ↓
+Find affected call sites across 40 modules (subagents)
+  ↓
+Return a report with files, line numbers, and findings
 ```
 
-Division of labor:
-
-- **Commands** — Ensures "**who, when, and what to do**" is explicitly initiated by the user
-- **Skills** — Ensures AI "**knows the rules and how to do it**"
-- **Subagents** — Ensures AI "**won't drown in garbage context during exploration**"
-- **Hooks** — Ensures AI "**cannot bypass safety checks and quality gates**"
+If the user then requests fixes, `afterFileEdit` can run Prettier and ESLint after each change, and `stop` can run the tests. A read-only review never triggers `afterFileEdit`.
 
 ## Relationship with Rules, AGENTS.md, and MCP
 
 These four are often confused with other Harness components. Let's clarify with a table:
 
-| Mechanism | Loading Timing | Main Content | Suitable For |
+| Mechanism | When it runs or loads | Main Content | Suitable For |
 |------|----------|----------|------------|
 | **AGENTS.md / Rules** | Injected into system prompt every time (or conditionally) | Global, concise, universally applicable | Build/test commands, things not to do, directory navigation |
 | **Skills** | Loaded on-demand by Agent | Domain SOPs, processes, templates | Deployment processes, PR guidelines, domain API usage |
@@ -382,42 +281,14 @@ Practical principles (echoing [HumanLayer](/en/blog/21-humanlayer-skill-issue-ha
 
 Cursor specifically supports **loading third-party hooks in Claude Code's format**, reducing cross-tool migration costs. Cloud Agent (remote execution) will read `.cursor/hooks.json` within the repo but won't read `~/.cursor/` personal-level settings.
 
-## Action Guide for Developers
+## Where to start
 
-After understanding these four concepts, you are no longer just a passive user accepting AI outputs, but an **AI workflow architect** capable of designing and iterating on the Harness. Here are three starting points you can tackle immediately:
+Think of the last task you repeated. If you keep pasting a long prompt, save it as `.cursor/commands/your-command.md`. For instructions that apply only to certain jobs, create `.cursor/skills/your-skill-name/SKILL.md` and specify what it does and when to use it in the `description` field.
 
-### 1. Write Your First Skill
-
-Pick a highly repetitive task with clear steps (deployment, PR process, security review checklist) and create:
-
-```
-.cursor/skills/your-skill-name/SKILL.md
-```
-
-Clearly write **what to do (WHAT)** and **when to use it (WHEN)** in the `description`—this is the key to whether the Agent can correctly choose to use it.
-
-### 2. Encapsulate Your Most-Used Prompts as Commands
-
-Save long prompts that you retype every time as `.cursor/commands/your-command.md` and commit them to git for your team to share. The filename becomes the command name, available by typing `/`.
-
-### 3. Set up an `afterFileEdit` or `stop` Hook
-
-- `afterFileEdit`: Automatically run Prettier / ESLint after every AI file edit, bidding farewell to format chaos.
-- `stop`: Run tests when the Agent claims to be done; **silent on success, report only on failure**—this is the most effective starting point for back-pressure.
-
-## Conclusion
-
-Skills, Subagents, Commands, and Hooks are not just four trendy terms, but the four pillars of **Harness Engineering**:
-
-- Use **Skills** to manage progressive disclosure of "knowledge and process"
-- Use **Subagents** to manage isolation and recovery of the "context budget"
-- Use **Commands** to manage repeatable entry points of the "human-machine interface"
-- Use **Hooks** to manage deterministic allowance, interception, and validation
-
-AI is not just a tool, it's your collaborative partner—and a good architect knows how to engineer this Harness layer outside the Model, allowing the partner to deliver verifiable results at the right time, with the right knowledge, and through the right gates.
+If searching code takes most of the time, delegate the search to a subagent. If people keep missing a check, attach it to an event and trigger a failing test to confirm the agent receives the diagnostic.
 
 > **Further Reading:**
-> - [HumanLayer: The Skill Issue of Coding Agents](/en/blog/21-humanlayer-skill-issue-harness/) — Practical analysis of five types of Harness knobs
+> - [HumanLayer: The Skill Issue of Coding Agents](/en/blog/21-humanlayer-skill-issue-harness/) — Five common coding agent settings
 > - [LangChain's Anatomy of an Agent Harness](/en/blog/15-langchain-agent-harness-anatomy/) — The component map of Agent = Model + Harness
 > - [Cursor Official Docs: Agent Hooks](https://cursor.com/docs/agent/hooks)
 > - [Anthropic Official Docs: Claude Code Hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)

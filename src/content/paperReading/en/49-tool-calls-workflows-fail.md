@@ -44,10 +44,10 @@ series:
 
 - **Problem:** An agent workflow may reserve a table, charge a card, and send a confirmation. Each tool may return success, failure, or a timeout, but the workflow actually cares about which irreversible effects happened in the outside world and which effects still survive. If the runtime only trusts the latest response, retries, speculation, concurrency, and crashes can separate “the call succeeded” from “the work is complete.”
 - **Core insight:** Separate external-effect history from runtime observation. An attempt can produce an unknown observation even when externalization already happened; conversely, a runtime can observe success without the later commit, abort, or compensation producing the intended world state. Workflow safety is about effect history, not one API response.
-- **Strongest evidence:** Table 2 in Section 3 maps eight anomalies to the boundary capabilities they require. Section 5 audits the 2026-07-27 MCP registry snapshot: 98,291 tools were observed, 74.0% serialized at least one standard annotation, and 61.7% carried all four, yet Table 4 finds no sufficient transactional capability for A2–A8.
-- **Main boundary:** This is an effect-history vocabulary, a conjectural coverage analysis, and a runtime-contract argument. It is not a prevalence study showing that all production agents exhibit these eight anomalies. The coverage labels for ACRFence, RAC, Atomix, Cordon, CoAgent, and Shepherd are stated or partial comparisons, not formal proofs.
+- **Key evidence:** Table 2 in Section 3 maps eight anomalies to the boundary capabilities they require. Section 5 audits the 2026-07-27 MCP registry snapshot: 98,291 tools were observed, 74.0% serialized at least one standard annotation, and 61.7% carried all four, yet Table 4 finds no sufficient transactional capability for A2–A8.
+- **Main limitation:** This is an effect-history vocabulary, a conjectural coverage analysis, and a runtime-contract argument. It is not a prevalence study showing that all production agents exhibit these eight anomalies. The coverage labels for ACRFence, RAC, Atomix, Cordon, CoAgent, and Shepherd are stated or partial comparisons, not formal proofs.
 
-Core engineering takeaway: **the paper’s most useful artifact is not another retry wrapper. It is a checklist that forces a team to put outcome uncertainty, compensation, dependencies, shared resources, and external visibility into the tool contract. If the boundary has no authoritative outcome or prepare/commit protocol, the system should expose unknown honestly instead of treating a polished success response as exactly-once.**
+**When a tool cannot confirm what happened, preserve the unknown state.** Before retrying, check how the tool identifies the original request, reports its outcome, handles cancellations, and coordinates changes that other people or services can already see.
 
 > **Huahua’s engineering note**
 >
@@ -59,7 +59,7 @@ This article reads [When Tool Calls Succeed but Workflows Fail](https://arxiv.or
 
 The reader question is: **When a long-running agent must make an irreversible change to the outside world, what must the tool boundary declare so that the runtime knows when it may retry, when it must wait, when it may compensate, and when it can only report unknown?** This follows naturally from [K-Bench’s agent-level leakage evaluation](/en/paper-reading/46-k-bench-agentic-unlearning/), [Parsing the Stream’s live trace view](/en/paper-reading/43-parsing-the-stream-live-trace/), and [ReVA’s reusable evidence views](/en/paper-reading/47-reva-reusable-evidence-views/): those readings discuss governing, observing, and evaluating agents, while this paper asks whether the boundary contract can support those controls.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this reading says |
 | --- | --- |
@@ -68,28 +68,19 @@ The reader question is: **When a long-running agent must make an irreversible ch
 | **Not established by the Evidence** | The frequency of the eight anomalies in real services; a complete safety proof for any named runtime; the correctness of every MCP annotation; the semantic correctness of compensation across industries; or the claim that any one contract family eliminates workflow failure in general. |
 | **Bloss0m engineering judgment** | Treat the tool schema as the entry point to an effect protocol, not as the protocol itself. Make unknown, reconciliation, compensation, and mediation first-class observability states, then verify workflow invariants rather than measuring only tool-level success. |
 
-### Paper Essence Contract
-
-1. **What problem does it solve?** It addresses the reliability blind spot created when an agent executes a long workflow through external tools but the response for an individual call does not reveal the resulting external-effect history.
-2. **Why are previous approaches insufficient?** A timeout policy, retry, idempotence hint, or after-the-fact compensation covers only part of the problem. None alone handles unknown outcomes, cross-tool atomicity, non-commuting effects, and open-world reactions at once.
-3. **What is the core technical idea?** Represent attempts, externalization, commit, abort, compensation, dependency, commutativity, and observation as an effect history; then use capability contracts and safety profiles to identify missing boundary protocols.
-4. **How does one input flow?** Workflow intent → tool attempt → external observation → resolve, retry, commit, or compensate → verify surviving effects. If the observation is unknown, the runtime should not silently advance to another irreversible action.
-5. **What evidence supports the headline claim?** Table 2’s anomaly-to-capability mapping, Table 3’s runtime coverage comparison, Table 4’s MCP capability matrix, and the Section 5 census of 98,291 tools.
-6. **Where does the claim stop?** The paper does not run a common benchmark across these runtimes and does not prove that a server author implements any annotation correctly. It provides an analytical framework and boundary argument, not a production SLA or an exactly-once implementation.
-
 ## Why prior approaches are insufficient
 
-Traditional approaches often reduce reliability to three local knobs: retry on timeout, add an idempotent hint to the schema, or call rollback when a later step fails. Each knob is useful, but none answers whether the original effect happened or whether rollback actually neutralized it. Without an authoritative outcome, retry can duplicate an effect. Without a precise target, rollback can compensate the wrong object. Once an effect has crossed an observation boundary, internal rollback cannot promise to retract every reaction. This is the prior-approach limitation in the paper: the semantics of one call and the world state of a workflow are different layers.
+Retrying after a timeout can book the same table twice. Refunding without an original transaction ID can reverse the wrong charge. Even a successful rollback cannot make someone forget a confirmation email they have already read. Each recovery strategy depends on knowing what the original request actually changed.
 
 ## Core intuition before the machinery
 
-Imagine every external operation passing through a door. Inside the door, the runtime sees a request, a timeout, and a response. Outside it, the world may already contain a reservation, a charge, or a webhook reaction. If the door returns only success or failure, the agent lacks an authoritative history for the logical operation. The safe first response is not to guess a boolean. It is to preserve unknown, look for a status or reconciliation path, and then decide whether retry, commit, or compensation is allowed. This mental model explains why a clean local trace can still correspond to several different outside-world states.
+A reservation request can time out because it never reached the restaurant or because the confirmation got lost on the way back. The local logs look identical. Check with the restaurant before you decide to retry, confirm, or cancel.
 
 ## Bloss0m engineering synthesis: a runtime checklist
 
 ### Method flow: from intent to reconciliation
 
-The following is not a runtime algorithm proposed by the authors. It is my engineering synthesis of the effect history and contract requirements. The paper itself defines the effect-history model, builds the anomaly catalog, maps anomalies to required capabilities, organizes contract families, derives black-box guarantee boundaries, and uses the MCP census to test how much the current interface can express. The five steps below should not be misread as the authors’ algorithm:
+I use the following five steps to apply the paper’s model to a real workflow. They are my implementation checklist.
 
 1. **Declare:** Split the workflow intent into logical operations, required effects, dependencies, shared-resource scope, and visibility boundaries.
 2. **Attempt:** Send the tool call while recording attempt identity, parameters, time, and observation separately.
@@ -101,7 +92,7 @@ The flow does not require every tool to implement a complete transaction. It req
 
 ## Why is the tool boundary relative?
 
-The paper’s transaction reasoning is not one-level reasoning. It uses a multilevel transaction-management view: L0 is an atomic tool operation as seen by the agent; L1 is a workflow composed from multiple L0 operations; a higher level may then treat the entire L1 workflow as one operation. `book_flight()` may look atomic to the agent while still hiding a provider workflow below the caller’s L0 boundary. Correctness at each composition layer therefore depends on the outcome, ordering, and effect semantics exposed by the next lower boundary; an upper layer cannot infer guarantees that the lower layer never declares.
+The paper describes transactions at several levels: L0 is an atomic tool operation as seen by the agent; L1 is a workflow composed from multiple L0 operations; a higher level may then treat the entire L1 workflow as one operation. `book_flight()` may look atomic to the agent while still hiding a provider workflow below the caller’s L0 boundary. Correctness at each composition layer therefore depends on the outcome, ordering, and effect semantics exposed by the next lower boundary; an upper layer cannot infer guarantees that the lower layer never declares.
 
 ```text
 L2   Travel Agent
@@ -125,7 +116,7 @@ This is a Bloss0m explanatory diagram derived from the multilevel transaction vi
 
 Suppose an agent receives: “Reserve a table for two next Friday evening and send a confirmation after it succeeds.” It calls reserve_table, charge_card, and send_email in sequence. The first request leaves the client waiting. The runtime sees unknown. If it retries immediately, the restaurant may already have created the first reservation, so the second attempt creates a duplicate. This is A1 duplicated effect, not merely an HTTP retry bug: the world may now contain two reservations.
 
-The canonical shape of A3 is cleaner with a payment:
+A payment illustrates A3.
 
 ```text
 pay_invoice()
@@ -135,7 +126,7 @@ pay_invoice()
 ↓ the original payment may never have happened
 ```
 
-A3 is not primarily about compensation accidentally finding another reservation. It is about issuing compensation while the original outcome remains unresolved; Table 2 therefore requires outcome resolution before a precisely bound, conditioned compensation. The reservation example remains useful for A1, while A8’s external reaction deserves a separate treatment below.
+In A3, the system issues a refund before it knows whether the charge went through. Table 2 calls for checking the outcome first, then issuing a refund only if the original transaction qualifies.
 
 The example separates three questions:
 
@@ -213,7 +204,7 @@ If two workflows make irreversible, non-commuting changes to an account, invento
 
 Deleting an internal record and retracting a reaction already seen by a webhook, a user, a search engine, or a third party are different problems. A more precise A8 sequence is: `offer sent → supplier sees it → supplier acts → offer withdrawn successfully`. The original offer effect is successfully neutralized, but the supplier reaction is a new effect that survives. This is not merely compensation changing internal state; even 100% successful compensation cannot make the outside world behave as if the event never happened.
 
-### 4. Multiple irreversible effects cannot pretend to be atomic above the tool layer
+### 4. Why sequencing tool calls cannot guarantee an atomic transaction
 
 If payment, fulfillment, and notification belong to different tools, an orchestration layer cannot turn sequential calls into one atomic release just by ordering them. A crash can leave partial externalization. A2, the missing required effect, and A4, the surviving residue, are opposite sides of the same partial-commit problem. Prepare/commit, staging, or an explicitly compensatable saga contract must be supported at the boundary.
 
@@ -227,7 +218,7 @@ Across the 98,291 tools:
 - 61.7% serialized all four fields: readOnlyHint, destructiveHint, idempotentHint, and openWorldHint;
 - the most common all-four signature represented 39.9%, no annotation represented 26.0%, and the top three signatures together represented 75.8%;
 - destructiveHint appeared on 65.8% of all tools, but only 12.9% of the non-read-only subset where the researchers considered it applicable; tools classified as actually destructive represented 3.1%;
-- only 66 of 81 observed signatures appeared, and among servers using multiple signatures the median share of the dominant signature was 79.4%.
+- only 66 of 81 possible signatures appeared, and among servers using multiple signatures the median share of the dominant signature was 79.4%.
 
 These numbers support the claim that annotations are widely emitted but coarse. They do not support a claim that annotations guarantee safety. The four MCP 2025-03-26 fields are advisory boolean hints about read-only, destructive, idempotent, and open-world behavior. They do not standardize a logical-operation key, an authoritative status, a compensation target, staging or prepare/commit, dependency edges, commutativity over a pair or resource, or an external-visibility policy.
 
@@ -264,7 +255,7 @@ The artifact status is best separated into four parts:
 
 What can be reproduced is the annotation-census pipeline over the shipped snapshot, not a guarantee that a fresh registry query will return the same 98,291 tools. A careful rerun must lock the snapshot, MCP client version, anonymous query time, timeout/retry policy, and reachability conditions. A remote connection failure should not be silently interpreted as “the server has no tools.”
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 If a tool only reads public data, unknown may mostly create a stale answer; timeout, trace, and freshness still matter. If it charges a card, changes inventory, sends a message, deletes a file, or triggers a webhook, the minimum design should contain more than idempotentHint:
 
@@ -285,7 +276,7 @@ If a tool only reads public data, unknown may mostly create a stale answer; time
 
 Next read [Continuity Security’s context contract](/en/paper-reading/45-continuity-security-context-contracts/) for cross-turn security state; [ReVA’s reusable evidence views](/en/paper-reading/47-reva-reusable-evidence-views/) for connecting effect history to auditable evaluation views; and [Parsing the Stream](/en/paper-reading/43-parsing-the-stream-live-trace/) for lower-level trace observation.
 
-## Three takeaways to remember
+## Three takeaways
 
 1. **A tool response is not world state:** success, failed, and unknown are observations; externalize, commit, abort, and survives describe what the workflow leaves in the outside world.
 2. **The eight anomalies need different capabilities:** idempotency touches only part of A1; A2–A8 also require outcome resolution, compensation, staging, dependencies, coordination, or visibility control.
@@ -303,4 +294,4 @@ Next read [Continuity Security’s context contract](/en/paper-reading/45-contin
 
 <!-- paper-reading-no-body-figures: arXiv:2609.15397v1 exposes no material figure assets; evidence is presented in Tables 1–4 only. -->
 
-The v1 HTML of the original paper contains no figure elements and no material figure assets; its primary evidence is carried by Tables 1–4 and the effect-history definitions, census method, and capability argument in the body. This article therefore uses an explicit no-body-figure exception: the Evidence Atlas cover is not counted as a body figure, and no decorative image is substituted for a figure that the source does not contain. This exception applies only to #49, where the source has no sufficient figures; it does not permit later paper readings to skip original figure assets and caption provenance.
+The original paper presents its evidence in Tables 1–4 and has no figures in the body. The travel workflow diagram above is my illustration of Section 2.

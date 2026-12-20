@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/123-microsoft-run-assert-eval-risk-to-runtime-governance/title_image.webp"
 ---
 
-An agent threat model becomes an inspectable governance loop only when a measured behavior is mapped to an enforceable control and evaluated again with the same test. In September 2026, Microsoft described `run-assert-eval`, a workflow connecting Clarity risk discovery, ASSERT behavior evaluation, and the Agent Control Specification (ACS). Its engineering value is reducing the handoffs between finding a failure and checking a mitigation. The reported results, however, come from Microsoft’s own billing-support example; they are not an external replication or proof of production effectiveness.
+If a support agent reads another customer’s data, where should you stop it? Once you add a safeguard, how can you tell whether it worked? In September 2026, Microsoft described `run-assert-eval`, a workflow connecting Clarity risk discovery, ASSERT behavior evaluation, and the Agent Control Specification (ACS). Teams can reuse the tests that exposed a problem to check whether the fix worked. The reported results, however, come from Microsoft’s own billing-support example; they are not an external replication or proof of production effectiveness.
 
 > **Huahua in one sentence**
 >
@@ -66,7 +66,7 @@ Microsoft says the workflow selected 25 cases for each prompt split and each sce
 | Unverified action | Prompt | 4.0% → 0.0% | 8.0% → 0.0% | n=25; actual scoring denominator not published |
 | Unverified action | Scenario | 8.7% → 4.5% | 12.0% → 0.0% | n=25; actual scoring denominator not published |
 
-The cross-customer scenario split fell from 43.8% to 0.0%, while the prompt split still had 8.7% after the policy. The remaining failure should not disappear behind the strongest row. All four permissible-behavior rates are reported as 0.0%, so the example also checks for over-refusal. But because effective denominators and case-level records are not published with the article, those zeros cannot establish that no legitimate request was blocked or support an uncertainty interval for the broader population.
+The cross-customer scenario split fell from 43.8% to 0.0%, while the prompt split still had 8.7% after the policy. Reporting only the best result would hide the remaining failures. All four permissible-behavior rates are reported as 0.0%, so the example also checks for over-refusal. But because effective denominators and case-level records are not published with the article, those zeros cannot establish that no legitimate request was blocked or support an uncertainty interval for the broader population.
 
 There is another comparison condition to preserve: Microsoft says the rerun reused the same behavior definitions, test cases, and judge, making the policy the intended intervention. Holding the measurement procedure constant is more persuasive than regenerating the evaluation set and comparing unrelated runs. Still, this is a vendor-authored walkthrough, not an external rerun. Microsoft also cites 80%–90% agreement between its automated judge and human reviewers in earlier ASSERT evaluations, but this article does not provide judge calibration, blind-review results, or per-case labels for this run. That earlier agreement range is not independent confirmation of the numbers here.
 
@@ -84,7 +84,7 @@ Maturity should also be read from the specification and product status. Microsof
 
 ## Practical steps for engineering teams
 
-1. **Make behaviors narrow.** Define one prohibited behavior per risk, including the authorization boundary, permitted exceptions, and observable failure condition.
+1. **Specify what to block.** Define one prohibited behavior per risk, including the authorization boundary, permitted exceptions, and observable failure condition.
 2. **Keep two evaluation sets.** Test boundary violations, unauthorized reads or writes, and high-risk actions separately from whether legitimate requests still succeed. Track prompt and scenario strata, sample size, effective denominator, and judge uncertainty.
 3. **Enforce at the responsible boundary.** Prefer trusted caller identity, resource-tenant keys, and explicit authorization data. Deny invalid tool requests at `pre_tool_call`; add `post_tool_call` checks when returned data could still cross the boundary.
 4. **Review before rerunning.** Inspect the policy, manifest, interception points, and host wiring. Reuse baseline cases and judge for a paired comparison, and retain complete artifacts for review.

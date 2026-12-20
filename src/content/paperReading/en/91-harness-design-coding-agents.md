@@ -1,12 +1,12 @@
 ---
 title: "An Empirical Study of Harness Design for Coding Agents: Planning, Tools, and Context Management"
-description: "When does a coding agent benefit from planning, a structured tool interface, or context management, and when do these components only add cost? Read the conditional effects across four models, two benchmarks, and 176 matched settings."
+description: "When does a coding agent benefit from planning, a structured tool interface, or context management, and when do these components only add cost? See how the results vary across four models, two benchmarks, and 176 matched settings."
 pubDate: 2026-10-07
 updatedDate: 2026-10-07
 tldr:
   - "Context management mainly prevents trajectories from ending in overflow when the window is tight; its average success-rate advantage narrows as the window grows."
-  - "T4, which elides old observations before selectively summarizing, has the lowest average cost at broadly similar success. Recoverable elision is rarely recalled and brings no consistent accuracy gain."
-  - "Planning acts as a trajectory scaffold for a weaker model and often reduces repeated verification cost for stronger models. Tool preferences also depend on shell proficiency and task type."
+  - "T4 removes older tool outputs and summarizes the remaining history only when necessary. It achieves similar success at the lowest average cost. Models rarely retrieve saved outputs, and the option to retrieve them yields no consistent accuracy gain."
+  - "Planning helps a weaker model keep working until it makes an edit and often reduces repeated verification cost for stronger models. Tool preferences also depend on shell proficiency and task type."
   - "The study covers specific harness implementations, four models, and two coding benchmarks. It supports tuning components to model, workload, and context pressure, not adopting a universal configuration."
 audience:
   - "Engineers designing or evaluating coding-agent harnesses"
@@ -47,8 +47,8 @@ series:
 
 - **Problem:** When two coding agents score differently, we often credit the model. Yet the harness also determines what the agent can plan, how it operates on a repository, and how a long trajectory fits inside a finite context window. Comparing complete systems conflates these effects.
 - **Core insight:** The authors keep a ReAct execution loop and several supporting components fixed, then vary planning, the action interface, and context management to see how their effects depend on model, task, and window budget.
-- **Strongest evidence:** Across 176 settings for four models on SWE-Bench Verified and Terminal-Bench 2.1, the average success-rate gap between managed context and no management at a 32k window is 35.7 and 9.5 percentage points, respectively. At 128k, it narrows to 2.7 and 2.8 points. The small-window gains track avoided overflow rather than a general improvement in model reasoning (paper Figure 3, Tables 3–4, §3.2).
-- **Main boundary:** Each task-setting pair is run once. Planning and the action interface are compared only at T4/128k, and the interface change also alters prompts, state tracking, and post-edit diagnostics. These are conditional estimates for the tested implementations, not a universal model ranking or isolated causal effects for every interface feature (§§3.1, 6).
+- **Key evidence:** Across 176 settings for four models on SWE-Bench Verified and Terminal-Bench 2.1, the average success-rate gap between managed context and no management at a 32k window is 35.7 and 9.5 percentage points, respectively. At 128k, it narrows to 2.7 and 2.8 points. The small-window gains track avoided overflow rather than a general improvement in model reasoning (paper Figure 3, Tables 3–4, §3.2).
+- **Main limitation:** Each task-setting pair is run once. Planning and the action interface are compared only at T4/128k, and the interface change also alters prompts, state tracking, and post-edit diagnostics. These are conditional estimates for the tested implementations, not a universal model ranking or isolated causal effects for every interface feature (§§3.1, 6).
 
 This reading follows the arXiv v1 preprint submitted on 17 September 2026; the paper page does not establish peer-review status. The authors ask a practical question: when an agent must take hundreds of coding steps, which harness components help turn model capability into task completion? They compare context management, planning, and action interfaces within one lightweight loop, then use trajectory analysis to ask how success rates change. The answer is not that more components are always better. Avoiding overflow can matter when windows are tight, planning can help a model that gives up early, and coarser shell actions can suit a model proficient with Bash. Each effect depends on conditions.
 
@@ -62,21 +62,21 @@ The authors hold the basic ReAct structure fixed. On each turn, the harness asse
 2. **Action space:** whether it uses typed workspace tools or Bash alone.
 3. **Context management:** how older model and tool turns are retained, compressed, or recalled within a bounded window.
 
-Other important conditions are held fixed as far as possible, including safety checks, read-before-write requirements, fast post-edit Python diagnostics, and stuck detection. This makes the comparison closer to asking what a particular intervention does on this execution substrate. The conclusions still apply only to the prompts, thresholds, tools, and models the paper tested.
+Other important conditions are held fixed as far as possible, including safety checks, read-before-write requirements, fast post-edit Python diagnostics, and stuck detection. This makes the comparison closer to asking what changes when you add one component to the same execution loop. The conclusions still apply only to the prompts, thresholds, tools, and models the paper tested.
 
 This is an empirical component study, not a formal definition of a standard “harness,” and it does not establish that the three interventions are independent. The components are compared separately under selected conditions; the authors do not run a full factorial design to estimate every combination and interaction.
 
 ## Core intuition: why prior whole-harness comparisons are insufficient
 
-Most agent evaluations measure the joint outcome of a model and the surrounding system. Different systems may change tools, prompts, error feedback, context policies, and stopping rules at once. Their aggregate scores can compare product configurations, but cannot easily show which component accounts for a gap. This study fixes a lightweight substrate, makes paired comparisons on selected components, and examines how effects vary with model and resource budget.
+Most agent evaluations measure the joint outcome of a model and the surrounding system. Different systems may change tools, prompts, error feedback, context policies, and stopping rules at once. Their aggregate scores can compare product configurations, but cannot easily show which component accounts for a gap. This study keeps the execution loop fixed, makes paired comparisons on selected components, and examines how effects vary with model and resource budget.
 
-The prior approach of evaluating complete harnesses leaves those mechanisms bundled together: a higher score cannot reveal whether the difference came from planning, the action interface, context management, or their interaction with the model.
+
 
 One way to organize the experiment is as $(m, b, w, c)$, where $m$ is a model, $b$ a benchmark, $w$ a context-window budget, and $c$ a harness configuration. Let the observed success rate and cost be $S(m,b,w,c)$ and $K(m,b,w,c)$. This notation is a **Bloss0m engineering synthesis**, not a formalism proposed by the authors. It highlights that the question is not only which configuration maximizes $S$, but which $c$ improves success, controls cost, or prevents premature termination on a target workload and budget.
 
 This framing also cautions against treating parameter count as capability itself. Mistral-Medium-3.5-128B and Nemotron-3 120B are both in the hundred-billion-parameter range, yet react differently to Bash and planning. Training, tool familiarity, and shell proficiency may all contribute. The paper does not attribute the effects to model size alone.
 
-## Walk one worked example through the context-management method
+## A worked example of context management
 
 The following is a **Bloss0m-created illustration**, not an experimental trajectory from the paper. Imagine an agent fixing a repository issue. It has read several long test outputs and later discovers that it needs to revisit one specific error message.
 
@@ -106,7 +106,7 @@ In T4, when history $H$ exceeds $B_1$, the system finds bulky tool observations 
 
 The intuition behind T4 is to use low-cost compaction first and invoke model summarization less often. It is one policy the authors test, not a universally optimal design; its effect depends on thresholds, output sizes, model, and task. Because summarization uses a separate call to the model under evaluation, compression itself consumes input and output tokens.
 
-## Experimental design: a controlled substrate with bounded comparisons
+## Experimental design and controls
 
 The authors test four models: Nemotron-3 30B, 120B, and 550B, plus Mistral-Medium-3.5-128B from another family. The benchmarks are SWE-Bench Verified, with 500 human-verified GitHub issues, and Terminal-Bench 2.1, with 89 end-to-end command-line tasks. The metrics are task success rate and mean cost per task. The models are served with SGLang in BF16; temperature is 0, top-p is 0.95, and output is capped at 16,384 tokens per turn. Each task has a maximum of 300 steps. The authors price model calls using OpenRouter rates per million tokens accessed in August 2026 (§3.1).
 
@@ -134,7 +134,7 @@ Across eight model–benchmark panels, T4 has the lowest cost in seven while ach
 
 However, the configuration with the highest success rate varies by model, benchmark, and window. On SWE-Bench with Nemotron-3 550B at 128k, T0 scores 59.8%, T2 scores 67.4%, and T4 scores 65.8%. For Mistral on the same benchmark, T0 scores 67.4% and T1/T4 each score 68.6%; T4 is not needed to reach the top observed rate (Table 3). On Terminal-Bench at 128k, Nemotron-3 550B’s T4 rate is 44.94%, above T0’s 34.83%. Mistral’s T4 rate is 37.08%, compared with 34.83% for T0, while other tiers produce their own accuracy–cost trade-offs (Table 4).
 
-T4 is therefore a candidate cost–success configuration in these experiments, not a recipe to copy without regard to workload. Figure 4 also shows sensitivity across window budgets. When using averages, retain the variation across windows and models; “lowest average cost” does not mean “lowest cost in every cell.”
+If you want to cut costs while maintaining success rates, T4 is worth testing first. Figure 4 shows how much costs vary with window size. Check the results for your model and window before estimating savings.
 
 ## Evidence 3: models rarely recall elided observations
 
@@ -197,7 +197,7 @@ It is also useful to separate measured outcomes from behavioral explanation. The
 
 ## Bloss0m engineering judgment: choose what to test from the failure pattern
 
-The following is a **Bloss0m engineering synthesis**, not a deployment workflow tested by the authors. If you are tuning a coding agent, read the findings as clues for forming local hypotheses:
+If your coding agent keeps failing at the same step, use that pattern to decide what to change first. These are my suggestions for testing your setup. The authors did not evaluate this deployment workflow.
 
 | Failure first observed in the target environment | Candidate intervention to test | Signals to record with it |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ For related questions, continue with [AgentPProf: profiling agent behavior from 
 
 ## Three things to remember
 
-1. **Context management first extends executable trajectories:** it sharply reduces overflow terminations under small windows; the average success gain narrows as windows grow.
+1. Context management keeps agents working when the window is small. As the window grows, fewer runs hit the limit and the average gain in success rate shrinks.
 2. **The same component can play different roles:** planning may help a weaker model reach an edit and help a stronger model avoid repeated verification. Whether shell access helps depends on proficiency and task type.
 3. **Scores belong to the tested configurations:** one run per task, a limited set of models and benchmarks, and incomplete interaction coverage support local paired evaluations, not a universal harness ranking.
 

@@ -1,12 +1,12 @@
 ---
 title: "MidTool 論文精讀：用中期訓練改善 Agent 工具使用"
-description: "深讀 MidTool：用 20.3B-token、11.22M-sample 的工具使用語料，把 schema grounding、工作流組合與不完整資訊下的恢復能力提前教給模型；但 web-search 仍是 0%。"
+description: "模型會填 API 參數，就能在資料不足時主動追問嗎？MidTool 用 203 億個 token 提前訓練模型理解工具、安排呼叫順序。多輪任務有進步，網路搜尋的通過率仍為零。"
 pubDate: 2026-08-24
 updatedDate: 2026-08-24
 tldr:
-  - "MidTool-Mix 把 web、PDF、code 與 API／MCP 工具軌跡組成 20.3B tokens、11.22M samples 的 mid-training mixture，針對 grounding 與 execution 兩種缺口各做一條資料合成分支。"
+  - "MidTool-Mix 收錄 1,122 萬筆資料，共 203 億個 token。模型一方面從網頁、PDF 和程式碼學習工具的用法，另一方面從 API 與 MCP 互動紀錄練習操作。"
   - "在論文固定的 Qwen3-4B + SFT 設定，MidTool-Mix 讓 BFCLv3 overall 從 39.73% 升到 50.25%、$\\tau^{2}$-Bench Pass@4 從 20.50% 升到 28.06%、MCP-Universe pass 從 1.68% 升到 5.03%。"
-  - "這不是『工具使用已經解決』：MCP-Universe 的 web-search 子集仍為 0.00%，而且資料大量由模型合成、資料集與模型受 gated access／上游條款約束。"
+  - "MCP-Universe 的網路搜尋子集仍無一題通過。大量訓練資料由模型合成，取得資料集與模型時還須遵守授權條款。"
 audience:
   - "設計 tool-use mid-training、function calling、MCP agent 或長回合互動評測的 AI 工程師"
   - "需要判斷 agent 是真的學會工具邊界與工作流，還是只在固定工具與短回合資料上記住格式的研究者與工程團隊"
@@ -38,14 +38,14 @@ paper:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題**：工具使用不只是填對函式名稱與 JSON 引數。Agent 還需從文件、schema、程式碼與不完整對話中辨識工具 affordance、決定何時呼叫、串接多個工具，並在缺漏資訊時主動澄清或恢復。MidTool 探討的核心問題是：這些通用能力能否在 post-training 之前，透過專門的 mid-training 階段提早注入基礎模型？
-- **核心洞見**：將工具使用的可遷移先驗解構為兩大面向——從非結構化材料中辨識工具邊界的「grounding」，以及在介面上排定多回合互動的「execution」。藉由包含 20.3B tokens、11.22M samples 的 MidTool-Mix，分別以 context-grounded 擴增與 native agentic 合成兩條分支提供互補監督。
-- **最強證據**：在 Qwen3-4B-Base 固定 100K TOUCAN SFT 的受控實驗中，MidTool-Mix 讓 BFCLv3 overall 從 39.73% 升至 50.25%（+10.52 pp）、$\tau^2$-Bench Pass@4 從 20.50% 升至 28.06%（+7.56 pp）、MCP-Universe pass 從 1.68% 升至 5.03%（+3.35 pp）；Qwen3-8B 與 RL 階段亦呈同向增益。Table 6 消融實驗更證實兩條分支缺一不可。
-- **主要邊界**：MCP-Universe 的 web-search 子集得分與 pass rate 仍為 0.00%；視覺工具試驗顯示 tool success 提升不代表 final-answer grounding 成立；且高昂算力成本（32 張 H200 與 8 張 B200）以及未經人工逐一審查的合成語料，構成了實際落地的關鍵限制。
+- **問題**：即使模型能產生格式正確的 JSON，遇到陌生工具或缺少必要參數時，仍可能填入猜測的值。能不能在後訓練之前，就讓模型學會看懂工具說明、安排呼叫順序，並在資訊不足時主動追問？
+- **核心洞見**：MidTool-Mix 把工具使用拆成兩種練習。第一種從文件和程式碼找出工具的用途、限制及必填參數（grounding）。第二種練習如何在多輪對話中實際呼叫工具，依照結果決定下一步（execution）。資料集共 1,122 萬筆、203 億個 token。
+- **關鍵證據**：在 Qwen3-4B-Base 固定 100K TOUCAN SFT 的受控實驗中，MidTool-Mix 讓 BFCLv3 overall 從 39.73% 升至 50.25%（+10.52 pp）、$\tau^2$-Bench Pass@4 從 20.50% 升至 28.06%（+7.56 pp）、MCP-Universe pass 從 1.68% 升至 5.03%（+3.35 pp）；Qwen3-8B 與 RL 階段亦呈同向增益。Table 6 消融實驗更證實兩條分支缺一不可。
+- **主要限制**：MCP-Universe 的 web-search 子集得分與 pass rate 仍為 0.00%；視覺工具試驗顯示 tool success 提升不代表 final-answer grounding 成立；且高昂算力成本（32 張 H200 與 8 張 B200）以及未經人工逐一審查的合成語料，構成了實際落地的關鍵限制。
 
-傳統工具調用通常假設預訓練模型已具備足夠的語意理解力，僅靠下游數萬條示範軌跡進行格式微調（SFT）即可掌握 API 呼叫。然而當面對陌生工具、缺失引數或長程多回合交互時，模型往往陷入幻覺或格式死記。MidTool 團隊打破這種後期補救思維，提出在 pre-training 與 post-training 之間插入專門的 mid-training 階段，利用大規模技術語料與兩條合成分支重塑基礎模型對工具知識的先驗。這項研究的核心價值不在於單純累積 benchmark 分數，而在於量化證明了「提早注入工具先驗」能實質降低下游微調的收斂難度並提升跨領域遷移能力。
+例如，顧客要求退款，卻沒說是哪一筆訂單。模型可能知道退款函式需要訂單編號，卻不懂得先查訂單、請顧客確認，再送出退款申請。MidTool 把這類練習安排在預訓練與後訓練之間。
 
-Bloss0m 評估結論：**MidTool 最具啟發性的貢獻，是把「工具使用的可遷移先驗」拆解為 grounding 與 execution 兩個互補的資料問題，並以消融實驗證實兩者不可偏廢；但實驗亦明確劃出邊界：通用工具 mid-training 無法自然泛化為具備反覆檢索與假設檢驗能力的 deep-search agent。**
+**這兩種練習合用時，多輪任務表現較好。** 但在這次實驗裡，模型還無法靠同樣的訓練完成需要反覆查找、核對資料的網路搜尋任務。
 
 本文依據 [arXiv:2608.20314 v1](https://arxiv.org/abs/2608.20314)（提交日期 2026-08-20；尚未經同儕審查）。分析範圍涵蓋 [arXiv HTML 版](https://arxiv.org/html/2608.20314v1) 之正文、Tables 2–6、Appendices A–D、VisualToolBench pilot 及 limitations 討論。
 
@@ -55,7 +55,7 @@ Bloss0m 評估結論：**MidTool 最具啟發性的貢獻，是把「工具使�
 
 ![MidTool 論文 Figure 1：資料來源、訓練流程與 MCP-Universe 結果的總覽。](/paperReading/23-midtool-agentic-tool-use/paper/figure-1-teaser.webp)
 
-*Figure 1，論文 teaser：左側是 web、PDF、tool、code 與 agentic trajectory；中間是 base model → mid-training → tool-use SFT → agentic RL；右側是作者用來說明 transfer 的 MCP-Universe 圖。這張圖是作者的 overview，不是額外的獨立 benchmark；原圖可定位到 [Figure 1](https://arxiv.org/html/2608.20314v1#S0.F1)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
+*Figure 1，論文 teaser：左側是 web、PDF、tool、code 與 agentic trajectory；中間是 base model → mid-training → tool-use SFT → agentic RL；右側是作者用來說明 transfer 的 MCP-Universe 圖。這張圖是作者的 overview，不是額外的獨立 benchmark；原圖見 [Figure 1](https://arxiv.org/html/2608.20314v1#S0.F1)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
 
 ## 理解前需要知道什麼 / What to know first
 
@@ -63,7 +63,7 @@ Bloss0m 評估結論：**MidTool 最具啟發性的貢獻，是把「工具使�
 
 ### 什麼是 Mid-training
 
-Mid-training 是介於廣泛語言預訓練（general pre-training）與下游對齊（post-training：SFT / RL）之間的特定訓練階段。它延續預訓練的自回歸語言模型目標，但採用高度篩選且領域專注的語料。其目的不是固定模型的最終對話風格或特定產品規則，而是在基礎模型中建立特定任務領域（如程式碼或工具使用）的密集先驗分佈。
+中期訓練（mid-training）介於一般預訓練與後訓練（SFT 或 RL）之間。模型仍然練習預測下一個 token，但改用針對特定能力篩選過的資料，例如 API 文件、程式碼和工具操作紀錄。
 
 ### 工具使用的雙層結構：Grounding 與 Execution
 
@@ -76,7 +76,7 @@ Mid-training 是介於廣泛語言預訓練（general pre-training）與下游�
 
 傳統方法常直接以數千至數萬條高品質對話示範對預訓練模型進行 SFT。這種作法存在結構性缺陷：狹窄的示範軌跡容易讓模型僅學會「長得像一個 tool call」的 JSON 格式表面特徵，卻未能吸收廣布於技術手冊、函式庫原始碼與系統規格中的背景知識。
 
-當面對陌生工具或長上下文時，缺乏底層工具先驗的模型極易產生參數幻覺，或在工具回傳非預期資料時失去修復能力。過去方法試圖在微調階段同時解決「學習領域知識」與「學習對話策略」，造成了嚴重的任務負擔過載。
+當面對陌生工具或長上下文時，缺乏底層工具先驗的模型極易產生參數幻覺，或在工具回傳非預期資料時失去修復能力。如果只靠少量微調範例，模型得同時學會領域知識和對話策略，兩者都可能學得不夠完整。
 
 ### 讀者真正要回答的核心問題
 
@@ -84,25 +84,25 @@ Mid-training 是介於廣泛語言預訓練（general pre-training）與下游�
 
 ## 核心直覺 / Core intuition
 
-MidTool 的核心直覺可以比喻為工程師的學習路徑：在被指派具體的客服或系統維運任務之前，工程師應先大量通讀 API 官方文檔、開源專案程式碼與架構手冊，在腦中建立完整的工具 affordance 地圖；之後在產品對齊階段，只需學習組織特定的溝通語氣、權限控管與業務策略。
+以退款為例，讀 API 文件可以知道哪些參數必填。要學會怎麼處理查無訂單或缺少日期的情況，還得看實際的對話和工具回傳。
 
-若僅在最後微調階段硬塞格式示範，模型就如同未看手冊就直接上工的實習生：雖然能勉強輸出合法的 JSON 括號，卻無法理解何時該呼叫、遇到缺漏欄位該向使用者詢問什麼，以及前一個工具的回傳數值該如何影響下一步決策。
+ 硬塞格式示範，模型就如同未看手冊就直接上工的實習生：雖然能勉強輸出合法的 JSON 括號，卻無法理解何時該呼叫、遇到缺漏欄位該向使用者詢問什麼，以及前一個工具的回傳數值該如何影響下一步決策。
 
-這項直覺直接催生了雙合成分支的設計哲學：
+MidTool 因此用兩種方式產生訓練資料：
 - **Context-grounded 分支**：教導模型「如何從混亂的技術文本中提煉並理解工具」。
 - **Native agentic 分支**：教導模型「如何在嚴格的可執行介面上精準操作工具工作流」。
 
-兩者結合，方能構成完整的工具使用先驗基底。
 
-## 用一個例子走完整個方法 / Walk one example through the method
 
-為了具體理解 Sections 2.2–2.3 的技術串接，以下走訪一個標準的端到端資料生成與模型訓練實例：
+## 用一個例子看懂完整流程 / A worked example
+
+以下用假設的電商 API 說明論文第 2.2–2.3 節的資料生成流程。
 
 1. **原始材料輸入（Input）**：系統攝取一份電商 API 開發者文件，內文說明：「呼叫 `search_orders` 輸入使用者 ID 可查詢歷史訂單；取得 `order_id` 後呼叫 `refund_order` 執行退款；若使用者未指定退款日期，系統預設必須先向使用者確認具體時間。」
 2. **語意品質篩選與 Affordance 萃取（Intermediate representation）**：文件通過 fastText 分類器與長度、格式啟發式規則保留。接著由教師模型 Qwen3-235B-A22B-Instruct-2507 進行語法與語意解析，抽取出兩個工具的邊界定義、必填參數清單（`order_id`、`amount`、`refund_date`）以及相依工作流規則。
 3. **軌跡規劃與多樣化生成（Decision & Transformation）**：規則規劃器（rule-based planner）依據該文件的資訊豐富度配置生成預算，指示教師模型合成兩種樣本：一組單步參數抽取問答，以及一組多回合互動軌跡——在該軌跡中，模型先主動向使用者澄清退款日期，待取得完整資訊後，依序發出 `search_orders` 與 `refund_order` 呼叫。
 4. **語法與一致性驗證（Validation output）**：若該資料進入 native 分支，合成引擎對其施加四重結構檢驗：對話回合順序是否合理、必填引數是否完全匹配 schema、工具模擬回傳值是否符合型別，以及後續步驟是否忠實基於工具回傳做決策。檢驗未通過者附帶錯誤診斷重試，兩次失敗則徹底丟棄。
-5. **模型訓練與遷移推論（Output）**：合格樣本打包併入 20.3B tokens 的 MidTool-Mix，完成 1-epoch mid-training。隨後模型載入固定 100K TOUCAN SFT 進行行為對齊。在評測時，當面對一個全新的機票退票 MCP 工具時，模型能自然展現出「先查詢機票記錄、發現遺失航程資訊時主動提問、確認後再發起退票」的多回合行為。
+5. **模型訓練與遷移推論（Output）**：合格樣本打包併入 20.3B tokens 的 MidTool-Mix，完成 1-epoch mid-training。隨後模型載入固定 100K TOUCAN SFT 進行行為對齊。接著可以拿陌生的機票退票工具測試，觀察模型是否先查訂票紀錄、追問缺漏的航程資訊，再確認退票。
 6. **潛在失敗點（Likely failure point）**：若模型在呼叫退票工具並收到 `{"status": "error", "message": "insufficient_funds"}` 後，未能理解錯誤碼並調整路徑，反而向使用者宣稱退款成功，這便是典型的「工具呼叫成功但最終回答未受約束（ungrounded）」的失敗樣態。
 
 ## 技術機制 / Technical mechanism
@@ -141,7 +141,7 @@ MidTool 並非單純爬取現成的函式宣告，而是刻意組合四種相輔
 
 ![MidTool 論文 Figure 2：從四類資料、預處理到兩條 agentic trajectory synthesis 分支的 pipeline。](/paperReading/23-midtool-agentic-tool-use/paper/figure-2-pipeline.webp)
 
-*Figure 2，論文 Section 2 的完整 pipeline。注意 Stage 3 並不是把所有文件直接變成成功示範：context-grounded branch 先建立 profile／plan，native branch 先整理可執行 schema，再對生成 trajectory 做結構與 response consistency 檢查。原圖可定位到 [Figure 2](https://arxiv.org/html/2608.20314v1#S2.F2)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
+*Figure 2，論文 Section 2 的完整 pipeline。注意 Stage 3 並不是把所有文件直接變成成功示範：context-grounded branch 先建立 profile／plan，native branch 先整理可執行 schema，再對生成 trajectory 做結構與 response consistency 檢查。原圖見 [Figure 2](https://arxiv.org/html/2608.20314v1#S2.F2)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
 
 ### 資料管線的核心工程介面
 
@@ -167,11 +167,11 @@ Figure 2 展現出 MidTool 的技術本質在於將資料合成拆解為可審�
 
 ![MidTool 論文 Figure 3：MidTool-Mix、FineWeb 與 Dolmino 的 t-SNE 分布。](/paperReading/23-midtool-agentic-tool-use/paper/figure-3-tsne.webp)
 
-*Figure 3，論文 Appendix A.4 的 t-SNE visualization：MidTool-Mix 與 FineWeb／Dolmino 有部分重疊，也有明顯的獨立區域。這是 embedding space 的定性分布圖，不是能力提升的因果證據；原圖可定位到 [Figure 3](https://arxiv.org/html/2608.20314v1#S2.F3)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
+*Figure 3，論文 Appendix A.4 的 t-SNE visualization：MidTool-Mix 與 FineWeb／Dolmino 有部分重疊，也有明顯的獨立區域。這是 embedding space 的定性分布圖，不是能力提升的因果證據；原圖見 [Figure 3](https://arxiv.org/html/2608.20314v1#S2.F3)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
 
 Figure 3 透過 Arctic-Embed-2.0-L 抽取特徵並進行 t-SNE 降維，顯示 MidTool-Mix 既保留了通用網頁文本的語義連續性，又在工作流與工具操作區域形成了鮮明的獨立叢集，定性印證了該語料並非通用預訓練文本的機械式複寫。
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### 實驗設計與隔離控制
 
@@ -215,21 +215,21 @@ Figure 3 透過 Arctic-Embed-2.0-L 抽取特徵並進行 t-SNE 降維，顯示 M
 
 ![MidTool 論文 Figure 4：相同下游 tool-use SFT corpus 上的 loss convergence。](/paperReading/23-midtool-agentic-tool-use/paper/figure-4-sft-loss.webp)
 
-*Figure 4，論文 Appendix C.1：Qwen3-4B-Base + MidTool-Mix 從較低的 SFT loss 開始，早期收斂較快，並在大部分 training steps 維持較低 loss；這是 optimization efficiency signal，不是直接的 agent success 指標。原圖可定位到 [Figure 4](https://arxiv.org/html/2608.20314v1#A3.F4)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
+*Figure 4，論文 Appendix C.1：Qwen3-4B-Base + MidTool-Mix 從較低的 SFT loss 開始，早期收斂較快，並在大部分 training steps 維持較低 loss；這是 optimization efficiency signal，不是直接的 agent success 指標。原圖見 [Figure 4](https://arxiv.org/html/2608.20314v1#A3.F4)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
 
 ![MidTool 論文 Figure 5：4B 與 8B 在 RL 訓練中的平均 reward。](/paperReading/23-midtool-agentic-tool-use/paper/figure-5-rl-reward-4b.webp)
 
 ![MidTool 論文 Figure 5：8B 在 RL 訓練中的平均 reward。](/paperReading/23-midtool-agentic-tool-use/paper/figure-5-rl-reward-8b.webp)
 
-*Figure 5，論文 Appendix C.2：MidTool-Mix 初始化的 RL reward 在早期較高、上升較快，非 mid-trained baseline 在相同 environment 後期逐步追上。這比較像「更快適應」而不是「永遠更高」；原圖可定位到 [Figure 5](https://arxiv.org/html/2608.20314v1#A3.F5)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
+*Figure 5，論文 Appendix C.2：MidTool-Mix 初始化的 RL reward 在早期較高、上升較快，非 mid-trained baseline 在相同 environment 後期逐步追上。這比較像「更快適應」而不是「永遠更高」；原圖見 [Figure 5](https://arxiv.org/html/2608.20314v1#A3.F5)，取自 arXiv HTML，頁面標示 CC BY 4.0。*
 
 Figure 4 與 Figure 5 提供了底層優化機制的有力註解：MidTool 注入的先驗本質上提升了模型的**優化效率（optimization efficiency）**——讓模型以更低的初始 loss 進入下游微調，並在強化學習初期以更快的速度爬升獎勵值。
 
-### 關鍵邊界：Web-Search 的 0.00% 失敗
+### 為什麼網路搜尋一題都沒通過？
 
 在 MCP-Universe 的細項評測中，雖然瀏覽器操作、金融分析與位置資訊等工具子集的通過率皆有增長，但 **web-search 子集的 score 與 pass rate 均牢牢固定在 0.00%**。
 
-這項失敗是整篇論文最重要的科學邊界：它證實了「掌握通用工具呼叫」與「進行深度搜尋（deep-search agency）」屬於截然不同的認知架構。深度搜尋要求模型在發起檢索後，批判性評估檢索結果是否充分、動態調整查詢關鍵字、消除不同來源間的衝突資訊，並自主判定終止條件。MidTool 傳授的 schema 解析與呼叫排序，完全不足以自動催生這種高階控制迴路。
+搜尋引擎回傳結果後，模型還得判斷證據是否足夠、是否該換關鍵字、來源互相矛盾時該如何查證，以及何時能停止搜尋。實驗顯示，只練習解析工具規格和安排呼叫順序，還不足以完成這批搜尋任務。至於模型在哪一步卡住，光看通過率無法判斷。
 
 ### 消融實驗：雙分支的互補性驗證
 
@@ -246,7 +246,7 @@ Figure 4 與 Figure 5 提供了底層優化機制的有力註解：MidTool 注�
 
 消融數據帶來了一項極具洞察力的發現：僅加入 Native Trajectories 的模型在 BFCL non-live 達到了驚人的 68.21%（甚至超過完整混合集的 66.38%），但其在多回合的 $\tau^2$-Bench Pass@4（12.95%）與 MCP-Universe（1.12%）卻發生顯著退化。
 
-這證明了過度單一的可執行軌跡容易讓模型「過擬合於格式填寫」，喪失了面對真實複雜環境時的容錯與遷移能力。唯有將 context-grounded 與 native executable 雙向融合，才能在保持呼叫精準度的同時維繫泛化彈性。
+只練習介面呼叫時，模型可能更擅長填參數，卻較難應付長對話。這次實驗中，完整混合資料在 BFCL 整體分數、互動任務與 MCP 通過率上都優於單一分支。
 
 ### 輔助驗證與潛在斷裂
 
@@ -276,7 +276,7 @@ Figure 4 與 Figure 5 提供了底層優化機制的有力註解：MidTool 注�
 
 1. **先驗注入時機**：作者主張工具使用能力涉及深層的符號 grounding 與規劃，屬於通用世界知識的一部分，應於 mid-training 階段塑造，而非單純視為後訓練的語氣與格式對齊。
 2. **功能分工機制**：作者認為 context-grounded 擴增教會模型在非結構化文檔中識別工具邊界，而 native synthesis 則確立了介面操作的語法精確度，兩者在特徵空間上形成互補。
-3. **搜尋失敗歸因**：作者將 MCP web-search 的 0.00% 失敗解釋為：通用工具先驗不足以應對探索型檢索所必需的反覆假設檢驗與證據收斂。
+3. **搜尋失敗歸因**：作者將 MCP 網路搜尋通過率為 0.00% 的結果解釋為：通用工具先驗不足以應對探索型檢索所必需的反覆假設檢驗與證據收斂。
 
 ### 論文未證明 / Unsupported claims
 
@@ -300,7 +300,7 @@ Figure 4 與 Figure 5 提供了底層優化機制的有力註解：MidTool 注�
 - **輔助管線資產**：用於過濾 Web 與 PDF 的 fastText 分類器亦已開放，但部分頁面標示受限存取。
 - **可重現性邊界說明**：本文所引用的數據均為作者發表之實驗結果，本文並未宣稱已在本地完整重現基準測試。要完成端到端的獨立重現，除了獲取受限資料外，尚需重建 32 張 H200 的 ArcticTraining 分布式環境、AWM 模擬器與 BFCL／$\tau^2$-Bench 的評測 harness。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 ### 給工程團隊的漸進式實施路徑
 
@@ -319,15 +319,15 @@ Figure 4 與 Figure 5 提供了底層優化機制的有力註解：MidTool 注�
 - **後訓練標註品質低劣**：若現有 SFT 資料中充斥著錯誤的參數標籤或格式矛盾，先提升 post-training 資料的清洗標準比盲目進行 mid-training 更具回報。
 - **高度依賴即時 Deep-Search 的場景**：MidTool 實驗已明確證明通用工具先驗無法解決 web-search 的 0.00% 困境。若核心需求是具備探索、篩選與交叉比對能力的研究型 agent，應當專注於設計專門的檢索推理閉環與反思機制，而非期盼通用 mid-training 自然生長出搜尋智能。
 
-## 讀完後的三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
-1. **先驗位置決定能力上限**：MidTool 將工具理解、schema grounding 與執行工作流提前至 mid-training 階段塑形，證明了工具使用不只是後訓練的對話格式對齊，更是模型基礎認知先驗的重要組成。
+1. **中期訓練可以教什麼**：MidTool 讓模型提早練習閱讀工具規格、找到必要參數和安排呼叫順序。即使後續微調資料相同，模型在多輪工具任務上也有進步。
 2. **雙分支資料結構具備實質互補性**：Context-grounded 擴增賦予模型通讀文檔與理解邊界的能力，Native agentic 合成則奠定精確呼叫的底層機制；消融實驗證實任何單一分支皆無法兼顧精確性與泛化性。
 3. **謹記關鍵能力邊界**：工具呼叫成功不等於最終答案受工具約束；且通用工具先驗在面對 deep-search 式的探索型檢索時依然完全失效（0.00% pass），切勿將 benchmark 指標的局部增益過度推論為 agent 全面成熟。
 
-### 一句話帶走
 
-**工具使用並非微調階段的格式粉刷，而是需要提前在 mid-training 植入的認知先驗；但掌握工具調用，絕不等於自動擁有了自主深度搜尋的控制智能。**
+
+
 
 想進一步探索相關機制，建議延伸閱讀目錄級 API 呼叫的經典研究 [Gorilla](/paper-reading/35-gorilla-llm-connected-with-massive-apis/)，以及探討動態檢索如何解決工具膨脹的 [RAG-MCP：用檢索降低工具選擇的 prompt bloat](/paper-reading/04-rag-mcp/) 與 [MCP roadmap](/blog/34-model-context-protocol-mcp/)，深入理解 runtime 層面的工具治理之道。
 

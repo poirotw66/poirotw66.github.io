@@ -26,19 +26,19 @@ image: "/blog/156-antigravity-swarm-codex-parallel-agents/title_image.webp"
 imageAlt: "花花把三條平行工作路徑引向同一個審查關卡，象徵多個 Agent 分工後仍需集中驗證。"
 ---
 
-Antigravity 的 `/swarm` 把多 Agent 協作包裝成一個看得見的團隊：一位 coordinator 拆分工作、worker 各自執行、大家在共用 board 留下任務與結果，verifier 再檢查變更。這讓人自然會問：Codex 的 subagents 能不能也這樣用？
+開啟 Antigravity 的 `/swarm`，就能在共用看板上看到團隊如何分工。協調者（coordinator）拆分任務，執行者（worker）各自完成工作並回報結果，最後由驗證者（verifier）檢查變更。這讓人自然會問：Codex 的 subagents 能不能也這樣用？
 
-答案是**工作方法可以借鑑，產品介面與協作機制並不相同**。Codex 已有平行 subagents、自訂角色和 agent threads；Codex app 也能用 worktrees 隔離不同對話的工作目錄。但它沒有 Swarm 那種全員共享、以貼文串起來的 live board。要在 Codex 重現可靠的協作，關鍵在任務切分、回報格式、檔案所有權與驗證責任，而不是只增加 Agent 數量。
+**可以沿用分工方式，但得另外安排如何回報和驗收。** Codex 已有平行 subagents、自訂角色和 agent threads；Codex app 也能用 worktrees 隔離不同對話的工作目錄。但它沒有 Swarm 那種全員共享、以貼文串起來的 live board。要在 Codex 重現可靠的協作，關鍵在任務切分、回報格式、檔案所有權與驗證責任，而不是只增加 Agent 數量。
 
 > **花花的一句話**
 >
-> 多 Agent 的價值來自可獨立的工作與可檢查的交接；平行數量本身不是品質保證。
+> 開三個 Agent 之前，先想好誰改哪個檔案、誰來檢查，以及怎麼知道大家都做完了。
 
 ## Swarm 的核心是明確交接
 
-依 [Antigravity Swarm 官方文件](https://antigravity.google/docs/swarm/)，使用者描述目標與驗收方式後，coordinator 會把工作拆成互不碰撞的範圍，為每位 worker 寫出公開 brief：負責什麼、不該碰什麼、做到什麼算完成。worker 在自己的對話與上下文中工作，並把進度、問題和結果貼到全隊可見的 board。
+依 [Antigravity Swarm 官方文件](https://antigravity.google/docs/swarm/)，使用者描述目標與驗收方式後，協調者會把工作拆成互不重疊的任務，公開列出每位成員負責什麼、哪些部分不能動，以及做到什麼程度才算完成。每位執行者都有自己的對話紀錄，並把進度、問題和結果貼到共用看板。
 
-除了執行工作的 worker，coordinator 通常會安排 verifier 檢查 diff、執行測試並把問題退回修正；文件舉的比例是每兩到四位 worker 配一位 verifier。Coordinator 的主要工作是分配、判斷與回報，不親自做技術執行。另有 monitor 在團隊停滯時才出聲。閒置成員可以在 board 等待，不會持續消耗 token；如果 worker 用量配額耗盡，它會暫停，不會在配額恢復後自行重試。
+除了執行工作的 worker，coordinator 通常會安排 verifier 檢查 diff、執行測試並把問題退回修正；文件舉的比例是每兩到四位 worker 配一位 verifier。協調者負責分派任務、做決定並回報，技術實作交給執行者。監控者（monitor）只在進度停滯時提醒。閒置成員可以等看板更新，不會持續消耗 token；如果 worker 用量配額耗盡，它會暫停，不會在配額恢復後自行重試。
 
 這個設計把四件事放在同一條協作路徑：分工、公開交接、獨立檢查、停滯處理。Swarm 文件也提醒，它適合能拆成不同檔案、套件或調查路線的廣泛任務；相依緊密的困難問題比較適合反覆推理與修正的流程，而長期多階段專案另有 Teamwork。
 
@@ -79,13 +79,13 @@ Codex 的官方建議是從讀取型工作開始：程式碼探索、測試分�
 
 ### 三位 subagent 怎麼分工改版 Bloss0m？
 
-這次改版，我希望手機讀者一眼能看懂主打文章在寫什麼，也希望長文裡的工程提醒出現在讀者需要它的地方。我請 Codex 平行指派三位 GPT-6.2 Sol subagent，推理程度設為 `medium`。三份工作各有自己的檔案。
+這次改版，我希望手機讀者一眼能看懂主打文章在寫什麼，也希望長文裡的工程提醒出現在讀者需要它的地方。我請 Codex 平行指派三位 GPT-6.2 Sol subagent，推理程度設為 `medium`。三位成員負責的檔案互不重疊。
 
 - **首頁主打文章**調整 `HomeLatestUpdates.astro`、首頁 CSS 與相應測試，讓主打標題排在封面上方，其他文章維持左側縮圖。
 - **pstack 指南的手機開場**在文章 schema、模板及中英文稿加上選填的 `mobileLead`。手機讀者在標題下方就能看到 `--json` 功能的驗收範例。這段開場在寬度超過 640px 時隱藏。[pstack 指南](/blog/152-pstack-poteto-mode-usage-guide/)
 - **AI Agent 指南的提示框**只改中英文稿，把原本集中在開頭的兩則花花工程提醒移到單一／多 Agent 的選擇與 Agent 評測段落，讓提醒出現在讀者要做判斷的位置。[AI Agent 指南](/blog/64-ai-agent-guide/)
 
-收回三份修改後，主 Agent 在 390px 寬的手機視窗和桌面上打開中英文首頁，確認主打標題都完整顯示。這次改版收在提交 `e624415`。下次調整卡片時，建置後執行 `npm run test:home-roadmap:render` 就能再檢查標題與封面的實際位置、標題連結能否用鍵盤聚焦，以及頁面有沒有水平溢出。
+收回三份修改後，主 Agent 在 390px 寬的手機視窗和桌面上打開中英文首頁，確認主打標題都完整顯示。這次改版的 Git 提交編號是 `e624415`。下次調整卡片時，建置後執行 `npm run test:home-roadmap:render` 就能再檢查標題與封面的實際位置、標題連結能否用鍵盤聚焦，以及頁面有沒有水平溢出。
 
 ## verifier 不能只是「再問一個 Agent」
 
@@ -101,7 +101,7 @@ Codex 的官方建議是從讀取型工作開始：程式碼探索、測試分�
 
 ## 哪些工作值得組成小隊
 
-可以先問三個問題：工作能否分成互相獨立的子問題？每個結果是否能用檔案、測試或引用證據檢查？整合成本是否低於序列執行的時間與注意力成本？若三題多半答「是」，可以先用兩三個讀取型 subagents；若答案是否，主 Agent 單線處理通常更直接。
+可以先問三個問題：工作能否分成互相獨立的子問題？每個結果是否能用檔案、測試或引用證據檢查？整合成本是否低於序列執行的時間與注意力成本？若三題多半答「是」，可以先用兩三個讀取型 subagents；若多數答案是「否」，由主 Agent 依序處理通常更直接。
 
 Codex 現階段足以採用 Swarm 最重要的工程原則：清楚分工、限制重疊、指定回報格式、等待結果、獨立驗證。它提供的是以主 Agent 和 agent threads 為中心的協作，不是 Antigravity Swarm 的 board 複製品。想了解 Codex 的 `/review`、Subagents 和不同審查層次，可接著看[Codex 的第二意見工作流](/blog/134-codex-second-opinion-review-workflows/)；Agent harness 的其他元件可參考 [Harness Engineering 指南](/blog/11-harness-engineering/)。
 

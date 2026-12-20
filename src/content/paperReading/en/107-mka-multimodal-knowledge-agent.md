@@ -94,7 +94,7 @@ flowchart LR
 
 This is an original conceptual summary of the task flow, not a paper figure; individual tasks need not follow exactly these steps.
 
-Trace the Figure 4 example step by step: the task supplies a folder and a deliverable requirement; the agent reads the first flowchart and identifies its roles or staffing relationships; it inspects the second chart for information that must be combined; then it aligns the visual evidence, writes a spreadsheet, and submits the file for rubric evaluation. If it misreads a connection in the first chart, a later sum can be arithmetically correct and still wrong. If it reads both charts correctly but omits a required spreadsheet field, the work can still fail the full requirement. This trace follows the multi-chart-to-spreadsheet shape shown in the report. It is not a separately reported per-task execution log, nor evidence that the authors ran a failure ablation on this example.
+Imagine the agent misreads an arrow in Figure 4 and assigns a role to the wrong department. Every sum could be correct and the staffing plan would still be wrong. Even if the agent reads both charts correctly, it could leave a required column out of the spreadsheet. These are illustrative failures. The authors did not publish a run log or a separate failure analysis for this task.
 
 ## WSR and Climb: more than one aggregate score
 
@@ -112,11 +112,11 @@ The report assigns each criterion to a fixed panel of previous-generation models
 
 Representative results in Table 3 report Fable 5.2 at 56.56% Climb WSR and 73.26% Overall WSR; Gemini 4 Carbon at 54.34% and 71.89%; Claude Opus at 53.01% and 70.98%; and GPT-6 Astra at 50.24% and 69.34%. These are author-reported results under one benchmark setup. They do not establish a general ranking for office work or overall product quality. Each model ran only once per task, so the study does not estimate variation across repeated agent runs.
 
-Weights also affect how to read a score. If a task has several high-weight criteria, missing one can substantially lower WSR; passing many lower-weight criteria may not close the gap. WSR is therefore useful for comparing criterion satisfaction under a task's rubric, but it does not mean every task was completed in full. Climb and Regression partition criteria, not whole tasks into “easy” and “hard.” Readers should consider Overall and Climb together and inspect the criteria, rather than treating one percentage as a complete capability measure.
+Suppose the rubric gives far more weight to correct staffing totals than to column labels. Getting every label right may not make up for putting someone in the wrong department. The same spreadsheet can have both Climb and Regression criteria.
 
-Keep two levels of comparison in view: model ordering describes average criterion performance on this task set and weighting; the Climb score uses the criterion set defined by the earlier-model panel. Changing the panel or pass threshold could change which criteria count as Climb. The reported comparison answers “How did these systems perform on frontier criteria as this benchmark defines them?” It does not automatically answer “Which model fits this organization?” That requires the organization's task distribution, error costs, privacy rules, tool permissions, and human review process.
+Choosing a model for your team also depends on how often you do each task, what errors cost, who reviews the output, and which data and tools the agent may access.
 
-Task count also does not guarantee representativeness. Two hundred tasks across multiple sectors and occupations are broader than a single-domain test, but they remain a research team's selected task set; they are not necessarily weighted by real-world workload or error cost. The fact that 88% require a standalone deliverable means tasks often ask for an inspectable artifact. It does not mean each artifact was accepted by an actual client or workplace user. MKA is better read as a richer capability probe than as a complete simulation of any one occupation.
+The 200 tasks span many occupations, but their mix may differ from your workload. The 88% figure describes how often the task requires a standalone deliverable. It tells us nothing about how many clients would accept the results.
 
 ## Evidence map: what the results support and what remains inference
 
@@ -132,11 +132,11 @@ The authors ablated the vision tool on Gemini 4 Carbon. Removing `view_image` re
 
 The same tool removal changed GDPval Overall WSR by only 0.08 percentage points, which the authors describe as not significant. That comparison matters: vision tools do not yield the same benefit on every benchmark. MKA includes multi-source tasks that rely on visual information; a benchmark centered on other work may show a different effect. This ablation covers only Gemini 4 Carbon and cannot establish the effect for other models or all vision tools.
 
-The ablation also has a bounded logic. It removes the vision tool from one agent setup and observes aggregate benchmark scores and resource use, supporting the claim that the tool helped on this task set. It does not identify which image type, reasoning step, or task contributed to the score difference, nor establish the effect for other agents. A team deciding which tasks require image understanding would need a stratified evaluation on its own task types instead of importing the benchmark's average change directly.
+The average score cannot tell us which images, tasks, or reasoning steps account for the difference. To decide where vision matters, group your own tasks by type and test each group with and without the tool.
 
 The table's scores are weighted criterion rates; turns and tokens are cost observations. They are not elapsed time, monetary cost, or human completion time. Prices, parallel execution, and the cost of reviewing deliverables would need separate measurement. Accuracy or token use alone cannot show which setup is more economical for a particular team.
 
-An engineering team can turn the result into questions to test: Which tasks truly need image access? Can other tools compensate when vision is removed? Is the added token use worth the score change? MKA suggests these questions and measures one model's setup; teams still need answers from their own task set.
+
 
 For implementers, the ablation also raises an interface question: if an agent receives only OCR text, flowchart arrows, spatial layout, and grouping may already be lost at input time. If it can call a vision tool, a team still needs to check which image it inspected, whether it examined important regions closely, and whether the resulting notes retain their source. These are design checks suggested by the task format. MKA does not compare OCR systems or vision tools individually, so they should not be presented as practices validated by the paper.
 
@@ -144,9 +144,9 @@ For implementers, the ablation also raises an interface question: if an agent re
 
 MKA evaluates outputs with task-specific rubrics and aggregates criterion outcomes through an automated grading process (§3.2). The authors report a human–automated agreement study on 50 tasks and describe how they sampled and compared judgments. This is a bounded check on the grader, not proof that every criterion across all 200 tasks and domains is equally reliable. The report also notes that presentation can affect evaluation and some formats or content need more nuanced judgment (§5).
 
-The human-agreement sample audits the grading process; it does not replace the automated scoring of the full benchmark with expert adjudication on every task. It adds evidence about the scores while leaving possible rubric and grader biases in view. A high score should therefore be read as “more weighted criteria satisfied under the specified scoring rules,” together with the scope of the human check. Benchmark quality depends not only on whether tasks resemble real work, but also on whether the grader can consistently determine that a deliverable meets its requirements.
+For example, will the grader consistently catch a missing column? Checking 50 tasks helps measure agreement with human reviewers, but both could still be applying an ambiguous rubric.
 
-The results support a limited conclusion: under these fixed tasks, tools, and rubrics, models differ in weighted criterion performance on multi-step professional tasks; removing one vision tool changes performance in this benchmark. They do not directly establish that those differences translate into enterprise productivity, customer value, or real occupational performance. Tasks may resemble professional work, but they remain benchmark tasks judged through a specified evaluation process.
+
 
 ### Reproduction and generalization boundaries
 

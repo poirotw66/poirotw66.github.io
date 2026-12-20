@@ -1,6 +1,6 @@
 ---
 title: "ReAct: Interleave Thought and Action, but Do Not Treat a Few-Shot Loop as an Agent Runtime"
-description: "A source-grounded reading of Yao et al., ICLR 2023: language thoughts join the action space, while HotpotQA, FEVER, ALFWorld, and WebShop keep hallucination, search failure, and the abstract's +34% / +10% in separate buckets."
+description: "How ReAct combines reasoning with action, why it makes fewer factual errors in a sample of HotpotQA failures, and where the reported ALFWorld and WebShop gains come from."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
@@ -48,15 +48,15 @@ For the broader relationship among ReAct and related methods, start from the [Ag
 ## The paper in 90 seconds
 
 - **Problem:** LLM reasoning (chain-of-thought) and acting (WebGPT, SayCan) were treated as separate lines of work. CoT never touches an environment; act-only methods can query the outside world but lack high-level plans and exception handling.
-- **Core insight:** Add language thoughts to the action space. A thought does not change the environment and produces no environment observation; it only updates context, then interleaves with environment actions. The changed decision point is no longer “only think” or “only act,” but “in this same trajectory, is the next legal move a sentence to oneself or a touch of the world?”
-- **Strongest evidence:** ALFWorld best-of-6 ReAct 71% versus Act 45% and BUTLER best-of-8 37%; WebShop SR 40.0 versus IL+RL 28.7. In a human analysis of HotpotQA failures, 56% of CoT failures are hallucinations versus 0% for ReAct (Table 2).
-- **Main boundary:** On HotpotQA with PaLM-540B, pure ReAct EM is 27.4, below CoT at 29.4. The 35.1 / 64.6 headline cells are ReAct↔CoT-SC switches. The method is few-shot prompting with a Wikipedia API of search, lookup, and finish. It is not a deployable runtime.
+- **Core insight:** At each step, the model can write down a plan or act on it. A plan updates the context. Only an action such as looking up a Wikipedia page can bring in new evidence.
+- **Key evidence:** ALFWorld best-of-6 ReAct 71% versus Act 45% and BUTLER best-of-8 37%; WebShop SR 40.0 versus IL+RL 28.7. In a human analysis of HotpotQA failures, 56% of CoT failures are hallucinations versus 0% for ReAct (Table 2).
+- **Main limitation:** On HotpotQA with PaLM-540B, pure ReAct EM is 27.4, below CoT at 29.4. The 35.1 / 64.6 headline cells are ReAct↔CoT-SC switches. The method is few-shot prompting with a Wikipedia API of search, lookup, and finish. It is not a deployable runtime.
 
 Core engineering takeaway: **ReAct's most useful contribution is making thought, action, and observation part of an inspectable execution trajectory. The paper uses only one to six human demonstrations and three Wikipedia actions, so it does not directly represent today's deployable agent frameworks.**
 
 > **Huahua in one sentence**
 >
-> A thought is working memory written into context, not a button pressed on the environment. If the next step still needs an external fact, the model should actually search or look up, not invent the answer inside a thought.
+> When the model writes “I should look that up,” it still hasn’t searched. Check the log for an actual search and read what came back.
 
 ## Version and reading scope
 
@@ -66,7 +66,7 @@ Beyond the abstract, this reading examines the action-space definition in Sectio
 
 This is a published ICLR paper, not a preprint. It is also not a runtime specification.
 
-## The question a reader should actually answer
+## The central question
 
 When a language model can both “think” and “act,” should those abilities live in two separate systems? ReAct’s answer is no: inside one few-shot trajectory, the model should alternate verbal thoughts and environment actions.
 
@@ -85,17 +85,17 @@ The rest of the article keeps reported numbers, author claims, and engineering j
 
 ## Why the previous approach is insufficient
 
-Section 1 draws two 2022 lines clearly.
+Section 1 compares two approaches to language models in 2022.
 
 **Reasoning only.** Chain-of-thought lets a model emit multi-step thoughts, but the process is a static black box. The model uses only its internal representation, with no external grounding, so it cannot revise itself from environment feedback and can propagate hallucinated facts all the way to the answer (Figure 1(1b)).
 
 **Acting only.** Work such as WebGPT and SayCan converts observations to text and lets a language model emit domain-specific actions. Those systems usually do not ask the model to maintain a high-level goal or working memory in language. Inner Monologue adds some verbal feedback, but the authors treat it mainly as a restatement of environment state and unfinished subgoals, not as flexible internal reasoning.
 
-The prior approach is insufficient not because “the model is too small,” but because **the decision rule was split**: CoT’s only next move is another thought; Act’s only next move is an environment action. ReAct changes exactly that control point.
+ReAct lets the model choose what to do next. If a search returns an unexpected result, the model can revise its plan before trying a different query.
 
 ## Core intuition
 
-Skip the notation for a moment. Picture someone in a kitchen. After cutting vegetables, they can say to themselves “now I should boil water” (a thought) or open the fridge to check whether salt is still there (an action). The sentence does not light the stove. Only the action changes the world and returns a new observation.
+Picture someone in a kitchen thinking, “I should boil some water.” They turn the knob on the stove and check whether the flame comes on. The plan, the turn of the knob, and the sight of the flame correspond to a thought, an action, and an observation.
 
 ReAct writes that division into the decoder’s legal next step:
 
@@ -109,7 +109,7 @@ CoT has only the first kind of next step, so errors often look like confident in
 >
 > Do not attach these three read-only Wikipedia actions to tools that send mail, edit files, place orders, or call a paid API. The paper’s action space is intentionally weak, and the Ethics Statement says the agent cannot actually buy products on the WebShop research benchmark or edit Wikipedia.
 
-## Walk one example through the method
+## A worked example
 
 The following is a human exemplar from Appendix C.1, not an independent experimental result. The HotpotQA question is: *What is the elevation range for the area that the eastern sector of the Colorado orogeny extends into?* The labeled answer is `1,800 to 7,000 ft`.
 
@@ -119,7 +119,7 @@ The following is a human exemplar from Appendix C.1, not an independent experime
 4. **Output:** Observation 4 states that the High Plains rise from about 1,800 to 7,000 ft. Thought 5 synthesizes the answer; Action 5 is `Finish[1,800 to 7,000 ft]`.
 5. **Likely failure point:** if the model Finishes on the Observation 3 disambiguation page, or if lookup / search returns empty or useless text, the trace derails. Table 2 records that pattern as search-result error (23% of ReAct failures). Another failure the authors name is repeating the same thought–action pair, counted inside reasoning error (47%).
 
-In the same Appendix C.1, the act-only exemplar also Finishes with the same elevation span. This Colorado trace therefore teaches **how the mechanism walks end to end**, not “without thoughts the answer must fail.” To see a thought change the ending, go back to Figure 1’s Apple Remote item, or to the ALFWorld knife trace in Appendix D.2: Act finds the knife, tries to clean it before walking to the sinkbasin, then gets stuck repeating commands.
+In the same Appendix C.1, the act-only exemplar also Finishes with the same elevation span. The Colorado example shows how the steps fit together. For a case where the extra reasoning changes the outcome, see the Apple Remote question in Figure 1 or the knife in Appendix D.2. In the latter, Act finds the knife and tries to wash it before reaching the sink, then gets stuck repeating the command.
 
 ## Technical mechanism
 
@@ -139,7 +139,7 @@ $$
 
 What each symbol does in the running system:
 
-- $\mathcal{A}$ is the set of task actions that change the environment. For HotpotQA / FEVER that is Wikipedia search / lookup / finish; for ALFWorld, go to / take / clean / put; for WebShop, search / click.
+- $\mathcal{A}$ is the set of actions that interact with the environment. For HotpotQA / FEVER that is Wikipedia search / lookup / finish; for ALFWorld, go to / take / clean / put; for WebShop, search / click.
 - $\mathcal{L}$ is the free language space. An element $\hat{a}_t\in\mathcal{L}$ is a thought.
 - A thought **does not affect the external environment**, so it yields **no environment observation**. It reasons over $c_t$ and writes itself back into context:
 
@@ -171,7 +171,7 @@ The prompt budget is also small: six human traces for HotpotQA, three for FEVER;
 
 ## How to read the evidence
 
-The four benchmarks are not one question. HotpotQA and FEVER are question-only: the model never sees gold paragraphs and must rely on internal knowledge or the Wikipedia API. ALFWorld is 134 unseen text games where an expert policy may take more than 50 steps. WebShop has 1.18M products and 12k human instructions, and reports average score and success rate on 500 test instructions.
+The four benchmarks test different skills. HotpotQA and FEVER are question-only: the model never sees gold paragraphs and must rely on internal knowledge or the Wikipedia API. ALFWorld is 134 unseen text games where an expert policy may take more than 50 steps. WebShop has 1.18M products and 12k human instructions, and reports average score and success rate on 500 test instructions.
 
 The main model is frozen PaLM-540B. QA baselines are the same ReAct traces with fields stripped: Standard removes thoughts, actions, and observations; CoT removes actions and observations; Act removes thoughts. Table 1 therefore compares **different visible slices of one human trace**, not four independently annotated prompt sets.
 
@@ -200,7 +200,7 @@ The table **does not** support “ReAct prompting universally beats CoT on multi
 
 *Figure 2, paper Section 3.3: HotpotQA EM on the left, FEVER Acc on the right. The two ReAct↔CoT-SC curves sit above pure CoT-SC at most sample counts; dashed lines are the pure ReAct and pure CoT baselines. Locate the original at [Figure 2](https://arxiv.org/html/2210.03629v3#S3.T1.fig2), from [cots_scale.svg](https://arxiv.org/html/2210.03629v3/cots_scale.svg) and [fever_cots_scale.svg](https://arxiv.org/html/2210.03629v3/fever_cots_scale.svg). The arXiv HTML page is marked CC BY 4.0.*
 
-### Table 2: even when the score goes the other way, failure types still support groundedness
+### Table 2: why fewer hallucinations can go hand in hand with a lower HotpotQA score
 
 The authors sampled 50 EM-correct and 50 EM-incorrect traces from ReAct and from CoT (200 traces in total) and labeled success and failure modes by hand. This does not ask “who has higher EM.” It asks “when the answer is right, was it lucky, and when it is wrong, what kind of wrong?”
 
@@ -221,7 +221,7 @@ The table **supports** “interleaving an environment reduces hallucination.” 
 
 ALFWorld asks whether sparse thoughts beat act-only and imitation learning in a long-horizon, sparse-reward household game. The controlled comparison is the same human traces with thoughts removed (Act). BUTLER is a different method, trained on about $10^5$ expert trajectories, reported as best-of-8. ReAct and Act are best-of-6.
 
-On the All column: Act best-of-6 45, ReAct avg 57, ReAct best-of-6 71, ReAct-IM best-of-6 53, BUTLER best-of-8 37. The abstract’s +34% is 71−37. The authors also write that the worst ReAct trial (48%) still beats the best trial of both Act and BUTLER; the relative gain over Act across six controlled trials ranges from 33% to 90%, averaging 62%.
+On the All column: Act best-of-6 45, ReAct avg 57, ReAct best-of-6 71, ReAct-IM best-of-6 53, BUTLER best-of-8 37. The abstract reports this gap of 34 percentage points (71% minus 37%) as +34%. The authors also write that the worst ReAct trial (48%) still beats the best trial of both Act and BUTLER; the relative gain over Act across six controlled trials ranges from 33% to 90%, averaging 62%.
 
 This supports “on this text game, sparse thoughts help more than emitting actions only.” It **does not** compare ReAct and BUTLER under the same trial budget, so +34% is a headline rather than a matched-budget causal claim. It is also not a real-robot result: the environment is a text game aligned with ALFRED.
 
@@ -237,11 +237,11 @@ WebShop asks whether one-shot ReAct can beat IL trained on 1,012 human trajector
 | IL+RL | 62.4 | 28.7 |
 | Human | 82.1 | 59.6 |
 
-ReAct’s SR of 40.0 versus IL+RL 28.7 is an 11.3 point gap, written as +10% in the abstract. The score gap is smaller (66.6 vs 62.4). The authors observe that ReAct is more likely to use thoughts to align noisy observations with relevant options. Humans remain substantially higher and explore more products and reformulate queries; prompting has not caught up.
+ReAct’s SR of 40.0 versus IL+RL 28.7 is a gap of 11.3 percentage points, written as +10% in the abstract. The score gap is smaller (66.6 vs 62.4). The authors observe that ReAct is more likely to use thoughts to align noisy observations with relevant options. Humans remain substantially higher and explore more products and reformulate queries; prompting has not caught up.
 
 This **cannot** be read as “ReAct is already a production shopping agent.” The research benchmark also cannot complete a real purchase.
 
-### Figure 3: finetuning changes who learns to look things up, not another 540B prompt sweep
+### Figure 3: can a fine-tuned smaller model beat a larger model using prompts alone?
 
 Because annotating thoughts plus actions at scale is expensive, the authors use a STaR-like bootstrap: 3,000 trajectories with **correct answers** generated by ReAct (and the other baselines) finetune PaLM-8B / 62B to decode the full thought / action / observation trace from the question. Appendix B.1: batch size 64; ReAct / Act train for 4,000 steps; Standard / CoT train for 2,000 steps at 8B and 1,000 at 62B. The authors find ReAct / Act benefit from more steps and data, while Standard / CoT degrade quickly.
 
@@ -263,15 +263,15 @@ Several more boundaries appear when the tables are read as engineering evidence:
 2. **Pure ReAct does not beat CoT on HotpotQA.** If a product task looks like multi-hop QA and the tool is weak, assuming “adding thoughts must raise the score” conflicts with Table 1.
 3. **The Wikipedia API is toy retrieval.** There is no permission model, versioning, or citation graph, and no modern retriever. Live Wikipedia also means a 2023 trace may not match today’s pages.
 4. **PaLM-540B is not a generally reproducible runtime.** The paper’s Reproducibility Statement already said PaLM was not openly accessible. The public repo is GPT-3 prompting notebooks. The README’s 500-example table (HotpotQA 29.4, FEVER 62.2) is not aligned with Table 1’s ReAct 27.4 / 60.9 and should not replace it.
-5. **Table 5’s GPT-3 comparison has a subset denominator.** Appendix A.1 reports GPT-3 (text-davinci-002) at 30.8 / 78.4 on 500 HotpotQA questions and 134 ALFWorld games, against PaLM-540B 29.4 / 70.9 in that table. The caption says ReAct prompting, but 29.4 matches Table 1’s CoT rather than pure ReAct 27.4. This article treats Table 5 as evidence that the ReAct format also runs on GPT-3, not as a third official Table 1.
+5. **Table 5’s GPT-3 comparison uses a subset of HotpotQA.** Appendix A.1 reports GPT-3 (text-davinci-002) at 30.8 / 78.4 on 500 HotpotQA questions and 134 ALFWorld games, against PaLM-540B 29.4 / 70.9 in that table. The caption says ReAct prompting, but 29.4 matches Table 1’s CoT rather than pure ReAct 27.4. This article treats Table 5 as evidence that the ReAct format also runs on GPT-3, not as a third official Table 1.
 
 Appendix A.3’s human thought edit is suggestive: editing thoughts at Act 17 and Act 23 turns a failing ALFWorld trace into a success. It is a single example, not a human-in-the-loop study. It supports “thought is an editable control surface,” not “a product can be aligned by editing two sentences.”
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is ReAct worth borrowing? When you need a **readable, logged, mid-trace-editable** trajectory, and when environment actions themselves are auditable: looking up documents, searching an internal knowledge base, walking around a simulator. In that case, store thought, tool name, arguments, observation, and finish as separate fields instead of one prose blob.
 
-When should this paper not be used as a construction drawing?
+When would following the paper’s approach be a poor fit?
 
 - If tools can write, charge money, or cross a permission boundary, do not copy the Wikipedia three-action loop.
 - If you need retrieval quality, citations, or schema validation, ReAct does not provide those layers. Compare the site’s [RAG-MCP](/en/paper-reading/04-rag-mcp/) reading: that paper is about too many candidate tools, not about the thought interface.
@@ -285,7 +285,7 @@ When should this paper not be used as a construction drawing?
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** the [arXiv abs](https://arxiv.org/abs/2210.03629), [v3 PDF](https://arxiv.org/pdf/2210.03629v3), and [HTML](https://arxiv.org/html/2210.03629v3) are readable under CC BY 4.0. The OpenReview page is [WE_vluYUL-X](https://openreview.net/forum?id=WE_vluYUL-X).
 - **Project page:** [react-lm.github.io](https://react-lm.github.io/) loads; it is a paper tour, not an executable service.
@@ -297,9 +297,9 @@ The smallest useful reproduction is: take the public notebook prompts, run searc
 
 ## Three things to remember
 
-1. **Technical idea:** ReAct adds thoughts from $\mathcal{L}$ to the action space; a thought only updates context, and only an environment action buys an observation.
+1. **Technical idea:** ReAct adds thoughts from $\mathcal{L}$ to the action space; a thought only updates context, and only an interaction with the environment produces a new observation.
 2. **Evidence:** On decision-making tasks, few-shot ReAct is clearly above Act and the paper’s IL / RL baselines; on QA it reduces hallucination, but pure ReAct HotpotQA EM does not beat CoT, and the headline best cells are switches.
-3. **Boundary:** This is one to six human traces, plus an intentionally weak Wikipedia API, plus PaLM weights that are not generally available. The auditable contract can transfer; runtime, tool governance, and retrievers cannot be inferred as finished from this paper.
+3. **Boundary:** The study used one to six human demonstrations, a limited Wikipedia interface, and unavailable PaLM weights. Teams can reuse the trace format, but they still need to design their own execution, tool authorization, and retrieval systems.
 
 ## Further reading
 

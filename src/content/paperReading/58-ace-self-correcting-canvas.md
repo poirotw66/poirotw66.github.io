@@ -1,13 +1,13 @@
 ---
 title: "ACE 論文精讀：簡報編輯 Agent 的結構理解與自我修正"
-description: "ACE 如何以階層式 scene graph、CARE 與指令遵循 judge 建立可路由、可差分、可回溯的簡報編輯閉迴路；並釐清評測與重現邊界。"
+description: "ACE 如何找出簡報上該改的物件、逐輪核對修改結果，並在改壞時回到較好的版本？本文對照指令遵循、視覺品質與人工盲評結果。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
-  - "ACE 將 flat absolute-positioned 文件改成 hierarchical scene graph，提供 98 個簡報編輯工具；CARE 依 Micro-Spatial、Macro-Programmatic、Systemic-Token 三種需求切出相關畫布結構，論文報告平均約 86.6%–95.7% 的輸入 token 降幅。"
-  - "它以 original→prediction 的 JsonDiff 和 instruction-following judge 做最多三輪的自我修正，不需要 ground-truth deck；53-task 子集的 Claude + self-correction IF 由 4.04 升到 4.45，strict-peak rollback 會退回較佳迭代。"
+  - "ACE 用階層式場景圖記錄投影片上各物件的關係，提供 98 個編輯工具。CARE 只讀取任務需要的資料。依三種任務類型，輸入 token 平均減少 86.6%–95.7%。"
+  - "ACE 比對修改前後的差異，請評審模型檢查指令是否完成，最多修正三輪。Claude 在 53 項任務上的指令遵循分數從 4.04 提高到 4.45。若後來的版本分數更低，系統會退回先前的最佳版本。"
   - "94 個可自動評測任務的完整結果中，ACE 相對 HTML baseline 的 IF 為 4.23 對 3.81（paired p=.010），但 VQ 為 3.66 對 3.57 且差異不顯著；26 位盲評者在 overall 的決定性勝率為 58.7%。"
-  - "證據支持的是結構化 canvas workflow 在這份 benchmark 上的改進與可診斷閉迴路，不是 universal creative-editing improvement，也不代表 judge 可以取代 human review；公開 mock 可跑，full live reproduction 仍需要使用者自己的 Figma deck、服務與 API credentials。"
+  - "盲評樣本有限，也還不知道換到其他設計平台是否有同樣效果。我成功跑過公開的模擬流程，完整重做實驗還需要自己的 Figma 簡報、服務環境與 API 憑證。"
 audience:
   - "設計簡報、白板或圖形畫布 Agent，以及需要讓多步驟 tool-use 可回放、可修正的 AI 工程師"
   - "需要分開解讀 instruction following、visual quality、human preference 與 Agent 成本的評測、平台與產品團隊"
@@ -46,20 +46,20 @@ series:
 
 我讀過完整 paper HTML／PDF 與 source，包含 Sections 1–6、全部 tables、Figures 1–7、Appendix A–Q、limitations 與 ethics；也交叉讀了 repository 的 orchestrator、CARE router、self-correction runner、evaluator、公開 execution logs，以及 [Hugging Face Figma Slide Editing Benchmark](https://huggingface.co/datasets/BloomBerry/figma-slide-benchmark) card。我特別跑過 repository 的 mock path，所以下文會把「論文與 artifact 直接支持的 evidence」、「作者的解讀」和「Bloss0m 的工程化整理」分開。
 
-這篇 paper 真正值得問的不是「LLM 會不會畫投影片」，而是：**當編輯結果沒有唯一的 ground truth 時，Agent 要如何在不重算整份畫布的前提下，讀懂結構、選對 context、知道哪個 edit 真的完成，並在變差時回到較好的版本？**
+如果請 Agent 把圖例移到投影片右側，排版可能有好幾種合理做法。**沒有唯一的標準答案，Agent 怎麼知道自己改對了？下一次修改反而更差時，又怎麼退回上一版？**
 
 ## 90 秒掌握論文
 
 - **問題**：PowerPoint／HTML 一類 flat absolute-positioned 文件把物件位置寫成大量座標。Agent 若要在一個 element 新增內容或改 layout，常得重新計算其他物件；而不同但合理的設計可能被 reference-diff 指標誤判為錯。
 - **核心洞見**：ACE 以 hierarchical scene graph 保存 parent–child 關係、相對變換與 auto-layout，再用 98 個專用工具把意圖映射到結構化操作；CARE 只取與任務相關的 slide、節點或 design token。完成 edit 後，JsonDiff 對比原始與目前狀態，由不看 ground truth 的 instruction-following judge 提供下一輪 critique。
-- **最強證據**：完整 94-task benchmark 的 GPT IF 是 ACE 4.23、HTML baseline 3.81，paired p=.010；速度約 1.75 倍、成本約低 44%。但同一組的 VQ 是 3.66 對 3.57（p=.56），所以 headline 不是「所有視覺品質都提升」。
-- **主要邊界**：26 位 blind raters 在 ACE 對 HTML 的 overall decisive win rate 是 58.7%，self-corrected output 對 single-pass 是 81.5%；這些結果有小樣本、tie、低至中度一致性與 judge circularity 限制。它沒有證明 ACE 能改善所有 creative editing，也沒有證明 judge 能取代設計師。
+- **關鍵證據**：完整 94-task benchmark 的 GPT IF 是 ACE 4.23、HTML baseline 3.81，paired p=.010；速度約 1.75 倍、成本約低 44%。但同一組的 VQ 是 3.66 對 3.57（p=.56），所以 headline 不是「所有視覺品質都提升」。
+- **主要限制**：26 位 blind raters 在 ACE 對 HTML 的 overall decisive win rate 是 58.7%，self-corrected output 對 single-pass 是 81.5%；這些結果有小樣本、tie、低至中度一致性與 judge circularity 限制。它沒有證明 ACE 能改善所有 creative editing，也沒有證明 judge 能取代設計師。
 
-核心工程判斷：**ACE 最可信的貢獻，是把 canvas Agent 的控制單位從「輸出一份 flat 文件」改成「在有結構的 scene graph 上做局部、可差分、可回退的操作」。在任務偏向結構化、多頁、可觀測的 Figma canvas 時，這個 workflow 值得借鑑；在品牌美術、開放式構圖或跨平台轉移上，它仍是一個需要 human review 與重新校準的研究型系統。**
+**ACE 讓 Agent 能只改一部分畫布，核對修改前後的差異，必要時再還原。** 這套做法適合在 Figma 批次修改多頁簡報。涉及品牌風格、自由構圖或其他設計平台時，仍需重新校準評分方式，並請人檢查。
 
 > **花花的工程提醒**
 >
-> 讓 judge 說「IF=4」不是讓畫布自動變成正確。它只是在一個被限定的 diff、prompt、threshold 與 judge family 下給出可用的下一步訊號；production 仍要保留 render、原始狀態、目前狀態、工具結果與 human override。
+> 「IF 得 4 分」只表示評審認為指令已完成。想知道圖例有沒有擋住曲線，還得看實際畫面。上線後，我會保留修改前後的檔案、預覽圖和工具紀錄，也讓人能推翻自動評分的決定。
 
 ## 論文身分、讀者問題與證據地圖
 
@@ -69,21 +69,21 @@ series:
 
 先把三種聲音分開：
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | hierarchical scene graph、98 個工具、CARE 三種模式、reference-free IF evaluator、最多三輪 self-correction、94-task 結果、53-task head-to-head、26 位盲評者、out-of-loop judge、strict-peak rollback 與 component ablation。 |
 | **作者解讀** | 結構化 representation、相關 context、專用工具與 judge-guided correction 共同讓 ACE 在這份 benchmark 上領先 HTML／OpenXML；self-correction 可在不需要 ground-truth deck 的條件下修正部分 failure。 |
 | **Evidence 尚未建立** | universal creative-editing improvement、所有風格與平台的 transfer、judge 取代 human designer、公開 logs 足以完整重跑 paper metrics，或任何 production cost／quality guarantee。 |
 | **Bloss0m 工程化整理** | 若要借用 ACE，應把 scene graph、context scope、origin→current diff、IF／VQ／human review、rollback policy 與 artifact version 寫成一份可回放的 workflow contract。 |
 
-### Paper Essence Contract：六個問題的短答案
+### 六個問題看懂 ACE
 
-1. **它解決什麼問題？** Flat canvas representation 讓局部 edit 牽動大量座標，且 reference-free 任務沒有唯一正解；ACE 要建立一條結構化、可 self-correct 的多頁編輯路徑。
-2. **為什麼既有方法不夠？** HTML／OpenXML agent 能產生頁面，但缺少 scene-level semantics、局部 context routing 與由 edit diff 驅動的回饋；單看 screenshot 也無法區分「內容沒有改」與「結構性改動合理但像素不同」。
-3. **核心技術想法是什麼？** 用 scene graph 表示關係，用 CARE 選 context，用專用 tool 執行語意操作，再用 JsonDiff + instruction-following judge 產生 critique；strict-peak 只保留已觀測到的最佳迭代。
-4. **一個 input 怎麼走？** 使用者 task → router 判斷 Micro／Macro／Systemic → 取得指定 slide、cross-slide skeleton 或 tokens → Agent 呼叫 scene-graph tools → Figma render／state → diff evaluator 與 judge → 需要時將 critique 帶回下一輪 → 輸出最佳 state。
-5. **什麼 evidence 支持 headline？** 完整 94-task 的 paired IF 統計、53-task 的基線比較、human blind study、兩種 out-of-loop judge family、self-correction ablation 與 rollback sensitivity 共同支撐；沒有任何單一分數能獨自支撐所有 claim。
-6. **claim 在哪裡停止？** 停在這份以 Figma 為中心、任務偏結構化、包含 85 個 PPTArena 改編任務與 12 個新增任務、固定 judge／model／工具版本的 benchmark；它不會自動外推到所有 creative work、所有 canvas、所有 provider 或 production designer workflow。
+1. **它解決什麼問題？** 在只有絕對座標的簡報中，加一張卡片就可能得重算整排物件的位置。ACE 讓 Agent 按物件關係調整版面，再逐輪檢查結果。
+2. **只看截圖夠嗎？** 圖片和參考答案不同，可能是漏改了某個元素，也可能只是採用了另一個合理的排版。只比較像素很難分辨兩者。
+3. **如何知道改對了？** Agent 用場景圖記錄物件關係，用 CARE 取得相關資料，再呼叫專用工具修改簡報。評審模型根據 JsonDiff 列出的變動提出意見，系統則保留得分最高的版本。
+4. **收到指令後怎麼做？** 先判斷要讀單張投影片、跨頁結構還是全域樣式。Agent 修改後，Figma 產生預覽圖。若評分未達門檻，Agent 會根據意見繼續修改，最後交出得分最高的一版。
+5. **怎麼核對結果？** 除了 94 項任務的指令遵循分數和 53 項任務的直接比較，還要看人工盲評、另外兩組模型的評分，以及移除自我修正或改變回復規則後的差異。
+6. **結果適用在哪裡？** 測試集中有 85 題改編自 PPTArena，另有 12 題新增。實驗以 Figma 為主，固定使用特定版本的模型、評審和工具。換成其他畫布或設計工作時，效果仍待驗證。
 
 ## 前置差異：平面文件、結構化畫布與「沒有唯一答案」
 
@@ -152,7 +152,7 @@ Case 54 是論文用來說明 judge-guided iteration 的案例：
 
 ## 技術機制：Scene Graph、CARE 與 self-correction
 
-### 1. Scene graph 把可編輯關係變成 action surface
+### 1. 用場景圖指定要編輯的物件
 
 ACE 的核心 state 是 hierarchical scene graph。node 具有 parent／children、stable source ID、相對位置，以及 auto-layout 的 fill、hug、fixed 等約束；render engine 是 Figma。Agent 不是只回傳一份新的 HTML，而是透過 MCP tools 讀取與修改可定位的 canvas state。
 
@@ -164,7 +164,7 @@ ACE 的核心 state 是 hierarchical scene graph。node 具有 parent／children
 
 *Figure 2，論文 Section 3 的 ACE closed-loop architecture：[原始 Figure 2](https://arxiv.org/html/2608.24103v1#S3.F2)。我注意到圖中把使用者 intent、CARE Router、ACE Agent、MCP、Figma scene graph 與 ground-truth-free IF judge 接成 feedback loop；原始 arXiv HTML/source 標示 CC BY 4.0，本圖由作者 PNG 轉成 WebP，依授權保留作教學引用。*
 
-### 2. CARE 把 context scope 變成可診斷的路由
+### 2. CARE 如何決定要讀哪幾頁？
 
 CARE（Context-Aware Routing and Extraction）有三種 mode：
 
@@ -236,7 +236,7 @@ Representation ablation 顯示 scene graph→OOXML 在 Claude 的 IF／VQ 約 �
 
 新 task 的 aggregate 也應保留在畫面上：9 個 novel editing tasks 的 ACE self-corrected IF／VQ 是 3.78／3.22，低於 full 94 的 4.23／3.66；Case 101 layered image 是 2／1，Case 109 LaTex→SVG 是 0／0。這些 failure 是提醒，不是噪音：representation 與 tool space 對某些 creative／asset-heavy task 仍不夠。
 
-## 限制、威脅有效性與未支持的解讀
+## 哪些因素會影響結果？哪些結論仍缺證據？
 
 ### Judge circularity 與 metric asymmetry
 
@@ -271,7 +271,7 @@ Mock output 的六步流程是：載入 benchmark、列出 modules、略過未�
 
 Full live path 還要啟動 Socket Server（`ws://localhost:3055`）、MCP Server、HTTP MCP client（`localhost:3001`）與 Figma desktop plugin，提供 Figma access token、模型 API keys、IF judge key，並使用自己的 Figma files。故本篇的結論是：**code 可讀、mock 可跑、artifact 可檢查；full paper reproduction 仍是有條件的 setup path，而不是我已完成的獨立 live rerun。** 這個 distinction 也解釋為什麼我把 execution log count discrepancy 寫成 blocker／risk，而不是自行補成第 94 個 case。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 以下是 **Bloss0m 工程化整理**，不是 paper authors 的新實驗：
 
@@ -294,7 +294,7 @@ Full live path 還要啟動 Socket Server（`ws://localhost:3055`）、MCP Serve
 
 因此 ACE 的工程價值應被描述成「一種結構化 canvas Agent 的可觀測閉迴路設計」，而不是「creative editing 的通用增益」。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **Technical idea**：Scene graph 讓 parent–child、relative transform、auto-layout 與語意化 tool 成為 Agent 可操作的 action surface；CARE 再把 context 限制到 task 真正需要的範圍。
 2. **Evidence**：IF 在 94-task full benchmark 和 out-of-loop／human checks 方向一致，self-correction 在少數進入 loop 的 cases 有增益；VQ means 沒有顯著差異，且人評樣本小、judge circularity 仍存在。

@@ -9,6 +9,6 @@ useCases:
   - "Pair with Sprite-Animator and LINE-Sticker-Packer for a complete idea-to-launch workflow"
 ---
 
-**stickermind** primarily solves the "don't know what to draw" problem: through a conversational interface, it helps you clarify series themes, character personalities, and commonly used dialogue lines, outputting text drafts that can be directly used as sticker scripts or storyboards.
+Stuck on what to draw next? Tell **stickermind** how your character reacts when something goes wrong. Use the conversation to turn personality traits, situations, and lines of dialogue into a rough storyboard.
 
 A public source-code link is currently unavailable.

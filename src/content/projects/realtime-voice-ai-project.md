@@ -4,11 +4,11 @@ description: "OpenAI Realtime API + Gemini Live + MCP：可選模型的類 ChatG
 pubDate: 2025-02-26
 updatedDate: 2026-10-23
 tldr:
-  - "OpenAI Realtime API + Gemini Live + MCP：可選模型的類 ChatGPT 語音助理，支援即時語音、串流回覆、深色／淺色模式與工具增強對話"
+  - "直接用語音提問、聽取回答，也能透過 MCP 查文件、搜尋網頁或寄信。"
   - "即時語音對話 · 可選 Realtime API / Gemini Live"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: aigc
 subtitle: "OpenAI Realtime API · Gemini Live · MCP · 語音優先、低延遲對話"
 repoUrl: "https://github.com/poirotw66/openai-realtimegpt"
@@ -23,17 +23,17 @@ image: "/projects/realtime-voice-ai/01_select.webp"
 
 ## Context（情境）
 
-客服、內部助理或免持場景需要**語音進、語音出**的即時對話，而非打字或閱讀長文。情境希望達成類 ChatGPT 的語音體驗，並能依需求選擇不同模型（OpenAI / Gemini）與擴充工具（RAG、搜尋、郵件等）。
+打電話問客服或手邊正忙時，使用者希望說完問題就能聽到回答。這個專案想解決的是：團隊換用不同模型、接上自己的知識庫或郵件服務後，使用者能不能繼續用同一套語音介面？
 
 ## Challenge（痛點）
 
-- 語音輸入與輸出需低延遲，且需與後端模型、MCP 工具串接，架構需支援 WebRTC／WebSocket 與串流。
+- 語音來回傳輸不能讓人等太久。瀏覽器要能透過 WebRTC 或 WebSocket 串流傳送聲音，後端也得接上模型與工具。
 - 不同團隊可能偏好不同模型（OpenAI Realtime API vs. Gemini Live），需支援多模型與 API Key／專案設定。
 - 工具增強（RAG、grounding、email）需透過 MCP 協定與前端／後端整合。
 
 ## Solution（架構＋做法）
 
-本專案是一套**類生產環境的語音 AI 架構**：透過麥克風達成類 ChatGPT 的體驗，以 **OpenAI Realtime API** 或 **Google Gemini Live** 驅動，並透過 MCP 工具擴充知識、搜尋、郵件與工作流程。
+使用者選擇 **OpenAI Realtime API** 或 **Google Gemini Live**，開啟麥克風就能對話。需要查資料或寄信時，模型會透過 MCP 呼叫對應工具。
 
 ### 功能重點
 
@@ -63,7 +63,7 @@ Browser (React) → WebRTC/WS → [OpenAI Realtime API ↔ MCP proxy] 或 [Gemin
                               ↔ MCP tools (RAG, grounding, email, time) → 串流文字 + 音訊 → 使用者
 ```
 
-Repo 結構：`first-agent/`（React、Realtime SDK、`mcp-proxy-server.js`、`gemini_backend.py`）、`grounding-mcp/`、`mcp_rag_server/`、`mcp_sent_mail/`（Email MCP）。一鍵 **`npm run dev-full`** 可啟動 MCP proxy、Gemini 後端、選用 Email MCP 與前端（`http://localhost:5173`）。
+Repo 結構：`first-agent/`（React、Realtime SDK、`mcp-proxy-server.js`、`gemini_backend.py`）、`grounding-mcp/`、`mcp_rag_server/`、`mcp_sent_mail/`（Email MCP）。執行 **`npm run dev-full`** 可啟動 MCP proxy、Gemini 後端、選用 Email MCP 與前端（`http://localhost:5173`）。
 
 ### 技術棧
 

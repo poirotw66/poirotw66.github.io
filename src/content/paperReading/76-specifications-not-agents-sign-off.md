@@ -1,16 +1,16 @@
 ---
 title: "SpecHarness 論文精讀：以規格與證據判定 Agent 任務完成"
-description: "精讀 SpecHarness 如何把 agent 可見的指示編成來源可追溯的義務，並以合格證據提交狀態；同時檢視 SkillsBench 與 GuideBench 結果、執行成本與完整 runtime 歸因限制。"
+description: "AI 代理說做完了，誰來驗收？SpecHarness 逐項核對任務要求，檢查檔案和執行結果，讓代理有機會修正。本文比較它在 SkillsBench 和 GuideBench 的通過率與額外成本。"
 pubDate: 2026-09-28
 updatedDate: 2026-09-28
 tldr:
-  - "在 87 個 SkillsBench 任務中，作者從 agent 可見的 prompt、workspace 與 skill 材料抽取 509 項 source-grounded task directions；Raw 條件下的七個模型只滿足其中 79.6%–86.4%。"
-  - "Raw agent 的 completion-claim rate 比官方 evaluator pass rate 高 28.7–37.9 個百分點。SpecHarness 的 proposal–evidence–commit 邊界把 SkillsBench macro pass 從 61.1% 提高到 73.1%，但效果屬於包含 online validation、feedback 與 repair 的完整 runtime。"
-  - "核心主張不是再加一個終端檢查，而是只有合格 provider 提供的可接受、版本新鮮的證據才能更新權威狀態；含糊或主觀要求保留為 advisory 或 abstain。"
+  - "研究者從 87 個 SkillsBench 任務的提示、工作區與技能說明中整理出 509 項要求。未加驗收機制時，七個模型只做到其中的 79.6%–86.4%。"
+  - "模型自報完成的比例比官方測試通過率高 28.7–37.9 個百分點。加入 SpecHarness 的即時檢查、回饋與修正流程後，平均通過率從 61.1% 升至 73.1%。"
+  - "只有指定來源提供的證據能更新驗收結果。改了檔案或換了環境，就要重新檢查。主觀或含糊的要求則保留為建議，或暫不判定。"
   - "論文是 arXiv v1，尚無已確認的同行評審狀態；截至 2026-09-28 未找到作者公開的 SpecHarness 實作或完整重跑套件。"
 audience:
-  - "設計 coding agent、tool-use agent 與任務驗收流程的工程師。"
-  - "研究 agent evaluation、runtime verification 與可稽核完成條件的研究者。"
+  - "開發會寫程式、使用工具的 AI 代理，或負責設計驗收流程的工程師"
+  - "研究代理評測、執行時驗證與稽核機制的研究者"
 tags: ["Paper Reading", "AI Agent", "Evaluation", "Governance", "Agent Security"]
 image: "/paperReading/76-specifications-not-agents-sign-off/title_image.webp"
 field: "AI Agent"
@@ -44,156 +44,156 @@ series:
   totalParts: 1
 ---
 
-## 90 秒地圖 / The paper in 90 seconds
+## 90 秒掌握論文
 
-- **問題**：Agent 能理解指示，卻可能在工具操作與產物上漏做要求；它也可能在狀態尚未達標時自行回報完成。當同一個 agent 同時提出行動、解讀結果、判定要求已滿足並宣告結束，規格只是上下文，並沒有獨立的驗收權威。
-- **核心洞見**：讓 agent 保有規劃與提出方案的自主性，但把規格所定義狀態的寫入權交給外部 runtime。SpecHarness 把可執行、可驗證的要求轉為有來源的 obligations；合格 evidence provider 驗證效果後，runtime 才能提交版本化狀態並准許 finalization。
-- **最強證據**：在 SkillsBench 的 87 個 tasks、509 項 source-grounded task directions 與七個 task-agent 模型上，completion claim 比 official evaluator pass 高 28.7–37.9 個百分點；SpecHarness 的 macro pass 為 73.1%，Raw 為 61.1%（Table 1）。
-- **主要邊界**：509 項是從可見材料抽出的方向索引，不是完整重建自然語言規格或官方 verifier 語義。主要提升比較的是包含線上驗證、回饋與修復的完整架構，不能單獨歸因為 authoritative sign-off 的效果（Sections 4、Appendices A、C、D）。
+- **問題**：代理可能知道該做什麼，交出的檔案卻少了一項要求。如果規劃、執行和驗收都由它自己負責，誰能發現漏掉的那一步？
+- **核心洞見**：代理自己規劃工作、提出完成申請。SpecHarness 則把能查證的要求列成驗收條件，逐項核對證據和版本，再決定能否結案。
+- **關鍵證據**：研究涵蓋 87 個 SkillsBench 任務、509 項要求與七個模型。模型自報完成的比例比官方通過率高 28.7–37.9 個百分點。加入 SpecHarness 後，平均通過率從 61.1% 提高到 73.1%（表 1）。
+- **主要限制**：509 項要求只涵蓋從可見材料中整理出的部分。實驗同時加入即時驗證、回饋和修正，無法單獨算出改由系統驗收貢獻了多少（第 4 節、附錄 A、C、D）。
 
 本文依據 [arXiv:2609.29921v1](https://arxiv.org/abs/2609.29921)，提交日期為 2026-09-24；目前來源只確認為 arXiv preprint，不能據此稱為同行評審論文。論證的焦點是：完成一項任務的權力，應由「提出完成的 agent」還是「規格要求與可採信證據」決定？作者先量出理解與執行、宣告與驗收之間的差距，再提出一套把操作控制、效果驗證與狀態提交接在一起的 runtime。這個研究支持在可觀測條件上建立外部驗收權威；它沒有證明只加入一個 commit primitive 就能得到同樣的分數提升。
 
-## 既有方法的限制：檢查答案不等於治理狀態
+## 既有方法的限制：什麼時候檢查，由誰驗收？
 
 很多 agent 系統把任務描述、操作規範、輸出 schema 和 reusable skills 放進模型上下文，然後要求模型依它們採取行動。常見的補強方法有三種，但各自只控制流程的一部分（Introduction、Related Work、Figure 2）。
 
-**事後驗證**在產物或軌跡完成後檢查它們。它可以指出哪裡不符合規格，但違規操作已經發生，驗證結果通常只是診斷資訊。**完成閘門**在 agent 說「完成」之後、任務被接受之前跑 verifier；它能拒絕未通過的完成聲明，卻不一定限制前面的執行與中間狀態。**Runtime enforcement**在執行期間攔截或約束動作，但若只做政策判斷，不一定持有經過獨立證據確認的任務狀態。作者認為缺少的是同一條鏈：規格既能約束指定執行面，也能決定哪些證據有權建立可接受狀態。
+事後檢查能指出哪裡不合規，但操作已經發生。等代理提出完成申請再跑驗證器，可以退回不合格的成品，卻未必管得到先前的步驟。執行時攔截則可以限制某些操作，但即使每一步都獲准，也不代表最後交出的東西符合要求。
 
-這不是說前述做法無效，也不是論文宣稱自己發明了 reference monitor、runtime verification 或 transaction commit。SpecHarness 借用這些既有思想，將其組合成面向 agent 規格的權威邊界：誰可以提案、哪些 action 可被中介、誰能產生驗證證據，以及什麼狀態足以准許結束（Section 2；Conclusion）。
+SpecHarness 借用了參考監控器、執行時驗證和交易提交的做法，把幾個決定串起來。誰可以提出操作？哪些動作必須先取得許可？誰能提供驗收證據？哪些條件成立才能結案？（第 2 節、結論）
 
-## 核心直覺：把 proposal、evidence 和 accepted state 分開
+## 核心直覺：提案、證據和驗收結果分開記
 
-可以先用三個不同名詞理解論文的概念模型。
+以代理說「我已經建立網頁」為例。
 
-1. **Proposal 是意圖，不是事實。** Agent 可以規劃、選工具、產生檔案、修復失敗，也可以請求完成；這些都只是候選動作或判斷，不能直接把 obligation 標成已滿足。
-2. **Evidence 是具來源與範圍的觀測。** Runtime 必須知道 evidence 由哪個 provider、validator、channel 和版本產生，並確認它對應哪個義務。工具輸出字串、agent 自述或來源不明的觀察不會自動成為權威證據。
-3. **Commit 是 runtime 對權威狀態的更新。** 可接受證據可以提交 pass 或 fail；fail 是可追溯的不滿足狀態，不等於 obligation 已滿足。當依賴版本改變，舊 evidence 會變 stale 或 unknown，必須重新驗證。
+1. **提案（proposal）。** 代理可以建立檔案、修正錯誤，也能提出結案申請。它自己說網頁做好了，還不能勾選「已通過」。
+2. **證據（evidence）。** 系統要知道誰檢查了網頁、用哪個版本的驗證器、透過什麼管道、查了哪一項要求。工具只回一句「成功」還不夠。
+3. **提交結果（commit）。** 系統把通過或未通過寫入正式紀錄。檔案或相依項目換了版本，就得重新檢查。
 
-這三者分開後，兩種 gap 才能被分別觀察。**Understanding–execution gap（U–E）** 衡量可見、可測方向中有多少在執行時沒有被實現；它不直接測量模型腦中的「理解」。**State–authority gap（S–A）** 衡量 runtime 接受、但官方 evaluator 判定未通過的 runs 比例；Raw 條件的 agent claim 不設閘門，因此 S–A 對應其 pass 失敗比例。它也不是所有情境下通用的 calibration score（Section 4.3）。
+研究者量了兩種落差。理解與執行的落差（U–E）看的是可檢查的要求中，有多少找不到落實的證據。這不能直接測出模型心裡懂了多少。狀態與驗收的落差（S–A）則看有多少次執行已被系統接受，卻未通過官方評測（第 4.3 節）。
 
-作者以 obligation IR 保存任務中不同處置的材料：`hard` 是可阻擋特定轉移或完成的 mandatory obligation；`advisory` 是不阻擋的指引；`abstain` 記錄編譯器因歧義或無法建立可靠驗證而不下判斷；`residual` 保留未被納入義務的上下文。**Task direction**是測量與來源追溯用的可見要求索引；**obligation**才是 runtime 可執行的狀態條件。兩者不保證一對一：多個方向可共同落在一個 obligation，advisory 或 abstained 方向也不會自動成為 blocking rule（Section 3.2、Equation 3）。
+從原文整理出來的要求（task direction）用來追溯來源和統計。系統實際檢查的條件（obligation）可能合併了好幾項要求。作者分成四種處理方式。硬性條件（`hard`）可以阻止操作或結案，建議（`advisory`）只供參考。語意不明或無從驗證時暫不判定（`abstain`），其餘背景資料則原樣保留（`residual`）（第 3.2 節、公式 3）。
 
 ```mermaid
 flowchart TB
-  C["Agent 可見材料<br/>task、skill、workspace"] --> O["來源連結的<br/>obligations"]
-  P["Agent proposal"] --> R["Runtime 授權或<br/>檢查效果"]
+  C["代理看得到的任務、技能和工作區"] --> O["可追溯來源的驗收條件"]
+  P["代理提出操作"] --> R["系統授權或檢查執行結果"]
   O --> R
-  R --> E["合格 provider<br/>與 validator"]
-  E --> L["版本化 ledger<br/>pass 或 fail"]
-  L --> F{"Mandatory obligations<br/>都 fresh 且 satisfied？"}
-  F -->|是| A["允許 finalization"]
-  F -->|否| X["來源回饋／修復"] --> P
+  R --> E["合格的證據來源和驗證器"]
+  E --> L["記下版本與通過或失敗的結果"]
+  L --> F{"所有必要條件都通過，且版本仍有效？"}
+  F -->|是| A["允許結案"]
+  F -->|否| X["指出未達成的要求，交回修正"] --> P
 ```
 
 *Bloss0m 原創流程圖，依 Section 3 的機制整理，並非原論文 Figure 4 重製。原圖可由 [論文 Figure 4](https://arxiv.org/html/2609.29921#S3.F4) 查閱；本文不重用該圖像。*
 
-## 用 data-to-d3 任務走一遍 runtime
+## 用一個具體例子看驗收流程：data-to-d3
 
-論文附錄提供一個 SkillsBench 的 data-to-d3 execution trace。這是由實際可見任務材料實例化並稽核的 protocol replay，不是宣稱某段完整自然生成的 agent 逐字軌跡。它能具體展示權威邊界如何工作（Appendix E.2、Table 25）。
+論文附錄用 SkillsBench 的 data-to-d3 任務示範驗收流程。作者根據代理看得到的任務材料重建並核對每個步驟，讀者看到的是流程示範，並非某次模型執行的逐字稿（附錄 E.2、表 25）。
 
-1. **編譯規格**：任務要求產生可由瀏覽器開啟的 `/root/output/index.html`，並包含 `js/d3.v6.min.js`、`js/visualization.js`、`css/style.css` 及複製的輸入資料。可見的 D3 skill 另要求離線且 deterministic 地使用相依套件。Runtime 保留每條要求來自 task 或 skill 的來源。
-2. **分派處置**：路徑與必要檔案等明確條件可以轉成 mandatory obligation；若某一要求語意模糊、不可觀測或沒有合格 validator，就留在 advisory、abstain 或 residual，不因編譯出一句文字便升格為硬性門檻。
-3. **提出並授權 action**：Agent 提出建立檔案、載入資料或執行程式的 action proposal。Runtime 將它正規化並對照 obligation。只有 action surface 通過 closure audit、可控制的路徑才可用 mediate-and-commit；其他可安全隔離且事後可觀測的管道採 validate-and-commit。未受支援或存在繞道風險的通道不能假裝已被預先攔截。
-4. **觀察效果並驗證**：受信任 observer 將實際檔案與執行狀態交給綁定 validator。Validator 檢查相對於來源要求的效果，而非相信 agent 說它已建立成功。只有 provider、channel、validator 身分、scope、結果類型與依賴版本都符合協定，結果才是 admissible evidence。
-5. **提交與修復**：Runtime 原子地記錄 obligation 的 passed 或 failed、依賴 digest 與 provenance。失敗可以提供來源連結的回饋，Agent 再提 repair；修復後要拿到新的 admissible evidence 才能更新狀態。
-6. **檢查 freshness 並結束**：若檔案、輸入、validator、環境或上游義務的版本變更，舊 commitment 不能支撐完成。只有所有 active mandatory obligations 都有 fresh 且 satisfied 的 evidence，finalization request 才能被准許。
+1. **編譯規格**：任務要求產生可由瀏覽器開啟的 `/root/output/index.html`，並包含 `js/d3.v6.min.js`、`js/visualization.js`、`css/style.css` 及複製的輸入資料。可見的 D3 skill 另要求離線使用相依套件，且每次載入結果都要一致。系統會記下每條要求來自任務說明還是技能文件。
+2. **挑出必要條件。** 指定的路徑和檔名可以直接檢查。若要求含糊、看不到結果，或沒有合格的驗證器，就列為建議、暫不判定，或保留為背景資料。
+3. **確認操作權限。** 代理提出建檔、載入資料或執行程式的要求。只有在系統能控制所有等效途徑時，才能事先攔截操作。若只能安全隔離並觀察結果，就改在事後檢查。
+4. **實際查驗。** 驗證器拿到檔案和執行狀態後，逐項核對原始要求。證據來源、傳送管道、驗證器身分、檢查範圍、結果類型和相依版本都得符合約定。
+5. **記錄結果並修正。** 系統一次寫入通過或失敗的結果、相依項目摘要與證據來源。若有缺漏，代理可以根據回饋修正，再交由驗證器重查。
+6. **結案前核對版本。** 網頁、輸入資料、驗證器、環境或上游條件一有變動，舊結果就不能沿用。所有必要條件都要有符合目前版本的通過紀錄，才算完成。
 
-這個流程的重點不只是「多跑一次檢查」。它把錯誤狀態與通過狀態都放進可稽核歷史，避免把 tool 回傳成功、模型信心或舊版 artifact 的驗證結果，錯當成目前狀態已符合要求。其保證範圍仍只涵蓋有來源、可觀察、mandatory 且驗證器合格的義務，不涵蓋整份自然語言規格的所有含義（Section 3、Appendix B）。
+例如網頁昨天通過了測試，今天換了資料檔。即使代理沒改 HTML，系統仍保留昨天的測試結果供查閱，但今天要交件就得重驗。這項保證只涵蓋來源明確、能觀察且有合格驗證器的必要條件（第 3 節、附錄 B）。
 
 ## 技術機制：從可見材料到有版本的狀態
 
-SpecHarness 的輸入是 agent 可見 context：task prompt、適用 guidelines、注入的 skills，以及可觀察 workspace 和 schemas。Held-out official verifiers 與 oracle solutions 被排除在這個輸入之外，只在執行後做評估。這個區分是避免 runtime 偷用測試答案的重要設計條件（Sections 3.1–3.2、Appendix A）。
+SpecHarness 只讀取代理看得到的任務提示、操作指南、技能、工作區和資料格式。官方驗證器和標準答案留到任務結束後才用，避免系統在執行時先看到答案（第 3.1–3.2 節、附錄 A）。
 
-**第一步：抽取和凍結。** 作者以開發集上的人工標註比較七個 candidate language-model compilers，依預先指定的 development coverage 選出 GPT-5.6 Sol，之後凍結其指示、輸出 schema 與建構程序。509 項 SkillsBench directions 就是該 frozen compiler 從 87 tasks 的可見 task prompt、workspace 與 injected skills 中抽出的共同測量表面。事後將它們與 held-out official test functions 對齊，是 coverage/alignment audit，並非將 evaluator 邏輯灌回 runtime，也不等於完整恢復官方測試語義（Appendix A.1–A.2）。
+**第一步，固定整理要求的方法。** 作者用開發集的人工標註比較七個語言模型，按事先訂好的涵蓋率標準選出 GPT-5.6 Sol，接著固定指令、輸出格式和建構程序。這套程序從 87 個任務整理出 509 項要求。研究人員事後才比對官方測試函式，看看涵蓋多少項目（附錄 A.1–A.2）。
 
-**第二步：把方向建成 obligation。** 每個 obligation 連結來源、action matching/authorization、執行與驗證條件、要更新的狀態，以及 dependency 和 enforcement control。只有 mandatory、參數有來源、具授權 evidence provider 且 validator 通過 blocking qualification 的要求，才能成為 hard obligation。其他情況要 advisory、abstain 或留在 residual。Machine-checkable 不等同合格可阻擋：validator 還必須在可信邊界內觀測輸入、採用 deterministic 且來源可追溯的條件，並通過滿足案例、針對性違規、錯誤輸入、provider 不可用與執行失敗等測試（Sections 3.2、Appendix B.1）。
+**第二步，決定哪些要求能擋下驗收。** 系統記錄每項條件的來源、授權方式、執行與驗證條件、相依項目和要更新的狀態。硬性條件必須有明確依據、獲授權的證據來源和合格的驗證器。驗證器必須能在可信環境中觀測輸入，按固定標準判定，還要通過合規、違規、輸入格式錯誤、證據來源無法使用和執行失敗等測試（第 3.2 節、附錄 B.1）。
 
-**第三步：對 action surface 設定控制方式。** Mediate-and-commit 是預防性控制：只有 runtime 控制的執行器能派送受管 action；要聲稱 no-bypass，closure audit 必須涵蓋所有可產生等效效果的路徑。若無法證明某 surface 已封閉，論文不把它算成 preventive mediation；可安全隔離且可觀測的效果改用 validate-and-commit，在效果發生後驗證；兩者都做不到的 surface 不列入 hard enforcement。Appendix B.2 將保證限制在已稽核的能力圖與 threat model，不涵蓋未宣告外部通道、受信元件遭入侵、validator 缺陷或不可觀察效果。
+**第三步，決定何時檢查。** 事前管控（mediate-and-commit）要求只有指定的執行器能發出操作。要確認沒有其他路徑可以繞過它，就得查遍所有能產生相同效果的途徑。做不到時，如果能安全隔離並觀察結果，就在事後驗證（validate-and-commit）。兩者都辦不到的操作不列為硬性限制。這些保證只適用於稽核過的範圍，不涵蓋未申報的外部管道、受信元件遭入侵、驗證器缺陷或看不到的影響（附錄 B.2）。
 
-**第四步：只由 admissible evidence 更新 ledger。** 每次提交都記錄 validator/provider 身分與版本、dependency versions、evidence provenance 和 commit event。通過的結果可建立 satisfied state；失敗結果可提交目前 non-satisfaction，並觸發修復；error 只留下診斷 trace，不更新權威狀態，也不能讓 mandatory requirement 帶著未知結果被 finalization。提交與事件記錄是 atomic 的（Equations 9–12、Appendix B.1）。
+**第四步，區分沒通過和沒驗成。** 每次提交都把證據來源、驗證器身分、各項版本與結果一起寫進紀錄。驗證不通過，系統會記下失敗並要求修正。若是驗證器本身出錯，就只留下診斷紀錄，不能更新正式狀態。必要條件仍未確認時，系統不准結案（公式 9–12、附錄 B.1）。
 
-**第五步：版本改變即使狀態失效。** Commitment 綁定建立它時所用的 artifact、input、validator、environment 與相依 obligation 版本。只要 digest 與目前狀態不符，或版本資訊不足，相關記錄就變 stale 或 unknown。歷史記錄仍保留，但不得再作為目前完成的依據；必須重新驗證，必要時修復後再提交（Section 3.5、Appendix B.3）。
+**第五步，版本變了就重驗。** 每筆結果都綁定檔案、輸入、驗證器、環境與相關條件的版本。若摘要值不同，或缺少版本資料，舊紀錄就標為過期或未知。歷史紀錄仍在，但必須重驗，必要時修正後再提交（第 3.5 節、附錄 B.3）。
 
-這個形式模型也釐清一個常見誤讀：commit 不只記錄成功，而是寫入由證據支持的 authoritative result，可能通過，也可能失敗。Agent 仍然負責解讀工作與提出修復，但它不能直接修改 ledger、注入 validator outcome、把義務標記為 satisfied 或准許 finalization。
+所以「提交」也可能是記下一次失敗。代理可以提出修正，無權自行改寫驗收紀錄、指定驗證結果或核准結案。
 
 ## 實驗設計與量測方式
 
-作者在兩個具有不同 state semantics 的 benchmark 上評估這個架構。SkillsBench 有 87 個 tool-use 與 artifact-production tasks，官方 verifier 只在 agent execution 後判定任務通過。GuideBench 有 1,042 個受 guidelines 約束的決策 tasks；整理 301 條 guideline entries、移除四條重複規則後，形成 297 個 obligation templates 與 5,817 個 task-level instances。GuideBench 沒有 closure-audited physical action surface，因此所有硬性義務都採 validate-and-commit（Sections 4.1、Appendices C、E）。
+SkillsBench 有 87 個需要操作工具、製作成品的任務，由官方驗證器在執行後評分。GuideBench 則有 1,042 道依指南做決策的題目。作者從 301 條指南去掉 4 條重複規則，得到 297 個範本，套用到各題後共有 5,817 項檢查。GuideBench 沒有通過完整路徑稽核的實體操作，所有硬性條件都在作答後驗證（第 4.1 節、附錄 C、E）。
 
-七個 task agents 是 GPT-5.6 Sol、Claude Fable 5、Gemini 3.1 Pro、Kimi K3、GLM-5.2、Qwen3.7-Max 與 DeepSeek-V4-Pro。SkillsBench 的 Raw 與 SpecHarness 共用 OpenHands substrate、初始 workspace、模型、工具存取與名義 budget；GuideBench 各配對也固定相同輸入與模型設定。名義 token、call 與 timeout ceilings 相同，不代表實際 calls、tokens、repair steps 或 wall-clock time 相同。官方 verifier 與答案標籤不提供 obligation 建構、runtime feedback 或 repair（Appendix C.1–C.2）。
+七個模型分別是 GPT-5.6 Sol、Claude Fable 5、Gemini 3.1 Pro、Kimi K3、GLM-5.2、Qwen3.7-Max 和 DeepSeek-V4-Pro。SkillsBench 的原始設定（Raw）和 SpecHarness 使用相同的 OpenHands 環境、初始工作區、模型、工具權限與資源上限。GuideBench 也固定輸入和模型設定。兩邊雖然有相同的 token、呼叫次數和時間上限，實際用量和修正次數仍可能不同。官方驗證器和答案都不參與建立條件、回饋或修正（附錄 C.1–C.2）。
 
-主要指標是官方 pass rate。U–E 是 frozen direction/obligation surface 上未被執行證據支持的比率；S–A 是被某 condition 接受、但官方 evaluator 判定失敗的 run 比率。Raw 所有有效 run 都接受 agent 的未設閘門 claim，所以 Raw S–A 等於 1 減 Raw pass。論文另外報 Raw-pass preservation，讓讀者能看出降低 unsupported acceptance 是否伴隨過度拒絕。三個指標回答不同問題，S–A 不該脫離 pass 和 preservation 單獨看（Section 4.3）。
+主要指標是官方通過率。U–E 看有多少要求沒有落實，S–A 看有多少次被系統接受卻沒通過官方評測。還要看原本在 Raw 條件下能通過的任務，加入驗收流程後有多少仍能通過（Raw-pass preservation）。如果系統只是把更多好答案也擋掉，光看 S–A 下降就會高估改善幅度（第 4.3 節）。
 
 ## 結果一：七個模型都存在「說完成」與「通過」的差距
 
-在 87 個 SkillsBench tasks 的 Raw 條件下，七個模型對 509 項 source-grounded directions 各自只滿足 79.6%–86.4%。Raw agent 的 completion-claim rate 比 official evaluator pass rate 高 28.7–37.9 個百分點，顯示「模型說完成」不是「測試條件已成立」的可靠代理量。這個差距是 benchmark 中的接受與通過差距，不能外推成所有 production agents 一律有相同過度聲稱率（Introduction、Figure 3、Table 1）。
+不加 SpecHarness 時，七個模型在 87 個任務裡各自只做到 509 項要求中的 79.6%–86.4%。模型自報完成的比例比官方通過率高 28.7–37.9 個百分點。這個差距只適用於本次評測，不能直接推算產品上線後有多少次會誤報完成（導言、圖 3、表 1）。
 
-| 指標，SkillsBench 七模型 macro average | Raw | SpecHarness | 差異 |
+| SkillsBench 指標，七個模型等權平均 | Raw | SpecHarness | 差異 |
 | --- | ---: | ---: | ---: |
-| Official pass | 61.1% | 73.1% | +12.0 個百分點 |
+| 官方通過率 | 61.1% | 73.1% | +12.0 個百分點 |
 | U–E | 17.4% | 9.3% | −8.1 個百分點 |
 | S–A | 32.8% | 12.8% | −20.0 個百分點 |
 
-Table 1 的 macro average 是七個 model-level rates 的未加權平均。作者以 task 為 cluster 做 10,000 次 paired bootstrap，pass 差異的 95% CI 為 [+9.1, +14.9] 個百分點；七個 task-agent 的 exact paired McNemar tests 經 Holm correction 後都仍顯著。這支持「本實驗的完整 SpecHarness condition 優於配對 Raw condition」；統計顯著性不會自己回答改善由哪個元件造成，也不解決測量 surface 是否涵蓋所有規格的問題（Appendix D.1、Tables 16–17）。
+表 1 把七個模型的比率等權平均。作者以任務為單位做 10,000 次配對自助抽樣，通過率差距的 95% 信賴區間為 +9.1 到 +14.9 個百分點。七個模型各自的 McNemar 精確配對檢定經 Holm 校正後也都達顯著。這能支持整套 SpecHarness 在本次實驗有改善，無法分辨是哪個元件帶來改善，也無法證明檢查涵蓋所有要求（附錄 D.1、表 16–17）。
 
 模型逐列結果也顯示，改善不是只有最強模型有。例如 GPT-5.6 Sol 的 pass 由 71.3% 到 85.1%，Gemini 3.1 Pro 由 62.1% 到 79.3%，Qwen3.7-Max 由 54.0% 到 65.5%。但模型能力排名、任務組成、義務覆蓋和驗證器品質都會影響數值；這不是跨模型「規格外掛」可以保證的固定增益（Table 1）。
 
-## 結果二：相同的 obligation–evidence–commit 抽象可用於決策，但證據類型不同
+## 結果二：把同一套驗收流程用在決策題上
 
-GuideBench 把外部規格約束用在決策而非檔案產物。七個模型的 macro official pass 從 86.2% 到 91.3%，U–E 由 10.4% 降至 5.0%，S–A 由 13.8% 降至 6.9%（Table 3）。這說明相同的概念骨架可以套用在 rule-local decision state：先判斷哪些指南適用，再用授權證據檢查答案是否符合，最後提交對應狀態。
+GuideBench 要檢查的是決策有沒有遵守指南。系統先找出適用的規則，再核對答案，最後記下結果。七個模型的平均官方通過率從 86.2% 升至 91.3%，U–E 從 10.4% 降至 5.0%，S–A 從 13.8% 降至 6.9%（表 3）。
 
-固定 GPT-5.6 Sol 的 baseline comparison 中，SpecHarness pass 為 95.1%、U–E 3.5%、S–A 3.8%；對照的 RvLLM、VeriMAP 與 SatLM 分別代表 post-hoc verification、completion gating 與 computation substrate（Table 4）。其中 SatLM 可把 declarative rules 外部化執行並降低 U–E，但若 solver output 沒有被當作權威決策狀態提交，S–A 仍可能偏高。這支持作者想區分「檢查答案」「跑規則」和「誰有權寫入接受狀態」三個問題，不代表每個 benchmark 都應使用相同 runtime 或 validator。
+固定使用 GPT-5.6 Sol 時，SpecHarness 的通過率為 95.1%，U–E 為 3.5%，S–A 為 3.8%。比較對象中，RvLLM 負責事後檢查，VeriMAP 在結案前把關，SatLM 則交給外部求解器執行規則（表 4）。SatLM 能降低 U–E，但如果系統沒有依求解結果來決定是否驗收，S–A 仍可能偏高。
 
-兩個 benchmark 的比較都依賴各自凍結的測量表面。GuideBench 缺少獨立 extraction oracle，297 個 templates 和 5,817 個 instances 可供條件比較，卻不證明 guideline 語義已被完整恢復。SkillsBench 則以 509 個 extracted directions 當分母。數字精確並不會讓分母自動變成完整規格（Sections 4、Appendix A.2）。
+兩套測試都只能比較預先整理出的要求。GuideBench 沒有另一份獨立的標準清單可供核對。即使列出 297 個範本和 5,817 項檢查，也無法確定指南的每層意思都涵蓋在內。SkillsBench 的 509 項要求也有同樣限制（第 4 節、附錄 A.2）。
 
-## 架構診斷：哪些元件伴隨哪些失敗變化
+## 消融實驗：拿掉哪個元件，會多出哪些錯誤？
 
-作者比較移除 runtime 元件的 variants。完整 SpecHarness 的 pass、U–E、S–A 與 paired Raw-pass preservation 分別是 85.1%、6.3%、6.9%、96.8%；移除 mediation 後 pass 降至 80.5%、U–E 升至 10.0%；移除 effect validation 後 S–A 升至 16.1%；移除 commitment 時 S–A 升到 25.3%，是這組 variants 中退化最大的一項。移除 blocking qualification 反而讓 S–A 變為 5.7%，但 preservation 降到 90.3%，顯示嚴格拒絕可能是過度拒絕，不等於可靠權威（Table 5）。
+完整版的通過率是 85.1%，U–E 為 6.3%，S–A 為 6.9%，原本能通過的任務有 96.8% 仍然通過。拿掉事前管控，通過率降到 80.5%，U–E 升到 10.0%。拿掉結果驗證，S–A 升到 16.1%。拿掉正式提交機制，S–A 升到 25.3%，退步最多。另一個版本省去驗證器的資格審查，S–A 看似降到 5.7%，但原本能通過的任務只剩 90.3% 仍然通過，顯示有些好答案也被擋下了（表 5）。
 
-這些架構 ablations 提供元件層級診斷，但論文明確指出它們沒有在 matched trajectories 或 matched compute 下隔離 commitment 的因果效果。拿掉一部分機制也會改變 agent feedback、互動與修復路徑，所以不應把 Table 5 當成各元件可獨立相加的因果貢獻量。
+每次拿掉一個元件，代理收到的回饋、後續操作和修正方式也可能跟著變。作者沒有固定執行過程和運算量來單測提交機制，所以不能把表 5 的各項差距直接相加。
 
-Freshness 測試在 248 次 targeted dependency mutations 中，完整 runtime 將受影響 commitment 全數 invalidated；完成重新驗證後，95.8% 的 affected entries 回復，經 repair 後 95.6% 的 affected tasks 恢復。沒有 freshness invalidation 的變體讓 100% mutations 留下 stale acceptance（Table 6、Appendix B.3）。這提供 versioned state 對避免「舊證據仍能通過」的直接測試，但仍是特定 mutation protocol 的結果，不等於正式環境所有依賴變動都能被偵測。
+研究者刻意改動相依項目 248 次，完整版每次都能讓受影響的驗收結果失效。重驗後，95.8% 的相關紀錄恢復有效。再經修正，95.6% 的受影響任務恢復通過。拿掉版本檢查後，每次改動都會讓舊的通過紀錄繼續生效。這項測試只涵蓋指定的改動方式（表 6、附錄 B.3）。
 
-論文也量出 enforcement 的範圍。SkillsBench 250 個 hard obligations 中，110 個（44.0%）落在 closure-audited action surfaces，使用 mediate-and-commit；140 個（56.0%）使用可安全隔離的 validate-and-commit。GuideBench 沒有 audited physical action surface，全部 obligation 都是 validate-and-commit（Table 7、Appendix B.2）。因此論文不是聲稱 runtime 阻止了每一個不合規操作；一部分是在動作完成後才檢查效果。
+SkillsBench 的 250 項硬性條件中，有 110 項（44.0%）通過操作路徑稽核，能在操作前管控。其餘 140 項（56.0%）先隔離執行，再檢查結果。GuideBench 則全部採用事後驗證（表 7、附錄 B.2）。
 
-## 成本與診斷資訊：完整治理 loop 有額外負擔
+## 成本分析：要多花多少時間和 token？
 
-相對於 Raw，SpecHarness 在 SkillsBench 平均使用 1.53 倍 task-agent tokens、1.24 倍 condition-execution wall-clock time，每 task 平均增加 0.36 次 task-agent calls（Table 22）。Wall-clock measure 含線上 validator 執行、來源連結 feedback 與修復；編譯器選擇、validator qualification、每任務 obligation construction 與官方事後評估不在該配對執行成本內。這些數值描述的是完整線上架構，不是 commit 單一功能的 overhead，也不宜直接當成帳單成本估算。
+加入 SpecHarness 後，SkillsBench 上代理用的 token 平均是 Raw 的 1.53 倍，實際耗時是 1.24 倍，每個任務平均多呼叫代理 0.36 次（表 22）。計時包含即時驗證、指出問題出處和修正，不含選擇編譯器、審查驗證器資格、建立各項條件及官方事後評分。光靠這些數字還算不出完整帳單。
 
-在固定失敗 replay set 上，actionable source-linked reports 的比例由 Raw 42.5% 到 SpecHarness 96.2%；SpecHarness normalized feedback time 為 Raw 的 0.44 倍（Table 23）。但兩條件可見的 trace 資訊不對稱：SpecHarness 原生具備 ledger 和線上 validator feedback，Raw 沒有。這是完整條件所暴露診斷資訊的比較，不是控制相同 trace access 後證明診斷器本身較準。
+重播同一批失敗案例時，能指出原始要求並提供具體修正方向的報告從 42.5% 增至 96.2%，標準化後的回饋時間縮到 Raw 的 0.44 倍（表 23）。SpecHarness 能看到正式驗收紀錄和即時驗證結果，Raw 卻沒有這些資料。因此還無法判斷兩者拿到相同資訊時，誰的診斷更準。
 
 ## 證據地圖：結果支持什麼、在哪裡停止
 
 | 論文主張 | 支持它的證據 | 讀者應保留的界線 |
 | --- | --- | --- |
-| Agent visible requirements 常在執行或驗收時流失 | 87 tasks、509 directions、七個模型的 Raw U–E 對應 79.6%–86.4% directions satisfied、completion claims 比 official pass 高 28.7–37.9 pp（Figure 3、Table 1） | 抽出的方向索引不等於自然語言任務和 evaluator 的完整語義。 |
-| 外部 authority runtime 在兩個 benchmark 的完整 condition 中降低 gap 並提升 pass | SkillsBench Table 1；GuideBench Table 3；paired bootstrap 與 McNemar 結果 | 比較包含 validation、feedback、repair；不可把 gain 單獨歸因為 authoritative sign-off。 |
-| Evidence 必須綁定 scope、provider 和版本，才可支持持續有效的狀態 | hard validator qualification、closure audit、atomic commit、248 次 freshness mutations（Sections 3、Appendix B；Tables 6–7、10） | no-bypass 只適用於已通過 closure audit 的 action surface；可信邊界與可觀測性是假設。 |
-| 技能或 guideline 可被編成可稽核 obligation | 509 SkillsBench directions、GuideBench 5,817 rule-local instances、validator tests | 提取方向是測量 surface；方向對齊 573/585 official test functions 是 alignment，不是恢復全部 verifier 邏輯。 |
-| 額外治理帶來更可操作的診斷資訊 | failure replay set 中 actionable report 42.5%→96.2%（Table 23） | trace access 不對稱，無法分離 native ledger 帶來的資訊優勢和診斷品質。 |
+| 代理會漏掉看得見的要求 | 87 個任務、509 項要求，七個模型各做到 79.6%–86.4%，自報完成比例比官方通過率高 28.7–37.9 個百分點（圖 3、表 1） | 整理出的要求未必涵蓋所有評分細節。 |
+| 兩套測試的通過率都上升 | SkillsBench 表 1、GuideBench 表 3、配對自助抽樣與 McNemar 檢定 | 驗證、回饋和修正同時加入，無法單獨算出驗收機制的效果。 |
+| 證據必須註明範圍、來源與版本 | 驗證器資格、路徑稽核、原子提交和 248 次相依項目變動測試（第 3 節、附錄 B、表 6–7、10） | 只有稽核過的操作途徑，才能檢查是否有辦法繞過管控。 |
+| 技能和指南能整理成可查驗的條件 | SkillsBench 的 509 項要求、GuideBench 的 5,817 項檢查與驗證器測試 | 能對應 585 個官方測試函式中的 573 個，仍不代表掌握了全部評分邏輯。 |
+| 更多報告指出了具體修正方向 | 重播失敗案例時，比例由 42.5% 升至 96.2%（表 23） | 兩邊能看到的紀錄不同，無法單獨比較診斷能力。 |
 
-作者最強的概念貢獻是把「做得對不對」和「誰有權宣告已做對」拆成不同問題，並把這條界線具體化為可追溯 obligation、合格 evidence provider、版本 freshness 與 finalization rule。實驗證據則支持整體介入在指定環境下有較好的通過率和 gap 指標。它不支持以下更強說法：commit 單獨造成 +12 個百分點；所有可見要求都能被硬性驗證；或 SpecHarness 在任意工具、環境與主觀任務都能保證安全完成。
+「工作做對了嗎？」和「誰有權認定工作做對了？」是兩個問題。研究顯示，整套流程能改善這兩個測試集的表現，但沒證明只改驗收權限就能提升 12 個百分點，也無法保證所有主觀要求都能自動驗收。
 
 ## 限制與未解問題
 
-- **需求覆蓋不是規格完備性。** 509 directions 是 frozen compiler 從 agent-visible materials 的輸出；573/585 對齊官方測試函式描述的是 benchmark test alignment，不是 runtime 能恢復全部 evaluator semantics。GuideBench 也沒有獨立 extraction oracle（Section 4.1、Appendix A）。
-- **硬性 gate 有意只涵蓋一部分。** 主觀、含糊、衝突或無合格 evidence provider 的要求可能留在 advisory、abstain 或 residual。這是避免偽造確定性的設計選擇，同時也代表 finalization 保證只對 grounded mandatory obligations 成立（Sections 3.2、3.5）。
-- **完整架構比較無法識別單一機制的因果貢獻。** SpecHarness 線上做 validation、來源 feedback 與 repair；實際 calls、token 和時間也改變。即使 paired controls 和 bootstrap 支持 condition-level 差異，作者仍明確承認未在 matched trajectories/compute 下獨立測 commit（Sections 4.4、Appendix C.2、D.1）。
-- **No-bypass 保證有窄邊界。** 44% 的 SkillsBench hard obligations 適用預防性 mediation；其他義務採效果發生後的驗證。可信元件、capability graph、effect equivalence 和外部通道範圍都影響保證是否成立（Appendix B.2）。
-- **過度拒絕不能被忽略。** S–A 降低若同時犧牲原本會通過的任務，不代表接受政策更可靠；論文因此同報 pass 與 Raw-pass preservation。部署時還需觀察 unresolved/unknown obligations 對任務可用性和人工作業量的影響（Sections 4.3、5.3）。
-- **成本和可重現性有限。** 作者報告的條件執行時間只涵蓋特定 benchmark runtime；完整 compiler/preprocessing 成本另計，且目前沒有官方 SpecHarness implementation 可讓外部團隊驗證部署工程細節。這些是評估邊界，不足以推算通用服務成本。
+- **要求可能漏列。** 509 項要求能對應 585 個官方測試函式中的 573 個。GuideBench 也缺少一份獨立清單可供核對（第 4.1 節、附錄 A）。
+- **部分要求仍需人工判斷。** 主觀、含糊、互相衝突或缺乏可靠證據的要求，可能只列為建議、暫不判定或保留為背景資料（第 3.2、3.5 節）。
+- **各元件的效果難以拆開。** 即時驗證、回饋和修正會改變實際用量。作者沒有在相同執行過程和運算量下單測提交機制（第 4.4 節、附錄 C.2、D.1）。
+- **有些操作只能事後檢查。** SkillsBench 只有 44% 的硬性條件能事前管控，還得確認所有能達到相同效果的管道都在稽核範圍內（附錄 B.2）。
+- **好答案也可能被退回。** 除了看 S–A，還要看通過率，以及原本能通過的任務有多少被保留下來。上線後還得追蹤待確認項目增加了多少人工覆核工作（第 4.3、5.3 節）。
+- **總成本仍不清楚。** 計時不含完整的編譯和前處理成本，外部團隊也缺少官方實作來核對部署細節。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-**Bloss0m 工程判斷**：若完成聲明會觸發發布、資料變更或對外承諾，應把「agent 的完成提案」和「系統接受狀態」存成兩種事件。這項設計原則來自作者的 authority boundary，但下列採用步驟是本篇的工程化整理，不是論文已驗證的通用部署規格。
+如果一句「完成」就會觸發發布、修改資料或對外承諾，我會把「代理申請完成」和「系統驗收通過」分成兩筆事件。下面是我根據論文整理的做法。
 
-1. **先選一條可觀察的義務。** 將任務中可判定的條件連結到原始來源、目標狀態與負責 provider。不要只把 prompt 複製成另一份 checklist；要指出哪個可信觀測能證明條件成立。
-2. **把不確定性保留在模型裡。** 無法穩定判定、依賴人工審美或有多種合理解釋的要求先設為 advisory/abstain，並明確指定需要誰覆核。形式化不會自動使主觀標準變客觀。
-3. **定義資料與 action 邊界。** 對要預先阻擋的動作，盤點等效 effect paths 並做 closure audit；盤點不完整就不要宣稱 no-bypass。若只能安全隔離效果、不能控制路徑，採事後 validate-and-commit 並說清楚預防能力缺口。
-4. **提交要能失效與重驗。** 把輸入、產物、validator 與環境版本寫入 evidence provenance；依賴改變時讓舊結果轉成 stale/unknown，而不是沿用之前的綠燈。
-5. **用 paired metrics 看整體收益和拒絕代價。** 除官方 pass 外，也分開看未實現義務、unsupported acceptance、Raw-pass preservation、repair 次數與 wall-clock cost。不能只挑 S–A 或 pass 中一項當成「成功」。
+1. 先挑一項可核對的條件。找出原始要求，寫清楚預期結果、誰負責檢查，以及看到什麼才算通過。
+2. 留下無法判定的項目。涉及審美或有多種合理解釋時，先列為建議或待確認，並指定由誰覆核。
+3. 盤點所有能產生相同結果的操作途徑。無法一一管控，但能安全隔離結果時，就改在事後檢查，並說明哪些動作無法事先攔下。
+4. 記下輸入、成品、驗證器和環境版本。任何相依項目變動，都要標記舊結果並重新驗證。
+5. 一起看官方通過率、漏做的要求、誤收的任務、原本能通過卻被擋下的任務、修正次數和實際耗時。
 
-這一套做法適用於有明確、可觀察驗收條件的任務，例如要求檔案存在、schema 符合、操作順序受限或狀態轉換需經授權的 workflow。若真正的完成標準是創意品質、使用者偏好、政策解釋或需要多方權衡，就不應只用一個自動 validator 做終局裁決。應將可確定的子條件設為 hard obligations，將其餘部分保留為人工或更高階判斷，並明確描述誰持有最後接受權。
+檔案是否存在、資料格式是否正確、操作是否照順序、狀態變更有沒有經過授權，都適合這樣檢查。遇到創作品質、個人偏好、政策解釋或多方權衡，我會只把能確定的部分交給程式驗收，其餘交給人判斷，並寫明由誰拍板。
 
 ## Artifacts 與可重現性
 
@@ -201,11 +201,11 @@ Freshness 測試在 248 次 targeted dependency mutations 中，完整 runtime �
 
 原論文 Figure 1–4 與後續圖示可在 HTML/PDF 閱讀，但 arXiv 頁標示的 perpetual non-exclusive license 只授予 arXiv 有限散布權，arXiv 的授權說明指出該授權限制其他人重用；未找到更寬鬆的圖像授權或作者另行允許。因此本文不複製原論文圖，也不把自製說明圖說成原圖。正文流程圖是依 Section 3 自行整理的解說，不代表 benchmark 數據，也不能取代原論文 Figure 4；原始證據請由前述來源錨點查閱。本文封面則是獨立原創的 Evidence Atlas 概念圖，不代表 benchmark 數據，也不是 paper figure。
 
-## 讀完後的三個記憶點
+## 三個重點
 
-1. **宣稱不是驗收**：87 個 SkillsBench tasks 中，Raw 條件只滿足 509 項可見 directions 的 79.6%–86.4%；completion-claim rate 高於官方 pass rate 28.7–37.9 pp。
-2. **狀態需要有權來源**：SpecHarness 將 proposal、admissible evidence 與版本化 commitment 分開，只有 fresh 的 mandatory obligations 都 satisfied 才能 finalization。
-3. **改善屬於完整治理 loop**：SkillsBench pass 提升 12.0 pp，但 runtime 同時帶入 online validation、feedback 和 repair；不能聲稱這是 sign-off 單獨造成的效果。
+1. 模型說做完了，仍可能漏掉要求。七個模型自報完成的比例比官方通過率高 28.7–37.9 個百分點。
+2. 代理可以申請結案。所有必要條件都有符合目前版本的通過紀錄，系統才會批准。
+3. SkillsBench 的通過率提高了 12 個百分點。這是即時驗證、回饋、修正和驗收一起運作的結果。
 
 ## Related reading
 

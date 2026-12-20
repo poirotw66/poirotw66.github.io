@@ -9,7 +9,7 @@ revisionAnchors:
   - 4-查詢理解與檢索
   - 十一下一步看企業知識助理如何用-100-題驗收
 tldr:
-  - "Enterprise RAG 是可治理的知識供應鏈，不只是向量搜尋加上 LLM。"
+  - "企業 RAG 必須能查出答案引用了哪一版文件、當時是否生效，以及提問者有沒有權限閱讀。"
   - "檢索命中、證據品質、答案忠實度、權限、延遲與成本必須分層評估。"
   - "先建立簡單且可量測的 Hybrid RAG 基線，再依多跳、結構或動態探索需求升級。"
 audience:
@@ -27,11 +27,11 @@ image: "/blog/65-enterprise-rag-guide/title_image.webp"
 ---
 Enterprise RAG 的目標不是讓模型「看過更多文件」，而是在正確的身分與時間點，把可追溯的證據送進生成流程，並能量測答案是否真的改善。只做切塊、Embedding 與向量搜尋，通常很快就會撞上權限、版本、表格、多跳問題與無法診斷的錯誤。
 
-這篇核心指南把 RAG 視為一條可治理的知識供應鏈，從資料進入、索引、檢索、重排、上下文組裝，到生成、評估與營運逐層說明。
+下面從員工帳號被鎖定的例子出發，逐步檢查文件怎麼進入索引、系統如何挑選段落，以及答案出錯時該從哪裡查起。
 
 > **花花的一句話**
 >
-> Enterprise RAG 不是「向量搜尋加上 LLM」，而是一條能管理來源、權限、版本、證據與品質的知識供應鏈。
+> 就算搜尋結果第一名的標題是「帳號解鎖」，也得先確認它講的是哪一種帳號。
 
 > **花花的工程提醒**
 >
@@ -150,7 +150,7 @@ Prompt 應要求模型只依允許的證據回答、標註引用，並在證據�
 | 找到相關內容但答案錯 | 重排、上下文與生成 trace | 改 reranker、去重或回答政策 |
 | 專有名詞常漏找 | lexical 命中與 query normalization | 加 Hybrid Search、字典或精確 filter |
 | 多跳問題只答一半 | 子問題覆蓋與來源關係 | query decomposition、Graph 或 Agentic RAG |
-| 金控／區網帳號鎖定混在同一 context、步驟指向錯系統 | 跨主題 chunk 混雜、context validation | document grading、focus context；見 [Agentic RAG](/blog/07-agentic-rag/) |
+| 把金控帳號和區網帳號混為一談，給了另一套系統的解鎖步驟 | 送給模型的段落是否混入其他系統的說明 | 先判斷文件適不適用，只保留相關段落。見 [Agentic RAG](/blog/07-agentic-rag/) |
 | 答案引用過期版本 | version metadata 與刪除同步 | 建立有效期間和 authoritative source 規則 |
 | 延遲或成本過高 | 各階段耗時與 token | 快取、縮小候選、並行化與模型路由 |
 

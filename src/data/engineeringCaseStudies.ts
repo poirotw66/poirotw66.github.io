@@ -61,8 +61,8 @@ export const engineeringCaseStudies: Record<
   zh: {
     'agentic-rag': {
       eyebrow: 'ENGINEERING CASE STUDY · RETRIEVAL SYSTEM',
-      summary: '把企業知識問答從一次性 Demo，收斂成可分流、可評測、可觀測、可部署的受控 Agent 工作流。',
-      problem: '企業文件格式混雜、使用者問法不穩定，傳統向量檢索容易漏掉 FAQ、操作步驟與安全邊界；如果每一步都交給 LLM，又會增加延遲、成本與不可預測性。',
+      summary: '把企業問答原型改成可部署的 Agent 系統，讓不同問題走不同流程，也能追蹤每一步、評估回答品質。',
+      problem: '企業文件格式不一，同一個問題也有很多種問法。只靠向量檢索，容易漏掉 FAQ、操作步驟和安全限制。每一步都交給 LLM，又會讓回應變慢、成本升高，結果也更難預測。',
       constraints: [
         'PDF、表格、掃描頁與 Markdown 等異質來源必須進入同一知識管線。',
         'FAQ、安全拒答與直接回答需要確定性路由，不能完全依賴模型判斷。',
@@ -88,7 +88,7 @@ export const engineeringCaseStudies: Record<
         '建立 100 題 benchmark、錯誤分類與版本凍結準則。',
         '完成 REST／MCP 介面、安全防護、指標觀測與 Cloud Run 部署設計。',
       ],
-      evaluationMethod: '評測分為兩階段獨立驗證：(1) 品質收斂以 v22 固定 100 題 benchmark 進行人工與規則混合評分，逐題記錄完全正確、部分正確、錯誤、例外與邊界；(2) 查詢延遲由後續 rule-first direct workflow 獨立量測，驗證 deterministic 快速路徑對延遲的改善。兩階段口徑分開記錄，不混為單次實測。',
+      evaluationMethod: '回答品質和查詢延遲分兩次測量。先用固定的 100 題測試 v22，結合人工和規則逐題評分，記錄答對、部分答對、答錯的情況，另列例外和邊界案例。之後再測試優先套用規則的流程，看看能直接依規則回答時，查詢能快多少。',
       metrics: [
         { value: projectResults.accuracy.value, label: '加權準確率', note: 'v22 固定 100 題 benchmark，作者評測' },
         { value: '96 / 100', label: '完全正確', note: '其餘 4 題為部分正確，0 題錯誤或不安全' },
@@ -137,7 +137,7 @@ export const engineeringCaseStudies: Record<
         '建立 HospitalPipeline 擴充介面，讓新醫院規則與核心辨識邏輯分離。',
         '定義下游 API schema，並以真實收據逐欄驗證輸出。',
       ],
-      evaluationMethod: '使用多家醫院真實版型進行端對端驗收，逐欄核對健保別、就診日期、醫院科別、總金額與費用明細是否能穩定映射到統一 schema；低解析度與特殊折痕版型保留人工覆核邊界。',
+      evaluationMethod: '用多家醫院的實際收據測試完整流程，逐欄核對健保別、就診日期、醫院、科別、總金額與費用明細能否正確填入統一格式。若影像解析度低或折痕影響辨識，就交由人工複核。',
       metrics: [
         { value: projectResults.formats.value, label: '醫院格式正規化', note: '台大、長庚、彰基、榮總、奇美等' },
         { value: '6', label: '處理階段', note: '從影像校正到 JSON contract' },
@@ -192,7 +192,7 @@ export const engineeringCaseStudies: Record<
       failures: [
         { symptom: '早期能力直接串在同一工作流，新增節點後理解與除錯成本快速上升。', correction: '把入口、意圖路由與能力執行拆成主流程和獨立子流程。', lesson: 'Agent 平台的擴展性來自模組邊界，不是節點數量。' },
         { symptom: '只使用關鍵字分流時，複合問句與模糊描述容易走錯能力。', correction: '使用 Gemini 產生受限意圖結果，再由 n8n 做確定性 dispatch。', lesson: '模型適合處理語意，工作流適合執行受控決策。' },
-        { symptom: '不同模組各自回傳文字、圖片或錯誤，LINE 端處理分支持續膨脹。', correction: '加入 result adapter 與統一回覆 contract。', lesson: '工具可以異質，但平台邊界必須一致。' },
+        { symptom: '不同模組各自回傳文字、圖片或錯誤，LINE 端處理分支持續膨脹。', correction: '加入 result adapter 與統一回覆 contract。', lesson: '各工具可以回傳不同類型的資料，但平台要用統一的格式接收結果。' },
       ],
       links: [
         { label: '金融生成式 AI 平台工程', href: '/blog/38-financial-genai-platform-engineering/', kind: 'article' },
@@ -337,7 +337,7 @@ export const engineeringCaseStudies: Record<
       failures: [
         { symptom: 'Early capabilities were chained into one workflow, making additions harder to understand and debug.', correction: 'Separated entry, intent routing, and capability execution into a main flow and subflows.', lesson: 'Agent-platform scalability comes from module boundaries, not node count.' },
         { symptom: 'Keyword-only routing misclassified compound or ambiguous requests.', correction: 'Used Gemini for a constrained intent result followed by deterministic n8n dispatch.', lesson: 'Models handle semantics; workflows execute controlled decisions.' },
-        { symptom: 'Modules returned incompatible text, image, and error shapes, growing LINE-side branching.', correction: 'Introduced a result adapter and unified response contract.', lesson: 'Tools can be heterogeneous, but the platform boundary must be consistent.' },
+        { symptom: 'Modules returned incompatible text, image, and error shapes, growing LINE-side branching.', correction: 'Introduced a result adapter and unified response contract.', lesson: 'Each tool can produce a different type of output, but the platform needs a consistent response format.' },
       ],
       links: [
         { label: 'Financial GenAI platform engineering', href: '/blog/38-financial-genai-platform-engineering/', kind: 'article' },

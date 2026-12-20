@@ -8,8 +8,8 @@ tldr:
   - "Main workflow manages Webhook and intent dispatch; 19 subflows are maintained independently"
   - "Unified Result Adapter and message segmentation comply with LINE Messaging API contracts"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: flagship
 featuredOrder: 1
 subtitle: "n8n · Google Gemini · LINE Messaging API · Multi-agent Routing"
@@ -24,7 +24,7 @@ image: "/projects/agentic-ai-platform/title_image.webp"
 
 ## Context
 
-When LINE is used as a corporate external or internal communication channel, users may raise diverse needs such as technical questions, news inquiries, or image generation. The scenario requires a **single entry point** to receive messages, automatically route them to the corresponding capability (RAG, fact-checking, news, image, scraping, etc.) based on the content type, and format the responses to be sent back to LINE.
+One person might ask how to deploy a service, another might want the latest news, and a third might ask for an image. They all use the same LINE chat. How should the bot decide where to send each request?
 
 ## Challenge
 
@@ -33,7 +33,7 @@ When LINE is used as a corporate external or internal communication channel, use
 
 ## Solution
 
-Provide a **smart LINE auto-reply bot**: After a user sends a message, **Google Gemini** analyzes the content type and **modularly routes** it to the corresponding sub-workflow for processing, covering technical document summarization, fact-checking, RAG knowledge retrieval, news and stocks, image generation, web scraping, etc. Finally, it formats the response and sends it back to LINE (supports automatic segmentation of long text, up to 5 messages).
+Gemini identifies what the user wants. The main n8n workflow selects a subflow to summarize documentation, check a claim, look up news or stock prices, generate an image, or read a web page. It formats the result for LINE and splits longer replies into up to 5 messages.
 
 ### Architecture Overview
 
@@ -58,11 +58,11 @@ LINE Webhook → [MAIN] LINE CHATBOT (Gemini Intent Analysis) → Route Dispatch
 
 ### Representative Path: Technical Document Q&A (RAG)
 
-Tracing a user prompt such as "How do I deploy this documentation?":
+Tracing a user prompt such as "How do I deploy the service described in this document?":
 1. **Webhook Ingestion**: The main flow parses the incoming LINE POST request, extracting message text and `replyToken`.
 2. **Intent Classification**: Gemini performs semantic classification, outputting a `TECH` / `RAG` dispatch payload.
 3. **Subflow Execution**: The `1399 RAG` subflow queries the backend knowledge base and receives grounded context.
-4. **Adapter Normalization**: The `Result Adapter` converts raw answers into formatted Traditional Chinese under 500 words, chunked into up to 5 LINE chat bubbles.
+4. **Adapter Normalization**: The `Result Adapter` converts raw answers into formatted Traditional Chinese no more than 500 Chinese characters, chunked into up to 5 LINE chat bubbles.
 
 ### Error Handling Boundaries and Author Responsibility
 
@@ -74,7 +74,7 @@ Tracing a user prompt such as "How do I deploy this documentation?":
   - Cross-module distributed tracing (currently reliant on n8n execution history).
   - Automated exponential backoff and circuit breaking.
   - Human-in-the-loop escalation handoff.
-- **Responsibility Limits**: I was responsible for the n8n topology, intent dispatch contracts, modular subflow boundaries, and LINE Messaging API integration. The underlying foundation models (Gemini, Jina, etc.) are consumed as third-party APIs.
+- **My role** — I designed the n8n workflow, defined the routing rules, separated the subflows, and integrated the LINE Messaging API. The project uses Gemini and Jina through third-party APIs.
 
 If independent tracing is later introduced outside the workflow, permissions, writer identity, retention, and failure behavior must still define who can alter the audit evidence. The [study of LLM agents tampering with their own traces](/en/paper-reading/77-llm-agents-can-easily-tamper-with-traces/) provides concrete experiments for assessing that trust boundary.
 
@@ -101,9 +101,9 @@ The workflow and subflow diagrams remain below; the separate showcase site is no
 
 ## Impact and Boundary Notes
 
-- **Topology Metric**: **1 Main Workflow** (LINE Webhook → Gemini Intent Analysis → Routing) + **19 Sub-Workflows**, isolating failures across disparate AI capabilities.
-- **Unified Delivery Contract**: A single conversation interface serves multiple specialized tasks through a shared Result Adapter.
-- **Operational Boundary**: This project validates architectural modularity and routing logic; it does not claim enterprise uptime SLA or high-concurrency production load figures.
+- **Routing** — 1 main workflow dispatches requests to 19 subflows. When a feature fails, the team can investigate its subflow independently.
+- **Formatting** — A shared Result Adapter translates outputs such as text and images into messages LINE can display.
+- **Limitations** — This demo shows how routing works. There are no production measurements of concurrent load or service availability.
 
 ## Extension
 

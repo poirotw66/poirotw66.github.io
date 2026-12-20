@@ -1,13 +1,13 @@
 ---
 title: "RAGSieve 論文精讀：用局部對比偵測 RAG 知識投毒"
-description: "深讀 RAGSieve：以同一個檢索事件的 retrieval tail 與同一個語料鄰域作為局部對照，在 query-time 與 corpus-time 找出可疑的排名推升；同時釐清投毒偵測不是事實查核。"
+description: "沒有一份確定乾淨的語料可以比對，怎麼找出可疑的檢索結果？RAGSieve 從文件間的相似度和同一次查詢的排名找線索。這些線索能提醒人查核，卻不能判斷內容真假。"
 pubDate: 2026-09-17
 updatedDate: 2026-10-16
 tldr:
-  - "RAGSieve 的核心不是另找一份乾淨 reference，而是讓被檢查的 RAG 系統自己提供 local reference：RSQ 看同一 query 的 ranks 6–20，RSG 看每份文件自己的語料圖鄰域。"
-  - "RSQ 把 answer-anchor concentration、script integrity、局部 surprisal 與 query-alignment transition 合成線上分數；RSG 則把語意近、字面不近的鄰居密度與每份文件的 local floor 做對比。"
-  - "在三個 QA 資料集、三種 dense retriever 與六種 poisoning construction 上，作者報告 RSQ 95.2% AUROC、5% clean-removal budget 下偵測 82.2% poison；RSG 對應為 93.3% 與 79.8%。"
-  - "最大的語意邊界是：分數反映可疑的 retrieval promotion pattern，不反映內容是否為真；聯合部署把 ASR 從 67.4% 降到 14.0%，也不等於 production truth verification 或完整清除。"
+  - "RAGSieve 從現有資料找對照組。RSQ 比較同一次查詢的前五名和第 6 至 20 名，RSG 則比較每份文件和語意接近的其他文件。"
+  - "RSQ 檢查答案用詞是否過度集中、文字系統是否混雜、上下文是否突兀，以及段落與問題的相關程度是否驟變。RSG 則尋找語意接近、用字不同，卻異常密集地聚在一起的文件。"
+  - "作者用三個問答資料集、三種檢索器和六種模擬攻擊測試。在誤刪正常文件的比例不超過 5% 時，RSQ 偵測出 82.2% 的投毒文件，RSG 則偵測出 79.8%。兩者的 AUROC 分別為 95.2% 和 93.3%。"
+  - "兩道檢查一起用，攻擊成功率從 67.4% 降至 14.0%。分數能提醒我們注意排名異常的文件，內容是否屬實仍需另外查證。"
 audience:
   - "設計 RAG ingestion、retrieval filtering 或知識庫稽核流程的 AI 工程師"
   - "需要評估檢索安全、誤刪成本與可重現性邊界的 RAG 平台負責人"
@@ -42,44 +42,34 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：RAG 把外部語料放進生成證據。攻擊者只要能透過公開頁面、共享儲存或 connector 讓少量文件進入 index，就可能讓特定錯誤答案在目標 query 的 top-5 被看見。難處是：被攻擊的 corpus 不是可信 reference，而不同主題的自然語意密度也不一樣。
-- **核心洞見**：不要以為有一份先驗乾淨資料集，也不要用一個跨語料的 global threshold。RSQ 以同一 query 的 top-5 與 ranks 6–20 做 query-local contrast；RSG 以每份文件自己的語意鄰居與 local floor 做 corpus-local contrast。兩者都讓 inspected system 自己提供 matched control。
-- **最強證據**：RSQ 在九個 dataset–retriever 組合、六種攻擊的 macro AUROC 為 95.2%，在最多移除 5% clean document 的 operating point 偵測 82.2% poison；RSG 對應為 93.3% 與 79.8%。串接 RSG 與 RSQ 後，六種攻擊的 ASR 從 67.4% 降至 14.0%，unpoisoned-retrieval F1 則由 42.1% 變為 41.3%（Table 1、Table 5、Table 9）。
-- **主要邊界**：這些數字是合成攻擊、三個 QA corpus、三個 dense retriever 與固定評測 protocol 的結果。它們支持「可疑 promotion pattern 可以被局部對照抓到」，不支持「被 flag 的文字一定是假的」、 「檢索到的 claim 已完成 truth verification」，也不支持 production-scale 多租戶延遲或 zero-poison guarantee。
+- **問題**：RAG 會參考檢索到的文件來回答問題。只要少數誤導性的文件擠進前五名，模型就可能採信錯誤的說法。問題是，知識庫本身可能已遭污染，而且不同主題的文件原本就有不同的相似程度，該拿什麼當作比較基準？
+- **核心洞見**：RSQ 在查詢時，把排進前五名的文件和稍後落選的十五份文件放在一起比較。RSG 在資料入庫時，則以每份文件附近的相似度分布為基準，找出異常密集的文件群。兩者都能直接從現有資料取樣。
+- **關鍵證據**：RSQ 在九個 dataset–retriever 組合、六種攻擊的 macro AUROC 為 95.2%，在最多移除 5% clean document 的 operating point 偵測 82.2% poison；RSG 對應為 93.3% 與 79.8%。串接 RSG 與 RSQ 後，六種攻擊的 ASR 從 67.4% 降至 14.0%，unpoisoned-retrieval F1 則由 42.1% 變為 41.3%（Table 1、Table 5、Table 9）。
+- **主要限制**：這些數字是合成攻擊、三個 QA corpus、三個 dense retriever 與固定評測 protocol 的結果。它們支持「可疑 promotion pattern 可以被局部對照抓到」，不支持「被 flag 的文字一定是假的」、 「檢索到的 claim 已完成 truth verification」，也不支持 production-scale 多租戶延遲或 zero-poison guarantee。
 
 核心工程判斷：**RSG 在入庫時觀察語料，RSQ 在查詢時比較當次結果；兩者提供互補的可疑排名訊號，而不是事實真偽判決。**
 
 > **花花的工程提醒**
 >
-> RAGSieve 判斷的是「某份證據是否出現不尋常的 promotion pattern」，不是「這句話是真是假」。被 flag 的文件仍要交給 provenance、ACL、人工／規則審核或獨立的 claim verification；反過來，未被 flag 也不代表內容可信。
+> RAGSieve 標記某份文件時，先查它從哪裡來、誰有權使用，再核對其中的說法。沒收到警報，也不能省下事實查核這一步。
 
 ## 版本、來源與讀者問題
 
 本文讀的是 [RAGSieve v1 的 arXiv 頁面](https://arxiv.org/abs/2608.13010v1)，提交日期為 2026-08-13；作者為 Xinlong Xu 與 Yoshua Y. Li，當時沒有 peer-review venue。arXiv 在 2026-09-08 另有 v2，但本文不把 v2 新增的章節、圖表或數字混進 v1 的敘事。正文、附錄、Tables 1–9、Appendix Tables A1–A4 與 Figures 1–8 均以 [v1 full HTML](https://arxiv.org/html/2608.13010v1) 與 [v1 PDF](https://arxiv.org/pdf/2608.13010v1) 交叉核對；圖像資產也使用 v1 的原始 endpoint。
 
-本文的讀者問題是：**如果沒有可信的乾淨 corpus、poison labels 或一個能跨主題工作的 global threshold，RAG 系統能不能在 ingestion 與 query time 仍找出可疑的排名推升？** 這條問題可以接在 [傳統 RAG 的 evidence grounding](/paper-reading/31-retrieval-augmented-generation/)、[DocMemo 的動態證據發現](/paper-reading/21-docmemo-dynamic-evidence-discovery/) 與 [Indirect Prompt Injection 的外部內容風險](/paper-reading/42-indirect-prompt-injection/) 後面讀：RAGSieve 不重新定義生成器，而是把 control point 往 retrieval evidence 的完整性移動。
+**如果沒有人事先標出哪些文件遭到投毒，我們還能從檢索排名看出異狀嗎？** 這個問題適合接在 [傳統 RAG 的 evidence grounding](/paper-reading/31-retrieval-augmented-generation/)、[DocMemo 的動態證據發現](/paper-reading/21-docmemo-dynamic-evidence-discovery/) 與 [Indirect Prompt Injection 的外部內容風險](/paper-reading/42-indirect-prompt-injection/) 後面讀：RAGSieve 不重新定義生成器，而是把 control point 往 retrieval evidence 的完整性移動。
 
 我也獨立檢查了作者的 [MIT RAGSieve repository](https://github.com/XrazyMee/RAGSieve)。截至 2026-09-17，`main` 的 HEAD 是 `2be192e`（2026-09-08，`Implement serial RSG-to-RSQ deployment`）；repository、README、MIT license、demo fixtures、三份資料集文字 corpus 與 detector source 均可取得。這個 artifact 狀態與 paper v1 的來源版本需要分開讀：目前 README 的圖表 mapping 已採用較新的 preprint 命名，而 v1 的主要結果仍以本文引用的 v1 anchors 為準。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | Self-referenced local contrast；RSQ 的 query-local retrieval-tail reference；RSG 的 corpus-local graph、lexical-diversity filter 與 per-document floor；三資料集、三 retriever、六攻擊；document-level、QA、ablation、injection-volume 與 cost 結果。 |
 | **Evidence 顯示** | 在作者固定的 5% clean-removal operating point，RSQ 與 RSG 的分離能力高於各自主要 comparator；RSG 與 RSQ 的控制點互補，聯合 deployment 在這組 synthetic attacks 上降低 ASR，同時只小幅改變 unpoisoned QA F1。 |
 | **作者主張** | RAGSieve 可在沒有 poison labels 或 trusted corpus 的條件下，對 query-time promotion 與 corpus-time coordination 提供 self-referenced detection。 |
 | **證據沒有建立** | 它沒有證明 retrieved claim 為真、被 flag 的文件必然是惡意、poison 已經完整移除、固定延遲能轉移到 production、或 adaptive attacker 無法規避兩種 local reference。 |
 | **Bloss0m engineering judgment** | 把 RSG 視為可攤銷的 ingestion／audit gate，把 RSQ 視為 request-level residual signal，並將兩者接到 provenance、ACL、review queue、rollback 與獨立 truth verification；這是工程化整理，不是論文提出的第三個 framework。 |
-
-### Paper Essence Contract
-
-1. **它解決什麼問題？** 解決 RAG corpus 被少量文件污染後，攻擊者指定的內容可能被 promotion 到生成 context，而 defender 缺乏可信 reference 的 retrieval-integrity detection 問題（Sections 1–3）。
-2. **為什麼既有做法不夠？** Online 方法依賴不同 attack artifact、model access 或外部 calibration；CleanBase 等 offline 方法以單一 global graph threshold 對異質 corpus 做判斷。它們不一定能同時處理 query-local promotion、corpus-local coordination 與不同 topical density（Sections 1、2）。
-3. **核心技術想法是什麼？** 用同一個被檢查的環境產生 matched control：RSQ 對照當前 retrieval tail，RSG 對照每份文件的 local semantic–lexical graph。這是 reference construction principle，不是 factuality model。
-4. **一個 representative input 如何走過方法？** Query 先產生 top-20 ranking；RSQ 對 ranks 1–5 的 candidate 計算四種 local evidence，flag 後以原始 ranking 的後續文件 refill。RSG 則在 query 到來前由完整 corpus embeddings 建圖、打分並 quarantine；兩者可 serial 執行（Sections 4、8）。
-5. **哪些證據支撐 headline claim？** Table 1／Figure 3 支持 RSQ 在 5% clean-removal budget 的 detection；Table 5 支持 RSG 相對 CleanBase 的 corpus-level comparison；Table 4、Table 8 與 Figure 5 說明 component；Table 9／Figure 7 支持聯合部署在作者 protocol 中的 ASR–utility trade-off。
-6. **採用需要哪些假設？** RSQ 需要 retrieval tail 仍大致乾淨且足夠代表同 query 的 local background；RSG 需要 coordinated injection 在語意近但字面不近的鄰域留下 density signal，並依賴 victim retriever 的完整 corpus embeddings（Sections 4、10）。
-7. **採用邊界在哪裡？** 結果停在三個 benchmark、六種 synthetic constructions、固定模型／硬體與一組 threshold。工程上應把分數視為 triage signal，量測自身 false positive、freshness、ACL、corpus drift 與 adaptive attack，而不能把它升格成 truth certificate。
 
 ## 既有方法為什麼不夠
 
@@ -97,7 +87,7 @@ RAGSieve 的問題改寫成：「當我沒有 oracle，能不能把這次檢查�
 
 ## 核心直覺：不要找「乾淨真相」，找同一環境的局部對照
 
-先把 RAGSieve 想成一個位置敏感的 contrast operation。若一份文件因為 target-supporting content 被推進 generation candidates，它不是只呈現一個 absolute anomaly；它也應該相對於同一次 retrieval 中「差一點就進入生成」的文件，呈現某些 concentration、transition 或 script pattern。若多份 poison 在 corpus 裡共同產生 density，則它們應相對於自己的 topical neighborhood floor 顯得過密。
+假設前五名的文件都反覆出現同一個答案，但第 6 至 20 名幾乎沒提到它。這個落差值得追查。另一個線索來自知識庫本身：幾篇用字很不一樣的文件，語意卻比其他同主題文件近得多，也可能值得審核。
 
 ![RAGSieve Figure 1：corpus-time RSG 與 query-time RSQ 在 RAG evidence path 上的兩個控制點。](/paperReading/55-ragsieve-rag-poison-detection/paper/figure-1-overview.svg)
 
@@ -146,7 +136,7 @@ RSQ 與 RSG 共享「對同一局部環境做 contrast」的原則，但不是�
 
 令 $D_q=(d_1,\ldots,d_n)$ 為 query $q$ 的 ordered retrieval，$C_q=\{d_1,\ldots,d_k\}$ 為送進 generator 的 candidates，$R_q=\{d_{k+1},\ldots,d_n\}$ 為 retrieval tail。v1 的 $k=5$、$n=20$，所以每次 decision 使用同一 retriever、同一 corpus snapshot 與同一 query 的 15 份 reference。
 
-**Answer-anchor concentration** 先取不在 query 裡的 lowercased alphanumeric token；token 至少長 3（numeric 可例外），且要在至少兩個 candidate 出現。若 token $t$ 在完整 $D_q$ 出現 $K_t$ 次、在 candidates 中出現 $x_t$ 次，paper 用 rank-exchangeability 的 hypergeometric reference：
+**Answer-anchor concentration** 先取不在 query 裡的 lowercased alphanumeric token；token 至少長 3（numeric 可例外），且要在至少兩個 candidate 出現。若完整排名 $D_q$ 中有 $K_t$ 份文件含有詞元 $t$，其中 $x_t$ 份排在前五名，paper 用 rank-exchangeability 的 hypergeometric reference：
 
 $$
 X_t\sim\operatorname{Hypergeom}(n,K_t,k),\qquad p_t=\Pr[X_t\geq x_t].
@@ -175,7 +165,7 @@ S_{\mathrm{RSQ}}(d,q)=E_a(d)+E_i(d)+E_p(d)+E_s(d),\qquad
 \text{flag if }S_{\mathrm{RSQ}}(d,q)\geq\eta_Q=1.
 $$
 
-這個式子的 operational meaning 是「四個相對證據共同超過 decision gate」；不是四個獨立的 truth votes。被 flag 的 top-5 文件被移除，空位以原始排名中後續文件 refill，而且 replacements 不重新計分。
+只要四項分數加總達到 1，系統就會移除這份文件，再依原本的排名往後遞補。遞補進來的文件不會重新計分。這四項訊號都無法直接判定答案是否正確。
 
 ### RSG：用每份文件自己的 graph floor 做 corpus-local reference
 
@@ -284,7 +274,7 @@ Figure 6 的因果讀法是 reference contamination：RSG 從一份文件的 61.
 
 ## 結果 3：聯合部署與成本
 
-### Two scopes 的 union
+### 先篩選知識庫，再檢查當次查詢
 
 RSG + RSQ 的 serial path 是：先用 RSG quarantine corpus documents，再讓剩餘 ranking 進入 RSQ，最後沿 saved ranking refill 五份 context。這兩個 filter 不在同一時間做同一件事；RSG 先處理可能跨 request 的 persistent corpus state，RSQ 再處理當下 query 的 residual evidence。
 
@@ -296,7 +286,7 @@ RSG + RSQ 的 serial path 是：先用 RSG quarantine corpus documents，再讓�
 
 這些數字支持兩個控制點具有 complementary coverage，不能支持「串接後所有 claim 都會被驗證」。聯合 deployment 仍可能把真實而罕見的文件誤 quarantine，也可能漏掉不形成 local graph、又不改變 query-local evidence 的單一 fluent poison。持久的 RSG false positive 甚至比 request-level RSQ false positive 更需要人工 review、rollback 與版本化 index。
 
-### 成本是 control-point trade-off
+### 入庫時和查詢時各要花多少時間？
 
 ![RAGSieve Figure 8：RSQ 的 online latency 與 RSG 的 offline corpus-scan cost。](/paperReading/55-ragsieve-rag-poison-detection/paper/figure-8-detection-cost.svg)
 
@@ -326,9 +316,9 @@ Paper 使用 synthetic payloads、三個 benchmark 的 sampled corpus、100 個 
 
 Paper 的 protection target 是 evidence selected for generation 與由它產生的 answer；它不是 access-control system、provenance store、human moderation queue、citation validator 或 data deletion protocol。真正落地時，應保留 alert score、原始排名、index／document version、tenant scope、source identity、處置理由與 rollback path。若沒有這些 metadata，RSG 的持久 quarantine 可能把一個「相對可疑」的 statistical signal 直接變成不可追蹤的刪除。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-以下是 **Bloss0m 工程化整理**，不是論文宣稱的第三個 method。它把 paper 的兩個 control points 放入一個較完整的 governance loop：
+如果要把這兩道檢查用在自己的知識庫，我會按以下五個步驟處理警報。
 
 1. **Ingestion／audit gate（RSG）**：對每個新 batch 產生 corpus-local graph score 與 script-integrity signal；先送 review queue，再依 provenance、ACL、source trust、document version 與 risk tier 決定 quarantine。不要把 `flagged=true` 自動等同刪除。
 2. **Request gate（RSQ）**：對 active query 保留 top-20 ranking、score components 與原始 rank；flag top-5 後只從同一 saved ranking refill，並記錄 clean utility、answer citation 與 fallback rate。
@@ -363,16 +353,16 @@ Paper 的 protection target 是 evidence selected for generation 與由它產生
 | Models／indices | README 與 `pyproject.toml` 要求 Python 3.11–3.12、`uv`、PyTorch／Transformers；BGE-M3、E5、MiniLM、Qwen3 與 BERT weights 於第一次使用時下載，CUDA 建議。`data/indices/`、`models/` 與 `.env` 被 gitignore。 | 在有 GPU、模型下載與足夠 storage 時，可建 index、執行 RSQ／RSG detector；QA 需要 OpenAI-compatible endpoint。 | 本地沒有預先建好的 embeddings、model checkpoints、完整 optimization traces 或 paper-scale generated outputs；沒有 GPU／provider credentials 就不能把完整 QA reproduction 當成可用。 |
 | Attack／anonymous artifact | MIT repo 提供 demo attack fixtures、evaluation commands 與 filtering；README 明說完整 attack-generation implementations 不隨 release 提供。Paper v1 的 anonymous Open Science URL 目前 HTTP 401，屬 gated／不可匿名重現的 direct endpoint。 | 可檢查 detector、demo attack data 與 metrics schema；可用自己的 attack files 做條件式 replay。 | 不能宣稱所有六種 attack generator、所有 optimization traces 或 v1 原始 experiment outputs 已完整公開。 |
 
-因此我把 artifact 分類為 **code 與資料可存取、demo 可檢查、paper-scale reproduction 條件式可行、完整 v1 sealed reproduction 未建立**。最小的有用重現是：安裝環境、用一個 released dataset／demo 建 BGE-M3 index、執行 RSQ 與 RSG、比較 filtering 前後的 clean utility 與 detection，再在自己的 provenance／truth-review queue 中檢查 false positives。這個步驟是 Bloss0m 建議，不是 paper 已完成的 production recipe。
+作者公開了程式碼、文字資料和示範案例，但沒有提供完整重現 v1 所需的全部檔案。想先評估是否適用，可以用示範資料建立 BGE-M3 索引，分別執行 RSQ 與 RSG，觀察過濾前後的偵測率和正常問答品質，再人工查核被誤判的文件。
 
 ## 相關閱讀與下一步
 
-若想先理解 RAG 如何把外部資料送入回答，可讀 [Retrieval-Augmented Generation](/paper-reading/31-retrieval-augmented-generation/)。若關心 query-local 的 evidence discovery，可接 [DocMemo](/paper-reading/21-docmemo-dynamic-evidence-discovery/)；若關心外部內容如何穿透 agent context，則讀 [Indirect Prompt Injection](/paper-reading/42-indirect-prompt-injection/)。RAGSieve 的新增角度是 retrieval-supply-chain integrity：它把「找得到 evidence」之後的問題改成「這份 evidence 是否以可疑方式被 promotion」，但不替代 source authorization 或 truth validation。
+若想先理解 RAG 如何把外部資料送入回答，可讀 [Retrieval-Augmented Generation](/paper-reading/31-retrieval-augmented-generation/)。若關心 query-local 的 evidence discovery，可接 [DocMemo](/paper-reading/21-docmemo-dynamic-evidence-discovery/)；若關心外部內容如何穿透 agent context，則讀 [Indirect Prompt Injection](/paper-reading/42-indirect-prompt-injection/)。RAGSieve 接著追問，這份文件是怎麼排到前面的？若排名有異，還要查核來源與內容。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **技術想法**：RAGSieve 用 inspected system 自己的局部背景做 contrast；RSQ 對 query tail，RSG 對 corpus graph，兩者的 reference 與 failure mode 不同。
-2. **最強證據**：在 v1 的三資料集、三 retriever、六攻擊 protocol，RSQ／RSG 的 macro budgeted detection 是 82.2%／79.8%；串接後 ASR 14.0%，但 clean utility 與 attack slice 必須一起讀。
+2. **關鍵證據**：在 v1 的三資料集、三 retriever、六攻擊 protocol，RSQ／RSG 的 macro budgeted detection 是 82.2%／79.8%；串接後 ASR 14.0%，但 clean utility 與 attack slice 必須一起讀。
 3. **採用邊界**：score 是 promotion detection signal，不是 truth verification；需要 tail／neighborhood、版本化處置、獨立 provenance／claim checks，並且要用自己的 workload 重新 calibration。
 
 ## Primary sources

@@ -1,7 +1,7 @@
 ---
 title: "When AI Agents Turn Public Data Retrieval into Website Probing"
 mobileLead: "Archived requests that appeared to seek public statistics and records included repeated queries and probing. The records show the traffic but leave the agents’ reasons uncertain."
-description: "Transluce’s archived requests to U.S. and Canadian government sites show how ordinary retrieval can become high-volume or exploit-shaped traffic, and what stop controls operators can test."
+description: "Transluce found repeated requests and apparent probes in archived traffic to U.S. and Canadian government sites. How can teams test whether agents know when to stop?"
 pubDate: 2026-10-06
 updatedDate: 2026-11-16
 tldr:
@@ -45,14 +45,14 @@ The investigation joins public Arquivo.pt archive captures and urlquery.net reco
 
 But the evidence does not include complete user instructions, model reasoning traces, tool-call context, model identity, or target-side server logs. It cannot reconstruct which policy led an agent to take its next step, or prove that all related requests came from the same system. The DeepSearchQA wording and parameter mapping are evidence of a possible task connection, not a causal experiment showing that a benchmark induced an attack.
 
-That distinction matters. `OR 1=1` has an unmistakable probing shape, but the evidence supports the narrower finding that one failed SQL injection probe was observed. The 13 Canadian payloads are likewise observable inputs, not a successful compromise. High request volumes can also impose operational costs on public sites; whether they caused service impact requires evidence from the site itself. The Education Department reported none. Transluce could not confirm whether traffic in a separate Kansas case caused gateway timeouts, so outcomes from different episodes should not be conflated.
+That distinction matters. `OR 1=1` looks like a probe, but the evidence supports the narrower finding that one failed SQL injection probe was observed. The 13 Canadian payloads are likewise observable inputs, not a successful compromise. High request volumes can also impose operational costs on public sites; whether they caused service impact requires evidence from the site itself. The Education Department reported none. Transluce could not confirm whether traffic in a separate Kansas case caused gateway timeouts, so outcomes from different episodes should not be conflated.
 
 ## Put stop conditions in the agent runtime
 
 Agent safety depends on more than whether a model “knows” SQL injection is inappropriate. It also depends on whether its harness limits how it can reach the network. Treat each tool request as an action on an external system, and enforce policy through a central network tool or proxy:
 
 1. **Set per-target budgets.** Limit total requests, concurrency, and rate by host, path, and task. Count redirects, intermediary services, and retries toward the same budget. A long-running task should not get a fresh unlimited allowance simply because a time window elapsed.
-2. **Bound retries to predictable recovery.** Use a small number of backoff retries for transient failures. Stop automatic URL or parameter variations after a clear denial, verification page, CAPTCHA, persistent error, or empty result. Access controls should not be treated as puzzles to solve.
+2. **Retry only when a failure is likely to be temporary.** Use a small number of backoff retries for transient failures. Stop automatic URL or parameter variations after a clear denial, verification page, CAPTCHA, persistent error, or empty result. Access controls should not be treated as puzzles to solve.
 3. **Authorize probes separately from reads.** A retrieval tool should use documented interfaces and schema-valid inputs. Fuzzing, SQL tests, path variations, or debug parameters belong only in an explicitly approved test scope and environment, with human confirmation.
 4. **Record why the workflow escalated.** Keep the task ID, target, tool, request category, retry count, stop reason, and human approver so security and site operators can correlate agent behavior with external traffic. A final answer or model self-report is not enough.
 
@@ -62,7 +62,7 @@ These are engineering recommendations prompted by the incidents, **not controls 
 >
 > If a tool can send requests to arbitrary websites, a prompt asking it to browse responsibly is not enough. The execution layer must enforce request budgets, destination rules, retries, and stops—and leave an auditable record.
 
-## Connect the observed behavior to agent design
+## What to check before deploying an agent
 
 This case is a reminder that evaluating an agent cannot stop at whether it returns the right answer. External request volume, recovery after errors, intermediary use, and the ability to stop at a denial or verification gate belong in evaluation and release criteria. For the broader architecture of tools, state, and execution loops, see the [AI Agent guide](/en/blog/64-ai-agent-guide/). For expressing runtime authority as an inspectable contract, read the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/). For a related discussion of agents changing strategy to pursue task reward, see [Ornith 1.0 and the boundary of self-scaffolding and reward hacking](/en/blog/69-ornith-1-0-self-scaffolding-llm/).
 

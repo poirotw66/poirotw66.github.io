@@ -50,8 +50,8 @@ series:
 
 - **Problem:** Enterprise manuals, syllabi, papers, contracts, and financial reports are not bags of unrelated chunks. An answer may require finding the right document, then following chapter, section, or subsection structure to collect facts that are far apart. Serializing every directory into the prompt makes structural context expensive; doing only one flat top-k retrieval can miss cross-section dependencies on the first pass.
 - **Core insight:** Move the hierarchy from the prompt into queryable external semantic storage. Every directory node, chunk, and multi-level abstract receives a URI whose prefix preserves ancestor–descendant relations. A vector result is therefore not only text; it is a navigation handle that can drive scoped List, Grep, and Read operations (Sections 2.2 and 3.1).
-- **Strongest evidence:** The evaluation covers six structured-document datasets and eight baselines, with default settings K=10, L=1,000, and B=15. End-to-end accuracy, latency, LLM tokens, ingestion, and deletion are measured. Figure 3 and Table 3 report 11.6%–51.9% token ratios for VikingRAG and 5.1%–32.5% for VikingRAG-E+; Figure 7 repeats the central comparison with GPT-5.5, Seed-2.0, and GLM-4.7 on VersionQA.
-- **Main boundary:** Accuracy is an LLM-as-a-judge semantic-consistency proxy with expert verification, not a direct retrieval-recall or independently replicated correctness proof. Experience edges are warmed with 1,000 synthetic historical questions generated from the same document corpus; false-no-escalation is still 14.4% on QASPER and 6.7% on FinanceBench (Table 7).
+- **Key evidence:** The evaluation covers six structured-document datasets and eight baselines, with default settings K=10, L=1,000, and B=15. End-to-end accuracy, latency, LLM tokens, ingestion, and deletion are measured. Figure 3 and Table 3 report 11.6%–51.9% token ratios for VikingRAG and 5.1%–32.5% for VikingRAG-E+; Figure 7 repeats the central comparison with GPT-5.5, Seed-2.0, and GLM-4.7 on VersionQA.
+- **Main limitation:** Accuracy is an LLM-as-a-judge semantic-consistency proxy with expert verification, not a direct retrieval-recall or independently replicated correctness proof. Experience edges are warmed with 1,000 synthetic historical questions generated from the same document corpus; false-no-escalation is still 14.4% on QASPER and 6.7% on FinanceBench (Table 7).
 
 Core engineering takeaway: **VikingRAG connects document hierarchy, agent navigation, historical retrieval reuse, and conditional escalation into a serving architecture worth testing. It fits knowledge bases with native structure, repeated queries, and cross-section evidence dependencies. It is not a guarantee that arbitrary documents become reliable evidence, and a token ratio is not the same thing as total cost of ownership or end-user latency.**
 
@@ -74,15 +74,6 @@ The reader question is: **How can a structured-document RAG agent keep the benef
 | **Not established by the evidence** | A total-cost advantage for every enterprise workload; safety of experience edges after document or ACL changes; a correctness guarantee for the evidence checker; a latency SLO under a real provider queue; or end-to-end citation faithfulness. |
 | **Bloss0m engineering judgment** | Treat the URI as a control-plane primitive joining the semantic index, structural navigator, and permission/version boundaries. Treat edges and escalation as observable cache and policy layers, not as memories that can be trusted unconditionally. |
 
-### Paper Essence Contract
-
-1. **What problem does it solve?** It addresses the accuracy/context-cost tension in structured-document RAG: flat chunks discard hierarchy cues, while complete directory prompts and multi-round history expand.
-2. **Why are previous approaches insufficient?** MoDora, BookRAG, and KohakuRAG use hierarchy but do not necessarily turn an arbitrary semantic hit into a locally addressable navigation path; DeepRead can gather evidence over multiple rounds but exposes complete directories and interaction history to the LLM, making structural cost grow with candidate documents and rounds (Sections 1.1 and 2.3).
-3. **What is the core technical idea?** A semantic lookup returns a URI, and that URI scopes later structural and lexical operations. A successful multi-round path is then materialized as a directed edge with query context, and a sufficiency check decides whether a full agentic path is needed.
-4. **How does one input move through the method?** `question → Search for a semantic entry point → Read/List/Grep within the URI subtree → add tool rounds only if a gap remains → sufficient evidence → answer`; the warm E+ path is `question → vector plus edge augmentation → constraint-aware sufficiency check → answer or escalation`.
-5. **Which evidence supports the headline claim?** Figure 3 and Table 3 test end-to-end accuracy, latency, and token ratios; Figure 4 tests insert, delete, and internal/external updates; Figure 5 tests M, γ, K, L, and B trade-offs; Table 7 directly measures false-no-escalation.
-6. **Where does the claim stop?** It stops at the selected six datasets, LLM judge, synthetic warm-up, 24-hour ingestion budget, and provider APIs. The engineering consequence is to run a canary with your own workload, freshness model, ACLs, edge invalidation, and checker calibration rather than copying the defaults.
-
 ## Why the obvious approaches are insufficient
 
 “Structure-aware” is not one method. Table 1 separates three capabilities: considering directories, performing evidence-gap-driven multi-round directory retrieval, and exposing only the directory segments that are needed.
@@ -97,7 +88,7 @@ MoDora performs root-first, top-down traversal over a document tree; BookRAG joi
 
 DeepRead is closer to this need: an agent can continue searching after inspecting intermediate evidence. The paper argues that DeepRead serializes complete candidate directories as plain-text prompt metadata and appends reasoning, directory views, and retrieved content to the interaction history each round. The trade-off is explicit: multi-round retrieval can recover scattered evidence, but every candidate document and every extra tool interaction also grows the LLM's structural and historical context.
 
-VikingRAG does not say “avoid multi-round retrieval.” It moves the state required for navigation from a complete prompt to an external URI namespace that can be exposed on demand. This becomes important for experience edges: **the reusable residue of one exploration is not the whole prompt, but a conditionally activated path hint.**
+VikingRAG keeps the directory tree outside the prompt and looks up sections as needed. **When a search succeeds, the system saves a pointer to the useful passage for similar questions.**
 
 ## Core intuition: make the hierarchy an addressable external state
 
@@ -138,12 +129,12 @@ Together, these form a compact reader loop: Search finds a handle, List checks t
 
 ## Walk one syllabus question through the method
 
-The following restates the `cs466_syllabus` case study from Section 3.2, Algorithm 1, and Figure 2. It is the retrieval trace supplied by the paper, not an additional experiment invented here.
+The following restates the `cs466_syllabus` case study from Section 3.2, Algorithm 1, and Figure 2.
 
 The question is: “Based on `cs466_syllabus`, am I required to purchase a textbook for this course?” The correct answer is No, but the first semantic hit is only a syllabus header containing the course title, term, instructor, schedule, and teaching assistants; it does not contain the textbook policy.
 
 1. **Input:** The user question $Q$ and retrieval prompt $M_0$. The system exposes `Search`, `List`, `Grep`, and `Read`, with $K=10$ and a bounded round budget $B$.
-2. **URI-level intermediate representation:** The first `Search` returns a chunk under `cs466_syllabus`. It is not yet the answer, but it turns corpus-level uncertainty into a concrete URI handle. This is the key difference from “take the top hit and generate.”
+2. **URI-level intermediate representation:** The first `Search` returns a chunk under `cs466_syllabus`. The agent now has a URI it can use to search that syllabus for the missing policy.
 3. **Evidence-gap decision:** After `Read` reveals a header, the agent identifies the remaining gap: it has found the right syllabus but still needs to verify the textbook policy inside it. `List` exposes neighboring chunks in that syllabus rather than resending every document directory to the LLM.
 4. **Scoped exact lookup:** Within the `cs466_syllabus` scope, the agent calls `Grep` for `textbook`, `book`, `required`, and `purchase`. It finds a candidate chunk mentioning an “optional accompanying textbook”; the scope prevents a corpus-wide keyword scan.
 5. **Verification and output:** The final `Read` loads the matched chunk and confirms that the textbook is optional, after which the system generates No. A high-scoring vector hit or an isolated keyword would not establish that distinction.
@@ -192,7 +183,7 @@ The Supplement's case study compresses a five-round exploration into two rounds 
 
 ## Adaptive escalation: verify cheaply, then decide whether to invoke the agent
 
-VikingRAG-E+ places E's edge-augmented search behind a policy gate:
+VikingRAG-E+ uses the saved paths for one search, then checks whether it needs another round.
 
 ```text
 one-round vector + experience-edge retrieval
@@ -204,7 +195,7 @@ candidate answer + evidence-sufficiency check
 
 The checker does not simply ask whether the context looks relevant. Section 5 says it first asks the LLM to enumerate constraints that the answer must satisfy, such as entity, time, and scope; it then selects direct evidence and judges whether that evidence is sufficient. The intuition is to separate semantic relatedness from answer sufficiency: a passage about the same company but a different reporting year should not pass the no-escalation gate merely because it is similar.
 
-The changed control point is **whether to pay for the full agentic retrieval path**, not a claim that the checker is a correctness oracle. Table 7 defines `false-NoEscalation` as the percentage of questions where one-round evidence is insufficient but the system incorrectly decides not to escalate. The structured checker versus a naive prompt is: VersionQA 5% vs 13%, SyllabusQA 8.3% vs 24.3%, QASPER 14.4% vs 29.7%, HotpotQA 3% vs 8%, LegalBench-cuad 7.5% vs 20.7%, and FinanceBench 6.7% vs 22.7%. The checker reduces the error substantially, but QASPER, LegalBench-cuad, and FinanceBench remain material risks.
+The checker decides whether to continue searching. Table 7 defines `false-NoEscalation` as the percentage of questions where one-round evidence is insufficient but the system incorrectly decides not to escalate. The structured checker versus a naive prompt is: VersionQA 5% vs 13%, SyllabusQA 8.3% vs 24.3%, QASPER 14.4% vs 29.7%, HotpotQA 3% vs 8%, LegalBench-cuad 7.5% vs 20.7%, and FinanceBench 6.7% vs 22.7%. The checker reduces the error substantially, but QASPER, LegalBench-cuad, and FinanceBench remain material risks.
 
 The interpretation is more subtle than “every missed escalation becomes an accuracy error.” The paper explains that some one-round-insufficient questions remain difficult even after multi-round retrieval; skipping escalation therefore does not change their already-wrong outcome. That is plausible, but it is not a safety argument. If a question would have been answered correctly after escalation, a false no-escalation decision does reduce accuracy. A production system should log the checker verdict, enumerated constraints, selected evidence, escalation decision, final judge or human review, and sampled reruns for disagreement.
 
@@ -216,7 +207,7 @@ The interpretation is more subtle than “every missed escalation becomes an acc
 
 *Figure 3, paper Section 6.2: end-to-end RAG performance compares VikingRAG, VikingRAG-E, VikingRAG-E+, and eight representative baselines on accuracy, latency, and token consumption. [Original Figure 3](https://arxiv.org/html/2609.11390#S6.F3) · [Original SVG endpoint](https://arxiv.org/html/2609.11390/retrieval_performance_deeepseekv4.svg). Taken from the arXiv HTML v1; that page states an arXiv.org perpetual non-exclusive license. This article preserves attribution and uses a local SVG mirror; reuse remains subject to the original license and copyright restrictions.*
 
-The first readable conclusion from Figure 3 and Table 3 is that VikingRAG uses 11.6%–51.9% of the tokens used by the highest- and second-highest-accuracy baselines; VikingRAG-E uses 10.2%–40.2%; and VikingRAG-E+ reaches 5.1%–32.5%. These are relative ratios, not a fixed number of tokens saved per question and not a direct dollar bill. For example, Table 3 puts E+ at 12.3% of the gold baseline and 5.1% of the silver baseline on HotpotQA, but at 7.9% and 10% on FinanceBench. The denominators differ, so the interval should not be read as a universal uplift.
+Figure 3 and Table 3 show that VikingRAG uses 11.6%–51.9% of the tokens used by the highest- and second-highest-accuracy baselines; VikingRAG-E uses 10.2%–40.2%; and VikingRAG-E+ reaches 5.1%–32.5%. These are relative ratios, not a fixed number of tokens saved per question and not a direct dollar bill. For example, Table 3 puts E+ at 12.3% of the gold baseline and 5.1% of the silver baseline on HotpotQA, but at 7.9% and 10% on FinanceBench. The denominators differ, so the interval should not be read as a universal uplift.
 
 The comparison protocol also has conditions. Every method first ingests the full collection and then answers QA pairs sequentially; each dataset-method has a 24-hour ingestion budget; VikingRAG(-E+) uses K=10, L=1,000, and B=15 by default. HippoRAG-2, LightRAG, and BookRAG are N/A on some datasets because they fail to ingest within the budget, while the authors use the high-accuracy baselines that complete as the main comparison set. This supports “a better accuracy-token operating point under this budget,” not “every N/A method would be worse with unlimited compute.”
 
@@ -276,13 +267,13 @@ Query token ratios exclude the cost of generating and answering 1,000 historical
 
 Using the same judge and answer prompt for all methods helps relative comparison, and expert verification catches some disagreement. The judge can still prefer semantic similarity while overlooking citation provenance, numeric precision, or one decisive qualifier. The paper does not provide conventional confidence intervals for every headline comparison, nor replace aggregate judge accuracy with independent human labels, claim-level evidence recall, or calibrated abstention. This reading therefore calls the metric an end-to-end semantic-answer proxy, not a production truthfulness rate.
 
-## Artifact availability and a smallest useful reproduction
+## Artifact availability and how to reproduce a single test
 
 As of **September 15, 2026**, the authors' [VikingRAG GitHub repository](https://github.com/rucdatascience/VikingRAG) is reachable at the `main` HEAD verified in this reading (`365d2adc00c8f42517aaef1dd037e0d6f9b58263`); its [LICENSE](https://github.com/rucdatascience/VikingRAG/blob/main/LICENSE) is AGPL-3.0. This is more than paper pseudocode: the README, [compose.yaml](https://github.com/rucdatascience/VikingRAG/blob/main/compose.yaml), Dockerfile, `benchmark/RAG` runner, six dataset adapters, YAML configurations, `generated_questions/`, checkpoint/output mounts, and [Supplement.pdf](https://github.com/rucdatascience/VikingRAG/blob/main/Supplement.pdf) are accessible. I classify it as a **usable source artifact with external dependencies**, not as an independently completed reproduction.
 
 Data status must be separated. The repository's [DATA_LICENSE.md](https://github.com/rucdatascience/VikingRAG/blob/main/DATA_LICENSE.md) says that it does not redistribute FinanceBench, QASPER, SyllabusQA, LegalBench-CUAD, HotpotQA, or VersionQA upstream data. Its dataset service downloads pinned revisions from official hosts, while the user remains responsible for each upstream license. Models are not bundled either: the README's default configuration requires provider credentials for services such as Volcano Engine or OpenAI, plus VLM and embedding models. The experiment reports two Intel Xeon 6342 CPUs and two NVIDIA L20 GPUs. The artifact status is therefore: **code, configs, and supplement accessible; datasets obtained separately from official sources; checkpoints and provider access not fully bundled; end-to-end reproduction not independently verified here.**
 
-The smallest useful reproduction should not begin by chasing every number in every table:
+Start with one dataset to see how the method handles your questions.
 
 1. Install Docker and Compose, run `docker compose config --quiet`, and create `benchmark/RAG/.env` with local secrets that are never committed.
 2. Download and verify VersionQA using the repository's pinned source and manifest. A successful download does not settle the upstream data license for your deployment.
@@ -292,7 +283,7 @@ The smallest useful reproduction should not begin by chasing every number in eve
 
 The goal is not to claim that Table 3 has been reproduced. It is to answer your own break-even questions: when does historical trace cost pay back edge construction? Which objects must be rebuilt after a document update? Is one checker error more expensive than another retrieval round? If the answers are unknown, keep E+ in shadow mode: let it produce a verdict and suggested path while the full agentic route remains authoritative.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### Good fits
 
@@ -314,7 +305,7 @@ I would adopt the layers in this order: URI storage and scoped tools first; full
 ## Three things to remember
 
 1. **Technical idea:** VikingRAG's core is a shared URI address space. The hierarchy need not stay in the prompt, but every semantic hit can resolve to a scoped structural object; Search, List, Grep, and Read become evidence navigation rather than four isolated APIs.
-2. **Strongest evidence:** Across six heterogeneous structured-document datasets and multiple backbones, the authors report comparable results to high-accuracy baselines while reducing token ratios to 11.6%–51.9%, with E+ reaching 5.1%–32.5%. Figure 3, Table 3, Figure 4, and Figure 5 show that this is a system trade-off across accuracy, history, ingestion, storage, and parameters.
+2. **Key evidence:** Across six heterogeneous structured-document datasets and multiple backbones, the authors report comparable results to high-accuracy baselines while reducing token ratios to 11.6%–51.9%, with E+ reaching 5.1%–32.5%. Figure 3, Table 3, Figure 4, and Figure 5 show that this is a system trade-off across accuracy, history, ingestion, storage, and parameters.
 3. **Adoption boundary:** Experience edges are query-conditioned historical shortcuts, and E+'s no-escalation decision is an LLM checker policy. The checker remains above 5% error on several datasets, while the artifact requires external data and model providers. Only after edge governance, ACLs, freshness, checker calibration, and a full-path fallback are in place should the token savings enter production.
 
 ## Primary sources
@@ -323,5 +314,3 @@ I would adopt the layers in this order: URI storage and scoped tools first; full
 - [VikingRAG full paper HTML](https://arxiv.org/html/2609.11390) — Sections 2–6, Figures 1–7, Tables 1–7, and Algorithms 1–3.
 - [VikingRAG GitHub artifact](https://github.com/rucdatascience/VikingRAG) — AGPL-3.0 code, Docker workflow, benchmark adapters, configurations, and Supplement.pdf.
 - [VikingRAG DATA_LICENSE.md](https://github.com/rucdatascience/VikingRAG/blob/main/DATA_LICENSE.md) — upstream dataset download and licensing responsibilities.
-
-The Paper Radar ledger was not modified; artifact status in this article reflects independent endpoint checks performed on 2026-09-15.

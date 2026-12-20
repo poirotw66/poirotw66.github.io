@@ -28,13 +28,13 @@ My earlier [Agentic RAG project](/en/projects/agentic-rag/) focused on retrieval
 
 ## Does the next turn update the right issue?
 
-In a second turn, try “It’s the company portal.” I would check whether the reply updates the connection issue and leaves the software request open. If the next reply says “Never mind for now,” verify that no ticket was created. This is a repeatable test scenario. It supplies no measured resolution rate.
+In a second turn, try “It’s the company portal.” I would check whether the reply updates the connection issue and leaves the software request open. If the next reply says “Never mind for now,” verify that no ticket was created. You can repeat this test to check the conversation flow, but it won’t tell you how often the assistant resolves real requests.
 
 ## Track each request separately
 
-I would keep two rows in a replay notebook. These IDs describe a test, independent of any internal schema.
+I track connectivity and software in separate columns, A and B. Each row shows what should happen to both requests after a reply.
 
-| Reply | A, connectivity | B, software | Permitted side effect |
+| Reply | A, connectivity | B, software | Can a ticket be opened? |
 | --- | --- | --- | --- |
 | The company portal | Search with the site name | Preserve question | None |
 | Leave software for now | Continue A | Pause | None |
@@ -45,4 +45,4 @@ Replace the final reply with “Does the software also need manager approval?”
 
 ## Who updates the knowledge?
 
-The assistant consumes knowledge. [Teams Backoffice](/en/projects/teams-backoffice/) covers publishing and checking revisions. This public summary describes the design of a private proof of concept. The cover illustrates the workflow.
+The assistant searches published documents. [Teams Backoffice](/en/projects/teams-backoffice/) covers publishing and checking revisions. This public summary describes the design of a private proof of concept. The cover illustrates the workflow.

@@ -57,10 +57,10 @@ series:
 
 - **Problem:** Version migration advice must obey the target version's API, data ownership, safety, and lifecycle contracts. An agent can propose plausible steps while missing an exact boundary or a callable interface.
 - **Core insight:** Rewarding “how much sounds right” is not a substitute for checking whether advice satisfies a contract. The authors link archived answers and criterion-level judge decisions to task contracts, bounded review, and limited executable mechanism probes.
-- **Strongest evidence:** In a focal comparison of 16 static tasks, 64 reports, and 328 criterion decisions, the original GLM-5.3-Flash reward rises from 93.83 to 98.75, a +4.92 difference with a 95% task-bootstrap interval of [0.31, 10.86]. Yet six tasks improve, two decline, and eight are tied at the ceiling; S1 contributes +42.5 points, and removing it leaves +2.42 (Table 1, Figure 3, Appendix A).
-- **Main boundary:** This is a retrospective comparison of development-exposed static diagnosis in one plugin framework. Reward is not migration correctness. The study does not measure whether agents edit and successfully execute complete plugin migrations, nor does it validate transfer to another framework (Sections 3, 4.1, and 7).
+- **Key evidence:** In a focal comparison of 16 static tasks, 64 reports, and 328 criterion decisions, the original GLM-5.3-Flash reward rises from 93.83 to 98.75, a +4.92 difference with a 95% task-bootstrap interval of [0.31, 10.86]. Yet six tasks improve, two decline, and eight are tied at the ceiling; S1 contributes +42.5 points, and removing it leaves +2.42 (Table 1, Figure 3, Appendix A).
+- **Main limitation:** This is a retrospective comparison of development-exposed static diagnosis in one plugin framework. Reward is not migration correctness. The study does not measure whether agents edit and successfully execute complete plugin migrations, nor does it validate transfer to another framework (Sections 3, 4.1, and 7).
 
-The paper is most useful not as proof that skills work, but as an example of bringing an average score back to concrete contracts, judge sensitivity, and the scope of the artifacts. I follow that argumentative path below, keeping the recorded result, directly inspected evidence, and engineering interpretation distinct.
+Can a maintainer safely follow advice that earned full marks? Task S11 gives us a way to check.
 This reading follows the arXiv v1 cs.SE preprint submitted on 2026-09-24; peer-review status has not been established.
 
 ## Prior approach limitation: why migration advice cannot be judged by a score alone
@@ -93,7 +93,7 @@ S11 is the paper's clearest worked example. The task requires a relative path to
 
 *Bloss0m's original Figure 1 explainer, based on the paper's Figure 1 and Sections 4.5 and 5.2. It explains the concept without copying the paper image. See the [original Figure 1 anchor](https://arxiv.org/html/2609.30120v1#S1.F1). The arXiv page identifies a perpetual non-exclusive submission license; it does not show an explicit Creative Commons reuse license for Figures 1–3, so those images are not reproduced here.*
 
-This counterexample does not invalidate the focal mean. It qualifies confidence in the reward construct. Since 91.5% of original criterion decisions receive full credit, both high agreement and high scores can look reassuring. Yet a missed parent boundary shows why measurement validity still needs checks against the actual contract (Section 5.3).
+The average is still correct as a summary of the scores. The harder question is what those scores measure. The judge awarded full credit on 91.5% of individual decisions, yet missed the parent-directory case (Section 5.3).
 
 ## Method: which evidence belongs to the focal comparison?
 
@@ -152,7 +152,7 @@ The authors re-grade all 64 reports with judges from two other model families. E
 | GPT-5.5 | 93.28 → 99.38 | +6.09 | [1.56, 11.09] | 95.7%, weighted κ=0.72 |
 | All-judge mean | 91.43 → 98.65 | +7.21 | [1.98, 13.46] | Not an additional judge |
 
-Both cross-family LLM judges preserve a positive mean direction, but estimate larger gains than GLM's +4.92. Because 300 of 328 original criterion decisions receive full credit, exact agreement needs to be read alongside chance-adjusted weighted κ. Claude agrees with the original on 301/328 decisions and GPT on 314/328; the two panel judges agree with each other on 297/328, κ=0.57. All three judges are LLMs using the same rubric and prompt. High agreement neither proves rubric validity nor supplies human validation. A non-blind plugin-author review covers only 56 decisions and starts from the original judge's decisions; it is not a gold standard (Sections 5.3 and 7).
+Both additional judges gave higher scores to reports written with the skill. Both estimated a larger difference than GLM’s 4.92 points. Because 300 of 328 original criterion decisions receive full credit, exact agreement needs to be read alongside chance-adjusted weighted κ. Claude agrees with the original on 301/328 decisions and GPT on 314/328; the two panel judges agree with each other on 297/328, κ=0.57. All three judges are LLMs using the same rubric and prompt. High agreement neither proves rubric validity nor supplies human validation. A non-blind plugin-author review covers only 56 decisions and starts from the original judge's decisions; it is not a gold standard (Sections 5.3 and 7).
 
 Resource accounting also needs separate interpretation. Across the 64 formal executions, recorded totals are 3,185,993 subagent_tokens without the skill and 12,320,379 with it, a ratio of 3.87. Summed task durations are 9,446 and 11,450 seconds, a ratio of 1.21. The token field does not separately define input, output, and cache accounting, so it is not billing cost. Executions overlap, so summed durations are not end-to-end wall-clock time. The study supports the claim that higher reward accompanies higher recorded token use in this configuration. It does not support a monetary cost-benefit estimate or the claim that extra tokens produced more successful repairs (Section 5.3).
 
@@ -178,7 +178,7 @@ The authors contribute a traceable retrospective evaluation: task contracts, ori
 
 The paper's middle position is worth preserving. Its cases make some grading errors and a timer mechanism concretely inspectable, giving more explanatory evidence than an aggregate reward alone. But one selected counterexample is not a cohort error rate, and the domain table is not a census of correctness. These forms of evidence complement one another; neither should stand in for the other.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Bloss0m engineering judgment:** Treat a version-specific skill as a traceable source of knowledge and workflow first, not as a certificate of migration correctness. If a team plans to use the skill's presence as evidence that a repair is safe, this study shows which validation layer is still missing.
 
@@ -202,9 +202,9 @@ The archived materials let researchers inspect task/report coverage, check repor
 
 Artifact availability should be read by evidence tier. The focal archive is sufficiently populated to trace reports and original criteria. Answers and judge reasoning for the supplementary Qwen cohort are absent, preventing an exact rerun of that endpoint. Future model reproduction depends on service versions and environments. The repository's MIT license is information about the code/artifact project; it is separate from the decision not to reuse arXiv Figure 1–3 imagery. The article links to the original figure anchors but does not copy their pixels. Its three SVGs are original Bloss0m teaching diagrams, listed in the asset directory's figure inventory.
 
-## Three takeaways to remember
+## Three takeaways
 
-1. **Name the endpoint precisely:** This focal comparison evaluates rubric-scored static advice under skill availability, not executable migration success.
+1. The study scored written advice. It did not measure how often an agent successfully migrated a plugin.
 2. **Inspect task distribution and measurement limits:** The original +4.92 difference coexists with S1 at +42.5 and eight pairs at the 100-point ceiling; removing S1 leaves +2.42, and S11 shows that full criterion credit can still miss a `..` escape.
 3. **Treat re-grading as sensitivity, not correctness:** Two other LLM judges estimate positive gains of different sizes. A shared rubric, non-blind author review, limited token/time accounting, and one-framework scope constrain extrapolation.
 

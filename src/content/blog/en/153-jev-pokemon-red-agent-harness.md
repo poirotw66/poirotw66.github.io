@@ -23,9 +23,9 @@ image: "/blog/153-jev-pokemon-red-agent-harness/title_image.webp"
 imageAlt: "Huahua examines a handheld game showing a pixel maze; a state notebook and copper compass represent the division between model decisions and game code."
 ---
 
-Christian Mathiesen, the project author and a Jev user, streamed TypeSafe AI's Jev decision model completing Pokémon Red through the game-specific harness he built on September 25–26, 2026. The run took 37 hours and 40 minutes and involved 16,150 decisions. It is easy to shorten that result to “an AI played through the game on its own.” Mathiesen's public code raises a more useful engineering question: **when every decision depends on game state decoded by software, prepared options, and computed routes, what part of the result does the model actually measure?**
+Christian Mathiesen, the project author and a Jev user, streamed TypeSafe AI's Jev decision model completing Pokémon Red through the game-specific harness he built on September 25–26, 2026. The run took 37 hours and 40 minutes and involved 16,150 decisions. It is easy to shorten that result to “an AI played through the game on its own.” Mathiesen's public code raises a more useful engineering question: **when every decision depends on game state decoded by software, prepared options, and computed routes, how much of the result can we attribute to the model?**
 
-The answer is not the model or the harness alone. This run measures a composed system: Jev judges what to do from program-provided options, while game-specific code turns the environment into decision-ready state, computes movement, and checks whether objectives are complete. That division is worth studying, but the whole system's result should not be attributed to the model by itself.
+The run tested Jev and the harness together. The harness reads the game state and offers a set of legal actions. Jev picks one. The harness then calculates how to move and checks whether the player has reached the goal.
 
 ## First, distinguish the two Jev playthroughs
 
@@ -41,7 +41,7 @@ This game project places that interface inside a dedicated harness. The program 
 
 The harness does not hand the model raw RAM and stop there. It builds legal actions with supporting facts. Battle choices may include move type, estimated damage, or whether a move could knock out a target. Overworld choices can include walking to an NPC, taking an exit, using an item, or pushing a boulder. The [battle code](https://github.com/christianmat/jev-pokemon/blob/main/src/agent/battle.ts) computes and presents some combat information; the [overworld code](https://github.com/christianmat/jev-pokemon/blob/main/src/agent/overworld.ts) builds paths and candidate actions.
 
-So neither “Jev chooses” nor “the harness decides everything” is quite right. Jev still chooses whether to progress, train, heal, catch, shop, or manage its team, as well as dialogue and battle actions. But the game program has already parsed and constrained the choice space. It converts many low-level problems into candidate actions before the model judges among them.
+Within those limits, Jev chooses whether to progress, train, heal, catch, shop, or manage its team, as well as dialogue and battle actions. But the game program has already parsed and constrained the choice space. It converts many low-level problems into candidate actions before the model judges among them.
 
 ## Paths, goals, and completion checks live outside the model
 
@@ -51,7 +51,7 @@ The program also calculates tile movement. `overworld.ts` uses A* pathfinding an
 
 This design reduces task difficulty, and it is also part of the system's capability. If the goal is to build a game-playing system that can run for a long time, these software supports are not cheating; they are part of the product. If the goal is to compare a model's visual understanding or general navigation ability, they must be listed as experimental conditions. The final result alone cannot settle that comparison.
 
-## The failure counts make “beating the game” look like system resilience
+## How did the system recover from 16 team wipes?
 
 Mathiesen reports 16 full-team defeats and 15 attempts at the Elite Four. Those figures are a reminder that success was not a smooth sequence of good choices, and that it depends on more than one-step decision quality. The README describes tracking repeated choices, adjusting options when the agent gets stuck, saving at milestones, and returning to a checkpoint when necessary. The program accumulates no-progress decisions, map state, and attempted actions to inform its recovery behavior. The [agent tracking code](https://github.com/christianmat/jev-pokemon/blob/main/src/agent/agent.ts) exposes some of that progress and recovery logic.
 
@@ -63,7 +63,7 @@ From an engineering perspective, the central result is not simply whether the mo
 
 ## What does this run support—and what does it not?
 
-It supports a concrete observation: a typed decision model can be placed inside a game-specific state machine and harness, make decisions from constrained options for a long period, and rely on code to verify progress. Public source code makes the responsibility boundaries studyable rather than leaving only a completion screen.
+It supports a concrete observation: a typed decision model can be placed inside a game-specific state machine and harness, make decisions from constrained options for a long period, and rely on code to verify progress. The public code lets us trace who made each decision along the way.
 
 But this does not show that Jev could finish the game without the game-specific software, and the project does not provide a baseline comparison against a simplified harness. No independent team has rerun it, so the statistics remain Mathiesen's report. The task also depends on one game, game-specific ROM data, map logic, and milestones; the result does not establish transfer to other games or unfamiliar environments. A reader can reconstruct how the system is designed without treating one run as a generalization test.
 

@@ -7,8 +7,8 @@ tldr:
   - "BloomRender — Let your ideas bloom. AI 驅動的專業照片編輯與生成工作室，以 Google Gemini API 提供修圖、濾鏡、證件照、形象照、旅遊照、主題寫真、雙人／團體照與 AI 虛擬試穿"
   - "一站式 AI 修圖與多種生成場景（證件照、形象照、旅遊照、虛擬試穿）"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: flagship
 featuredOrder: 1
 subtitle: "Let your ideas bloom. · Gemini API · React 19 · 多語系"
@@ -24,7 +24,7 @@ image: "/projects/bloom-render/travel_5_cuple_img.webp"
 
 ## Context（情境）
 
-個人與小型團隊需要快速產出證件照、形象照、旅遊照或主題寫真，但傳統流程需外拍、修圖與多工具切換。情境希望**單一入口**完成上傳、編輯與多種 AI 生成場景，並支援多語系與多種輸出規格。
+做履歷照時，常常得先換背景，再修光線，最後裁成合適的尺寸。每換一次工具，就要把照片存下來再上傳。BloomRender 把這幾步放在同一個網頁裡，也能直接用文字生成新圖。
 
 ## Challenge（痛點）
 

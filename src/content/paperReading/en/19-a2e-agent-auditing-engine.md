@@ -1,6 +1,6 @@
 ---
 title: "A²E: A Traceable, Re-Evaluable Engine for Agent Auditing"
-description: "A deep reading of A²E: ATP aligns benchmarks with agent harnesses, span-based traces preserve execution causality, and lifecycle-aligned metrics analyze correctness, tools, cost, and safety."
+description: "Why did one agent use nearly ten times as many tokens as another running the same model? A²E records each step so teams can investigate costs, tool use, and safety, then rescore the run."
 pubDate: 2026-08-11
 updatedDate: 2026-08-11
 tldr:
@@ -45,8 +45,8 @@ series:
 
 - **Problem:** A correct final answer does not tell you whether an agent took a reliable, cheap, or safe path. A wrong answer does not tell you whether the failure came from planning, tool use, memory, judging, or runtime. When each harness stores its own text log, cross-framework comparison and later metric iteration become difficult.
 - **Core insight:** A²E separates Task, Monitor, and Evaluation. The Agent Task Protocol (ATP) separates benchmark tasks from harness execution; the Monitor turns model calls, tool calls, state, and errors into parent-child traces; Evaluation organizes process, outcome, and runtime metrics under one lifecycle-aligned taxonomy.
-- **Strongest evidence:** The experiment covers 23 benchmarks, 9 harnesses, 5 tasks per cell, and 1,035 scored runs while holding the DeepSeek-V4-pro FP4 backbone, inference configuration, tool setup, step limit, and timeout fixed. Section 6 reports success-rate gaps of 0.20 on GDPVal, 0.30 on MMLU-Pro, and 0.66 on tau³-bench.
-- **Main boundary:** This is a platform architecture and diagnostic demonstration, not a universal ranking of nine harnesses. The prose and displayed `task_succeeded`/`correctness` values in Table 2 conflict; paper commit, judge calibration, API drift, and component-level ablations are not fixed enough for strong causal claims.
+- **Key evidence:** The experiment covers 23 benchmarks, 9 harnesses, 5 tasks per cell, and 1,035 scored runs while holding the DeepSeek-V4-pro FP4 backbone, inference configuration, tool setup, step limit, and timeout fixed. In a separate comparison using GLM-5.2, Section 6 reports success-rate gaps of 0.20 on GDPVal, 0.30 on MMLU-Pro, and 0.66 on tau³-bench.
+- **Main limitation:** This is a platform architecture and diagnostic demonstration, not a universal ranking of nine harnesses. The prose and displayed `task_succeeded`/`correctness` values in Table 2 conflict; paper commit, judge calibration, API drift, and component-level ablations are not fixed enough for strong causal claims.
 
 ## What to know first
 
@@ -60,13 +60,13 @@ Recording only the final answer loses process and runtime. Recording a flat log 
 
 ## Why the previous approach is insufficient
 
-Compressing an agent trajectory into a final-answer score hides tool choice, state accumulation, failure location, and runtime cost. Keeping separate flat text logs for each framework also makes comparison and re-evaluation difficult. A²E's prior limitation is the absence of a shared lifecycle-aligned observation and evaluation schema, not merely a shortage of scores.
+Compressing an agent trajectory into a final-answer score hides tool choice, state accumulation, failure location, and runtime cost. Keeping separate flat text logs for each framework also makes comparison and re-evaluation difficult. The missing piece was a shared format that could link scores to specific steps across frameworks.
 
 ## Core intuition
 
-Traditional benchmarks often compress an agent run into one number: success is 1, failure is 0. In platform engineering, two runs with the same score can be very different. One may finish in three turns with four LLM calls and three tool calls; another may spend ten times the tokens and still fail. A²E's mental model is:
+Suppose two agents both finish a task successfully. One takes three turns, four model calls, and three tool calls. The other retries repeatedly and uses ten times as many tokens. A binary score gives both a 1 and hides the difference.
 
-**Task creates a comparable input → Monitor records a causal trajectory → Evaluation projects that trajectory into multiple metrics.**
+**Task supplies the same input → Monitor records each operation → Evaluation scores the run in several ways.**
 
 The most important separation is that re-evaluation does not require re-running the agent. Once TaskTrace records and spans are stored structurally, a new metric, judge model, or aggregation policy can read the existing database records. Expensive agent execution is decoupled from cheaper metric iteration.
 
@@ -74,7 +74,7 @@ The most important separation is that re-evaluation does not require re-running 
 >
 > A trace is not “all text in a database.” It should answer which action was triggered by which model call, how long it took, what happened, and which metric version later re-evaluated it. Without parent-child links, versions, and run metadata, log volume is not auditability.
 
-## Walk one example through the method
+## A worked example
 
 Start with the paper's tau³-bench case study, but do not treat its table as an error-free ground truth. The same GLM-5.2 API model, task, and initial environment produce two very different trajectories under LangGraph and CrewAI:
 
@@ -102,7 +102,7 @@ The `TaskTrace` stores run status, turn count, ordered tool calls, final answer,
 
 Section 5.1 divides metrics into four stages: Reasoning (Task, Flow, Logical), Action (Tool, Skill, Memory), Final Answer (Answer Correctness, Task Completion), and Runtime Quality (Efficiency, Safety). Implementations may be LLM judges, deterministic rules, environment verifiers, or aggregation functions; where a property is evaluated is separated from how it is computed.
 
-Sections 5.2–5.3 provide the operational center of gravity. Runs, turns, tool calls, errors, resource usage, and metric results are related in a database-backed schema. A new metric version or judge model can query stored traces without repeating API calls. Re-evaluation, aggregation, auditing, and experiment provenance therefore share one substrate.
+Sections 5.2–5.3 show how the database links each run to its turns, tool calls, errors, resource use, and scores. A new evaluator can read these records and recalculate scores without rerunning the agent.
 
 ![A²E Figure 2: Task, Monitor, and Evaluation system overview](/paperReading/19-a2e-agent-auditing-engine/figure-2-system-overview.webp)
 
@@ -128,7 +128,7 @@ Sections 5.2–5.3 provide the operational center of gravity. Runs, turns, tool 
 
 ### Table 2: a diagnostic example with a data inconsistency
 
-**Question:** With the same model, task, and environment, can a trace show why one path succeeds while another fails? **Observation:** The prose and Table 2 describe LangGraph as finding the account-level cause with 3 turns, 4 calls, 3 tools, and 10,122 tokens, while CrewAI uses 5 turns, 9 calls, 5 tools, and 96,704 tokens and remains in device-level troubleshooting. **Interpretation:** This demonstrates why execution-aware metrics can provide repair signals that final-answer scores cannot. **Boundary:** The table also lists `task_succeeded=1.0, correctness=0.0` for both columns, contradicting the later LangGraph 1.0 / CrewAI 0.0 correctness description. That inconsistency belongs in the evidence ledger; it should not be silently repaired into an unstated truth.
+**Question:** With the same model, task, and environment, can a trace show why one path succeeds while another fails? **Observation:** The prose and Table 2 describe LangGraph as finding the account-level cause with 3 turns, 4 calls, 3 tools, and 10,122 tokens, while CrewAI uses 5 turns, 9 calls, 5 tools, and 96,704 tokens and remains in device-level troubleshooting. **Interpretation:** This demonstrates why execution-aware metrics can provide repair signals that final-answer scores cannot. **Boundary:** The table also lists `task_succeeded=1.0, correctness=0.0` for both columns, contradicting the later LangGraph 1.0 / CrewAI 0.0 correctness description. Without the original records, we cannot tell which account is correct.
 
 ### Failure, calibration, and transfer questions
 
@@ -147,7 +147,7 @@ As of **2026-08-11**, the author's [A²E repository](https://github.com/datamlla
 
 A reproduction record should preserve the repository commit, benchmark-adapter version, sample seed, task IDs per cell, harness/framework version, model endpoint, prompt/config, tool setup, step limit, timeout, sandbox image, judge version, raw traces, and metric outputs. Running the README example is not a reproduction of Table 1.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Use it when:**
 

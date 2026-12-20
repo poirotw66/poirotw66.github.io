@@ -27,7 +27,7 @@ This article summarizes AgentEscapeBench's architecture, key empirical findings,
 
 > **Huahua's take**
 >
-> AgentEscapeBench's empirical findings offer a sobering reality check: high agent scores in familiar domains (like coding or travel booking) often reflect memorized domain conventions rather than transferable tool-grounded reasoning. When confronted with novel DAG tool dependencies, even frontier reasoning models struggle with multi-hop intermediate data propagation.
+> Suppose the code for a locked door appeared in a tool response ten steps ago. Can the agent retrieve it and use it at the right time? Knowing how to call the tool that opens the door is only part of the task.
 
 ## 1. Benchmark Architecture: Escape-Room DAG Generation
 
@@ -115,7 +115,7 @@ AgentEscapeBench offers vital design principles for modern enterprise agent arch
 
 ## Conclusion
 
-The paper *AgentEscapeBench* provides a diagnostic lens into current LLM agent limitations. Stripped of familiar domain memorization, an agent's ability to maintain long-range tool dependencies degrades sharply. Bridging the gap between LLMs and human-level reasoning will require stronger harness state management, strict dataflow binding, and explicit execution guardrails.
+In AgentEscapeBench, an agent can solve most of the individual puzzles and still fail at the last step. To diagnose a failed run, find the first tool call with a missing input. Did the agent ever obtain the value? If it did, where did the value get lost?
 
 ## Primary Sources and Further Reading
 

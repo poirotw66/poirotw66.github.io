@@ -141,7 +141,7 @@ export function profile(lang:Lang) {
           title: 'Financial-Grade AI Platform Engineering & Governance',
           description: 'Cloud Native AI Runtime, MCP tool governance, LLM-as-a-Judge, and production handoff contracts.',
           audience: 'Decision-makers and platform engineers facing compliance, audit, and mission-critical requirements',
-          takeaway: 'Essential lifelines, audit trails, and control plane contracts required before shipping AI to enterprise production.',
+          takeaway: 'Learn the three requirements for launching financial AI, how to keep an audit trail, and what to include in a control plane contract.',
         },
         {
           title: 'LLM Wiki & Knowledge Change Validation',
@@ -155,19 +155,19 @@ export function profile(lang:Lang) {
           title: '從 Agent Demo 到 Agent System',
           description: '協作架構、工具、記憶、評測、可觀測性、權限與安全邊界。',
           audience: '技術主管、AI 架構師、資深後端工程師',
-          takeaway: '從不可控的 Agent Demo 邁向可維運、可追蹤系統的架構模式與評測框架。',
+          takeaway: '學會如何設計架構與評測流程，讓團隊在 Agent 上線後能維護系統、追查問題。',
         },
         {
           title: '超越基礎檢索的 Enterprise RAG',
           description: '知識架構、混合檢索（Vector + BM25 + RRF）、上下文驗證與自我重試迴圈。',
-          audience: '正在落地企業知識庫、處理異質非結構化文件問答的技術團隊',
-          takeaway: '解決同義詞、專業術語、表格結構與幻覺控制的工程化檢索管線設計。',
+          audience: '正在建置企業知識庫、需要從不同格式的文件中找出答案的技術團隊',
+          takeaway: '了解如何設計檢索流程，處理同義詞、專業術語和表格資料，並減少模型編造答案的情況。',
         },
         {
           title: '金融級 AI 平台工程與治理契約',
           description: '雲端原生 AI Runtime、MCP 工具標準化治理、LLM as a Judge 與上線交接契約。',
           audience: '面臨合規監管、高風險業務場景的決策者與平台架構師',
-          takeaway: '金融 AI 落地必備的三條生死線、稽核軌跡設計與上線前控制面契約。',
+          takeaway: '了解金融 AI 上線前必須滿足的三項條件、如何保留稽核紀錄，以及如何訂定控制面契約。',
         },
         {
           title: 'LLM Wiki 與知識變更驗證',

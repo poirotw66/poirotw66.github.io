@@ -30,7 +30,7 @@ That distinction matters. **A second model offering advice, another agent review
 
 > **Huahua's take**
 >
-> Codex's second opinions are a set of review tools organized by what they inspect—not one button. Name the object of review first, then choose the reviewer.
+> Are you checking a plan, a code change, or a permission request? The answer tells you which tool to use.
 
 ## Install and use Advisor
 
@@ -95,9 +95,9 @@ Run `/advisor` to check the setting and `/advisor off` to disable it. Once enabl
 
 ## A correction: Codex can use a different model for `/review`
 
-After checking the current [official Codex Code Review documentation](https://learn.chatgpt.com/docs/code-review), there is a concrete answer: Codex's `/review` starts a dedicated reviewer for uncommitted changes, a selected commit, or a branch diff. It returns prioritized findings without changing the working tree. The documentation also says that `review_model` in `config.toml` can select a review model different from the one used by the current session.
+According to the [official Codex Code Review documentation](https://learn.chatgpt.com/docs/code-review), Codex's `/review` starts a dedicated reviewer for uncommitted changes, a selected commit, or a branch diff. It returns prioritized findings without changing the working tree. The documentation also says that `review_model` in `config.toml` can select a review model different from the one used by the current session.
 
-That is more than asking the same model to repeat its answer, but its trigger is still an **explicit review**, and its scope is a selected code change. It is not the same as the main agent deciding on its own to consult an advisor at any arbitrary point in a task. A custom subagent or an SDK workflow can provide that kind of checkpointed consultation.
+You **start the review explicitly** and choose the changes to inspect. If you want the main agent to seek advice whenever it gets stuck, use a custom subagent or an SDK workflow.
 
 | Mechanism | Review target and trigger | Best question to ask | What it does not mean |
 | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ To use a review model different from the active session, set `review_model` in `
 review_model = "YOUR_SUPPORTED_REVIEW_MODEL"
 ```
 
-Replace the placeholder with a model ID supported by your Codex version and account. Code Review also supports custom review instructions for priorities and reporting format—for example, behavior regressions, data loss, and missing edge-case tests. If you want results in a separate conversation, the documentation lists `chatgpt.reviewDelivery = "detached"`. These controls shape a review workflow; they do not make the reviewer's conclusions proven by tests.
+Replace the placeholder with a model ID supported by your Codex version and account. Code Review also supports custom review instructions for priorities and reporting format—for example, behavior regressions, data loss, and missing edge-case tests. If you want results in a separate conversation, the documentation lists `chatgpt.reviewDelivery = "detached"`. You still need to test the reviewer’s conclusions.
 
 If senior engineers keep repeating the same judgment, put durable repository rules in `AGENTS.md`, under `## Code Review Rules`. Examples include backward-compatibility requirements, data boundaries, and acceptable exceptions. OpenAI's Code Review rules post shows how scoped rules can be placed near the affected code and cited in a finding. Its reported 98% versus 58.3% result comes from an OpenAI-built evaluation suite, so treat it as a vendor evaluation—not an external team's real-world hit rate. [Custom Code Review rules for Codex](https://developers.openai.com/blog/custom-code-review-rules-for-codex) · [Official AGENTS.md guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
 
@@ -172,7 +172,7 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 ```
 
-The point is not to give Codex “more permission.” OpenAI says Auto-review swaps the reviewer for eligible approval prompts; it does **not** expand the sandbox, enable extra network access, or relax file boundaries. Routine actions already allowed inside the sandbox are not individually reviewed. The reviewer evaluates the proposed action against policy, not whether a refactor is a good design or an answer is correct. Auto-review is not a deterministic security guarantee and should complement sandbox design, monitoring, and organizational policy.
+OpenAI says Auto-review lets a reviewer agent handle eligible requests in place of a person. It does **not** expand the sandbox, enable extra network access, or relax file boundaries. Routine actions already allowed inside the sandbox are not individually reviewed. The reviewer evaluates the proposed action against policy, not whether a refactor is a good design or an answer is correct. Auto-review is not a deterministic security guarantee and should complement sandbox design, monitoring, and organizational policy.
 
 So do not use Auto-review as a substitute for `/review` or software tests. Auto-review checks permission escalation; `/review` checks code changes; tests and CI provide stable gates for conditions that can be checked mechanically. If a review must not be skipped, enforce it with branch protection, CI, or human approval—not a model's optional decision to ask another model.
 
@@ -203,7 +203,7 @@ const executor = new Agent({
 });
 ```
 
-This code creates a routing capability; it does **not** guarantee the executor will call the advisor at every requested point. If a review is mandatory, create a non-skippable checkpoint in the application flow. For side-effecting tools, enforce policy or approval at the tool boundary. OpenAI also states that Responses API and Agents SDK applications do not automatically inherit Codex Auto-review; a custom harness must implement its own review and enforcement. [Guardrails and human review](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals)
+This gives the executor a way to consult the advisor. It does **not** guarantee the executor will call the advisor at every requested point. If a review is mandatory, create a non-skippable checkpoint in the application flow. For side-effecting tools, enforce policy or approval at the tool boundary. OpenAI also states that Responses API and Agents SDK applications do not automatically inherit Codex Auto-review; a custom harness must implement its own review and enforcement. [Guardrails and human review](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals)
 
 ## What OpenAI's own example does—and does not—show
 
@@ -223,9 +223,9 @@ Do not treat “the reviewer found nothing” as a success metric. Select repres
 
 > **Huahua's engineering note**
 >
-> Different models may reduce some shared blind spots, but they do not create an independent source of truth. Tie findings to a diff, test, or policy evidence; keep unverified advice as a question, not a passing stamp.
+> Different models may reduce some shared blind spots, but they do not create an independent source of truth. Check each finding against a diff, a test, or a policy. Keep any unverified advice on your list of open questions.
 
-A practical Codex setup is: **delegate to a reviewer subagent at planning or repeated-failure checkpoints, and set the parent chat's permissions when the review must be read-only. Run `/review` with a chosen `review_model` after the patch, use Auto-review for actions that cross sandbox boundaries, and finish with tests, CI, and clear human ownership.** If you are building your own agent product, use the Agents SDK manager-as-tool pattern to make advisor calls observable and testable.
+A practical Codex setup is: **delegate to a reviewer subagent at planning or repeated-failure checkpoints, and set the parent chat's permissions when the review must be read-only. Run `/review` with a chosen `review_model` after the patch, use Auto-review for actions that cross sandbox boundaries, and finish with tests, CI, and clear human ownership.** If you are building your own agent product, use the Agents SDK’s “agents as tools” pattern to make advisor calls observable and testable.
 
 ## Sources and further reading
 

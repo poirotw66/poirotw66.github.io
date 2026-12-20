@@ -1,14 +1,16 @@
 ---
 title: "How Anthropic Builds Effective Agents: Architecture Patterns and Tactics"
-description: "An architectural read of Anthropic's Building Effective Agents: workflows, tools, evaluation, and when not to build an agent. This is not the site's complete AI Agent guide."
+description: "Use Anthropic’s examples to decide when a fixed workflow is enough, when an agent should choose the next step, and when several agents can usefully divide the work."
+
 pubDate: 2025-03-16
 updatedDate: 2026-11-16
 tldr:
-  - "Adapted from Anthropic's 'Building Effective AI Agents': From single agents to multi-agent collaboration, common architectural patterns, workflow design, and how to choose the…"
-  - "Key sections: 1. Why Talk About Agents? · 2. Common Application Scenarios · 3. Architecture Design Principles"
+  - "Start with a fixed workflow when you can specify the steps. Consider an agent when the next step depends on what it discovers."
+  - "Multiple agents can investigate independent questions in parallel. Weigh time saved against the extra cost of coordinating them."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Architecture Patterns","Multi-Agent","Claude"]
 image: "/blog/04-building-effective-ai-agents/title_image.webp"
@@ -17,36 +19,32 @@ clusterRole: "support"
 clusterOrder: 1
 showToc: true
 ---
-AI Engineering can answer questions; **AI Agents can solve problems**. For enterprises, Agents bring scalable, open-ended problem solving, dynamic decision-making, and multi-step processes where the path cannot be hardcoded in advance. This article is based on Anthropic's **"Building Effective AI Agents"** documentation. The original text can be found on their official page: [Building Effective AI Agents](https://resources.anthropic.com/ty-building-effective-ai-agents). This article reorganizes the content from a practical implementation perspective for enterprises to reference when selecting and deploying architectures.
+“Where’s my package?” A fixed workflow can take an order number, look up the shipment, and return its status. But what if the carrier says it was delivered and the customer never received it? Whether to verify the address, check proof of delivery, or call in a support specialist depends on what you find.
+
+This guide draws on Anthropic’s [Building Effective AI Agents](https://resources.anthropic.com/ty-building-effective-ai-agents) to explore how teams can choose an architecture for cases like this.
 
 > **Huahua in one sentence**
 >
-> Workflows fit tasks with predictable paths; agents earn their complexity when the next action must be chosen from observed results.
-
-The audio version is not currently publicly available. The complete article remains below.
-
-> **Huahua in one sentence**
->
-> Meow! Agents don’t just let loose and work on their own. You need to help them design appropriate workflows and structures, so that they can help you solve complex problems obediently!
+> Before the lookup comes back, do you already know what to do next?
 >
 > **Huahua's engineering note**
 >
-> When evaluating the AI ​​Agent architecture, please strike a balance between "fixed workflow (Workflow)" and "autonomous agent (Agent)" based on task predictability and control requirements to avoid over-engineering.
+> List the steps. Mark which ones follow fixed rules, which need judgment, and which require human approval.
 
 ## 1. Why Talk About Agents?
 
 ### 1.1 Traditional Automation vs Agents
 
-Traditional automation relies on **pre-written scripts**, where every step must be defined in advance. Agents are different: they evaluate tasks, choose tools, try approaches, and adjust strategies based on results, much like an experienced employee handling an unfamiliar project. For example, when processing customer service escalations, an Agent can read the issue, check account history, search the knowledge base, draft a reply, and route to a human specialist if necessary, all without human intervention.
+In a scripted workflow, developers specify what happens at each branch, including how to handle exceptions. An agent can choose tools based on the goal and the results so far. For the missing package, it might check account history, look up a policy, and draft a reply. If information is missing, it can pass its findings to a support specialist.
 
-The key lies in: **autonomous reasoning and tool selection**, coupled with the ability to **recover from errors** and **continuously progress towards a goal**. This makes Agents particularly suitable for scenarios where "steps cannot be entirely predetermined," such as incident response, data analysis, customer onboarding, or iterative problem-solving driven by automated test feedback during the development process.
+It also matters **how the agent recovers from errors**. If a code change breaks a test, can the agent use the error message to find the problem, revise the code, and rerun the test? Incident response, data analysis, and customer onboarding often require similar adjustments along the way.
 
 ### 1.2 Enterprise Use Cases
 
 - **Coinbase**: A Claude-driven customer service Agent handles thousands of messages per hour with 99.99% availability, spawning 35–50 internal AI applications.
 - **Tines**: Uses Agents to dynamically process workflow logic, consolidating multi-step security operations into single Agent actions, corresponding to an approximate **100x improvement in time-to-value**.
 - **Gradient Labs**: A financial customer service Agent understands queries in context and executes standard operating procedures with an **80–90% resolution rate**, allowing human staff to focus on relationship building and strategic work.
-- **Retail Bank**: A credit risk memo that previously required relationship managers to manually check over a dozen data sources and took weeks to complete was transformed by Agent assistance, resulting in a 20–60% productivity increase and a ~30% reduction in credit case turnaround time.
+- **Retail Bank**: A credit risk memo that previously required relationship managers to manually check over a dozen data sources and took weeks to complete was transformed by Agent assistance, resulting in a 20–60% productivity increase and a roughly 30% reduction in credit case turnaround time.
 
 Adopting Agents still requires careful consideration of: **architecture patterns, cost control, and operational governance**.
 
@@ -68,18 +66,18 @@ Adopting Agents still requires careful consideration of: **architecture patterns
 ### 2.4 Legal
 
 - **Thomson Reuters CoCounsel** (Claude on Bedrock): Integrates over 3,000 experts and 150+ years of authoritative content to process contracts and tax documents; customer feedback indicates significant reductions in processing time.
-- **Legora**: A Claude-driven legal platform that showed an ~18% performance improvement on its proprietary large legal benchmark, facilitating the construction of Agent workflows adaptable to different business and client needs.
+- **Legora**: A Claude-driven legal platform that showed a roughly 18% performance improvement on its proprietary large legal benchmark, facilitating the construction of Agent workflows adaptable to different business and client needs.
 
 ### 2.5 Marketing and Finance
 
-- **Advolve**: Uses Claude to coordinate digital customer acquisition, managing millions of ads across multiple platforms, real-time data validation, and dynamic budget allocation, leading to an **~90% reduction in operational hours** and an ~15% increase in Return on Ad Spend (ROAS).
-- **Inscribe**: An AI risk Agent that cuts fraud review time from ~30 minutes to **~90 seconds** (an ~20x improvement), with output increasing up to ~70x in client cases, while supporting KYC/KYB, image and PDF fraud detection, and auditable risk reports.
+- **Advolve**: Uses Claude to coordinate digital customer acquisition, managing millions of ads across multiple platforms, real-time data validation, and dynamic budget allocation, leading to an **~90% reduction in operational hours** and a roughly 15% increase in Return on Ad Spend (ROAS).
+- **Inscribe**: An AI risk Agent that cuts fraud review time from ~30 minutes to **about 90 seconds** (a roughly 20x improvement), with output increasing up to ~70x in client cases, while supporting KYC/KYB, image and PDF fraud detection, and auditable risk reports.
 
 ## 3. Architecture Design Principles
 
 ### 3.1 Start Simple, Then Scale Based on Needs
 
-It's recommended to start with a **single-purpose Agent that does one thing well**, then evolve into more complex systems as needs arise. Simple systems: have lower token and compute costs, are easier to debug, and their metrics are easier to tie back to business outcomes.
+It's recommended to start with a **single-purpose Agent that does one thing well**, then evolve into more complex systems as needs arise. Simple systems have lower token and compute costs, are easier to debug, and their metrics are easier to tie back to business outcomes.
 
 ### 3.2 Choose the Right Model
 
@@ -115,10 +113,10 @@ A single Agent operates in a loop: **perceive environment → determine next ste
 
 **Components**: A reasoning engine (the model), a prompt defining roles and capabilities, a **toolkit** for external interaction, and optional **Skills** to expand domain knowledge and processes.
 
-**Applicability**: Open-ended problems where the path cannot be determined from the start.
-**Inapplicability**: If the requirement is "perfect on the first try, 100% accurate," consider multiple Agents or enhance the single Agent with Skills first, before assessing if multi-agent is truly needed.
+**When to use it**: Open-ended problems where the path cannot be determined from the start.
+**Limits**: Adding agents cannot guarantee 100% accuracy on the first try. Find out where the single agent fails and try a specialized skill before deciding whether to split the work.
 
-**Example**: A research Agent paired with MCP to connect to content repositories, business tools, and development environments; the user asks to "research the adoption of remote work productivity tools in engineering teams and correlate it with our internal productivity metrics." The Agent can break this down into: external search, internal database queries, parallel execution, and finally correlation and summarization, using think / tool call iterations throughout the process to analyze and produce the output.
+**Example**: “Which remote collaboration tools do engineering teams use? How does usage relate to our internal productivity metrics?” A research agent can use MCP to connect to document repositories, business tools, and development environments. It can search external sources and query internal databases in parallel, then compare the results. If the metrics differ in definition, the agent needs to reconcile those differences before analyzing the relationship.
 
 ## 5. Multi-Agent Systems
 
@@ -126,10 +124,9 @@ Multi-agent architectures allow **multiple specialized Agents** to collaborate o
 
 ![Multi-Agent Architecture Overview](/blog/04-building-effective-ai-agents/2_muti-agent.webp)
 
-Anthropic's internal research shows: for complex tasks requiring **simultaneous exploration in multiple independent directions**, multi-agent systems offer an **~90.2%** performance improvement over single Agents; multi-agent becomes an important way to "scale intelligence."
+In Anthropic’s internal study, a multi-agent system performed about **90.2%** better than a single agent on complex tasks requiring **several independent lines of inquiry**. That figure applies to the tasks and conditions in the study.
 
-**Applicability**: (1) Open-ended, unpredictable steps that require pivoting or exploring branches at any time; (2) Requires multiple specialties, where a single Agent's performance noticeably drops across multiple domains; (3) Needs broad queries and parallel directions, where parallelism brings clear benefits.
-**Cost**: Token consumption is much higher than a single Agent, requiring assurance that business value justifies it; debugging and observability are also more critical, requiring the ability to track decision-making and interaction structures between Agents.
+Try multiple agents when an investigation can branch unexpectedly, when a generalist struggles across specialties, or when parallel searches save substantial time. Expect higher token use and more debugging work. You’ll need to trace what each agent handed off and to whom. Measure the gains in speed and quality before deciding whether they justify the cost.
 
 ### 5.1 Centralized: Hierarchical / Supervisor Pattern
 
@@ -138,7 +135,7 @@ A **central supervisor** assigns tasks to specialized Agents and then synthesize
 ![Multi-Agent Hierarchical / Supervisor Workflow Diagram](/blog/04-building-effective-ai-agents/3_multi-agnet-hierarchical-workflow.webp)
 
 - **Full Orchestration**: The supervisor completely controls interactions and execution
-- **Routing Bias**: Primarily handles dispatching, potentially handing the conversation over to a specialized Agent
+- **Routing**: Primarily handles dispatching, potentially handing the conversation over to a specialized Agent
 - **Hybrid**: Decides whether to engage the supervisor based on task complexity
 
 **Challenges**: Context can become too large for a single Agent to manage effectively, leading to context overflow, degraded reasoning quality, and coordination failure. Implementation requires: context editing (cleaning up expired tool calls and results as the token limit approaches), memory/file-based tools to keep information outside the context, and tools that support pagination/filtering/truncation with reasonable limits (e.g., ~25,000 tokens).
@@ -167,8 +164,8 @@ Executes in a **predetermined order**, suitable for repeatable processes that re
 
 ![Multi-Agent Sequential Workflow Diagram](/blog/04-building-effective-ai-agents/5_Multi-agent sequential workflow.webp)
 
-**Applicability**: Can be broken down into fixed subtasks, stages have clear dependencies, cannot be parallelized, or requires progressive refinement like "draft → review → finalize."
-**Inapplicability**: Few stages where a single Agent suffices, requires Agent collaboration rather than simple handoffs, or the process requires backtracking and iteration.
+**When to use it**: Can be broken down into fixed subtasks, stages have clear dependencies, cannot be parallelized, or requires progressive refinement like "draft → review → finalize."
+**When to avoid it**: Few stages where a single Agent suffices, requires Agent collaboration rather than simple handoffs, or the process requires backtracking and iteration.
 
 **Example**: Automated data science insights. Request comes in → Scoping Agent determines the analysis type and data sources → Data Engineering Agent fetches, cleans, and engineers features → Analysis Agent executes statistics/modeling/visualization or hands off to a human → Review/Escalation → Produces report or dashboard.
 
@@ -178,9 +175,9 @@ Executes in a **predetermined order**, suitable for repeatable processes that re
 
 ![Multi-Agent Parallel Workflow Diagram](/blog/04-building-effective-ai-agents/6_Multi-agnet-parallel-workflow.webp)
 
-**Applicability**: Subtasks can be parallelized, or multiple perspectives can increase confidence; for example, one prompt queries the model while another filters for inappropriate content; or multiple prompts vote on code vulnerabilities or content appropriateness.
+**When to use it**: Subtasks can be parallelized, or multiple perspectives can increase confidence; for example, one prompt queries the model while another filters for inappropriate content; or multiple prompts vote on code vulnerabilities or content appropriateness.
 
-**Inapplicability**: Tasks must accumulate context sequentially, require strict order or determinism, resources are constrained, or shared state and conflict resolution cannot be coordinated.
+**When to avoid it**: Tasks must accumulate context sequentially, require strict order or determinism, resources are constrained, or shared state and conflict resolution cannot be coordinated.
 
 **Example**: Financial risk assessment. Application received → Data Aggregation Agent collects credit/market/operational/regulatory data → Credit Risk, Market Risk, Operational Risk, and Compliance Agents analyze in **parallel** → Risk Aggregation and Decision Engine weighs and synthesizes → Produces approval/rejection recommendations and a report.
 
@@ -190,11 +187,11 @@ One AI **generates**, another **evaluates and provides feedback**, iterating unt
 
 ![Multi-Agent Evaluator-Optimizer Workflow Diagram](/blog/04-building-effective-ai-agents/7_Multi-agent-evaluator-workflow.webp)
 
-**Applicability**: Has clear evaluation criteria, iterative refinement brings measurable value, such as literary translation, code generation with strict safety requirements, external communications demanding a specific tone, or multi-step reasoning and verification.
+**When to use it**: Has clear evaluation criteria, iterative refinement brings measurable value, such as literary translation, code generation with strict safety requirements, external communications demanding a specific tone, or multi-step reasoning and verification.
 
-**Inapplicability**: The first output is sufficient, criteria are subjective or unclear, time and cost do not permit it, real-time response is needed, simple classification, or token budgets are extremely tight.
+**When to avoid it**: The first output is sufficient, criteria are subjective or unclear, time and cost do not permit it, real-time response is needed, simple classification, or token budgets are extremely tight.
 
-**Example**: Automated API documentation generation. Code inputted → Generator Agent produces a draft document → Technical Evaluator Agent checks parameters, endpoints, and examples against the code → Generator Agent revises based on feedback, usually 2–4 rounds → Publishes to the developer portal.
+**Example**: Automated API documentation generation. One agent drafts documentation from the code. A second checks the parameters, endpoints, and examples against the implementation. The first revises the draft, usually over 2–4 rounds, before publication on the developer portal.
 
 ## 7. Decision Framework: How to Choose an Architecture?
 
@@ -237,7 +234,7 @@ The e-commerce evolution example in the documentation: Single customer service A
 
 ## 9. Summary and Next Steps
 
-- **AI Engineering answers questions; Agents solve problems.** Enterprise examples show significant productivity and quality improvements in scenarios like customer service, risk control, marketing, legal, and development.
+- **Identify the steps that need judgment.** A shipment lookup follows a fixed path. Investigating a missing package can take several different turns.
 - **Architecture choices** should align with business value: Single Agent → Workflows → Multi-Agent, paired with Skills, observability, and modularity.
 - **When making decisions**, clearly define: control requirements, problem complexity, resources, and domain depth, then map them to the applicable scenarios for Single / Sequential / Parallel / Multi-Agent systems.
 - **Start with the simplest architecture that meets current needs**, preserving paths for future expansion; observability and business-aligned metrics must be incorporated from day one.

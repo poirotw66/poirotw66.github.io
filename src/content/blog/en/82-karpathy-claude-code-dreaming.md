@@ -36,7 +36,7 @@ The product boundary matters. Anthropic's announcement lists Dreaming as a capab
 
 A common design maintains a `MEMORY.md` file and asks the agent to record preferences or rules while finishing a task. This in-band approach is intuitive, but it has three structural weaknesses:
 
-1. **Attention competition**: the agent must solve the task, decide what deserves retention, and edit memory within the same context and failure budget.
+1. **Divided attention.** In a single session, the agent must solve the problem, decide what to keep, and edit the memory file. If the task is interrupted, the update may never happen.
 2. **Single-session evidence**: a decision in one conversation may be an exception. Without comparing sessions, the system cannot reliably distinguish a durable rule from a temporary workaround or a superseded choice.
 3. **Duplication, conflict, and staleness**: separate sessions may write incompatible rules. Without provenance, dates, and deletion mechanisms, the memory file becomes an unauditable prompt pile.
 
@@ -77,13 +77,13 @@ Do not use a longer memory file as the success metric. Build a cross-session tas
 - Human acceptance: how many Dream Report proposals are useful
 - Recoverability: whether a bad write can be traced and rolled back
 
-If wrong application rises, more memory has not produced a better agent. The real threshold for batch consolidation is treating memory as a governed data product, not an indefinitely growing prompt.
+If the agent starts applying rules from one project to another more often, check how the system decides where each rule applies and when to retire it.
 
 ## Conclusion
 
-Dreaming is an important architecture signal: long-running agents need a memory-maintenance lifecycle separate from task execution. It can turn cross-session consolidation from an ad hoc prompt into a system capability, but it cannot replace validation, authorization, accountable humans, or deletion mechanisms.
+For long-running agents, schedule memory maintenance separately. The team still needs to decide which sessions the system can read, who verifies changes, and when to delete old entries.
 
-The precise claim is not that an agent writes experience into its own neurons. It is that **the system consolidates traceable session evidence into external memory that can be reused—and revoked—later.**
+**Each entry lives outside the model. You can trace it to the original conversation, reuse it in a later task, or revoke it if it turns out to be wrong.**
 
 ## Sources and Further Reading
 

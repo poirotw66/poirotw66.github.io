@@ -5,63 +5,48 @@ description: "A reading map for long-running agent harnesses—setup, verificati
 pubDate: 2026-05-29
 updatedDate: 2026-10-19
 tldr:
-  - "The starting point for the Harness Engineering section on this site: concepts, a full series article index, and reading paths based on roles and scenarios"
-  - "Enter Bloss0m's Harness section from this page — no need to hunt through the blog index"
+  - "If a new session loses progress, start with handoffs. If the interface looks finished but fails in use, start with acceptance tests."
+  - "Before adding tools, run a baseline and compare each change on the same tasks."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Harness Engineering","Anthropic","Codex","Claude"]
 cluster: "ai-agent"
 clusterRole: "support"
 clusterOrder: 10
 image: "/blog/13-harness-engineering-reading-map/title_image.webp"
-subtitle: "Enter Bloss0m's Harness section from this page — no need to hunt through the blog index."
+subtitle: "Find examples of handoffs, testing, and repository setup based on the problem you need to solve."
 kind: guide
 showToc: true
 ---
-**Bookmark this page.** Later, when reading any Harness-related articles on Bloss0m, you can always return here to find links and the reading order.
+One agent loses its place halfway through a coding task. Another remembers every requirement but ships a page with a broken button. Both failed, but they need different fixes.
 
 > **Huahua in one sentence**
 >
-> Meow! This is where your Harness learning journey begins! The model determines the ceiling of the Agent, and the Harness determines whether it can help you complete the work reliably!
+> Meow! If I took over now, where would I find the progress notes? How would I check that the button works?
 >
 > **Huahua's engineering note**
 >
-> Understand the mental model of Agent = Model + Harness. Model capabilities are important, but in order for Agent to deliver stably in long tasks and multiple rounds of collaboration, peripheral engineering environments such as memory, planning, verification, and feedback must be deliberately designed and maintained.
+> Record the steps that led to the failure. After each change, repeat those steps and see whether the same problem occurs.
 
-## Build a Mental Model First
+## What does a harness do?
 
-**Harness** = The execution environment wrapping everything outside the model: tools, memory, planning, validation, state handover, repository conventions, and feedback loops.
-**Harness Engineering** = Deliberately designing and maintaining this environment so that an Agent's failures become "repairable and preventable," rather than gambling on the next model version.
+Think of **Agent = Model + Harness**. The model decides what to do next. The harness provides the environment for that work, including tools, memory, planning, project rules, tests, and handoff notes.
 
-> **Agent = Model + Harness**
-> The model determines the upper limit of capabilities; the Harness determines **whether it can deliver stably** during long-running tasks, multi-turn interactions, and team collaboration.
+**Harness engineering** is the work of designing and maintaining that environment. If progress keeps getting lost, store handoff notes in the repository. If buttons keep breaking, give the agent a browser test that clicks the button and checks the result.
 
-**The year-to-year contrast is an editorial observation, not an industry survey.** The useful question is whether each proposed harness provides reproducible tests and handoff evidence.
+## Article index
 
-## Project Status
-
-**PRD-001 articles were published** (original status date: 2026-06-03). This describes site publication, not completion of this round of editorial fact-checking. Specs 002–009 account for **eight deep dives**. Including spec-001 (this index page), PRD-001 therefore covers **nine articles**. Phase 2 (blogs 17–21) contains five of them. The earlier blogs 09–11 are separate and not included in that count.
-
-| Phase | Spec | Corresponding Blog | Status |
-|------|------|-----------|------|
-| Index | spec-001 | **13** This page | ✔️ Published |
-| Phase 1 | spec-002~004 | **16** Hashimoto, **14** Böckeler, **15** LangChain | ✔️ Published |
-| Phase 2 | spec-005~009 | **17** Anthropic Parallel, **18** Phil Schmid, **19** Parallel.ai, **20** Ignorance.ai, **21** HumanLayer | ✔️ Published |
-
-In addition, three **early Harness deep dives** (blogs **09–11**) were published prior to the PRD planning, are still listed in the index below, and are cross-linked with this series.
-
-## Full Series Article Index (This Site)
-
-Below is the **complete list for the Harness section** on Bloss0m (grouped by topic). Each article provides an interpretation in Traditional Chinese, with links to official or original sources at the end.
+The tables below group eight articles in the series (14–21) and three earlier case studies (09–11) by topic. Each article links to its original sources.
 
 ### Index and Extensions
 
 | Number | Article | Description |
 |------|------|------|
 | **13** | **This Page** — How to Read Harness Engineering: Setup and Verification for Long-Running Agents | The starting point of the section (you are here) |
-| 09 | [Harness Design for Long-Running AI Engineering](/en/blog/09-harness-design-long-running-apps/) | Long-running **apps**: generation/evaluation division, QA contracts |
+| 09 | [Harness Design for Long-Running AI Engineering](/en/blog/09-harness-design-long-running-apps/) | How developers and reviewers agree on acceptance tests |
 
 ### Practical Application and Long Tasks (OpenAI · Anthropic)
 
@@ -81,7 +66,7 @@ Below is the **complete list for the Harness section** on Bloss0m (grouped by to
 | 18 | [Phil Schmid: 2026 and Durability](/en/blog/18-phil-schmid-agent-harness-2026/) |
 | 19 | [Parallel.ai: What is an Agent Harness](/en/blog/19-parallel-ai-what-is-agent-harness/) |
 
-### Industry Convergence and Toolchain Implementation
+### How teams configure their tools
 
 | Number | Article |
 |------|------|
@@ -92,18 +77,18 @@ Below is the **complete list for the Harness section** on Bloss0m (grouped by to
 
 | Observed problem | Read first | Smallest experiment |
 | --- | --- | --- |
-| A new session loses the definition of done | [10 Long-running agents](/en/blog/10-effective-harnesses-for-long-running-agents/) | Handoff file plus frozen E2E checks |
+| A new session loses the definition of done | [10 Long-running agents](/en/blog/10-effective-harnesses-for-long-running-agents/) | Write a handoff file and run the same end-to-end tests in a fresh session |
 | A UI looks finished but fails in use | [09 Application harness](/en/blog/09-harness-design-long-running-apps/) | Independent evaluator plus executable QA contract |
-| Agents read the wrong repository docs or violate architecture | [11 Codex Harness Engineering](/en/blog/11-harness-engineering/) | AGENTS.md navigation plus executable invariant |
+| Agents read the wrong repository docs or violate architecture | [11 Codex Harness Engineering](/en/blog/11-harness-engineering/) | Link the right docs in AGENTS.md and add an architecture test |
 | The team wants all skills, hooks, and subagents at once | [15 LangChain Harness](/en/blog/15-langchain-agent-harness-anatomy/) → [21 HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/) | Measure a small baseline before adding components |
 
-These are **editorial reading and experiment suggestions**, not source claims that a particular tool combination is optimal. More agents is not itself a reliability metric.
+These are my suggested experiments. Compare how often the same problem recurs before and after the change. Agent count tells you little about reliability.
 
 ## Entry by Scenario (How to Choose Your First Article)
 
 | Your Scenario | Suggested Starting Point |
 |----------|----------------|
-| Hearing about Harness for the first time, need to explain it to colleagues | [19 Intro](/en/blog/19-parallel-ai-what-is-agent-harness/) → Index below |
+| Hearing about Harness for the first time, need to explain it to colleagues | [19 Intro](/en/blog/19-parallel-ai-what-is-agent-harness/) → return to the index above |
 | Managing Codex / Claude Code, need to govern the repo | [11 OpenAI](/en/blog/11-harness-engineering/) → [21 HumanLayer](/en/blog/21-humanlayer-skill-issue-harness/) |
 | Building long-running coding agents, cross-session | [10 Long Tasks](/en/blog/10-effective-harnesses-for-long-running-agents/) → [17 Parallel Stress Test](/en/blog/17-anthropic-parallel-c-compiler-agents/) |
 | Looking for methodology, trust, and review logic | [16 Hashimoto](/en/blog/16-mitchell-hashimoto-harness-origin/) → [14 Böckeler](/en/blog/14-martin-fowler-harness-engineering-review/) |
@@ -126,22 +111,18 @@ These are **editorial reading and experiment suggestions**, not source claims th
 
 Path B plus [09](/en/blog/09-harness-design-long-running-apps/)
 
-## Division of Labor with Similar Concepts
+## How the terms differ
 
 | Concept | In One Sentence |
 |------|--------|
 | Prompt engineering | How to give instructions in a single turn |
 | Context engineering | How to construct, compress, and inject context |
 | **Harness engineering** | The entire execution environment: tools, state, validation, handover, governance |
-| Eval / benchmark | Proving how good it is; Harness makes every eval comparable and cumulative |
+| Eval / benchmark | Run the same tasks under different settings and compare the results |
 
-## How to Use This Guide
+## Using this index
 
-- **Entering from the blog list**: Open this page first, then follow the index to the deep dives.
-- **Entering from a specific deep dive**: If the article links to a "Guide," it refers to [this page](/en/blog/13-harness-engineering-reading-map/).
-- **To read the original English articles**: Please use the "Original Source" links at the end of each deep dive.
-
-**Count: eight deep dives (specs 002–009) plus one index (spec-001) equals nine PRD-001 articles.** if official sources publish important new articles, this guide's index will be updated, and individual deep dives will be revised accordingly.
+Feel free to skip around. Pick a case that resembles your project, try the proposed change, then come back to compare alternatives.
 
 ## References
 

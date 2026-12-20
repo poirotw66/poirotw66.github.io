@@ -1,15 +1,14 @@
 ---
-title: "Ignorance.ai Playbook: The Converging Harness Practices of OpenAI, Stripe, and OpenClaw"
-description: "An in-depth review of the February 2026 horizontal roundup: an engineer's work splitting into 'building the environment' and 'managing Agents', architecture as guardrails, tools as feedback, AGENTS.md as system records, and the separation of planning and execution."
+title: "What OpenAI, Stripe, and OpenClaw Have in Common in Harness Engineering"
+description: "Charlie Guo compares how engineers at three organizations plan agent tasks, enforce architectural rules, and give agents feedback they can act on."
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "An in-depth review of the February 2026 horizontal roundup: an engineer's work splitting into 'building the environment' and 'managing Agents', architecture as guardrails, tools…"
-  - "md as system records, and the separation of planning and execution"
+  - "When an agent stalls, look for a missing tool, rule, or check. A linter that explains how to fix the error can save a reviewer from repeating the same advice."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","Architecture Patterns","Codex"]
 cluster: "ai-agent"
@@ -18,174 +17,80 @@ clusterOrder: 17
 image: "/blog/20-ignorance-ai-harness-playbook/title_image.webp"
 showToc: true
 ---
-In February 2026, **Ignorance.ai** (Charlie Guo) published a horizontal roundup: despite **the OpenAI internal restructuring, Peter Steinberger (OpenClaw), and Stripe Minions** having completely different scales and risk tolerances, they have highly converged on **Harness Engineering**. This is not a single company's engineering memo, but rather a playbook that can be cross-referenced, documenting **how an engineer's work splits, how environments are designed, and how management evolves** in the era of the "Agent Fleet."
+How does one developer keep up with ten coding agents at once? What lets a Stripe engineer post a task in Slack and walk away until a pull request is ready?
 
-If [OpenAI 11](/en/blog/11-harness-engineering/) is a deep-dive case study, and [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/) is about naming and line-by-line AGENTS, this article is for those who, after finishing Phase 1, ask: **What does the industry's common language look like?** This article is Phase 2 (List **#9**) of the [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
+In February 2026, Charlie Guo compared OpenClaw, OpenAI, and Stripe in an essay for Ignorance.ai. The three projects have very different tolerances for risk. In each case, engineers divide their attention between directing agents and improving the environment those agents work in. That second job is what this series calls **harness engineering**.
+
+This is entry 9 in Phase 2 of the [Reading Map 13](/en/blog/13-harness-engineering-reading-map/). After [OpenAI 11](/en/blog/11-harness-engineering/) and [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/), Guo's comparison helps us see which practices transfer across teams.
 
 > **Huahua in one sentence**
 >
-> Major manufacturers have taken different paths to manage the Agent fleet, but they all ended up with the same goal! Separate planning and execution, and then use AGENTS.md to write system records. Be sure to keep this practical manual! 🐾📖
+> Giving the same advice on every pull request? Let the tools catch that mistake while the agent is still working. 🐾
 >
 > **Huahua's engineering note**
 >
-> As the system scale expands, the engineering team should clearly separate the responsibilities of "building the execution environment" and "managing Agent behavior", and make good use of the architecture as a guardrail and use tool feedback to guide the model.
+> Ask the agent for a written plan and check the scope before it starts coding. If a problem keeps coming up during review, add guidance to AGENTS.md or automate the check.
 
 Original Source:
 **Ignorance.ai (2026). The Emerging "Harness Engineering" Playbook.**
 Source: [Ignorance.ai, “The Emerging Harness Engineering Playbook”](https://www.ignorance.ai/p/the-emerging-harness-engineering)
 
-## Background: From Demo to Production-Grade Agent Fleet
+## How teams divide the work
 
-The author previously described the evolution of tools: **Copilot → Chat → Agent → Background Agent → Agent Fleet**, with each step faster than the last. The qualitative change in recent months is that **entire teams are restructuring around Agents**, rather than just individuals trying new tools.
+Guo previously traced the shift from Copilot completions to running several agents in the background. This time he noticed entire teams reorganizing. Greg Brockman described OpenAI engineers who once asked Codex mainly for unit tests. Agents now handle almost all their coding and much of their debugging and operations work.
 
-Greg Brockman (2026) relayed: Engineers inside OpenAI have stated that, since a certain point, the **nature of their work has changed**—previously, Codex mostly wrote unit tests; today, **almost all coding and a massive amount of operations/debugging** is done by Agents. For those who haven't caught up, the bottleneck is often the **environment and processes**, not the ceiling of model capabilities.
+The figures Guo cites give a sense of scale. The teams measured different things over different periods, so the numbers cannot tell us which team was more productive.
 
-### Three Anchor Points (For calibrating magnitude, not exact audits)
+| Project | Workload | Human involvement |
+|---|---|---|
+| Peter Steinberger / OpenClaw | Over 6,600 commits in one month, often with 5–10 agents running at once | Steinberger makes architectural decisions and sometimes ships without reading every line |
+| OpenAI internal product | A team that started with three engineers produced about a million lines in five months, averaging roughly 3.5 PRs per engineer per day | Engineers built the harness from scratch and deliberately left all coding to agents |
+| Stripe Minions | Over 1,000 merged PRs per week | An engineer assigns a task in Slack. An agent writes the code, runs CI, and opens a PR for human review |
 
-| Entity | Phenomenon (Original Text) | Interpretation |
-|------|----------------|------|
-| **Peter Steinberger / OpenClaw** | Over **6600+ commits** per month; often **5–10** Agents running simultaneously; code can be **shipped without reading line-by-line** | Extreme individual practice; humans act as "benevolent dictators" for architecture |
-| **OpenAI Squad** | **3** engineers, **5** months, ~**1 million lines**, intentionally **zero hand-written code**; ~**3.5 PRs/day** per person and still growing with headcount | Internal product; harness built from scratch |
-| **Stripe Minions** | **1000+** merged PRs per week; drop a task in Slack → Agent writes code, passes CI, opens PR | Enterprise-grade brownfield + heavy toolchain |
+Brockman recommends appointing an **agents captain** on each team to decide where agents fit into daily work. After adopting the Codex app, Guo spent more time setting scope, assigning tasks, and reviewing changes.
 
-**Common Conclusion**: The bottleneck is usually not "can the model write code?", but rather **structure, tools, and feedback**—consistent with OpenAI 11. Although the three cases have different risk tolerances (open-source experiment vs. internal tool vs. payment-grade production), they converge on the same points, making the **signal even stronger**.
+These responsibilities shape the harness. If Codex keeps breaking a dependency rule, how can it catch and correct the mistake before review? [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/) describes this approach. In the terms used in [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/), agents need both guides that explain the rules up front and sensors that check the results.
 
-## Core Concept 1: The Engineer's Work Splits in Half (and happens concurrently)
+## Four recurring practices
 
-Echoing the shift "from maker schedule to manager schedule," but more granularly:
+### 1. Automate architectural checks
 
-### Half A: Building the environment (Building the harness)
+OpenAI specifies which modules each layer can depend on. Codex wrote linters and structural tests to enforce those rules on every change. Other teams could use ArchUnit to prohibit imports across layers. Böckeler suggests that the ease of enforcing such constraints may eventually influence which technologies teams adopt.
 
-The OpenAI team expressed: When Codex gets stuck, the question isn't "try tweaking the prompt again," but rather:
+Stripe gives agents prewarmed development environments called devboxes. They match the setup engineers use while keeping agents isolated from production and the public internet. Toolshed, an MCP service, provides access to over 400 internal tools.
 
-> **What capability/structure/feedback is the environment missing that would allow the Agent to reliably proceed?**
+### 2. Explain the fix in the error message
 
-This includes: architectural boundaries, linters, CI, file systems, and observability tools—which is exactly [Hashimoto 16](/en/blog/16-mitchell-hashimoto-harness-origin/)'s **"Agent makes a mistake → engineer it so it doesn't happen again."**
+Brockman recommends listing the tools engineers rely on and assigning someone to make them available through a CLI or MCP. Fast tests and well-defined component interfaces help agents check their work after each change.
 
-### Half B: Managing the work
+Guo felt more confident accepting changes once he told Codex exactly which checks to run before committing. OpenAI went a step further. When an agent violates an architectural rule, the linter explains how to fix the problem while the agent is still working.
 
-- Steinberger: **Extensive planning followed by execution**; acts as an architectural gatekeeper on OpenClaw, discussing only architecture in Discord, not line-by-line code.
-- Brockman: Each team appoints an **agents captain** to think about how Agents fit into workflows.
-- The author himself: After Codex App changed his rhythm, his time shifted from **implementation** to **scoping, directing, and reviewing**.
+### 3. Leave a record for whoever takes over
 
-### Coupling of the Two Halves
+Think of AGENTS.md as a README for agents. It can cover build steps, tests, conventions, and common pitfalls. Claude Code defaults to `CLAUDE.md`, so teams using several tools need to check which instructions each one reads.
 
-It is **not** "build the harness first, then manage the Agents." Both happen **simultaneously**:
+Every instruction in Hashimoto's Ghostty file traces back to a specific mistake. OpenAI keeps AGENTS.md short and links to designs, architecture diagrams, execution plans, and quality ratings in `docs/`. Background agents open PRs to update stale documentation.
 
-- Agent fails → exposes an environment gap → patch the harness
-- The better the harness → the lower the management friction → the more parallel sessions can run
+In Anthropic's long-running experiments, covered in [10](/en/blog/10-effective-harnesses-for-long-running-agents/), each session resembled a handoff between engineers who had never met. A progress file and a feature list showed the next agent what remained. Agents were less likely to make unintended changes to test records in JSON than in Markdown.
 
-Cross-referencing [Böckeler 14](/en/blog/14-martin-fowler-harness-engineering-review/): guides (feedforward) and sensors (feedback) must be used together; you can't just write AGENTS without validation.
+### 4. Review the plan before coding
 
-## Core Concept 2: Building the Harness—Four Recurring Practices
+Boris Tane at Cloudflare considers separating planning from execution his most important change. It lets him make architectural decisions early, reducing rework and token use. Many coding tools now offer a dedicated planning mode.
 
-### 2.1 Architecture as guardrails
+In the experiment described in [10](/en/blog/10-effective-harnesses-for-long-running-agents/), Anthropic's initializer agent turned a high-level request into over 200 features. Each had test steps and initially carried a failing status. Later agents could work on one feature at a time and see how much remained.
 
-**OpenAI** (From the Harness Engineering post, cited by Playbook):
+## When should a person step in?
 
-- Strict **layered domain models**; dependency directions and edges are mechanically enforced by **Codex-generated linters + structural tests**.
-- Rules that are "nagging" in human processes become a **multiplier** in the Agent world—code it once, apply it everywhere.
+**Decide which jobs can run unattended.** Steinberger supervises 5–10 sessions and Guo runs 3–4. Both redirect agents as they work. Stripe relies on devboxes, Toolshed, and CI to let agents work independently until review. A team could start with tightly scoped tasks and keep monitoring complex changes. For work involving several agents, [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/) shows how task locks prevented duplicate work across 16 containers.
 
-**Birgitta Böckeler** (martinfowler.com): To increase trust in AI-generated code, we might need to **narrow the solution space** rather than expand the prompt—in the future, we may choose tech stacks that are **best suited for harnessing**, rather than the most flexible ones.
+**Decide what to look for in review.** Brockman argues that a person remains responsible for merged code. Even when PRs pile up, the review standard should be at least as high as for human contributions. Steinberger focuses on architecture and scalability in Discord discussions with contributors. Guo suggests asking whether a solution is too clever, whether an abstraction earns its keep, and how hard the code will be to change in six months.
 
-**Stripe**:
+## Four open questions
 
-- **Pre-warmed devbox**—a development environment identical to human setups, but isolated from production/the external internet.
-- **400+** internal tools accessed via **Toolshed (MCP)**—Agents need **the same context and tool surface as humans**, not an API patched on as an afterthought.
-
-| Organization | Form of Guardrails |
-|------|----------|
-| OpenAI Squad | Layering + mechanical linters |
-| Stripe | Isomorphic devbox + tool parity |
-| General Teams | ArchUnit, module boundaries, prohibiting cross-layer imports |
-
-### 2.2 Tools are both foundation and feedback (Tools)
-
-Brockman suggests:
-
-> Maintain a **list of tools** the team relies on, and assign an owner so Agents can access them (CLI/MCP).
-
-Tools **don't just expand capabilities**—with linters, tests, and browser automation, humans gain confidence in **every diff**. The author experienced this firsthand: explicitly instructing Codex to run certain linters/tests before committing significantly increased confidence.
-
-**OpenAI's Advanced Approach (Called one of the smartest points by Playbook)**:
-
-- **Linter error messages = fix guidelines**—when an architectural rule is violated, the message doesn't just flag it; it **teaches the Agent how to fix it**.
-- Tools **teach the Agent during the work process** (Böckeler's sensor signals designed for LLMs).
-
-Brockman added: **Fast tests + high-quality component interfaces**—letting the Agent assemble within boundaries, rather than wiring things haphazardly.
-
-### 2.3 Documentation is the system record (Documentation)
-
-**AGENTS.md** (The agents.md consensus): A README for the Agent—build, test, conventions, architecture, and gotchas. Claude Code still defaults to `CLAUDE.md`, causing slight friction in the ecosystem.
-
-**Key Usage** (Brockman + Hashimoto):
-
-- **Update it every time an Agent makes a mistake**—don't write it once and let it rot.
-- Hashimoto's Ghostty example: **Every line corresponds to a past agent failure** that is now prevented.
-
-**OpenAI's Extension**:
-
-- A short **AGENTS.md points to** a deep source of truth in `docs/` (design, architecture diagrams, execution plans, quality grading).
-- **Background Agents do doc gardening**—documentation is maintained by Agents, opening PRs to clean up outdated content (consistent with 11).
-
-**Anthropic's Long Tasks** (Playbook echoing [10](/en/blog/10-effective-harnesses-for-long-running-agents/) from another angle):
-
-- Progress files, feature lists; even **JSON tracking**, which is harder for Agents to mess up compared to Markdown—like **a handover between engineers who have never met**.
-
-### 2.4 Planning is the new "writing code" (Planning)
-
-Industry consensus: **Written plans first, reviewed by a human, before execution**. Most coding tools already have a **Plan mode**.
-
-**Cloudflare's Boris Tane** (Cited by Playbook):
-
-> Separating planning from execution is the **single most important** thing I did—it saves tokens, preserves architectural decision power, and reduces wasted effort.
-
-**Anthropic initializer** ([10](/en/blog/10-effective-harnesses-for-long-running-agents/)):
-
-- Generates **200+** features from a high-level prompt, each containing test steps, initially all marked as **failing**—preventing one-shot attempts or premature claims of completion.
-
-The author's feeling: After Codex App upended his daily routine, **the most important work happens before any code is written**.
-
-## Core Concept 3: Becoming an AI Manager—Three Daily Skills
-
-### 3.1 Say no to slop
-
-Brockman's 5th point:
-
-> Merged code still needs a human owner; the review standard should be **at least** identical to human-written code.
-
-When Agents open PRs faster than you can review them, the temptation is to **lower the bar**—sources unanimously oppose this.
-
-Although Steinberger doesn't read line-by-line, he **deeply cares about architecture and scalability**—acting as OpenClaw's architectural gatekeeper, and only discussing major decisions on Discord with contributors. The Playbook uses a **master carpenter/apprentice** analogy: you are hiring for the **finished product and taste**, not necessarily for them to manually saw the wood.
-
-The author calls this **bullshit detection**—the higher the output volume, the more it is needed: is it too clever? will it be hard to maintain in six months? is the abstraction level correct?
-
-### 3.2 Orchestration, not just delegation
-
-| Mode | Who is doing it | Characteristics |
-|------|--------|------|
-| **Attended concurrency** | Steinberger, the author | 5–10 or 3–4 sessions; human continuously redirects |
-| **Unattended concurrency** | Stripe Minions | Drop task in Slack and leave; human only intervenes at review |
-
-Unattended mode requires a **much heavier harness** (Toolshed, devbox, CI)—most teams aren't there yet. The intermediate state: **attended for complex tasks, unattended for clearly scoped tasks**.
-
-Cross-referencing [Carlini 17](/en/blog/17-anthropic-parallel-c-compiler-agents/): 16 parallel containers is an extreme attended + locked-task design; Stripe is productized unattended.
-
-## Core Concept 4: Four Open Questions That Remain Difficult
-
-The Playbook honestly lists areas where there is **no convincing consensus yet**:
-
-1. **Functionally correct but hard-to-maintain code (entropy)**
-   Brockman's closing question: How do we prevent slop from seeping in through different forms? OpenAI started using **GC agents** to sweep for inconsistencies—still emerging.
-
-2. **Behavioral validation gaps**
-   Böckeler critiques Harness articles: they lack **functional/behavioral** validation. Anthropic's long-task research: Agents often **mark tasks as complete without E2E testing**; browser automation has a **jagged frontier** (e.g., Puppeteer cannot see native alerts).
-
-3. **Brownfield retrofitting**
-   Most success stories are **greenfield** or built with a harness from scratch. A ten-year-old codebase, lacking architecture, with sparse tests—is like running static analysis for the first time: a **flood of alarms**. How to harness a brownfield remains open.
-
-4. **Cultural adoption**
-   It won't happen automatically—it requires someone to build the harness, define processes, and iterate. **The good news**: The investment compounds—every AGENTS update, every linter tutorial, and every MCP tool accelerates subsequent tasks.
+1. **How do we keep working code maintainable?** OpenAI has started using cleanup agents to find inconsistencies. The long-term effects remain unclear.
+2. **Does the feature actually work?** As Böckeler points out, structural checks cannot establish functional correctness. Anthropic saw agents claim completion without end-to-end tests. Even automated browser tests can miss native alerts.
+3. **Where should an older project start?** Turning on every rule in a ten-year-old codebase with few tests can generate a flood of warnings. Teams still need to decide which ones to address first.
+4. **Who keeps improving the process?** Each update to a guide, check, or tool can save time on future tasks. Someone has to track recurring problems and maintain the workflow.
 
 ## Comparison with Phase 1 / Phase 2 Series
 
@@ -199,22 +104,11 @@ The Playbook honestly lists areas where there is **no convincing consensus yet**
 | [Parallel 19](/en/blog/19-parallel-ai-what-is-agent-harness/) | Definition and the five-step loop |
 | [HumanLayer 21](/en/blog/21-humanlayer-skill-issue-harness/) | Tactical checklist for configuration |
 
-The unique value of the Playbook: **Synthesizing cases into a checklist**, making it easy to self-assess "are we missing environment building, work management, or validation?"
+## Where to start
 
-## Takeaways and Recommendations (Actionable)
+Steinberger observed that people who love shipping products often adapt quickly. For someone who enjoys solving algorithmic puzzles, giving up the pleasure of writing the code can be harder.
 
-1. **Roles**: Appoint a **harness owner** or **agents captain**; otherwise, the dividends of model upgrades will be consumed by environment debt.
-2. **Linters**: Error messages must **teach the Agent how to fix**, not just block CI.
-3. **AGENTS.md**: Keep it short, alive, and point to a deeper `docs/`; update it every time a mistake is made.
-4. **Plan mode**: Make it the team default, especially for architectural and cross-module changes.
-5. **Concurrency Strategy**: Strengthen the harness first before pushing for unattended; keep complex tasks attended.
-6. **Review**: Maintain the bar for slop; practice **high-abstraction reviews** (architecture, maintainability), not line-by-line spell checking.
-
-## Summary
-
-The Ignorance.ai Playbook documents a **discipline in the making**: an intertwining of software architecture, team management, and context engineering. Steinberger observed: People who love algorithmic puzzles have a harder time being agent-native; those who love **shipping products** adapt faster—"letting go of writing every line by hand" is itself an emotional cost.
-
-For readers, the most practical takeaway from this article is **the two halves of work + four environment-building practices + three management skills + four open questions**—you can use a single table to cross-reference your own organization, and then decide whether next quarter's investment should be in linters, Toolshed-like integrations, or Plan/AGENTS discipline.
+Look at the last few PRs reviewers sent back. If the same error keeps recurring, ask the harness owner to update AGENTS.md or add repair instructions to a linter. If reviewers keep discovering that a change went in the wrong direction, review the plan before the agent starts editing multiple modules.
 
 ## Series Guide
 

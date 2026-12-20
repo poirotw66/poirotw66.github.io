@@ -1,14 +1,17 @@
 ---
 title: "16 個平行 Claude 建 C 編譯器：Anthropic 的 Agent Teams 與長程 Harness 實驗"
-description: "深讀 Nicholas Carlini 實驗文：近 2000 次 session、約兩萬美元 API、十萬行 Rust 編譯器能編 Linux 6.9——鎖任務、測試 Harness、GCC oracle、多角色分工與能力邊界。"
+description: "讓 16 個 Claude 一起寫 C 編譯器，怎麼避免大家同時修同一個錯？從 Anthropic 的實驗看任務鎖、測試回饋和 GCC 如何幫忙定位問題。"
+
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "深讀 Nicholas Carlini 實驗文：近 2000 次 session、約兩萬美元 API、十萬行 Rust 編譯器能編 Linux 6.9——鎖任務、測試 Harness、GCC oracle、多角色分工與能力邊界"
+  - "近 2,000 次 Claude Code 工作階段、約兩萬美元 API 費用，換來一套用 Rust 寫成、能編譯 Linux 6.9 的 C 編譯器。"
+  - "平行開發能不能加快進度，取決於能否拆出彼此獨立、各自能驗證的工作。"
+
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["AI Agent","Harness Engineering","Anthropic","Multi-Agent","Claude"]
 cluster: "ai-agent"
@@ -17,23 +20,19 @@ clusterOrder: 14
 image: "/blog/17-anthropic-parallel-c-compiler-agents/title_image.webp"
 showToc: true
 ---
-Anthropic Safeguards 研究員 **Nicholas Carlini** 在 2026 年 2 月發表了一篇實驗紀錄：他讓 **16 個平行運行的 Claude**（以 agent teams 方式）在幾乎沒有人類即時介入的情況下，**從零**寫出一個 **Rust 實作的 C 編譯器**。產出約 **十萬行**程式碼，能在 **x86、ARM、RISC-V** 上編譯 **Linux 6.9**，通過多數編譯器測試（含 GCC torture），並能編譯、執行 **Doom**——開發過程為 **clean-room（無網路）**，僅依賴 Rust 標準庫。
+讓 16 個 Claude 一起修編譯器，哪種情況下反而快不起來？當大家都被同一個 Linux 核心編譯錯誤擋住，分頭動手卻互相蓋掉對方的修改時。
 
-這不是「我們發佈了下一代 GCC」的產品文，而是 **壓力測試**：在 Claude 4 系列演進中，用同一極難目標探測 **自主軟體開發** 的上限，並把筆墨放在 **如何設計 harness** 讓長時間、多 session、多 Agent 的系統仍能定向進步。若你已讀 [長任務 Harness（blog 10）](/blog/10-effective-harnesses-for-long-running-agents/) 的 initializer／coding 分工，本篇補上 **多實例並行、鎖任務、測試 oracle** 這一維；建議搭配 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)。
+Anthropic 研究員 Nicholas Carlini 在 2026 年 2 月分享了這次實驗。他讓 16 個 Claude 在沒有網路的環境中各自工作，共用同一份程式碼，幾乎不需要人隨時下指令。這種分工方式就是他所稱的 **Agent Teams**。團隊從零開始，用 Rust 和標準函式庫寫出約十萬行的 C 編譯器。
 
-> **Agent Teams（Carlini 用語）**：多個 Claude 實例在共享程式庫上平行工作，無需操作者持續在線共同編輯——他認為這大幅擴展了 LLM agent 可完成的範圍。
+[上一篇長任務案例](/blog/10-effective-harnesses-for-long-running-agents/)討論如何交接進度，這次多了一個問題：同時有這麼多 Agent 工作，怎麼讓每個都知道自己該修哪裡？
 
 > **花花的一句話**
 >
-> 喵～16 隻 Claude 聯手從零寫出十萬行 C 編譯器，這不是魔法，而是強大 Harness 設計的極致展現喔！把 Agent 關在無網路環境裡瘋狂寫 Code 真的很硬派呢～🐾
+> 喵～十六隻貓一起追同一隻老鼠，其他十五隻老鼠呢？
 >
 > **花花的工程提醒**
 >
-> 在設計長程多 Agent 任務時，請確保你的測試 Harness（例如 GCC oracle）和任務鎖定機制足夠強健，否則平行處理只會製造更多衝突與混亂。
-
-原文出處：
-**Nicholas Carlini（2026）. Building a C compiler with a team of parallel Claudes.**
-來源：[Anthropic：Building a C compiler with a team of parallel Claudes](https://www.anthropic.com/engineering/building-c-compiler)
+> 任務鎖能避免兩個 Agent 接下同一張工單。若兩張工單背後是同一個錯誤，還是得靠測試把問題找出來。
 
 ## 背景：為什麼選「C 編譯器 + Linux kernel」
 
@@ -65,14 +64,9 @@ Carlini 長期用 **極難但可驗證** 的專案當標尺（先前也有類似
 | API 費用 | 略低於 **\$20,000** |
 | 產出規模 | ~**100,000** 行（Rust 編譯器） |
 
-對一般開發者，兩萬美元是驚人開銷；對「從零做能編 kernel 的編譯器」的人類團隊估計，仍可能是**小數分之一**。文章也提醒：相對最貴的 Claude Max 訂閱，這是**極端實驗**，不是日常開發預算。
+這筆費用只反映本次實驗的 API 用量，不能據此推算一般專案的預算，也不能直接換算成省下的人力成本。
 
-**可驗證成果（摘錄）：**
-
-- Bootable **Linux 6.9**（x86 / ARM / RISC-V）
-- 另可編譯 QEMU、FFmpeg、SQLite、Postgres、Redis 等
-- 多數套件 **~99%** pass（含 GCC torture）
-- **開發者終極笑點測試**：能編譯並跑 Doom
+編譯器可以建置能在 **x86、ARM 和 RISC-V** 上啟動的 **Linux 6.9**，但 x86 開機的部分步驟仍需要 GCC。它也能編譯 QEMU、FFmpeg、SQLite、Postgres、Redis，甚至可以編譯並執行 Doom。包括 GCC torture 在內，多數測試套件的通過率達到約 **99%**。
 
 ## 核心概念 1：長程迴圈——別讓 Agent 在中途「等人」
 
@@ -109,7 +103,7 @@ done
 1. **一次只能做一件事**——多個 bug 無法真正並行修。
 2. **難以專業化**——有人希望另開 session 專做文件、品質、子任務。
 
-他的 parallel 實作刻意保持 **bare-bones**：
+Carlini 只用 Docker 和 Git 就能讓多個 Agent 分工。
 
 ### 基礎設施
 
@@ -126,7 +120,7 @@ done
 2. 若兩個 Agent 搶同一檔名，**git 同步**會讓後到的失敗，進而選別的任務。
 3. Agent 完成工作 → **pull** → merge 他人變更 → **push** → 刪鎖。
 4. Merge conflict **頻繁**；預期由 Claude **自己解**。
-5. 外層再 spawn **新容器 + 新 session**，循環。
+5. 外層程式啟動新容器，開一輪新對話繼續工作。
 
 **沒有**：專用 Agent 間通訊、總 orchestrator、高層目標強制分配——多數時候每個 Claude 挑「下一個最明顯的問題」；卡住時會寫 **failed approaches** 與剩餘任務文件。讀 git log 像看團隊紀錄片。
 
@@ -142,12 +136,12 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 - 為開源專案寫 **build / verify** 腳本
 - **觀察** Agent 反覆犯的錯 → **為該模式加測試**
 
-### 後期 regression 危機
+### 新功能讓舊功能失效時怎麼辦？
 
-專案後期常見：**每加功能就破舊功能**。對應措施：
+專案後期常見：**每加功能就破舊功能**。他的做法：
 
-- 上 **CI**
-- 更嚴格要求 Agent 在 commit 前自測，新 commit **不能**弄紅主線
+- 加入持續整合（CI）檢查
+- 更嚴格要求 Agent 在 commit 前自測，避免新提交的變更讓主分支的測試失敗
 
 這與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 的 **computational sensors**、[OpenAI 11](/blog/11-harness-engineering/) 的機械化邊界是同一語言：**可機械驗證的不變量**。
 
@@ -157,16 +151,16 @@ Agent 會全力解決你給的目標。若測試量錯東西，它會**完美地
 
 ### 冷啟動與定向
 
-每個 Agent 進**新容器、零對話歷史**，在大 repo 上要花很久 **orient**。因此要求：
+每個 Agent 都從新容器開始，看不到之前的對話。為了讓它快速了解專案現況，Carlini 做了幾項安排。
 
 - **README、progress** 頻繁更新
 - 測試輸出：**少而精**進 context；細節進**檔案**
 - 錯誤格式：`ERROR` 與原因**同一行**，方便 `grep`
-- **預先彙總統計**，避免 Agent 自己重算一大坨 log
+- **預先彙總統計**，避免 Agent 重讀大量日誌來計算通過率
 
 ### Context 污染
 
-Harness **不應**向 context 噴幾千行無用輸出——這與 [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 的 tool output offloading、[HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/)「成功靜默、失敗才吵」一致。
+不必把幾千行成功紀錄都塞進對話——這與 [LangChain 15](/blog/15-langchain-agent-harness-anatomy/) 的 tool output offloading、[HumanLayer 21](/blog/21-humanlayer-skill-issue-harness/)「成功靜默、失敗才吵」一致。
 
 ### 時間盲（time blindness）
 
@@ -179,38 +173,19 @@ Agent **沒有時間感**，可能花數小時跑測試卻不推進主線。對�
 
 ## 核心概念 5：平行何時有用——從「獨立失敗測試」到 Linux kernel
 
-### 階段 A：大量獨立失敗
+起初有很多互不相干的測試失敗，每個 Agent 各挑一個修就好。等到通過率接近 99%，Carlini 改讓不同 Agent 分頭試著編譯 SQLite、Redis、libjpeg、MQuickJS 和 Lua 等小型開源專案。
 
-測試套件裡很多**互不相依**的 fail → 每個 Agent 領不同 fail，**平行 trivial**。
+Linux 核心卻是一次大型整合測試。只要卡在同一個問題，16 個 Agent 就可能各自修同一段程式，還互相覆寫結果。
 
-### 階段 B：~99% 通過後
+### 用 GCC 當對照，縮小出錯範圍
 
-改派不同 Agent 去讓不同**小型開源專案**編過（SQLite、Redis、libjpeg、MQuickJS、Lua…）。
+Carlini 讓 GCC 編譯大部分檔案，只挑一小部分交給 Claude 寫的編譯器。每次改變這批檔案的組合，再檢查建置和執行結果。
 
-### 階段 C：Linux kernel——16 人修同一個洞
+如果某個組合失敗，就先把其中一半改回 GCC 編譯，看看問題是否還在。反覆縮小範圍後，各個 Agent 就能分頭追查不同的檔案。有些檔案單獨測都沒事，一起用才出錯，這時還要找出能重現問題的最小組合（delta debugging）。
 
-編譯 kernel 不像「幾百個獨立測試」，而是**一個巨型整合任務**。16 個 Agent 常：
+## 除了修錯，Agent 還能怎麼分工？
 
-- 撞上**同一個 bug**
-- 各自修、**互相覆寫**
-- **加人不加速度**
-
-### 解法：GCC 作 online oracle
-
-新測試 harness 思路：
-
-- **隨機**用 GCC 編譯 kernel 的**大部分**檔案
-- 僅**子集**用 Claude 編譯器編譯
-- 若整體仍 OK → bug 在 Claude 子集
-- 否則在子集內再**二分**哪些改回 GCC 編譯
-
-於是不同 Agent 可平行修**不同檔案**上的不同問題。之後還需 **delta debugging**：有些檔案**單獨**能過、**合併**才掛，要成對找出。
-
-> **啟示**：多 Agent 的價值取決於 harness 能否把任務切成**可獨立驗證的單元**；否則只是重複勞動。
-
-## 核心概念 6：多角色 session（軟性專業化）
-
-除「修 bug」外，他還用平行跑**專門化** session（因 LLM 愛重複造輪子）：
+Carlini 也安排了幾類專門工作。
 
 | 方向 | 目的 |
 |------|------|
@@ -264,20 +239,13 @@ Carlini 認為每一代模型都開啟新工作方式：補全 → 函式體 →
 | 驗證 | E2E UI、指標 | 瀏覽器自動化 | 編譯器測試、GCC oracle |
 | 人的角色 | 建環境、審方向 | 設計 harness | **事後讀 log** |
 
-## 啟示與建議：可落地的四條
+## 如果你也想試平行開發
 
-1. **先問「驗證器量什麼」**：Agent 會優化 metric；錯誤測試比沒測試更危險。
-2. **日誌與 progress 是給下一個 session 的**：格式要 `grep` 友好、成功路徑別灌爆 context。
-3. **多 Agent 前先分解**：能否用 oracle／子樣本／檔案粒度切開？kernel 反例已示範。
-4. **把 git history 當教材**：比單次 chat 更能學 harness 如何演進。
-
-## 小結
-
-Carlini 用 **\$20k 級實驗** 說明：Opus 4.6 + **簡單但嚴格的 harness**（無限迴圈、鎖、測試、GCC 分割）可以逼近「自主寫編譯器」的邊界；同時**誠實標出** 16-bit、連結器、效率與安全治理的缺口。對一般團隊，不必複製 16 容器，但應複製 **「為 Agent 設計 verifier」** 的執念。
+先挑兩個能單獨重現的錯誤，分給兩個 Agent。檢查測試能否分別指出哪一個修好了、哪一個還沒好。要是每次都只能看到同一行「建置失敗」，先改善測試輸出，比再多開幾個 Agent 有用。
 
 ## 系列導讀
 
-- [Harness 閱讀地圖 13](/blog/13-harness-engineering-reading-map/)（清單 **#6**）
+- [Harness 閱讀地圖 13](/blog/13-harness-engineering-reading-map/)
 - 下一篇：[18 Phil Schmid — 2026 與 durability](/blog/18-phil-schmid-agent-harness-2026/)
 
 原文出處：

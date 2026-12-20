@@ -43,8 +43,8 @@ series:
 
 - **Problem:** Document queries differ in difficulty and evidence type. BM25 is cheap but can miss charts and semantic paraphrases. Multimodal late interaction can preserve page details, but it may impose a high latency cost on every ordinary query. A fixed pipeline applies the same cost and failure mode to all queries.
 - **Core insight:** The paper turns “which retriever should we use?” into a prediction for each query. RetrievalRouter reads query text and selects one of five routes—BM25, text dense, text reranking, multimodal dense, or multimodal reranking. Its training target balances per-query nDCG@5 against normalized latency.
-- **Strongest evidence:** Across 11 datasets from REAL-MM-RAG, T2-RAGBench, and MMDocRAG, totaling 85,103 queries, the authors report nDCG@5 of 0.755 and mean latency of 0.666 seconds at λ=0.1. The most accurate static multimodal late-interaction system scores 0.737 at 8.283 seconds (Section 6, [Tables 1–2](https://arxiv.org/html/2608.25625v1#S6.T1), [Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2)).
-- **Main boundary:** These are offline benchmark measurements made on one NVIDIA H100 80GB GPU. The study does not establish the full cost of building, updating, and storing multiple indexes, serving concurrent traffic, changing hardware, or handling query-distribution shift.
+- **Key evidence:** Across 11 datasets from REAL-MM-RAG, T2-RAGBench, and MMDocRAG, totaling 85,103 queries, the authors report nDCG@5 of 0.755 and mean latency of 0.666 seconds at λ=0.1. The most accurate static multimodal late-interaction system scores 0.737 at 8.283 seconds (Section 6, [Tables 1–2](https://arxiv.org/html/2608.25625v1#S6.T1), [Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2)).
+- **Main limitation:** These are offline benchmark measurements made on one NVIDIA H100 80GB GPU. The study does not establish the full cost of building, updating, and storing multiple indexes, serving concurrent traffic, changing hardware, or handling query-distribution shift.
 
 This paper tackles a practical RAG tension: some questions need only lexical matching, others need semantic matching, and still others require reading tables, charts, or evidence spread across pages. Running the heaviest multimodal late-interaction pipeline for every query slows down easy cases. Using only a cheap text-vector route can lose visual evidence before retrieval begins. RetrievalRouter therefore adds a small query encoder that chooses a retrieval pipeline at query time. Its results show a better accuracy-latency position than fixed pipelines on the datasets and hardware it measured. The operational question remains whether offline query latency captures the real cost of maintaining and serving a multi-pipeline system.
 
@@ -52,7 +52,7 @@ This reading follows arXiv v1, submitted August 26, 2026; the authors and reposi
 
 ## Limits of prior approaches: a fixed route imposes the same cost on different queries
 
-A common approach fixes one retriever at design time or escalates from a cheap route only when a query fails. These rules cannot express the case where two routes both find relevant documents but one produces a substantially better ranking for that particular query. They can also impose visual-processing costs on queries that do not need them. Late interaction preserves fine-grained evidence but adds inference and index cost; reranking narrows the candidate set, yet can still waste work or hurt ranking when a dense route is already sufficient. The gap addressed here is to learn a quality-efficiency choice for each query across heterogeneous retrieval pipelines over the same underlying corpus.
+A common approach fixes one retriever at design time or escalates from a cheap route only when a query fails. These rules cannot express the case where two routes both find relevant documents but one produces a substantially better ranking for that particular query. They can also impose visual-processing costs on queries that do not need them. Late interaction preserves fine-grained evidence but adds inference and index cost; reranking narrows the candidate set, yet can still waste work or hurt ranking when a dense route is already sufficient. Can a model predict when a better ranking is worth the extra wait?
 
 ## The retrieval design space: modality and architecture are separate axes
 
@@ -82,7 +82,7 @@ These examples explain the qualitative cases in Figure 1; they do not mean that 
 
 A subtle point is that “fit” combines **retrieval effectiveness** and **relative latency**. Changing λ changes what the router is trained to optimize; it is not merely a runtime speed knob. The paper trains separate checkpoints for different λ values to trace a frontier. A deployed λ=0.1 model cannot be assumed to behave like a λ=0.7 policy simply by changing a parameter at inference time.
 
-## Walk one query through the method: from route candidates to one selection
+## How the router handles a question about a bar chart
 
 Suppose a user asks, “In the annual report, which color marks overseas revenue in the bar chart?” This is an explanatory example, not a verbatim query from the paper's evaluation.
 
@@ -93,7 +93,7 @@ Suppose a user asks, “In the annual report, which color marks overseas revenue
 5. **Choose one route online and return candidates:** The policy receives the “bar-chart color” query and chooses BM25, TD, TR, MD, or MR, after which that route retrieves pages. If the visual cue resembles patterns in the training data, a multimodal route may be suitable. The router does not prove that the chosen route will succeed, and it does not check whether another route would return a better answer.
 6. **Treat a retrieval failure as distinct from policy confidence:** If the query needs long-range textual reasoning, or image rendering has lost the chart colors, the classifier can predict the modality while retrieval still fails because of index or model limitations. Router selection quality is not a substitute for checking relevance on each query.
 
-The workflow separates two kinds of work. During data preparation, potentially expensive measurements across multiple retrieval routes create per-query supervision. At inference, a small policy avoids running every route for every query. The cost of measuring all routes on the training queries belongs to the supervision and evaluation process. It should not disappear from the engineering picture just because online policy overhead is 15 milliseconds.
+Routing adds about 15 milliseconds to a live query. Preparing the training labels costs more because the researchers must run all five routes on every training query to learn how each performs.
 
 ## The mechanism: five actions, soft targets, and the λ frontier
 
@@ -109,7 +109,7 @@ To avoid forcing ties or near-ties into a single hard label, the authors divide 
 
 The query encoder starts from frozen Qwen3-0.6B-Base weights, with LoRA adapters on attention and feed-forward projections. The query alone becomes a pooled 1,024-dimensional representation, followed by a linear decision head. At inference the system takes $\arg\max_i\pi_\theta(p_i|q)$. This is a single-action selection policy, not a cascade or an ensemble of retrieval results. The per-query Oracle must be kept distinct from the deployable router: the Oracle can inspect the actual reward of each route for a test query before selecting the best one. It is an upper-bound reference, not a query-only policy with the same information available at inference.
 
-There is also an operational distinction in where λ appears. It changes the training reward and helps trace the policy frontier. Once a checkpoint is deployed, the online query does not cause the system to adjust its quality-speed preference dynamically. To switch from a low-latency mode to a quality-oriented mode, the evaluated approach uses another trained checkpoint and calls for revalidation under the new workload; it does not establish that modifying λ on an existing policy will work.
+To prioritize speed during peak hours, you would need to load a checkpoint trained to favor speed and test it under peak traffic. The deployed model does not adjust its preferences as the queue grows.
 
 > **Huahua's engineering note**
 >
@@ -140,7 +140,7 @@ The route distribution gives a view into what the policy learned. Figure 3 shows
 ![Figure 3(b): Baseline route allocation.](/paperReading/103-retrievalrouter-adaptive-document-retrieval/figures/fig3-routing-distribution-baseline.png)
 *Figure 3 (Section 6.1): The top panel shows RetrievalRouter and the bottom panel the adapted strategy-selection baseline, allocating queries across actions at different λ values. It complements Figure 2 by showing how the frontier changes with action allocation; it does not measure online traffic. Source: [paper Figure 3](https://arxiv.org/html/2608.25625v1#S6.F3). The paper is licensed under CC BY 4.0; both original raster panels are reused unchanged with attribution.*
 
-Figure 4 compares router and Oracle decision quality. Rows group queries by the selected route; columns show each route's reward on the same set of queries. Both have a strong diagonal pattern: for queries assigned to a route, that route is near the better rewards. This gives more support for discriminative selection than aggregate nDCG alone. But the heatmap averages within selected-route groups; it does not show that every query was routed correctly. The Oracle selects TL 213 times and ML 39 times, compared with 882 selections of TR and 1,068 of MR. In this dataset and at this λ, reranking captures most queries that benefit from fine-grained interaction, though a small subset still favors pure late interaction.
+Figure 4 compares router and Oracle decision quality. Rows group queries by the selected route; columns show each route's reward on the same set of queries. Both have a strong diagonal pattern: within each group, the selected route earns one of the highest average rewards. Aggregate nDCG alone would hide this pattern. But the heatmap averages within selected-route groups; it does not show that every query was routed correctly. The Oracle selects TL 213 times and ML 39 times, compared with 882 selections of TR and 1,068 of MR. In this dataset and at this λ, reranking captures most queries that benefit from fine-grained interaction, though a small subset still favors pure late interaction.
 
 ![Figure 4(a): Oracle reward across retrieval routes.](/paperReading/103-retrievalrouter-adaptive-document-retrieval/figures/fig4-reward-heatmap-oracle.png)
 
@@ -174,7 +174,7 @@ Multimodal retrieval also has a clear weakness on text-intensive queries. On Wik
 
 **Direct experimental support:** The authors collect per-query results from five routes across 11 benchmark datasets and 85,103 queries; final prediction comparisons use 8,506 unique test queries. Tables 1–2 and Figures 2–5 report static pipelines, the policy frontier, route allocation, per-route reward groups, and sensitivity to visual density. Each λ setting is trained once with seed 42, with no across-seed variance reported (Appendix A). Paired tests support significance for particular comparisons but do not remove limits from the single training run, benchmark choice, hardware, or external validity.
 
-**Bloss0m interpretation:** The useful contribution is not that “multimodal retrieval is always faster.” It is a measurable policy framing: which quality-cost combination fits each query? If a product's queries and documents are well served by one fixed route, the router may add needless dependencies. If route failure patterns differ across queries, it may be worth rebuilding the frontier on local data and testing it with live traffic.
+**Bloss0m interpretation:** The useful contribution is not that “multimodal retrieval is always faster.” The study shows how to measure when better results justify a longer wait for a particular query. If a product's queries and documents are well served by one fixed route, the router may add needless dependencies. If route failure patterns differ across queries, it may be worth rebuilding the frontier on local data and testing it with live traffic.
 
 | Conclusion supported by the paper | Conclusion that does not follow directly |
 | --- | --- |
@@ -189,9 +189,9 @@ As of October 20, 2026, the authors' [MIT-licensed GitHub repository](https://gi
 
 The provided evaluation script and predictions make table metrics easier to inspect than a paper plot alone. Rebuilding retrieval latency end to end also requires text and multimodal indexes, separate software environments, and the relevant models, data stores, and hardware; the README's setup steps do not imply identical results on arbitrary GPUs. An engineering reproduction could begin by sampling representative local queries, measuring relevance and serving cost for every route, and reserving a time-based or customer-based holdout to check for distribution shift.
 
-## Bloss0m engineering judgment: put the whole cost on the frontier before adoption
+## Bloss0m’s engineering assessment: is faster search worth maintaining several indexes?
 
-**Bloss0m engineering judgment:** If a product serves lexical lookups, semantic paraphrases, visual-document questions, and cross-section searches—and these query types show repeatable differences across routes on local data—query-level routing is worth prototyping as an experiment. Under a fixed corpus and serving topology, record route choice, per-route quality, mean and P95 latency, index memory and storage, build time, and update delay. Do not make the policy the only production path before it is validated against data and load. A reversible rollout can first log suggested routes, shadow-compare them with the fixed baseline, and then shift traffic gradually.
+**Bloss0m engineering judgment:** If a product serves lexical lookups, semantic paraphrases, visual-document questions, and cross-section searches—and these query types show repeatable differences across routes on local data—query-level routing is worth prototyping as an experiment. Under a fixed corpus and serving topology, record route choice, per-route quality, mean and P95 latency, index memory and storage, build time, and update delay. Do not make the policy the only production path before it is validated against data and load. A reversible rollout can first log suggested routes, run them in the background while users still see results from the fixed pipeline, and then shift traffic gradually.
 
 Do not adopt it directly when one inexpensive route already handles the workload; when multiple arms create duplicate or inconsistent indexes without a freshness policy; when a missed retrieval is unacceptable and there is no safe fallback; or when query distribution changes without labeling and drift monitoring. Switching from text extraction to visual models also changes failure modes and privacy boundaries. A single nDCG gain is not enough to decide.
 

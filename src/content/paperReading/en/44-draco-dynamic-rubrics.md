@@ -45,10 +45,10 @@ DRACO studies a harder setting than ordinary RL from verifiable rewards: long-ho
 
 - **Problem:** How can an agent be trained without an outcome oracle, and how can the resulting signal avoid treating a long trajectory as one indivisible action?
 - **Core insight:** Generate, merge, deduplicate, and filter rubrics dynamically for a task and sampled rollout group. Ask the judge to cite the steps behind each verdict, then redistribute the trajectory advantage to those steps with a closed-form rule.
-- **Strongest evidence:** With Qwen3.6-27B, AppWorld test-normal TGC/SGC rises from 69.4/41.1 for the base policy to 85.3/70.6 for DRACO. Against the same-budget outcome-reward reference, the margins are +5.3/+11.3 points (Table 2, Section 4.2). Zero-shot tau-bench Banking success rises from 15.8 to 20.4.
-- **Main boundary:** These are benchmark and end-task results, not direct validation of the judge or of step causality. The authors have no human-rater calibration; a judge may be consistently wrong, and a wrong attribution can still produce a better policy by chance.
+- **Key evidence:** With Qwen3.6-27B, AppWorld test-normal TGC/SGC rises from 69.4/41.1 for the base policy to 85.3/70.6 for DRACO. Against the same-budget outcome-reward reference, the margins are +5.3/+11.3 points (Table 2, Section 4.2). Zero-shot tau-bench Banking success rises from 15.8 to 20.4.
+- **Main limitation:** These are benchmark and end-task results, not direct validation of the judge or of step causality. The authors have no human-rater calibration; a judge may be consistently wrong, and a wrong attribution can still produce a better policy by chance.
 
-Core engineering takeaway: **DRACO is best understood as reward plumbing. It turns an evolving rubric into a comparable trajectory signal, then rewires that existing signal to steps with evidence. It is a useful experiment when you suspect uniform trajectory credit is the bottleneck, but it is not a verifier replacement and should not be the sole control signal for high-risk tools.**
+**DRACO lets you test whether applying the same feedback to every step is holding back learning.** It uses the judge’s evidence to redistribute feedback. For high-risk tools, keep an independent check on the outcome.
 
 > **Huahua's engineering note**
 >
@@ -64,7 +64,7 @@ DRACO is not simply “rubrics instead of no rubrics.” Prior rubric-based meth
 
 For nearby context, see [A²E: An End-to-End Agent Auditing Engine](/en/paper-reading/19-a2e-agent-auditing-engine), which asks how to preserve replayable trajectory and runtime evidence, and [OSReward](/en/paper-reading/08-osreward-agent-evaluation), which shows why benchmark scores, judge bias, and platform failures should not be collapsed into one claim. DRACO moves the control point earlier, into training: which process criteria become reward, and how do they affect the policy?
 
-## Core intuition: rewire a total rather than invent another reward
+## Core intuition: how to divide feedback among steps
 
 The standard GRPO mental model is:
 
@@ -148,7 +148,7 @@ $$
 a_j=A_i\cdot\frac{Nw_j}{n_j\sum_kw_k}.
 $$
 
-The quality weight supplies the direction-correct allocation; $1/n_j$ prevents verbosity from buying more step-total influence; $N$ preserves the total. If there is no citation, or if the normalizer collapses to zero in the unanimous degenerate cases described in Appendix E.7, the implementation falls back to uniform baseline GRPO.
+The quality weight determines each step’s share; $1/n_j$ prevents verbosity from buying more step-total influence; $N$ preserves the total. If there is no citation, or if the normalizer collapses to zero in the unanimous degenerate cases described in Appendix E.7, the implementation falls back to uniform baseline GRPO.
 
 The central invariant is:
 
@@ -156,7 +156,7 @@ $$
 \sum_j n_ja_j=A_iN.
 $$
 
-The scalar total push is exactly the baseline total over the credited tokens. Only its location changes. Since $w_j\geq0$, $a_j$ cannot have the opposite sign from $A_i$: credit preserves reinforcement versus suppression. Appendix E also states no-signal equalization, monotone correctness, length independence, reward-scale invariance, and winner/loser symmetry. These are algebraic properties of the rule, not proof of performance dominance or of judge correctness.
+The advantages sum to the same value as in standard GRPO over the credited tokens. Only its location changes. Since $w_j\geq0$, $a_j$ cannot have the opposite sign from $A_i$: credit preserves reinforcement versus suppression. Appendix E also states no-signal equalization, monotone correctness, length independence, reward-scale invariance, and winner/loser symmetry. These are algebraic properties of the rule, not proof of performance dominance or of judge correctness.
 
 ![DRACO Figure 1: dynamic rubric generation, trajectory reward, and step-advantage reallocation](/paperReading/44-draco-dynamic-rubrics/paper/figure-1-overview.webp)
 
@@ -208,21 +208,12 @@ The judge is the pipeline's largest training cost. The authors replace the front
 
 Appendix B makes this a trade-off rather than a free substitution. On 60,689 criterion verdicts, self-judge agrees with GPT-5.4 on 89.4%, versus 72.0% for a judge that always passes. The disagreement is strongly lenient: self-judge passes 30.4% of criteria GPT-5.4 failed, but fails only 1.3% of criteria GPT-5.4 passed. In generation and union, self-judge writes fewer criteria but keeps too many candidates in the merged set; its discriminative fraction is 31.3% versus 46.5%. Agreement is evidence of operational similarity, not human validity.
 
-## Evidence map and the Paper Essence Contract
+## Evidence map
 
 - **Directly supported by the paper:** the outcome-blind formulation; dynamic per-trajectory rubric generation, union, dropout, and scoring; Eq. 3–7; AppWorld and tau-bench protocols; Table 2 base, outcome-reward, ablation, and self-judge numbers; and Appendix E's conservation, sign preservation, and length-independence properties.
 - **Author interpretation:** dynamic rubrics track evolving policy capability; step credit concentrates a coarse reward on the cited steps; the two components interact to produce the AppWorld gain; and a sufficiently consistent self-judge can lower cost.
 - **Not established:** that criteria faithfully describe the task; that the judge agrees with humans; that `relevant_steps` are causal steps; how discriminative dropout changes training-time variance; or whether the method transfers to real, high-risk, cross-provider, or materially different domains.
 - **Bloss0m engineering judgment:** if you have replayable trajectories, versioned judges, and observable process criteria, DRACO is a good controlled experiment for testing whether uniform credit is limiting RL. Without independent outcome checks and human audit, treat it as an auditable heuristic reward pipeline, not a correctness oracle.
-
-The six contract answers are explicit in the draft:
-
-1. **What problem is solved?** “Paper identity and the limitation it targets” defines verifier-free long-horizon training and the need to route reward to steps.
-2. **Why is the previous approach insufficient?** “Core intuition” and “The GRPO baseline” show why uniform $A_i$ gives correct, irrelevant, and erroneous tokens the same push, while fixed rubrics saturate.
-3. **What is the core technical idea?** Dynamic per-trajectory rubrics plus citation-conditioned, closed-form step credit.
-4. **How does one input move through the method?** “A faithful worked example” follows verdicts, citations, $Q_j$, the winner branch, $w_j$, $a_j$, and conservation.
-5. **Which evidence supports the headline claim?** “How to read the evidence” ties Table 2, outcome-reward comparison, four-way ablation, cost, and termination analysis to the claim.
-6. **Where does the claim stop, and what follows operationally?** “Figure 10 and self-judging” and “Engineering decision” state that judge validity, attribution validity, variance, and transfer remain open; keep evidence versioned, calibrate the judge, and retain independent verifiers for risky tools.
 
 ## Artifacts and reproducibility
 
@@ -232,7 +223,7 @@ The earlier review also recorded external model weights, AppWorld data, a compat
 
 If the source becomes available, first verify the commit and license, then recover the documented environment and evaluation runbooks. Preserve rubric JSON, criterion verdicts, cited steps, rewards, checkpoints, seeds, model/prompt versions, and outputs. A partial pipeline smoke test must not be presented as a reproduction of the paper's scores.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Worth testing when:**
 

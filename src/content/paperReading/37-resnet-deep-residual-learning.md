@@ -4,7 +4,7 @@ description: "ResNet 如何用恆等捷徑學習殘差，緩解深層 plain netw
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "ResNet 改的控制點是：堆疊層不再直接擬合無參照的 H(x)，而是學殘差 F(x)=H(x)−x，再用恆等捷徑輸出 F(x)+x；維度匹配時捷徑不加可學參數，僅多出逐元素加法，讓同深度 plain／ResNet 可比較。"
+  - "ResNet 讓一組卷積層學習輸入和目標輸出之間的差值，也就是殘差 F(x)=H(x)−x，再用恆等捷徑輸出 F(x)+x；維度匹配時捷徑不加可學參數，僅多出逐元素加法，讓同深度 plain／ResNet 可比較。"
   - "ImageNet 驗證（10-crop，Table 2／3）：34 層 plain top-1 28.54% 高於 18 層 27.94%（degradation）；同深度 ResNet-34 25.03% 並低於 ResNet-18 27.88%。ResNet-152 單模型 top-5 4.49%（Table 4）；六模型 ensemble test top-5 3.57%（Table 5）。"
   - "CIFAR-10（Table 6／Figure 6）顯示深度可再增益：ResNet-110 最佳 test error 為 6.43%（5 次平均 6.61±0.16%），但 1202 層 test 7.93% 反而更差（過擬合）。COCO 偵測是 Faster R-CNN 換 backbone 的轉移實驗，不是本篇分類教學主線。"
 audience:
@@ -44,15 +44,15 @@ series:
 ## 90 秒掌握論文 / The paper in 90 seconds
 
 - **問題**：在 BN 與良好初始化已讓「幾十層」能收斂之後，繼續堆深 plain 卷積層會出現 **degradation**——更深模型的 **training error 反而更高**（Figure 1、Figure 4 左），這不是典型 overfitting。
-- **核心洞見**：把目標映射改寫成殘差學習。若希望底層輸出為 $\mathcal{H}(\mathbf{x})$，不讓堆疊非線性層直接擬合 $\mathcal{H}$，而讓它們擬合 $\mathcal{F}(\mathbf{x}):=\mathcal{H}(\mathbf{x})-\mathbf{x}$，再以恆等捷徑輸出 $\mathbf{y}=\mathcal{F}(\mathbf{x})+\mathbf{x}$（Equation 1）。控制點是「優化器被要求從零擬合 $H(x)$，還是在 identity 上學修正量 $F(x)$」。
-- **最強證據**：ImageNet 上 plain-34 top-1 **28.54%** 差於 plain-18 **27.94%**；ResNet-34 **25.03%** 則優於 ResNet-18 **27.88%**（Table 2，10-crop validation；同深度的 plain／ResNet 才是參數量匹配的對照）。CIFAR-10 上 plain-110 training error 超過 60% 不顯示，ResNet 家族隨深度降至 ResNet-110 **6.43%**（Table 6、Figure 6）。單模型 ResNet-152 top-5 validation **4.49%**；ensemble test top-5 **3.57%**（Table 4–5）。
-- **主要邊界**：證據核心是 **2012 ImageNet 分類** 與 **CIFAR-10 深度診斷**；PASCAL／COCO 偵測只是 Faster R-CNN 換 backbone 的轉移表（Table 7–8），不是 YOLO 契約，也不是 ViT、ConvNeXt 或 ResNet-RS 的現代 leaderboard。
+- **核心洞見**：把目標映射改寫成殘差學習。若希望底層輸出為 $\mathcal{H}(\mathbf{x})$，不讓堆疊非線性層直接擬合 $\mathcal{H}$，而讓它們擬合 $\mathcal{F}(\mathbf{x}):=\mathcal{H}(\mathbf{x})-\mathbf{x}$，再以恆等捷徑輸出 $\mathbf{y}=\mathcal{F}(\mathbf{x})+\mathbf{x}$（Equation 1）。換句話說，捷徑保留原始輸入，卷積層只要學會怎麼修正它。
+- **關鍵證據**：ImageNet 上 plain-34 top-1 **28.54%** 差於 plain-18 **27.94%**；ResNet-34 **25.03%** 則優於 ResNet-18 **27.88%**（Table 2，10-crop validation；同深度的 plain／ResNet 才是參數量匹配的對照）。CIFAR-10 上 plain-110 training error 超過 60% 不顯示，ResNet 家族隨深度降至 ResNet-110 **6.43%**（Table 6、Figure 6）。單模型 ResNet-152 top-5 validation **4.49%**；ensemble test top-5 **3.57%**（Table 4–5）。
+- **主要限制**：證據核心是 **2012 ImageNet 分類** 與 **CIFAR-10 深度診斷**；PASCAL／COCO 偵測只是 Faster R-CNN 換 backbone 的轉移表（Table 7–8），無法用來比較 YOLO、ViT、ConvNeXt 或 ResNet-RS 的表現。
 
 核心工程結論：**ResNet 最值得保留的貢獻，是以恆等捷徑與殘差映射讓更深的網路可以有效優化。ILSVRC 2015 分類 ensemble 的 3.57% 與 COCO mAP，則不能直接當成今日偵測或 Transformer 系統的規格。**
 
 > **花花的一句話**
 >
-> AlexNet 問的是「大 CNN 能不能在 ImageNet 上跑起來」；ResNet 問的是「更深時，優化器能不能在 identity 旁邊學小修正，而不是硬擬合一整條新映射」。
+> AlexNet 問的是「大 CNN 能不能在 ImageNet 上跑起來」；ResNet 問的是「更深時，能不能讓新增的層只學會對輸入做一點修正」。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -60,21 +60,21 @@ series:
 
 本文聚焦 Section 3 的殘差公式與架構、Section 3.4 訓練設定、Section 4.1 ImageNet 分類（Table 1–5、Figure 3–5）、Section 4.2 CIFAR-10（Table 6、Figure 6–7）、Section 4.3 偵測轉移（Table 7–8），以及原始實作的使用邊界。YOLO mAP、ViT accuracy、ConvNeXt／ResNet-RS 數字，**都不**回填。
 
-這是已發表的 CVPR 論文，不是僅限 arXiv 的 preprint 敘事。
+
 
 ## 讀者真正要回答的問題
 
 當你已經能像 AlexNet 那樣訓練「夠深」的 CNN，還想再加深層數換表示能力時，該繼續堆 plain 層，還是替區塊加入 identity 參照？He et al. 的回答是：在 VGG 風格的 plain 骨幹上插入 **parameter-free identity shortcut**，讓區塊學 $\mathcal{F}(\mathbf{x})+\mathbf{x}$ 而非無參照的 $\mathcal{H}(\mathbf{x})$。
 
-比較精確的讀法不是「ResNet 是不是 2026 的預設 backbone」。真正的問題是：**degradation 是否被殘差公式解除、深度增益出現在哪個資料與深度區間，以及哪些數字只是 ILSVRC 2015 分類或偵測轉移證據？**
+讀實驗時，可以先問三個問題。**殘差學習能否緩解退化？在哪些資料集上，加深到多少層仍有幫助？哪些結果來自分類，哪些來自偵測？**
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Figure 1／Figure 6 左：plain 更深 → training／test error 上升；Figure 4 右／Figure 6 中：ResNet 更深 → error 下降。Figure 2 定義殘差區塊；Figure 3 對照 VGG-19、plain-34、ResNet-34。Table 2 同深度 plain vs ResNet；Table 3–4 深度變體與單模型成績；Table 6 CIFAR 深度掃描；Figure 7 殘差響應 std 較小。 |
 | **作者主張** | 殘差學習緩解 degradation；極深 ResNet 可優化且從深度獲益；恆等捷徑足夠且省參數；原則可泛化到偵測／分割（競賽敘述）。 |
-| **論文未證明** | 任意任務上「越深越好」；1202 層在 CIFAR 上優於 110 層；現代 optimizer／正規化組合下的最優配方；ViT 時代仍應機械複製 bottleneck 設計；偵測數字構成 today 的 object-detector 契約。 |
+| **論文未證明** | 任意任務上「越深越好」；1202 層在 CIFAR 上優於 110 層；現代 optimizer／正規化組合下的最優配方；ViT 時代仍應機械複製 bottleneck 設計；現代偵測器也能達到相同的分數。 |
 | **Bloss0m 工程判斷** | 把本篇放在 CV 基礎方法主線中 AlexNet 之後。架構與訓練證據的起點可讀 [AlexNet（上）](/paper-reading/01-alexnet-paper-reading-part-1/)／[（下）](/paper-reading/02-alexnet-paper-reading-part-2/)。COCO mAP 與 ILSVRC 2015 ensemble 不應混入後續 YOLO／ViT 筆記的表格。 |
 
 後文把數字、作者 claim 與工程判讀分開。「SOTA」只指論文寫作當下、表內那一列，不是 2026 的排行榜。
@@ -83,9 +83,9 @@ series:
 
 Section 1 把脈絡寫清楚。AlexNet（[上篇](/paper-reading/01-alexnet-paper-reading-part-1/)）與後續 VGG、GoogLeNet 顯示 **深度有用**；vanishing gradient 也被 normalized initialization 與 **Batch Normalization** 緩解，使數十層網路能開始收斂。
 
-但當深度再增加，出現 **degradation**：準確率飽和後迅速變差，而且 **training error 隨深度上升**（Figure 1 的 20 vs 56 層 plain CIFAR-10；Figure 4 左的 18 vs 34 層 plain ImageNet）。這表示問題不是「測試集記憶訓練集」，而是 **優化器難以找到不劣於淺網的解**——即使深網的解空間理論上包含「多層 identity + 複製淺網權重」的構造解。
+但當深度再增加，出現 **degradation**：準確率飽和後迅速變差，而且 **training error 隨深度上升**（Figure 1 的 20 vs 56 層 plain CIFAR-10；Figure 4 左的 18 vs 34 層 plain ImageNet）。如果只是過擬合，訓練誤差應該很低。這裡連訓練誤差都變高，表示**優化器連跟淺層網路一樣好的解都找不到**。理論上，深層網路只要沿用淺層網路的權重，讓新增的層原樣傳遞輸入，就能達到相同表現。
 
-AlexNet 雙篇教的是 **容量、ReLU、增強與正規化讓八層級系統可訓**；它們沒有處理 **三十層以上 plain 堆疊的 optimization floor**。ResNet 改的是區塊映射的參數化方式；分類損失與 SGD 訓練方式不因此換成另一個目標函數（Section 3.1–3.2）。
+AlexNet 展示了如何搭配 ReLU、資料增強與正規化來訓練八層網路。到了三十幾層，這些做法仍不足以解決退化問題。ResNet 保留了分類損失與 SGD，改變的是每個區塊要學的函數（Section 3.1–3.2）。
 
 > **花花的工程提醒**
 >
@@ -97,15 +97,15 @@ AlexNet 雙篇教的是 **容量、ReLU、增強與正規化讓八層級系統�
 
 ResNet 把「新增層該做什麼」改成「新增層只負責 **相對於輸入的修正** $\mathcal{F}(\mathbf{x})$，輸入 $\mathbf{x}$ 用捷徑直通相加」。若最佳解接近 identity，把 $\mathcal{F}$ 的權重推向零，比讓三層 conv 自己學出 identity 容易。Figure 7 顯示殘差分支響應 std 普遍小於 plain，支持「修正量通常小」這個讀法。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
-- **Plain deep CNN**（VGG 風格）：下一層必須重新編碼整個 $\mathcal{H}(\mathbf{x})$，沒有無參照捷徑。
+- **Plain deep CNN**（VGG 風格）：下一層必須重新編碼整個 $\mathcal{H}(\mathbf{x})$，沒有捷徑能直接傳遞輸入。
 - **ResNet（本篇）**：區塊輸出 $\sigma(\mathcal{F}(\mathbf{x})+\mathbf{x})$；捷徑在維度匹配時 **不增加可學參數，僅多出可忽略的逐元素加法**（Section 3.2）。
 - **後續方法**（ViT、ConvNeXt、one-stage 偵測等）：改的是 tokenization、stage 設計或任務頭；Table 5 的 3.57% 不屬於那些系統。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
-以下用 Figure 2 的兩層殘差區塊走一個 **ImageNet conv 特徵圖** 通道，不是獨立實驗編號。
+以 Figure 2 的兩層殘差區塊為例，看看一張 ImageNet 影像的特徵圖如何通過這個區塊。
 
 1. **Input**：特徵圖 $\mathbf{x}$，通道數與空間尺寸與前一區塊輸出相同（例如 conv3_x 的 28×28、128 通道）。
 2. **Intermediate representation**：主路徑計算 $\mathcal{F}(\mathbf{x})=W_2\,\mathrm{ReLU}(W_1\mathbf{x})$（兩個 3×3 conv，Figure 2）；捷徑直接傳遞 $\mathbf{x}$。
@@ -139,9 +139,9 @@ CIFAR-10（Section 4.2）：6n+2 層架構、batch 128、兩 GPU；lr 0.1，32k�
 
 ![ResNet 論文 Figure 2：殘差學習區塊——主路徑兩層 weight + ReLU 學 F(x)，恆等捷徑與 F(x) 相加後再 ReLU。](/paperReading/37-resnet-deep-residual-learning/paper/figure-2-residual-block.webp)
 
-*Figure 2，論文 Section 3.2：殘差 building block 與 Equation (1) 對應。原圖可定位到 [arXiv PDF Figure 2](https://arxiv.org/pdf/1512.03385v1#page=2)。圖檔自 CVPR 2016 camera-ready PDF 擷取；版權屬作者／IEEE，本文保留來源，作學術評論用途，並依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 標註。*
+*Figure 2，論文 Section 3.2：殘差 building block 與 Equation (1) 對應。原圖見 [arXiv PDF Figure 2](https://arxiv.org/pdf/1512.03385v1#page=2)。圖檔自 CVPR 2016 camera-ready PDF 擷取；版權屬作者／IEEE，本文保留來源，作學術評論用途，並依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 標註。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Figure 1／Figure 4：degradation 與其反轉
 
@@ -189,22 +189,22 @@ Figure 7：ResNet 各層響應 std 小於 plain，且更深 ResNet 單層修正�
 - **同參數公平性**（Table 2）：比較的 ResNet 與 plain **參數量相同**（option A zero-padding），排除「只是變寬」的混淆。
 - **非 bottleneck 更深**（Figure 5 註腳）：CIFAR 上非 bottleneck 加深仍增益，但不如 bottleneck 經濟。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 1. **年代與資料**：ImageNet 2012、CIFAR-10；不等於現代資料分佈或自監督預訓練。
 2. **評測協定**：10-crop、多尺度、ensemble 與競賽 test 數字不能混為一談。
 3. **極深≠極好**：1202 層 CIFAR 反例；論文亦未使用 maxout/dropout 等強正規化（Section 4.2）。
-4. **偵測／分割**：競賽多軌冠軍是附帶敘述；工程上需獨立讀 detection pipeline，不能從分類 3.57% 推 mAP 契約。
+4. **偵測／分割**：競賽多軌冠軍是附帶敘述；工程上需獨立讀 detection pipeline，無法從 3.57% 的分類錯誤率推算偵測 mAP。
 5. **不要回填後來系統**：YOLO、ViT、Swin、ConvNeXt、ResNet-RS 的數字與設計選擇都不屬於本 PDF 的表。
 6. **與 Highway 的差異**（Section 2）：Highway 用 **有參數 gating** 且可「關閉」捷徑；ResNet 恆等捷徑 **永不關閉**，始終傳遞 $\mathbf{x}$ 並學殘差。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 **何時借用本篇？** 當你要堆深 vision backbone、且觀察到 **training loss 隨深度變差**（degradation）時，優先檢查是否缺少 skip／殘差路徑，而不是立刻加正規化或砍深度。實作上保留 **維度匹配的 identity shortcut** 為預設，只在 channel/stride 變化時用 1×1 projection。
 
 **何時不要照搬？**
 
-- 任務是 **one-stage 偵測或 ViT 分類** 時，ResNet 表內數字不是契約；需重測你的 pipeline。
+- 任務是 **one-stage 偵測或 ViT 分類** 時，需用自己的資料與評測流程重新測量。
 - 資料很小（類 CIFAR）卻盲目上 **千層**——先讀 1202 層反例。
 - 把 **ILSVRC 2015 ensemble 3.57%** 寫進產品 SLA。
 - 需要 **最小 latency** 時，152 層 bottleneck 不是免費午餐；應量 FLOPs 與你的硬體。
@@ -223,11 +223,11 @@ Figure 7：ResNet 各層響應 std 小於 plain，且更深 ResNet 單層修正�
 
 最小有用 reproduction：用 torchvision 或等效實作載入 ResNet-34，在 **小影像分類** 上對照「plain vs residual」的 **training curve** 是否出現 degradation 反轉——驗證機制，不是復現 3.57%。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
-1. **技術想法**：用恆等捷徑把層輸出改寫成 $\mathcal{F}(\mathbf{x})+\mathbf{x}$，讓優化器學殘差而非無參照映射；這是 depth 可訓的控制點。
+1. **技術想法**：用恆等捷徑把層輸出改寫成 $\mathcal{F}(\mathbf{x})+\mathbf{x}$，讓新增的層只需學習如何修正輸入，降低深層網路的訓練難度。
 2. **證據**：plain-34 比 plain-18 更差（28.54% vs 27.94% top-1），ResNet-34 25.03% 並優於 ResNet-18；CIFAR 與 Figure 7 支撐機制解釋；單模型 ResNet-152 top-5 4.49%，ensemble test 3.57% 需分開記。
-3. **邊界**：這是 2015–16 **ImageNet 分類 + CIFAR 深度診斷**；COCO mAP 是轉移實驗，不是 YOLO／ViT 契約。AlexNet 教「大 CNN 可訓」；ResNet 教「更深時如何改寫優化問題」。
+3. **邊界**：這是 2015–16 **ImageNet 分類 + CIFAR 深度診斷**；COCO mAP 是轉移實驗，不能用來預測 YOLO 或 ViT 的表現。AlexNet 教「大 CNN 可訓」；ResNet 教「更深時如何改寫優化問題」。
 
 ## 延伸閱讀
 

@@ -1,5 +1,5 @@
 ---
-title: "OpenAI Presence Announced: Redefining Enterprise AI Agent Governance and High-Stakes Workflows"
+title: "How OpenAI Presence Manages Agent Permissions and Human Review"
 description: "Unpacking OpenAI Presence, a managed enterprise AI agent platform announced in July 2026. Explore its job-scoped design, governance guardrails, human escalation checkpoints, Codex-driven post-launch improvement loop, and dogfooding via OpenAI's AI Phone Support."
 pubDate: 2026-07-27
 updatedDate: 2026-07-27
@@ -21,19 +21,18 @@ image: "/blog/73-openai-presence-enterprise-agent-platform/title_image.webp"
 ---
 On July 22, 2026, OpenAI officially announced **[OpenAI Presence](https://openai.com/index/introducing-openai-presence/)**, a managed enterprise platform designed to build, deploy, operate, and govern AI agents for high-stakes business workflows. Rather than serving as a self-service DIY chatbot builder, Presence is engineered specifically for mission-critical enterprise environments such as customer support, claims processing, HR inquiries, and IT service desks.
 
-As enterprise AI transitions from simple chat interfaces to autonomous agent execution, organizations face formidable challenges around **reliability, safety compliance, and operational boundaries**. The launch of OpenAI Presence marks a strategic milestone for OpenAI, expanding from a foundation model provider into an end-to-end managed platform providing safety guardrails, simulation testing, and expert co-deployment.
+Answering “Can I get a refund?” and actually issuing one require very different permissions. Once an agent can act on company systems, the team has to decide what it can do independently, when it needs approval, and when a person should take over.
 
-This article unpacks what OpenAI Presence is, examines its four core architectural pillars, and explores what this managed agent governance model means for enterprise AI engineering.
 
 > **Huahua's take**
 >
-> OpenAI Presence signals the evolution of enterprise AI from unstructured chat boxes to managed, high-stakes workflow governance. Enterprises don't need omnipotent agents; they need job-scoped, policy-governed AI teammates backed by simulation testing and Codex-driven continuous optimization.
+> I’d start with two tests. When a refund exceeds the limit, does the agent wait for approval? After a handoff, does the customer have to tell the whole story again?
 
-## 1. What Is OpenAI Presence? Product Positioning & Dogfooding
+## 1. How OpenAI uses Presence for its own support calls
 
 **OpenAI Presence** is a managed enterprise platform built to deploy trusted voice and chat agents for both customer-facing and internal business operations. The platform enables real-time voice and text interactions that integrate securely with enterprise backend APIs.
 
-To prove the platform's reliability in high-stakes environments, OpenAI dogfooded Presence for its own operations: launching **AI Phone Support** for English-speaking users. The agent handles real-time voice queries regarding ChatGPT and OpenAI product services, demonstrating production-grade reliability under high concurrency.
+OpenAI uses Presence for its own English-language **AI Phone Support** service, which answers questions about ChatGPT and other OpenAI products.
 
 Presence is offered through a **Limited General Availability (Limited GA)** program. Rather than an unassisted SaaS self-serve model, deployments are co-engineered alongside OpenAI Forward Deployed Engineers (FDEs) and global systems integration partners to guarantee operational compliance.
 
@@ -58,14 +57,14 @@ Administrators configure agent autonomy levels through a central control panel. 
 ### 3. Pre-Deployment Simulation and Automated Evaluation
 Before deploying to production, Presence provides a synthetic simulation engine. Organizations test agents against thousands of edge cases and adversarial scenarios, automatically evaluating policy compliance, accuracy, and safety against enterprise-grade benchmarks.
 
-### 4. Codex-Driven Post-Launch Continuous Loop
+### 4. How Codex helps teams fix issues after launch
 In traditional agent architectures, resolving edge-case failures requires engineers to manually inspect logs and write code fixes. Presence incorporates an automated optimization loop powered by **OpenAI Codex**:
 
 ![Codex-Driven Post-Launch Continuous Optimization Loop](/blog/73-openai-presence-enterprise-agent-platform/codex_continuous_loop.webp)
 
 - The platform monitors production transcripts and human escalation sessions.
-- Codex analyzes policy friction and knowledge gaps, generating proposed prompt and code updates.
-- Human engineering teams review and test the updates in a sandbox environment before approving one-click production deployment.
+- Codex identifies where the agent misunderstood a policy or lacked information and suggests changes to prompts or code.
+- Engineers review and test each change in a sandbox before approving it for release.
 
 > **Huahua's engineering note**
 >

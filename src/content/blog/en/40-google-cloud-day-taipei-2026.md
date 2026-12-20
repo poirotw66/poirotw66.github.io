@@ -4,8 +4,8 @@ description: "Developer-track observations from Google Cloud Day Taipei 2026, ch
 pubDate: 2026-07-09
 updatedDate: 2026-08-29
 tldr:
-  - "Google's agent direction now spans development, deployment, identity, policy, evaluation, and observability rather than stopping at a model API"
-  - "Conference slides are useful directional evidence; product names, APIs, and availability still need verification against current documentation"
+  - "Google's agent platform covers development, deployment, identity, policy, evaluation, and monitoring."
+  - "Check the latest documentation for product names, APIs, and availability before building from a conference demo."
 audience:
   - "Engineers and platform teams evaluating the Google Cloud agent stack"
   - "Technical decision-makers separating conference signals, documented capabilities, and architectural inference"
@@ -18,32 +18,32 @@ kind: "article"
 showToc: true
 image: "/blog/40-google-cloud-day-taipei-2026/title_image.webp"
 ---
-This article distills field notes from the Google Cloud Day Taipei 2026 developer track. Instead of replaying the slides, it asks an engineering question: how is Google connecting models, tools, and data into an agent platform that can be deployed and governed?
+At the Google Cloud Day Taipei 2026 developer track, I had one question in mind. Once a team connects its model, tools, and data, how much of the deployment, authorization, and monitoring work can Google Cloud handle?
 
 The article was re-verified against Google Cloud documentation on August 29, 2026. Numbers and implementation details mentioned at the event but not confirmed in public documentation are no longer presented as established facts. Interfaces and availability may continue to change.
 
 > **Huahua's take**
 >
-> The signal worth tracking is not one Gemini model. It is whether development, runtime, identity, policy, evaluation, and observability form one governable delivery chain.
+> Pick a failed tool call. Can you tell which agent made it, whose permissions it used, why it failed, and what it cost?
 
 > **Huahua's engineering note**
 >
 > Conference slides indicate direction; they are not API documentation. Recheck model names, package versions, regions, and preview status before implementation.
 
-## From a model list to a full lifecycle
+## What does it take to run an agent?
 
-The [Gemini Enterprise Agent Platform overview](https://docs.cloud.google.com/gemini-enterprise-agent-platform?hl=en) groups the platform into Build, Scale, Govern, and Optimize. That framing is closer to the real production problem than simply choosing a model:
+The [Gemini Enterprise Agent Platform overview](https://docs.cloud.google.com/gemini-enterprise-agent-platform?hl=en) groups the platform into Build, Scale, Govern, and Optimize. Here is what each involves.
 
 - **Build** agents, tools, and coordination flows with Agent Development Kit (ADK) or another framework.
 - **Scale** agents on a managed runtime with sessions and memory.
 - **Govern** access boundaries with Agent Identity, Registry, Gateway, and policies.
-- **Optimize** quality, cost, and failure paths through evaluation and observability.
+- **Optimize** by measuring quality and cost and tracing the causes of failures.
 
 Models still matter, but they are one replaceable component in this chain. Platform teams should first make data permissions, tool side effects, traces, and rollback behavior explicit.
 
-## What ADK is: a framework, not a magic layer
+## Defining agents and tools with ADK
 
-The [official ADK documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/adk?hl=en) describes an open-source, code-first framework available for Python, TypeScript, Go, and Java. It can compose tools, workflow agents, multi-agent systems, evaluation, and deployment paths.
+The [official ADK documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/adk?hl=en) describes an open-source, code-first framework available for Python, TypeScript, Go, and Java. It lets teams combine tools and agents in a workflow, then evaluate and deploy it.
 
 The following sample is deliberately small and follows the documented Python interface. Its tool and data are illustrative; it is not code from the conference demo:
 
@@ -79,16 +79,16 @@ An enterprise platform can separate these responsibilities into four layers:
 3. **Execution and isolation:** where code runs and how network, file, and credential access are constrained.
 4. **Evaluation and observability:** whether results are correct and whether tool trajectories and cost are traceable.
 
-## Turning a conference signal into an adoption decision
+## What to try after the conference
 
-Teams evaluating the Google Cloud agent stack should not jump directly from a product demo to production. Start with a verifiable slice:
+Pick one routine task and test it locally and in the cloud.
 
-- Choose one read-only, low-side-effect tool.
+- Choose a tool that reads records without changing them.
 - Define success, refusal, and human-handoff conditions.
 - Test locally, then verify runtime identity, sessions, logging, and regional constraints.
 - Expand to multiple tools, agents, or write access only after those controls work.
 
-## Next reading and sources
+## Sources and further reading
 
 - Start with the [complete AI Agent guide](/en/blog/64-ai-agent-guide/) for the division of responsibility across models, tools, state, evaluation, and governance.
 - For implementation, continue with [Agent Development Kit 2.0](/en/blog/42-agent-development-kit-2-0/); for the production control plane, see [Enterprise Agentic AI governance](/en/blog/39-enterprise-agentic-ai-governance/).

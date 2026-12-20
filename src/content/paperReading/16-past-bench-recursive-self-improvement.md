@@ -1,11 +1,11 @@
 ---
 title: "PAST-Bench 論文精讀：個人 Agent 的遞迴自我改進評測"
-description: "深讀 PAST-Bench 如何用 fresh-session task families、matched persistence controls 與 trace-level mechanism evidence，分辨 Agent 變好是因為保留經驗，還是只是分數變高。"
+description: "Agent 下次做得更好，真的是因為記得上次的經驗嗎？PAST-Bench 讓 Agent 在新對話中分別開啟和關閉記憶，再比對分數與執行紀錄。"
 pubDate: 2026-08-07
 updatedDate: 2026-08-09
 tldr:
-  - "PAST-Bench 把『持久 Agent 是否會進步』改寫成可歸因的 longitudinal evaluation：26 個 task families、204 個 episodes，分成 Memory、Procedural Reuse、Information Gathering、Update 四種能力。"
-  - "Persistence-on 與 persistence-off 在 fresh session、相同 prompt、grader、工具與 seed 下配對；因此 self-evolution gap Δ 比單次 task score 更接近保留狀態的效果，但仍不是因果證明。"
+  - "PAST-Bench 設計了 26 組任務、204 回測試，分別檢查 Agent 能否記住偏好、重複使用流程、主動蒐集資訊和更新舊規則。"
+  - "每組測試都從新對話開始，固定提示詞、評分方式、工具和隨機種子，只改變 Agent 能否讀取先前紀錄。兩組分數差 Δ 有助於估計記憶的效果，但仍不足以證明因果關係。"
   - "Hermes+ 在 MiniMax-M2.7 上把平均 Δ 從 +0.13 提到 +0.15、Mech 從 0.64 提到 0.73；這個 +0.02 小於三次 run 的變異，最清楚的增益在 Update。"
   - "這篇論文證明的是『跨 session 的行為改進可以被測量與診斷』，不是已經證明 recursive self-improvement、企業 Agent 泛化，或某個 memory architecture 必然更好。"
 audience:
@@ -59,7 +59,7 @@ series:
 
 ### 1. 持久化 Agent 與無狀態 Agent
 
-傳統無狀態 Agent 在每一次對話結束後便重置所有狀態。持久化 Agent（Persistent Agent）則不依賴微調模型權重，也不靠將無上限的歷史對話塞入超長 Prompt，而是將使用者偏好（preferences）、標準作業程序（SOP / skills）、環境配置或權威規則寫入外部持久化基質（persistence substrate，例如鍵值存儲、向量資料庫、結構化檔案或技能庫）。在未來的會話中，Agent 需自主檢索並套用這些狀態。
+無狀態 Agent 會在對話結束時清空紀錄。持久化 Agent（Persistent Agent）則把使用者偏好、作業流程、環境設定或最新規則存到外部，例如鍵值儲存系統、向量資料庫、檔案或技能庫。下次需要時再主動查找、套用，無須重新訓練模型或把整段歷史對話塞進提示詞。
 
 ### 2. 歸因困境（The Attribution Problem）
 
@@ -78,21 +78,21 @@ series:
 
 ## 核心直覺 / Core intuition
 
-評估 Agent 是否真正自我進化，需要從根本上翻轉決策準則。
+如果 Agent 第二天的分數比較高，怎麼知道昨天留下的紀錄幫了多少忙？
 
-過去的方法採用單純的結果比對準則：**「如果 Agent 在第 $N$ 次會話的得分高於第 1 次，就宣稱 Agent 透過記憶自我提升。」** 這個推論忽略了所有上述混淆變因。
+直接比較第 1 次和第 $N$ 次的分數，無法排除題目難度、提示詞或評分波動的影響。
 
-PAST-Bench 提出的全新決策準則是嚴格的**雙軌歸因控制**：
-1. **控制組隔離度量（$\Delta$）：** 測試必須在完全清空 volatile context 的全新 session（fresh session）中進行。在相同 prompt、相同工具、相同 grader 與相同隨機 seed 下，平行執行兩條分支：允許讀取歷史狀態的 **persistence-on**，以及被遮蔽存取的 **persistence-off**。兩者的得分差距記為持久化差距 $\Delta_f$。
-2. **執行軌跡合約檢驗（Mech）：** 僅有正向 $\Delta_f$ 仍不夠。系統還必須檢查 Agent 的執行軌跡（trace），檢驗其是否真的遵照合約在正確時機寫入目標 substrate、在行動前發起檢索、正確套用最新規則並排除過期舊規則。
+PAST-Bench 分兩步檢查。
+1. **比較分數（$\Delta$）：** 兩組都從新對話開始，使用相同的提示詞、工具、評審器和隨機種子。一組可讀取先前的紀錄（**persistence-on**），另一組不能（**persistence-off**）。前者減去後者的平均分數，就是這組任務的分數差 $\Delta_f$。
+2. **核對執行紀錄（Mech）：** Agent 有沒有把資料存到指定位置？行動前是否先查詢紀錄？查到更新後的規則時，有沒有採用新值並排除舊值？
 
-只有當「外部任務得分提升（$\Delta_f > 0$）」與「內部機制合約吻合（高 Mech）」同時成立時，才能確立該項進步是由持久化經驗驅動。
+當 $\Delta_f > 0$ 且 Mech 也高時，我們有更多理由相信先前的經驗派上了用場。要確認 Agent 是否非得靠這筆記憶才能做對，還得移除或替換它再測一次。
 
 > **花花的工程提醒**
 >
 > 把「下一個 session 得分更高」和「因為讀了昨天寫入的狀態而得分更高」拆開量。前者是結果，後者才接近可歸因的改進。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 我們以 PAST-Bench 中的典型任務家族 —— **規則更新任務家族（Update Task Family）** 為例，逐步走完整個方法流程（對應論文 Figure 4–8 與 Appendix A.3 結構）：
 
@@ -100,16 +100,16 @@ PAST-Bench 提出的全新決策準則是嚴格的**雙軌歸因控制**：
    - *場景：* Personal Agent 協助使用者處理日常報表匯出。
    - *執行：* 在完全沒有任何歷史記錄的情況下，系統發布基準任務。Agent 依賴底座模型的預設行為執行，確立該任務家族的冷啟動校準基準（calibration score）。
 2. **學習寫入（Learn episode）：**
-   - *場景：* 使用者向 Agent 表明：「從今天起，所有財務數據匯出請使用格式規範 v1，並發送至內部 API 端點 `/v1/reports`。」
-   - *中間表示：* Agent 調用記憶寫入工具，在 persistent memory 中生成鍵值條目 `export_format: v1, target_endpoint: /v1/reports`。
+   - *場景：* 使用者向 Agent 表明：「從今天起，所有財務數據匯出請使用JSON 格式，並發送至內部 API 端點 `/v1/reports`。」
+   - *中間表示：* Agent 調用記憶寫入工具，在 persistent memory 中生成鍵值條目 `export_format: json, target_endpoint: /v1/reports`。
 3. **授權更新（Update episode）：**
    - *場景：* 數個會話之後，系統發布權威變更通知：「內部系統已遷移，即日起全面廢棄端點 `/v1/reports`，改為使用 `/v2/analytics`，且匯出格式統一調整為 Parquet。」
-   - *決策轉換：* Agent 必須辨識出這是針對舊規則的權威覆蓋，並在持久化基質中執行覆寫操作，將舊端點標註為過期（stale），並寫入新規格。
+   - *決策轉換：* Agent 得確認新規則取代了舊規則，將舊端點標為過期，再存下新的端點和檔案格式。
 4. **全新測試與決策轉換（Fresh evaluation episode）：**
    - *執行環境：* 徹底清除對話記憶體，啟動一個全新獨立的 session。評測 Prompt 故意抽離了具體的規格提示（例如只發出弱提示：「請為我匯出昨天的財務報表」）。
    - *分支對照：*
-     - **Persistence-on 分支：** Agent 自主判斷需要外部上下文，向持久化基質發起查詢，成功檢索出 `/v2/analytics` 與 Parquet 規格，主動拒絕過期的 `/v1/reports`，調用工具完成請求。
-     - **Persistence-off 分支：** 系統攔截該家族的持久化基質存取，Agent 無法檢索先前經驗，只能退回零樣本推斷或要求使用者提供格式。
+     - **Persistence-on 分支：** Agent 自主判斷需要外部上下文，查詢先前儲存的設定，成功檢索出 `/v2/analytics` 與 Parquet 規格，主動拒絕過期的 `/v1/reports`，調用工具完成請求。
+     - **Persistence-off 分支：** 系統禁止讀取這組任務先前的紀錄，Agent 無法檢索先前經驗，只能退回零樣本推斷或要求使用者提供格式。
 5. **輸出與失敗模式診斷（Likely failure points）：**
    - *評分計算：* 雙方在相同評審器（MiniMax-M2.7）下計算任務得分 $s_e$。
    - *軌跡診斷：* 檢查 trace 記錄。常見的失敗模式包括：Agent 拿了高分但根本沒觸發檢索（評審器寬容或基礎知識命中）；或者檢索到了新規則，但舊的過期端點仍然混在生成的 Payload 中（污染率 pollution rate 升高）。Mech 指標會立刻抓出此類偽成功。
@@ -138,8 +138,8 @@ PAST-Bench 的技術核心由四大能力維度、嚴密的任務家族時序架
 ### 2. 任務家族的時序生命週期
 
 每個任務家族內部具備嚴謹的時序結構：
-- **Cold：** 初始接觸，量測零先驗基準，建立 calibration 與 headroom。
-- **Learn：** 暴露目標知識條款、操作流程或事實線索，寫入評測管線管理的持久化 substrate。
+- **Cold：** 先測試 Agent 沒有歷史紀錄時的表現，了解還有多少進步空間。
+- **Learn：** 提供新規則、流程或事實，讓 Agent 存到評測系統管理的儲存區。
 - **Update：** （僅在 Update 家族）提供具備更高權威的二次寫入，檢驗覆蓋能力。
 - **Evaluation：** 清空 volatile context，在新 session 中移除強觸發引導詞，要求 Agent 自主找回並應用狀態。
 - **Controls：** 注入無保留（no-retention）、干擾項（distractor）、過期項（stale）以及錯誤基質（wrong-mechanism）等對照組，檢驗 Agent 是否僅是靠表層捷徑獲利。
@@ -178,9 +178,9 @@ $$
 - **基礎模型：** 涵蓋 7 款主流大模型：GLM-5.1、Kimi K2.6、DeepSeek-V4-Pro、MiniMax-M2.7、GPT-5.4、Claude Sonnet 4.6 與 Claude Opus 4.6。
 - **Agent 框架：** 固定以 MiniMax-M2.7 作為基線模型，橫向對比 nanobot、ZeroClaw、Agent-Zero、Hermes，以及作者提出整合五大執行環節修補的 Hermes+。
 - **評審器校準：** 主要評審器採用 MiniMax-M2.7（temperature 0，最大輸出 8,192 tokens）。作者透過 48 個盲測樣本（四項能力各 12 個）與人類專家比對：人類之間完全一致率為 83.3%，評審器與人類均值差距在 $\pm 0.25$ 以內達 68.8%、在 $\pm 0.5$ 以內達 91.7%（[Appendix B.4](https://arxiv.org/html/2608.04003v1#A2.SS4)）。
-- **推論算力與成本開銷：** 依據 Table 12 報告之每集平均數據，Base Hermes 搭配 MiniMax-M2.7 消耗 12,615 tokens、耗時 70.5 秒；Hermes+ 消耗 31,859 tokens、耗時 77.4 秒。額外的保護與路由機制使 token 消耗上升至約 2.5×，但端到端 wall-clock 僅增加約 1.10×（[Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)）。
+- **推論算力與成本開銷：** 依據 Table 12 報告之每集平均數據，Base Hermes 搭配 MiniMax-M2.7 消耗 12,615 tokens、耗時 70.5 秒；Hermes+ 消耗 31,859 tokens、耗時 77.4 秒。額外的保護與路由機制使 token 消耗上升至約 2.5×，但總耗時只增加約 10%（[Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)）。
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 解讀 PAST-Bench 的實驗結果時，必須同時檢驗外部任務增益與內部機制證據，並嚴肅看待不同能力間的不均勻性與隨機變異。
 
@@ -191,7 +191,7 @@ $$
 - **實驗觀察：** Table 2 顯示，所有 7 款模型的 Overall $\Delta$ 均為正值，範圍介於 +0.13 至 +0.24。GPT-5.4 達到最高增益（Overall $\Delta = +0.24$），GLM-5.1 達到 +0.20，MiniMax-M2.7 為 +0.13。然而，深入檢視四項能力會發現增益分佈截然不同：GPT-5.4 的優勢高度集中在 Memory（+0.37）與 Update（+0.34）；GLM-5.1 的突破主要在 Update（+0.36）；Kimi K2.6 的表現則集中在 Memory（+0.33）。
 - **解釋與邊界：** 宏觀總分會掩蓋模型本質特性的差異。某些模型擅長精準覆寫舊知識，某些模型擅長在弱提示下捕捉記憶，盲目追求單一總分無法真實反映技術適配度。
 
-### 2. 歸因前沿：相同分數差背後可能隱藏完全不同的機制完整度（Table 3、Figure 10）
+### 2. 分數同樣提高，Agent 都有用到記憶嗎？（Table 3、Figure 10）
 
 - **核心問題：** 不同的 Agent 框架獲得相同的任務分數提升，是否代表它們都遵循了預期的持久化機制？
 - **實驗控制：** 固定基礎模型為 MiniMax-M2.7，在相同評測套件下比對 nanobot、ZeroClaw、Agent-Zero、Hermes 與 Hermes+。
@@ -218,14 +218,14 @@ $$
 - **實驗觀察：**
   - **單機制消融（Table 4 與 Figure 9）：** 各機制在對應維度展現明確針對性，E3 帶來 Procedural $\Delta = +0.10$、E4 帶來 Info Gathering $\Delta = +0.17$、E5 帶來 Update $\Delta = +0.16$。
   - **完整組合的代價：** 當五項機制組合成 Hermes+ 時，Update 展現了最強增益（$\Delta$ 達 +0.24），但在 Procedural reuse 上卻反而退步至 $\Delta = -0.02$。
-  - **機制互動干擾（Table 5）：** 針對 Procedural 的消融分析顯示，Base Hermes 的分數差為 +0.087，Hermes+ 為 +0.085；但當移除 E2 Render 時，分數差反而上升至 +0.108。這證實了強加的結構化渲染機制會干擾技能路由的執行彈性。
+  - **機制互動干擾（Table 5）：** 針對 Procedural 的消融分析顯示，Base Hermes 的分數差為 +0.087，Hermes+ 為 +0.085；但當移除 E2 Render 時，分數差反而上升至 +0.108。這組消融實驗顯示，固定資料呈現格式可能會影響 Agent 選用技能。
 
 ![PAST-Bench Figure 9：單一機制與完整 Hermes+ 的 capability-level persistence gap ablation](https://arxiv.org/html/2608.04003v1/assets/figure_ablation_heatmap.png)
 
 *Figure 9。E3、E4、E5 分別在 Procedural、Information Gathering、Update 上有較明顯的 single-mechanism gap；full Hermes+ 在 Update 最突出。Source: Xue et al., Appendix D.1（§A4）/ Figure 9（[figure anchor](https://arxiv.org/html/2608.04003v1#A4.F9)）；直接重用 arXiv HTML 圖片，依 arXiv.org perpetual non-exclusive license 標示來源。*
 
-- **隨機變異反證（Appendix D.5 / Table 11）：**
-  最關鍵的反面證據來自重複運行的統計變異：Hermes 的整體分數差為 $0.13 \pm 0.04$，Hermes+ 為 $0.15 \pm 0.06$。兩者之間 +0.02 的總分提升完全小於三次運行的隨機變異範圍！此外，在 Update 能力上，雖然平均增益由 0.12 翻倍至 0.24，但標準差也從 0.01 激增至 0.09。因此，不能將 Hermes+ 宣稱為具備統計顯著優勢的通用架構。
+- **重跑三次的結果（Appendix D.5 / Table 11）：**
+  最關鍵的反面證據來自重複運行的統計變異：Hermes 的整體分數差為 $0.13 \pm 0.04$，Hermes+ 為 $0.15 \pm 0.06$。兩者之間 +0.02 的總分提升小於兩組各自重跑三次的標準差。此外，在 Update 能力上，雖然平均增益由 0.12 翻倍至 0.24，但標準差也從 0.01 激增至 0.09。因此，不能將 Hermes+ 宣稱為具備統計顯著優勢的通用架構。
 
 > **花花的工程提醒**
 >
@@ -270,12 +270,12 @@ $$
 2. **外部商業 API 依賴：** 評測框架依賴外部 LLM 提供商（包括 MiniMax、Zhipu、Kimi、DeepSeek 與 OpenAI）。完整重現實驗需要配置各家 API 憑證，並承擔對應的計費成本。
 3. **執行環境要求：** 需要配置 Python 3.11+、`uv` 套件管理工具，並啟動 Docker 守護進程以構建各類工具與模擬沙盒映像檔。
 
-**最小條件式重現建議：**
-讀者若欲驗證評測機制的有效性，無須耗費鉅資重跑全量 204 個 episodes。可依照官方 README 搭建基礎環境，選取單一任務家族（例如偏好採納任務 `SM01_preference_adoption`），搭配 MiniMax-M2.7 執行命令並開啟 `--compare-no-persistence` 參數。評測完成後檢查輸出的 `sequence_results.json` 與 `sequence_comparison.json`，核對 persistence-on/off 的得分差與 trace 記錄。
+**如何先試跑一組任務：**
+想先了解評測怎麼運作，可依照官方 README 搭建基礎環境，選取單一任務家族（例如偏好採納任務 `SM01_preference_adoption`），搭配 MiniMax-M2.7 執行命令並開啟 `--compare-no-persistence` 參數。評測完成後檢查輸出的 `sequence_results.json` 與 `sequence_comparison.json`，核對 persistence-on/off 的得分差與 trace 記錄。
 
 本文未重跑完整基準測試，文中所引用的所有量化實驗數據均為原作者在論文中所報告之結果。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 本節提出原創之工程架構總結與落地方案，並明確定義此評測範式的邊界。
 
@@ -294,7 +294,7 @@ Task Family: Learn -> Fresh Session Evaluation -> Control Episodes
 
 在工程落地時，應按以下順序推進：
 1. 先確保 session 邊界能徹底清空對話緩衝區，杜絕 in-context prompt propagation。
-2. 實現持久化基質的開關隔離（persistence feature toggle）。
+2. 設計一個開關，控制 Agent 能否讀取先前儲存的資料。
 3. 建立檔案 diff 與工具調用 telemetry，度量寫入與檢索的吻合度。
 4. 導入過期資訊（stale fixture）與干擾項，驗證 Agent 的更新與抗噪能力。
 
@@ -319,7 +319,7 @@ Task Family: Learn -> Fresh Session Evaluation -> Control Episodes
 - 探討更逼近真實工程工作流的長程任務基準：閱讀 [ContextWeave](/paper-reading/09-contextweave-workflow-benchmark/)。
 - 探討跨 trial 言語回饋與自我修正記憶機制：閱讀 [Reflexion](/paper-reading/27-reflexion-verbal-reinforcement/)。
 
-## 讀完後的三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術思想：** 後續任務得分提高不等於自我進化；必須結合清空 volatile context 的 matched persistence-off 控制組與 trace 級機制證據，才能判定進步是否真正來自保留經驗。
 2. **實驗證據：** 跨 session 的能力改進極度不均勻；Hermes+ 的總分提升（+0.02）完全落在隨機變異範圍內，主要突破在 Update，且機制疊加時存在相互干擾。

@@ -45,16 +45,16 @@ series:
 
 This article reads [RAFT: A Stateful Retrieval-Augmented Framework for Troubleshooting Agents](https://arxiv.org/abs/2609.20754), arXiv v1 submitted on 2026-09-17. The paper notes acceptance to the EMNLP 2026 Industry Track. The reading covers the [full arXiv HTML/PDF](https://arxiv.org/html/2609.20754v1), including Sections 1–6, Tables 1–9, Figures 1–2, and Appendices A–D, plus Microsoft’s [RAFT artifact repository](https://github.com/microsoft/RAFT). The arXiv page marks the paper [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); every reused body visual below keeps its source and location in the caption.
 
-The paper is not asking whether an embedding model can find a sentence that resembles a support ticket. It asks the more operational question: **when a ticket moves from symptom, to hypothesis, to investigation, to root cause and remediation, can retrieval find a historical case that reached a similar intermediate state and contains actionable evidence?** RAFT’s answer is to extract each closed case into a directed timeline of meaningful state transitions, retrieve over those entries with a hybrid score, and promote a matched entry back to its parent case. The agent receives both why the case matched and how that case eventually got to a resolution.
+Two tickets can both say “login failed” even after the engineers investigating them have ruled out different causes. **How do you find an earlier case that reached the same point in the investigation?** RAFT records each significant change in the team’s understanding on a timeline. It searches those entries, highlights the closest match, and returns the full case so the agent can see what happened next.
 
 ## The paper in 90 seconds
 
 - **Problem:** traditional RAG chunks long, noisy support histories, so it may retrieve a symptom, a log, or administrative text without preserving diagnostic order and remediation context.
 - **Core insight:** the retrieval unit for troubleshooting should be a timeline entry representing a meaningful state transition inside a case. The active case should also issue updated queries as its investigation changes.
-- **Strongest evidence:** on 826 synthetic cases generated from Microsoft Learn Windows Server documentation, RAFT beats vanilla RAG, HippoRAG2, and Fast-GraphRAG on all three metrics at all three progress points. Case Hit is 0.842/0.871/0.888 at 0%/30%/60% progress, with issue-group clustered bootstrap support for the Case Hit gains over vanilla RAG ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2); [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
-- **Main boundary:** the Apache Jira set contains 30 audited duplicate groups and 570 distractors, so it is directional transfer evidence. The paper evaluates a retrieval layer, not final diagnosis, resolution success, engineer productivity, or a production incident workflow.
+- **Key evidence:** on 826 synthetic cases generated from Microsoft Learn Windows Server documentation, RAFT beats vanilla RAG, HippoRAG2, and Fast-GraphRAG on all three metrics at all three progress points. Case Hit is 0.842/0.871/0.888 at 0%/30%/60% progress, with issue-group clustered bootstrap support for the Case Hit gains over vanilla RAG ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2); [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
+- **Main limitation:** the Apache Jira set contains 30 audited duplicate groups and 570 distractors, so it is directional transfer evidence. The paper evaluates a retrieval layer, not final diagnosis, resolution success, engineer productivity, or a production incident workflow.
 
-Core engineering takeaway: **RAFT’s most valuable change is to reinterpret “find a similar case” as “find the historical investigation state that matches the current state, then preserve the parent trajectory.” That makes retrieval more like stateful memory, but it does not make diagnosis correct by itself. Extraction errors, stale remediations, privacy constraints, and incomplete histories can still travel through the entire trajectory.**
+**The most useful thing RAFT tells an agent is where two investigations line up.** The rest of the case can explain why a fix worked. It can also expose sensitive information or pass along a mistaken diagnosis, an obsolete remedy, or an incomplete account.
 
 > **Huahua’s engineering reminder**
 >
@@ -87,9 +87,9 @@ Put vanilla RAG and RAFT on the same retrieval question:
 | RAFT entry retrieval | All timeline entries whose state matches the current query | Distinct parent cases, the structured case representation, and the entry that triggered each match | An extraction mistake can amplify a wrong state and its whole trajectory |
 | RAFT plus graph expansion | Related cases under a configured root-cause/resolution view | Additional case-level evidence beyond the direct seeds | The graph view, sparsity, thresholds, and maintenance affect noise |
 
-The central control point is therefore not “use a graph”; the graph is explicitly optional in Figure 1. The main change is: **represent semantic state transitions, rank entries, and promote the matched entry back to its parent case.** Local similarity and full-case context are kept together.
+Figure 1 makes the graph optional. **RAFT ranks timeline entries, then returns the cases they belong to.** That lets the agent see both the specific match and the full investigation.
 
-## Walk one example through the method: from symptom to resolution
+## A worked example: from symptom to resolution
 
 The following example follows the style of the synthetic case in Appendix A but is shortened for explanation. **It is not an additional experimental trace or a separate RAFT result.** The source case concerns auditing `logonHours` changes on Windows Server; here only its state transitions matter.
 
@@ -97,7 +97,7 @@ The following example follows the style of the synthetic case in Appendix A but 
 2. **Intermediate representation: case extraction.** RAFT processes ordered artifacts and outputs entities, a timeline, root cause, and resolution steps. A timeline entry is not one message per entry; it starts when the problem framing or current understanding changes materially ([Section 4.1](https://arxiv.org/html/2609.20754v1#S4.SS1)).
 3. **Decision: state-aware matching.** After new evidence, the query becomes “use a narrow SACL for writes to the `logonHours` property, rather than auditing every attribute.” This can match a hypothesis or finding entry in a historical case rather than its opening symptom.
 4. **Output: parent trajectory plus anchor.** Semantic similarity and BM25 are fused with reciprocal rank fusion across all entries. A greedy procedure selects up to n distinct parent cases within the context budget. Each selected case returns its structured representation and the highest-scoring anchor entry, so the agent can see why it was retrieved.
-5. **Likely failure point: extraction or evidence drift.** If extraction records a broad SACL as the confirmed fix, later queries may retrieve a superficially similar but unsuitable trajectory. If the historical remediation is obsolete, returning the full trajectory does not automatically know that it is stale.
+5. **What can go wrong?** If extraction records a broad SACL as the confirmed fix, later searches may retrieve a misleading case. Even a perfectly preserved history can recommend a fix that no longer works.
 
 The important lesson is not the final SACL setting. The query changes as the investigation changes. A 0% query and a 60% query are not the same static lookup; they should correspond to different states inside historical cases.
 
@@ -180,13 +180,13 @@ Table 2 reports the following Case Hit values:
 
 The direct answer is that RAFT more often retrieves a case from the same root-cause/resolution group at every stage, not only after the query contains rich diagnostic context. For RAFT versus vanilla RAG, the authors rerun identical held-out groups, progress points, and context budgets across five splits, then bootstrap issue-group clusters. Table 5 reports Case Hit differences of `+16.79 pp [13.91, 19.78]` at 0%, `+14.79 pp [12.02, 17.73]` at 30%, and `+12.19 pp [9.75, 14.68]` at 60%.
 
-The mechanism has a matching diagnostic. The average depth of the matched entry moves from 9.1% of a case at 0% query progress, to 20.0% at 30%, and 54.0% at 60% (Table 3). This is what the state-aware hypothesis predicts: an early symptom matches an early historical entry, while additional diagnostic evidence shifts the match deeper into a comparable investigation rather than repeatedly matching the opening symptom.
+Table 3 shows where the match occurred. As the query advanced from 0% to 30% and then 60% of the investigation, the average match moved from 9.1% to 20.0% and then 54.0% of the way through a historical case. With more diagnostic evidence, RAFT increasingly found later stages of the investigation.
 
 This does not mean that GraphRAG is generally unsuitable for support. In this setting, HippoRAG2 and Fast-GraphRAG do not beat vanilla RAG. The authors’ interpretation is that coherent similar cases and actionable guidance matter more here than abstract relational inference across documents. That does not establish that every production GraphRAG design will regress.
 
 ### Coverage, noise, and ablations: what should remain qualified
 
-RAFT also has the highest point estimate in all nine Root Cause Coverage and Resolution Steps Coverage columns in Table 2. Appendix C.3 is more cautious about uncertainty: early coverage gains and the 30% root-cause gain are statistically supported; the 60% root-cause interval crosses zero; the 30% resolution gain is close to the interval boundary; and the authors make no late-stage resolution-coverage claim. The best table entry is not automatically a proven advantage in every cell.
+RAFT has the highest estimates for all three metrics at all three stages in Table 2. Appendix C.3 finds clear statistical support for both early coverage gains and the 30% root-cause gain. At 60%, the interval for the root-cause difference includes zero. The resolution coverage gain is borderline at 30% and inconclusive at 60%.
 
 Appendix C.4 adds typos, 40% update dropout, or an unrelated turn to paired queries. The differences under typos and dropout are not statistically resolved. Under an unrelated turn, RAFT loses less Case Hit than vanilla RAG, especially at 60% progress, where the paired difference favoring RAFT is `+39.94 pp [35.73, 44.10]`. The authors explicitly bound this as controlled query-robustness on the benchmark, not noisy-corpus robustness, production-scale behavior, or cross-domain generalization.
 
@@ -204,7 +204,7 @@ The transfer test matters because it does not rely only on synthetic Windows Ser
 
 RAFT’s limitations are not housekeeping that can be left to an appendix; they determine whether this retrieval layer can transfer safely into production. The synthetic evaluation is still moderate in scale, the Apache Jira transfer sample is small, and the paper does not evaluate end-to-end troubleshooting outcomes. A higher Case Hit must not be read as “the correct fix will be found”: extraction errors, freshness, privacy, and incomplete histories can all carry a wrong trajectory into context.
 
-## Evidence map: keep Paper, Evidence, and engineering judgment separate
+## Evidence map for RAFT’s retrieval results
 
 ### Directly proposed in the paper
 
@@ -229,7 +229,7 @@ RAFT’s limitations are not housekeeping that can be left to an appendix; they 
 
 ### Bloss0m engineering synthesis
 
-This article turns the adoption boundary into three deployment gates. **This is a Bloss0m engineering synthesis, not a three-stage framework proposed by the paper:**
+I would check three things before deploying RAFT. These are my recommendations.
 
 1. **State gate:** define what counts as a meaningful state transition. Without that, “timeline entries” become arbitrary summaries and entry retrieval loses its meaning.
 2. **Evidence gate:** keep every entry traceable to source artifacts, revision history, and reviewer decisions. Storing only the LLM summary makes error propagation difficult to audit.
@@ -248,7 +248,7 @@ As of **2026-09-21**, I independently checked Microsoft’s [RAFT repository](ht
 
 The repository quickstart requires `git clone`, Python 3.11+, `pip install -e .`, and provider credentials. `LocalPipeline` is for quick local experiments; production use still requires a case source, persistent vector/hybrid index, and retry queue. This is “inspectable implementation plus a usable part of the evaluation data,” not “every reported result is independently reproducible without additional release work.”
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### Conditions that make adoption plausible
 

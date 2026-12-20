@@ -24,9 +24,9 @@ Adapted from Sebastian Raschka's comprehensive analysis ([original article](http
 >
 > The core of modern LLM architecture innovation is no longer just a "parameter scale race." It is fundamentally about **"how to pack the most efficient caching and routing strategies into limited inference memory bandwidth."**
 
-## 1. DeepSeek V3's Efficiency Double-Edged Sword: MLA and MoE
+## 1. How DeepSeek V3 reduces cache size and computation
 
-DeepSeek V3 (and its subsequent reasoning offshoot, DeepSeek R1) made waves in the open-source ecosystem largely due to its remarkable computational efficiency. This efficiency is driven by two core techniques: **Multi-Head Latent Attention (MLA)** and **Mixture-of-Experts (MoE)**.
+DeepSeek V3 and its reasoning counterpart DeepSeek R1 use **Multi-Head Latent Attention (MLA)** to reduce the data cached per token and **Mixture-of-Experts (MoE)** to reduce the number of parameters active per token.
 
 ### 1.1 Multi-Head Latent Attention (MLA)
 
@@ -44,9 +44,8 @@ DeepSeek V3 boasts a massive 671 billion parameters, but only activates around 3
 
 Each of its MoE modules contains 256 experts, routing tokens to just 8 experts at a time, plus **1 permanently active Shared Expert**. The Shared Expert absorbs general syntax and foundational logic, leaving the remaining 256 routed experts with more capacity to learn highly specialized, domain-specific knowledge without redundancy.
 
-## 2. A Compact Engineering Masterclass: OLMo 2 and Gemma 3
+## 2. Training stability in OLMo 2 and cache savings in Gemma 3
 
-While OLMo 2 and Gemma 3 do not boast the staggering parameter counts of DeepSeek, their architectural refinements are textbook examples of efficient design.
 
 ### 2.1 OLMo 2's QK-Norm and Post-Norm
 
@@ -103,17 +102,17 @@ Although SmolLM3 is a relatively compact 3-billion-parameter model, its architec
 
 Historically, Transformers required absolute or relative positional encodings to understand word order. However, NoPE proves that by relying solely on the Causal Attention Mask, the model can implicitly learn sequence directionality. More importantly, NoPE has been shown to significantly improve "Length Generalization"—meaning its performance degrades much slower when confronted with inference sequences longer than its training context. SmolLM3 applies NoPE in every 4th layer, paving a new path for long-context processing in lightweight models.
 
-## 5. Kimi K2: The Trillion-Parameter Behemoth and Muon Optimizer
+## 5. Training Kimi K2 with Muon at the trillion-parameter scale
 
-Scaling back up to massive models, Kimi K2 stunned the community with its **1-Trillion parameter** scale. Its foundational architecture is essentially a scaled-up version of DeepSeek V3 (employing both MLA and MoE), but it features a major breakthrough in training engineering: ditching the industry-standard AdamW for the **Muon optimizer**.
+Kimi K2 has **one trillion parameters**. It shares DeepSeek V3’s use of MLA and MoE. One key training choice was the **Muon optimizer**, an alternative to the widely used AdamW.
 
 This marks the first time Muon has been proven to stabilize convergence at the hundred-billion or trillion scale (it was previously only verified up to 16B). Muon yielded an exceptionally smooth and rapidly decaying training loss curve, which is the underlying reason Kimi K2 is able to rival proprietary models like GPT-4 and Claude 3.5 in modern benchmarks.
 
 ## Conclusion and Future Outlook
 
-Looking at the leap from 2025 to 2026, LLM architectures have shifted from a blind pursuit of "parameter stacking" to a highly compromised yet perfectly optimized art form tailored for hardware and memory bandwidth. Novel experiments like NoPE (No Positional Embeddings) on SmolLM3, and the revival of Attention Bias and Attention Sinks in gpt-oss, prove that architectural evolution is still full of surprises.
+SmolLM3 omits positional embeddings in some layers. In gpt-oss, each attention head gets a learnable bias. Both designs raise the same question for anyone running long-context workloads. How well does the model preserve answer quality as sequences grow longer?
 
-In the short term, we will likely continue to see a polarization between "massive behemoth models" (like Kimi K2) and "on-device micro models" (like Gemma 3n). Will we soon see a new foundational design that completely upends the rules of the game like the Transformer did? We will just have to wait and see.
+Kimi K2 and on-device models such as Gemma 3n face very different hardware limits. Start by identifying what constrains your workload most. Is it memory capacity, bandwidth, or computation per token?
 
 ## References / Source Article
 

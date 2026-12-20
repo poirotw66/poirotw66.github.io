@@ -4,12 +4,12 @@ description: "InstructGPT 如何用示範微調、reward model 與 PPO 讓 GPT-3
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "InstructGPT 改的控制點是：next-token 預訓練之後，用 labeler 示範做 SFT、用人類比較訓練 6B reward model、再以 PPO（預設 PPO-ptx）優化政策；架構仍是 GPT-3 family，不是新 Transformer。"
+  - "InstructGPT 沿用 GPT-3 架構。預訓練後，先讓模型模仿標註者的示範，再根據人類排序訓練 6B 獎勵模型，最後用 PPO 調整回答方式。"
   - "Figure 1／Section 4.1：175B InstructGPT（PPO-ptx）相對 175B GPT-3 偏好勝率 85±3%，相對 few-shot GPT-3 71±4%；1.3B InstructGPT 仍優於 175B GPT-3。SFT 單獨是重要基線，PPO 在 SFT 之上再拉一截。"
-  - "這是 2022 封閉模型上的 RLHF 流程證據，不是 ChatGPT 上線 MAU、GPT-4 eval、DPO（Rafailov）、Llama-2-chat 或 Constitutional AI。BERT NLU、YOLO mAP、Transformer WMT BLEU 數字不屬本 PDF。"
+  - "這些勝率反映 2022 年受測標註者對特定問題的偏好，不能直接推論今天的使用者會如何評價聊天產品。"
 audience:
-  - "讀完 Transformer 後，要把「序列轉換架構」與「預訓練 LM 對齊控制點」分開的 ML 實作者。"
-  - "需要判斷 2022 labeler 偏好勝率能否外推到 2026 chat 產品 SLA 的技術負責人。"
+  - "想了解模型預訓練後，如何透過人類回饋改善指令遵循能力的開發者。"
+  - "需要判斷標註者的偏好能否代表自己產品使用者的技術主管。"
 tags: ["Paper Reading", "InstructGPT", "RLHF", "Alignment", "Instruction Following", "NLP"]
 image: "/paperReading/40-instructgpt-human-feedback/title_image.webp"
 field: "NLP"
@@ -63,14 +63,14 @@ series:
 
 - **問題**：更大的 LM 不會自動更聽話；GPT-3 類模型在 next-token 預訓練目標下常產生不真實、有毒或不依指令的輸出（Section 1）。語言建模目標與「依使用者意圖、安全地回應」並不對齊。
 - **核心洞見**：沿用 **GPT-3 模型架構**，但繼續更新模型參數，依序完成三個階段：**(1) SFT**——用約 40 位 contractor 的示範微調；(2) **RM**——用 6B reward model 擬合人類排序；(3) **PPO**——以 RM 分數為獎勵，並加上相對 SFT policy 的 KL 懲罰；預設 **PPO-ptx** 還混入預訓練目標，以減輕 public NLP 任務退步（Figure 2、Equation 2、Section 3.5）。改變的是 **人類偏好對齊程序**，不是 attention 架構。
-- **最強證據**：API prompt 分佈上，labeler 偏好評估（Figure 1、Section 4.1）：**175B InstructGPT 相對 175B GPT-3 勝率 85±3%**；相對 few-shot GPT-3 **71±4%**；**1.3B InstructGPT 仍優於 175B GPT-3**（>100× 參數差距）。相對 175B SFT 基線，InstructGPT 勝率 **73.4±2%**，優於 T0 微調（26.8±2%）與 FLAN 微調（29.8±2%）；這三個數字的共同對手都是 175B SFT，而不是彼此 head-to-head。
-- **主要邊界**：**2022 封閉 GPT-3 family**；偏好來自特定 labeler 與 API Playground 分佈（Section 5.2–5.3）。**ChatGPT 產品指標、GPT-4、DPO、Llama-2-chat、Constitutional AI 不屬本 PDF**；YOLO mAP、Transformer WMT BLEU 亦不是對齊契約。
+- **關鍵證據**：API prompt 分佈上，labeler 偏好評估（Figure 1、Section 4.1）：**175B InstructGPT 相對 175B GPT-3 勝率 85±3%**；相對 few-shot GPT-3 **71±4%**；**1.3B InstructGPT 仍優於 175B GPT-3**（>100× 參數差距）。相對 175B SFT 基線，InstructGPT 勝率 **73.4±2%**，優於 T0 微調（26.8±2%）與 FLAN 微調（29.8±2%）；這三個數字的共同對手都是 175B SFT，而不是彼此 head-to-head。
+- **主要限制**：這次測試用的是 2022 年的封閉模型，問題主要取自 API Playground，評分也來自特定一群標註者（Sections 5.2–5.3）。換一群人或換一批問題，偏好可能不同。
 
-核心工程結論：**InstructGPT 最值得保留的是預訓練後依序使用 SFT、RM 與 PPO 的 2022 工程路線。85±3% 的偏好勝率則只適用於當時的評測，不能直接當成 2026 chat 產品的 SLA。**
+**讀到 85±3% 時，先問誰在選、拿哪兩個模型比、用的是哪些問題。** 這是兩組回答的偏好勝率，無法直接當成答對率或產品滿意度。
 
 > **花花的一句話**
 >
-> 架構還是 GPT-3；變的是訓練管線——先模仿 labeler 示範，再讓 reward model 學會比較回答，最後用 PPO 提高偏好分數。Figure 1 的勝率是 2022 標註者偏好，不是 ChatGPT 的產品成效指標。
+> 先示範怎麼答，再請人把幾個回答排出好壞。獎勵模型學會這套評分方式後，GPT-3 就能根據分數練習改進回答。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -82,11 +82,11 @@ series:
 
 當你已有 **預訓練 GPT-3 類 LM**，要讓它 **依自然語言指令** 在開放任務上表現更好，該只靠更大模型與 prompt engineering，還是沿用同一架構、透過 SFT、reward model 與 PPO 繼續調整權重？Ouyang et al. 選後者，並用 **labeler 偏好勝率** 與 TruthfulQA／毒性等輔助指標同時報告取捨。
 
-比較精確的讀法不是「InstructGPT 是不是 2026 最強 chat」。真正的問題是：**三階段 RLHF 如何改寫 post-pretraining 資料流、偏好勝率支持什麼、以及哪些後來產品數字不能寫回這篇。**
+**標註者比較喜歡某個回答，就代表它比較正確或比較安全嗎？** 讀完偏好勝率，還要對照 TruthfulQA、毒性和幻覺測試。
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Figure 1 偏好評估；Figure 2 三階段管線；Figure 3 held-out labeler 勝率；Figure 4 metadata；Equation (1) RM loss、Equation (2) PPO-ptx 目標；Table 1 API 用例分佈；Section 3.2 資料規模（SFT ~13k、RM ~33k、PPO ~31k prompts）。 |
 | **作者主張** | 人類回饋微調能對齊廣泛指令任務；偏好勝率顯著優於 GPT-3 與 SFT-only；PPO-ptx 可減輕 alignment tax；成本遠低於重訓 GPT-3。 |
@@ -105,15 +105,15 @@ Section 1–2 把脈絡寫清楚。**純預訓練 LM**（GPT-3）優化 next-tok
 
 ## 核心直覺 / Core intuition
 
-先不要背 PPO 公式。想像一個已預訓練的 **175B GPT-3**：給它「列出五個重燃職涯熱情的方法」，它可能續寫網頁文風、答非所問或過度發揮。**SFT** 讓它先看約 13k 個訓練 prompt 上的 **labeler 示範回答** 並模仿。**RM** 再學「在 A/B/C/D 四個候選裡人類最愛哪個」。**PPO** 則讓模型 **自己生成**，用 RM 打分當獎勵，但每個 token 都被 **KL 懲罰** 拉著，別漂離 SFT 太遠。
+假設你問 GPT-3：「請列出五個重燃職涯熱情的方法。」模型可能像在續寫網頁一樣長篇大論，卻沒列出五點。監督式微調（SFT）讓它模仿標註者為約 13,000 個問題寫的示範。獎勵模型（RM）則從幾份候選回答的排序，學會預測人比較喜歡哪一份。到了 PPO 階段，模型自己產生回答，由 RM 評分。每個 token 還有一項 KL 懲罰，避免模型為了追求高分而偏離示範太遠。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **GPT-3 base + prompt**：不改權重，只改輸入；便宜但天花板低（Figure 1）。
 - **InstructGPT（本篇）**：SFT → 6B RM → PPO（預設 PPO-ptx）；架構仍是 GPT-3。
 - **後續方法與產品**：ChatGPT、GPT-4、DPO 直接優化偏好、Constitutional AI——**數字與系統邊界都不屬於 2022 PDF**。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下用一個簡化 API prompt，先交代三階段訓練留下了什麼，再走一次部署時的推論（Bloss0m 教學例，非論文表格編號）。
 
@@ -157,7 +157,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 
 *Figure 2，論文 Section 3.1：三階段方法示意——示範資料訓練 SFT、排序資料訓練 RM、PPO 優化政策。原圖見 [arXiv PDF Figure 2](https://arxiv.org/pdf/2203.02155v1#page=3)。擷取方式與來源權利說明同 Figure 1。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Figure 1／Section 4.1：偏好勝率（headline）
 
@@ -191,7 +191,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 - **RM 規模**：實務選 **6B RM** 而非 175B（不穩定）。
 - **FLAN／T0 對照**（Figure 5）：public 指令微調 **不如** API 偏好 RLHF；head-to-head **78±4%**（vs FLAN）、**79±4%**（vs T0）。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 1. **對齊對象**：約 **40 位** contractor，**~73%** 標註一致率（Section 3.4、5.2）——**不是全人類價值**。
 2. **任務邊界**：API Playground prompt；**96%+ 英語**；非 production API 全量。
@@ -199,7 +199,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 4. **不要混入後續結果**：ChatGPT 上線數據、GPT-4、Claude、DPO、Llama-2-chat、o1。
 5. **與其他 foundations 節點分開**：WMT BLEU、YOLO mAP、ImageNet top-5 **不能** 寫進 RLHF 證據表。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 **何時借用本篇？** 當你已有 **夠大的 base LM**，產品痛點是 **不聽指令／風格不對／偏好不符**，且能負擔 **示範收集 + 排序 + RL 訓練** 時，三階段 RLHF 仍是教科書級起點。先量 **標註者一致率與 RM 校準品質**，再談偏好勝率。
 
@@ -212,7 +212,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 
 > **花花的判斷**
 >
-> 從 Transformer 帶走「控制點與證據要同年代」；從 InstructGPT 多帶一條——**對齊是 post-pretraining 訓練程序，2022 偏好勝率是研究契約，不是 chat 產品保固書。**
+> 同一批回答，換一群人來選，結果還會一樣嗎？**先確認標註者和你的使用者有哪些差異，再決定這個勝率有多少參考價值。**
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
@@ -222,9 +222,9 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 - **樣本**：[openai/following-instructions-human-feedback](https://github.com/openai/following-instructions-human-feedback) 提供部分 NLP 任務的取樣與 model card；repository 已封存，仍可讀，並非可重訓 175B 全管線的訓練套件。
 - **模型權重**：官方樣本庫未提供 175B InstructGPT checkpoint 或全套訓練資料；另行實作需自有 base LM 與標註預算。
 
-最小有用 reproduction：在 **小模型** 上跑通 SFT → RM → PPO 迴圈，並記錄 **KL 與獎勵曲線**——驗證機制，不是復現 85±3%。
+想先了解訓練過程，可以用小模型跑過 SFT、RM 和 PPO，觀察 KL 與獎勵曲線如何變化。要重現 85±3% 的勝率，還需要原本的模型、問題與評分條件。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：沿用 GPT-3 架構並繼續調整權重；**SFT 示範 → 6B RM 排序 → PPO（+KL，預設 PPO-ptx）**；改變的是 **人類偏好對齊程序**，不是新的 Transformer 架構。
 2. **證據**：Figure 1——**175B InstructGPT vs GPT-3 85±3%**、vs few-shot **71±4%**；**1.3B 勝 175B GPT-3**；輔以 TruthfulQA／毒性／幻覺率。

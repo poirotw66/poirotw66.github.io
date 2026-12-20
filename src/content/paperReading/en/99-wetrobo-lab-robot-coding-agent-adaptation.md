@@ -6,7 +6,7 @@ updatedDate: 2026-10-16
 tldr:
   - "WetRobo packages one robot configuration, its base control code, operating rules, and 15 demonstrations per task. A coding agent observes the local setup, writes and executes programs, and leaves successive program branches."
   - "The authors report physical demonstrations for a Petri-dish lid, reagent-bottle cap, and incubator door. The bottle-cap task succeeded in Labs X and Y; a π0.5 VLA fine-tuned on Lab X data did not transfer to Lab Y."
-  - "This is not a general laboratory-autonomy benchmark: each task followed one successive adaptation history, with one Codex model and a narrow hardware setup. The door succeeded only in Lab X, and the VLA comparison is not a fully cost-matched study."
+  - "This is not a general laboratory-autonomy benchmark: each attempt built on the last, with one Codex model and a narrow hardware setup. The robot opened the door only in Lab X. The study did not compare the full costs of both approaches."
 audience:
   - "Researchers evaluating coding agents, robot program generation, and physical tool use"
   - "Engineers planning laboratory automation, robot safety boundaries, and reproducible evaluation"
@@ -41,12 +41,12 @@ paper:
 
 - **Problem:** Local laboratories differ in equipment, camera angles, grippers, and bench layouts. If every move requires collecting teleoperation data and fine-tuning a neural network again, individual labs may struggle to obtain the automation available to large centralized facilities.
 - **Core insight:** The authors make a robot kit, rather than a trained motion policy, the unit of transfer. It includes base control code, hardware and camera specifications, task demonstrations, and operating rules in `AGENTS.md`. A coding agent reads local images and state, writes analysis and control programs, and records each program's evolution in repository branches.
-- **Strongest evidence:** The authors report Codex CLI (gpt-5.6-sol) completing a Petri-dish lid, a bottle-cap operation and an incubator door, and count the cap task as successful in both labs. **Figure 6 documents Lab Y only up to its first grasp**, not independent trials estimating full-removal reliability. The bottle-cap task succeeded in two laboratories with different conditions. The authors' π0.5 VLA, fine-tuned for 100k steps on 25 Lab X demonstrations, succeeded in Lab X but did not transfer to Lab Y (Sections III-A–C; Figure 5; Table I).
-- **Main boundary:** These are author-reported demonstrations of narrow tasks, not a reliability estimate. Adaptation attempts were successive rather than independent; only one model and hardware configuration were evaluated; the door succeeded only in Lab X, while the Lab Y door run stopped before contact. Safety rules constrain the setup, but do not show that unattended execution is safe.
+- **Key evidence:** The authors report Codex CLI (gpt-5.6-sol) completing tasks involving a Petri-dish lid, a bottle cap and an incubator door, and count the cap task as successful in both labs. **Figure 6 documents Lab Y only up to its first grasp**, not independent trials estimating full-removal reliability. The authors' π0.5 VLA, fine-tuned for 100k steps on 25 Lab X demonstrations, succeeded in Lab X but did not transfer to Lab Y (Sections III-A–C; Figure 5; Table I).
+- **Main limitation:** These are author-reported demonstrations of narrow tasks, not a reliability estimate. Adaptation attempts were successive rather than independent; only one model and hardware configuration were evaluated; the robot opened the door only in Lab X, while the Lab Y door run stopped before contact. Safety rules constrain the setup, but do not show that unattended execution is safe.
 
 This reading follows the arXiv v1 preprint submitted on September 16, 2026; peer review has not been established. The paper asks not simply whether a robot can repeat the same motion, but whether a documented, executable starting point can move to another laboratory and let an agent write a controller for the local environment. The authors demonstrate three operations and one cross-laboratory bottle-cap comparison. This makes code-as-policy adaptation worth studying, while leaving a practical question: how much evidence separates one successful sequence of adjustments from predictable and safe automation?
 
-## Prior approach limitation: What has to be relearned in a new laboratory?
+## What has to be relearned in a new laboratory?
 
 Biological research includes many repetitive operations, but an individual laboratory may already own different equipment and may lack the budget or staff to operate a large automation platform. Vision-language-action (VLA) models let researchers describe a manipulation task in language, yet performance can depend on camera viewpoint, object location and appearance, or robot initial state. Training data from one laboratory does not guarantee that a policy will still align with its target after being moved to another room.
 
@@ -62,7 +62,7 @@ This is more than translating natural language into coordinates. For a bottle-ca
 
 Keep two meanings of “reproducible” separate. The repository preserves a base program and branches from successive trials, so readers can trace how code changed. Hardware calibration, camera placement, lighting, and object state still belong to the local installation. Program snapshots do not guarantee that every lab can replay the same result, nor do they make the adaptation process a standardized benchmark.
 
-## Walk one example through the method: the bottle-cap task
+## A worked example: the bottle-cap task
 
 The following stages summarize the Lab Y bottle-cap trial in Section III-B. They reflect the reported sequence; they should not be read as independent samples that can be repeated without state or learning effects.
 
@@ -105,7 +105,7 @@ The incubator-door result distinguishes alignment from holding securely. In Lab 
 
 ## Evidence map: author claims, supported readings, and gaps
 
-| Paper claim | Direct basis | What it supports | What it should not become |
+| Paper claim | Direct basis | What it supports | What remains unproven |
 | --- | --- | --- | --- |
 | The kit lets an agent adapt to three physical operations locally | Three lab tasks, evolved branches, and action records (Sections III-A–C; Figures 3–11) | Codex can programmatically iterate and complete these operations on the specified setup | General autonomy across arbitrary labs, equipment, or scientific workflows |
 | Bottle-cap code works across two labs, while the evaluated VLA did not transfer | Lab X/Y conditions, first adaptations, repeated executions, and Lab-X-fine-tuned π0.5 comparison (Figure 5; Table I) | In this bottle-cap case, location-specific code adaptation crossed particular configuration differences | A coding agent is broadly better than a VLA in success rate, cost, safety, or task coverage |
@@ -116,7 +116,7 @@ Diagnostic evidence is more useful than a list of successes alone. The first thr
 
 ## Limitations and unsupported interpretations
 
-First, the study uses one coding-agent/model combination (Codex CLI with gpt-5.6-sol). We cannot infer that another model or harness would generate the same code or behave with the same safety properties. Second, each task's attempts were successive and carried forward evolved programs and physical state. They are not independent repetitions. The three task successes are capability demonstrations, not an estimated reliability rate. Third, only the bottle-cap task has a comparison across two laboratories. The Petri-dish result is lid lifting; the incubator door succeeded only in Lab X, and the Lab Y run stopped before contact.
+First, the study uses one coding-agent/model combination (Codex CLI with gpt-5.6-sol). We cannot infer that another model or harness would generate the same code or behave with the same safety properties. Second, each task's attempts were successive and carried forward evolved programs and physical state. They are not independent repetitions. The three task successes are capability demonstrations, not an estimated reliability rate. Third, only the bottle-cap task has a comparison across two laboratories. The Petri-dish result is lid lifting; the robot opened the incubator door only in Lab X, and the Lab Y run stopped before contact.
 
 Fourth, the environment is narrow: one Piper family, a small set of lab objects, and specific camera/reference-object and installation arrangements. Moving the dish itself while retaining a grasp was not demonstrated; the authors note that slipping after lifting the lid motivates work on sustained grasp. Fifth, the VLA comparison is limited to the bottle-cap task and does not match the full data collection, training, and inference costs. WetRobo reports coding-agent tokens and time, but not a lifecycle analysis of VLA training, data, and maintenance costs. Finally, the paper's rules, workspace limits, motion caps, and stop conditions are useful design materials, but should not be described as a validated safety case.
 

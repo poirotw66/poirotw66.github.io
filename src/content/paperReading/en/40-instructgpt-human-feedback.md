@@ -1,14 +1,14 @@
 ---
-title: "InstructGPT: Align Instructions with Human Feedback, but 2022 Preference Win Rates Do Not Represent Later ChatGPT"
-description: "A source-grounded reading of Ouyang et al., NeurIPS 2022 / arXiv:2203.02155: while retaining the GPT-3 architecture and updating its weights, a three-stage pipeline—SFT demonstrations, a reward model, and PPO (default PPO-ptx)—aligns a pretrained LM to human preferences. 175B InstructGPT is preferred over 175B GPT-3 85±3% of the time; this is 2022 API labeler evidence, not a ChatGPT product SLA, GPT-4 eval, or DPO contract."
+title: "How InstructGPT Learned to Follow Instructions from Human Feedback"
+description: "How did human feedback change GPT-3’s answers? Follow the three stages of InstructGPT training and see what the reported 85±3% preference win rate measures."
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "InstructGPT changes the control point after next-token pretraining: labeler demonstrations for SFT, human comparisons to train a 6B reward model, then PPO optimization (default PPO-ptx) with a per-token KL penalty; the architecture stays in the GPT-3 family, not a new Transformer."
+  - "After pretraining, the team fine-tuned GPT-3 on demonstrations, trained a 6B reward model on human rankings, and used PPO with a per-token KL penalty to improve the answers."
   - "Figure 1 / Section 4.1: 175B InstructGPT (PPO-ptx) is preferred to 175B GPT-3 85±3% of the time and to few-shot GPT-3 71±4%; 1.3B InstructGPT still beats 175B GPT-3. SFT alone is a major step; PPO adds another gain on top."
-  - "This is closed-model 2022 RLHF pipeline evidence, not ChatGPT launch MAU, GPT-4 evals, DPO (Rafailov), Llama-2-chat, or Constitutional AI. BERT NLU, YOLO mAP, and Transformer WMT BLEU numbers are outside this PDF."
+  - "The results reflect a specific group of reviewers and API prompts in 2022. Other users may prefer different answers."
 audience:
-  - "ML practitioners who finished Transformer and need to separate sequence-transduction architecture from post-pretraining alignment control points."
+  - "Developers interested in how human feedback improves instruction following after pretraining."
   - "Technical leads deciding whether 2022 labeler preference win rates transfer to 2026 chat product SLAs."
 tags: ["Paper Reading", "InstructGPT", "RLHF", "Alignment", "Instruction Following", "NLP"]
 image: "/paperReading/40-instructgpt-human-feedback/title_image.webp"
@@ -55,20 +55,20 @@ series:
   totalParts: 1
 ---
 
-Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-three-pass/). In this site's foundations sequence, the note follows [Transformer](/en/paper-reading/39-attention-is-all-you-need/). Transformer covers sequence-transduction architecture; InstructGPT keeps the GPT-3 architecture and moves the focus to post-pretraining human-feedback alignment (SFT → RM → PPO), with labeler preference win rates as its core evidence.
+Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-three-pass/). In this site's foundations sequence, the note follows [Transformer](/en/paper-reading/39-attention-is-all-you-need/). Transformer covers sequence-transduction architecture; InstructGPT keeps the GPT-3 architecture and moves the focus to fine-tuning with human feedback (SFT → RM → PPO), with labeler preference win rates as its core evidence.
 
 ## The paper in 90 seconds
 
 - **Problem:** Bigger LMs do not automatically follow user intent better. GPT-3-class models under a next-token pretraining objective often produce untruthful, toxic, or unhelpful outputs (Section 1). Language modeling is misaligned with responding helpfully and safely to instructions.
 - **Core insight:** Keep the **GPT-3 architecture and continue updating its weights** through three stages: **(1) SFT**—fine-tune on demonstrations from about 40 contractors; **(2) RM**—train a **6B** reward model on human rankings; **(3) PPO**—optimize the policy against RM scores with a **per-token KL penalty** toward SFT; the default **PPO-ptx** mixes pretraining gradients to reduce public NLP regressions (Figure 2, Equation 2, Section 3.5). The control point is **human-preference alignment**, not a new attention stack.
-- **Strongest evidence:** Labeler preference evals on the API prompt distribution (Figure 1, Section 4.1): **175B InstructGPT is preferred to 175B GPT-3 85±3%** of the time; to few-shot GPT-3 **71±4%**; **1.3B InstructGPT still beats 175B GPT-3** (>100× parameter gap). Versus the 175B SFT baseline, InstructGPT wins **73.4±2%**, beating T0 fine-tuning (26.8±2%) and FLAN fine-tuning (29.8±2%). These three rates share the 175B SFT comparator; they are not head-to-head rates against each other.
-- **Main boundary:** **Closed 2022 GPT-3 family** models; preferences come from a specific labeler pool and API Playground distribution (Sections 5.2–5.3). **ChatGPT product metrics, GPT-4, DPO, Llama-2-chat, and Constitutional AI are outside this PDF**; YOLO mAP and Transformer WMT BLEU are not alignment contracts.
+- **Key evidence:** Labeler preference evals on the API prompt distribution (Figure 1, Section 4.1): **175B InstructGPT is preferred to 175B GPT-3 85±3%** of the time; to few-shot GPT-3 **71±4%**; **1.3B InstructGPT still beats 175B GPT-3** (>100× parameter gap). Versus the 175B SFT baseline, InstructGPT wins **73.4±2%**, beating T0 fine-tuning (26.8±2%) and FLAN fine-tuning (29.8±2%). These three rates share the 175B SFT comparator; they are not head-to-head rates against each other.
+- **Main limitation:** **Closed 2022 GPT-3 family** models; preferences come from a specific labeler pool and API Playground distribution (Sections 5.2–5.3). **ChatGPT product metrics, GPT-4, DPO, Llama-2-chat, and Constitutional AI are outside this PDF**; YOLO mAP and Transformer WMT BLEU are not alignment contracts.
 
-Core engineering takeaway: **Keep the 2022 engineering lesson of post-pretraining SFT, RM, and PPO. The 85±3% preference win rate applies to that evaluation and cannot serve as a 2026 chat product SLA.**
+**Before quoting 85±3%, ask who judged the answers, which models they compared, and what questions they saw.** A preference win rate cannot tell you the percentage of correct answers or satisfied customers.
 
 > **Huahua's one-liner**
 >
-> The architecture is still GPT-3; the pipeline changes—copy labeler demos, score with a reward model, then PPO-chase the score. Figure 1 win rates are 2022 labeler preferences, not a ChatGPT MAU contract.
+> Show the model how to answer, ask people to rank several replies, and train a reward model to predict those rankings. PPO then uses its scores to improve the replies.
 
 ## Version and reading scope
 
@@ -80,7 +80,7 @@ Beyond the abstract, this note checks Section 3 (Figure 2, Equations 1–2), Sec
 
 Given a **pretrained GPT-3-class LM**, should you rely on scale and prompt engineering, or add **SFT, a reward model, and PPO while retaining the architecture and updating model weights** to follow natural-language instructions on open-ended tasks? Ouyang et al. choose the latter and report **labeler preference win rates** alongside TruthfulQA, toxicity, and hallucination slices.
 
-The precise question is not whether InstructGPT is the strongest 2026 chat system. It is **how the three-stage RLHF pipeline rewrites post-pretraining data flow, what preference win rates actually contract for, and which later product numbers must not be imported.**
+**If reviewers prefer an answer, is it also more accurate or safer?** Compare the preference results with the tests of truthfulness, toxicity, and hallucination.
 
 ## Evidence map
 
@@ -111,9 +111,9 @@ Three easy-to-confuse next steps:
 - **InstructGPT (this paper):** SFT → 6B RM → PPO (default PPO-ptx); still GPT-3 architecture.
 - **Later methods and products:** ChatGPT, GPT-4, DPO, Constitutional AI—**numbers and system boundaries are outside the 2022 PDF**.
 
-## Walk one example through the method
+## A worked example
 
-A simplified API prompt, separating the completed training pipeline from deployment inference (Bloss0m teaching example, not a paper table row).
+This teaching example shows what happens when the trained model receives an API request.
 
 1. **Input:** “Explain gradient vanishing in at most two paragraphs.” (Generation/QA mix common in Table 1.)
 2. **Intermediate representation:** tokenized input through the **same GPT-3 transformer stack**; SFT already saw similar demos; the RM learned human rankings of concise, verbose, and incorrect answers during training.
@@ -197,7 +197,7 @@ $\beta$ controls KL penalty strength; $\gamma$ controls pretraining mix (zero fo
 4. **Do not mix in later results:** ChatGPT launch stats, GPT-4, Claude, DPO, Llama-2-chat, o1.
 5. **Keep other foundations nodes separate:** WMT BLEU, YOLO mAP, ImageNet top-5 **must not** enter RLHF evidence tables.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **When to borrow this paper?** You already have a **large base LM**, pain is **instruction following / style / preference mismatch**, and you can fund **demos + rankings + RL training**—three-stage RLHF remains the textbook starting point. Measure **labeler agreement and RM calibration** before citing win rates.
 
@@ -210,7 +210,7 @@ $\beta$ controls KL penalty strength; $\gamma$ controls pretraining mix (zero fo
 
 > **Huahua's judgment**
 >
-> From Transformer, keep “match the control point to the era’s evidence.” From InstructGPT, add: **alignment is a post-pretraining training procedure; 2022 preference win rates are a research contract, not a chat product warranty.**
+> Would another group of people choose the same answers? **Compare the reviewers with your own users before relying on this win rate.**
 
 ## Artifacts and reproducibility
 

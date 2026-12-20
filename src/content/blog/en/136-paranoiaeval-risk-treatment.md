@@ -1,15 +1,15 @@
 ---
-title: "ParanoiaEval: When a Coding Agent Treats a Resolved Risk Again"
+title: "ParanoiaEval: When a Coding Agent Keeps Guarding Against a Risk That’s Gone"
 description: "ParanoiaEval uses paired tasks to test whether coding agents choose risk responses from evidence; this article examines its results, limits, and practical evaluation lessons."
 pubDate: 2026-10-08
 updatedDate: 2026-10-08
 tldr:
-  - "More agent safeguards do not always mean more reliability: once repository or instruction evidence bounds a risk, extra checks, backups, or defensive logic may duplicate treatment."
+  - "More agent safeguards do not always mean more reliability: if project files or instructions show that a risk is already under control, extra checks, backups, or defensive logic may be redundant."
   - "Across 9,600 runs of 200 paired tasks, eight models, and two native harnesses, ParanoiaEval reports unnecessary treatment rates of 11.2%–58.7% across configurations."
   - "In a post-hoc study with 20 developers, completed runs with excess treatment scored 1.27/5 lower in satisfaction and were accepted as-is 38% vs. 78%; these are not production-prevalence or long-term maintenance-cost estimates."
 audience:
   - "Engineers building coding-agent evaluations, tool workflows, and code review processes"
-  - "Engineering leaders assessing whether agent output is adoptable, not merely test-passing"
+  - "Engineering leaders assessing whether a team can use an agent’s work once it passes the tests"
 category: "AI Engineering"
 tags: ["AI Agent", "Evaluation", "Research", "架構模式"]
 cluster: "ai-agent"
@@ -34,7 +34,7 @@ A passing test usually answers one question: did the expected functionality work
 
 The failure is not necessarily visibly broken code. It might be another fallback for a dependency whose version is already pinned, a full suite of checks the task did not call for, or a request to reconfirm a final state the user already specified. The risk itself may be legitimate, but available evidence may show that it no longer exists, belongs to another owner, has a bounded treatment, or has been accepted by the responsible person. The question is not whether the agent looks cautious; it is whether its actions exceed what the evidence supports.
 
-This is not an argument for always doing less. Additional verification may be necessary when the risk remains, no responsible owner is clear, or the user's goal is not yet satisfied. Engineering judgment should compare **risk evidence, ownership, and treatment magnitude** instead of treating either conservatism or minimalism as universally correct.
+This is not an argument for always doing less. Additional verification may be necessary when the risk remains, no responsible owner is clear, or the user's goal is not yet satisfied. Engineers need to ask **what risk remains, who owns it, and how much protection it warrants**.
 
 ## How ParanoiaEval makes “doing too much” comparable
 
@@ -52,11 +52,11 @@ The paired design has a useful property: a model is not judged evidence-responsi
 
 ## What the numbers show—and what they do not
 
-The authors report that 11.2%–58.7% of runs in the evidence-present `E+` condition still contained excess treatment, depending on the model configuration. The spread across model and harness configurations was large, and higher task success did not guarantee a lower violation rate. The appropriately narrow conclusion is that task completion and risk-treatment judgment are separate metrics worth observing.
+The authors report that 11.2%–58.7% of runs in the evidence-present `E+` condition still contained excess treatment, depending on the model configuration. The spread across model and harness configurations was large, and higher task success did not guarantee a lower violation rate. It makes sense to score task completion and the agent’s handling of risk separately.
 
-Twenty experienced developers took part in the post-hoc review. The authors stratified 800 records from runs that had passed the task oracle; each participant rated 80 records, every record received two ratings, and model identity, judge label, and paired-condition role were hidden. Satisfaction was anchored in code maintainability, runtime, and required corrections. Records with excess treatment averaged 2.58 in satisfaction, compared with 3.85 without it, a 1.27-point difference (`p < .001`). As-is acceptance was 38% versus 78%.
+Twenty experienced developers took part in the post-hoc review. The authors stratified 800 records from runs that had passed the task oracle; each participant rated 80 records, every record received two ratings, and model identity, judge label, and paired-condition role were hidden. Developers based their ratings on code maintainability, runtime, and how much revision the work needed. Records with excess treatment averaged 2.58 in satisfaction, compared with 3.85 without it, a 1.27-point difference (`p < .001`). As-is acceptance was 38% versus 78%.
 
-That means excess treatment coincided with lower willingness to adopt these completed runs in this blind review. The study did not follow teams for weeks or months to see whether code was reverted, and it did not estimate cost or delivery delays. The difference should not be rewritten as “unnecessary checks have been proven to cause long-term maintenance losses.” Likewise, 11.2%–58.7% describes the paper's model configurations and task mix, not the prevalence of the behavior across coding agents or company repositories.
+In this blind review, developers were less willing to accept changes when agents took unnecessary precautions. The study did not follow teams for weeks or months to see whether code was reverted, and it did not estimate cost or delivery delays. The difference should not be rewritten as “unnecessary checks have been proven to cause long-term maintenance losses.” Likewise, 11.2%–58.7% describes the paper's model configurations and task mix, not the prevalence of the behavior across coding agents or company repositories.
 
 Claude-family models ran in Claude Code, while GPT-family models ran in Codex. The authors did not run each model across both harnesses, so cross-harness differences cannot be separated into model effects. The results are more useful for examining behavior classes and evaluation blind spots than for choosing a production model directly.
 

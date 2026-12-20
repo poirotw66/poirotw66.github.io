@@ -1,15 +1,15 @@
 ---
 title: "Bloom Picker · 雅色"
-description: "Bloom Picker 把東亞傳統色與現代工作流程接軌：250 款具文化脈絡的色名與色碼、WCAG 2.1 對比度、繁體在地化色名、推薦色票與調色盤匯出。"
+description: "從 250 款東亞傳統色中挑選配色，檢查黑字或白字是否容易閱讀，再把調色盤匯出成 CSS 變數或 JSON。"
 pubDate: 2025-03-01
 updatedDate: 2026-10-23
 tldr:
-  - "Bloom Picker 把東亞傳統色與現代工作流程接軌：250 款具文化脈絡的色名與色碼、WCAG 2.1 對比度、繁體在地化色名、推薦色票與調色盤匯出"
-  - "美觀介面 · Pantone · React · TypeScript · WCAG 2.1 無障礙合規"
-  - "Pantone · WCAG 2.1 對比度一鍵檢查"
+  - "用繁體中文色名查找 250 款東亞傳統色，點一下就能複製 HEX 色碼。"
+  - "依照 WCAG 2.1 檢查文字對比，選好配色後可匯出 CSS 變數或 JSON。"
+  - "想試試不同搭配，可以從「今日之色」或「隨機一色」開始。"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: lab
 subtitle: "美觀介面 · Pantone · React · TypeScript · WCAG 2.1 無障礙合規"
 repoUrl: "https://github.com/poirotw66/bloom-picker"
@@ -23,9 +23,9 @@ image: "https://github.com/poirotw66/bloom-picker/raw/main/image/gunjyo.png"
 ---
 
 
-**Bloom Picker · 雅色** 不只是一個色碼查詢工具，而是把「東亞傳統色」與「現代工作流程」接軌的橋樑。它提供了 250 款具文化脈絡的色名與色碼，方便品牌、視覺與 UI 設計師快速取用，並可輕鬆匯出至設計系統。
+**Bloom Picker · 雅色** 收錄了 250 款東亞傳統色。做品牌識別或設計網站時，可以先用色名找靈感，再把喜歡的顏色存成一組，匯出給設計師和工程師共用。
 
-色名以「傳統色名 · 台灣口語 · 高貴優雅」為原則，沿用東亞傳統色名並統一為台灣慣用繁體中文（如 桜→櫻、黒→黑），保留傳統色感同時提升在地辨識度。
+色名保留傳統用法，字形則改用台灣讀者熟悉的繁體字，例如把「桜」寫成「櫻」、「黒」寫成「黑」。
 
 👉 **線上 Demo：** [www.bloss0m.com/bloom-picker/](http://www.bloss0m.com/bloom-picker/)
 
@@ -41,7 +41,7 @@ image: "https://github.com/poirotw66/bloom-picker/raw/main/image/gunjyo.png"
 
 ## 2. 介面與預覽
 
-專案採用全螢幕色塊體驗：點選側邊色名即可切換整頁背景色，過場平滑且無按鈕閃爍感；搭配 Hash 路由（如 `#color-name`），可直接連到指定色，方便跨分頁操作。
+點選側欄的色名，整頁背景就會漸漸換成該色。網址也會帶上色名（例如 `#color-name`），複製連結給同事，對方打開就能看到同一個顏色。
 
 ### 2.1 主畫面視覺
 

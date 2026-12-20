@@ -19,7 +19,7 @@ image: "/blog/161-omnisyntax-code-as-perception/title_image.webp"
 imageAlt: "Watercolor illustration of Huahua examining a paper strip that becomes a sound wave"
 ---
 
-Can a model that cannot receive audio answer questions about sound by reading a program that synthesizes it? [OmniSyntax](https://arxiv.org/abs/2612.15424) offers a route through code. The solver reads events and timing information in a reconstructed program. Audio tools still supply the clues, and the experiments do not establish general hearing ability.
+Can a model that cannot receive audio answer questions about sound by reading a program that synthesizes it? [OmniSyntax](https://arxiv.org/abs/2612.15424) shows that a model can read the code to work out what happened and when. External tools identified the sounds in the first place, so the results tell us little about whether the model itself can hear.
 
 ## From media to readable programs
 
@@ -47,7 +47,7 @@ The paper uses digital signal processing for music and effects, and preset synth
 
 > **Huahua's engineering note**
 >
-> Executability establishes that a program can produce an output meeting its execution requirements. Fidelity still needs comparison with the source signal.
+> A program can run perfectly and still reproduce the wrong sound. Compare its output with the original recording.
 
 ## Why do 62% and 68% both appear?
 
@@ -81,7 +81,7 @@ The two inputs expose different clues. Explicit coordinates may help reasoning w
 
 ## How should you evaluate this approach?
 
-OmniSyntax shows how a solver can use perception information transcribed by other tools to handle inputs it cannot receive directly. Code makes timing, geometry, and event relationships readable and provides a way to replay the reconstruction.
+With OmniSyntax, a model that cannot process audio can still answer questions about a recording by reading code generated with audio analysis tools. Code makes timing, geometry, and event relationships readable and provides a way to replay the reconstruction.
 
 Deployment also requires accounting for reconstruction and execution. The paper sets different revision limits across modalities. Video and 3D scenes need rendering environments, while audio needs analysis and synthesis tools. For real-time control, measure the delay from observation to action. For offline question answering, assess whether reusing frozen programs saves work. These are questions to test in a deployment, where costs and latency may differ from the study.
 

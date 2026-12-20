@@ -1,10 +1,10 @@
 ---
 title: "How to Use Zellij: Shortcuts, Clipboard, and Sessions"
 mobileLead: "Zellij shortcuts work in two steps. Pick a mode for panes, tabs or sessions, then use the hints at the bottom to choose an action."
-description: "A current-default reference for Zellij Pane, Tab, Resize, Scroll, Session, clipboard, and mouse operations, including the impact of custom keybindings."
+description: "Learn the default Zellij shortcuts for panes, tabs, resizing, scrolling, and sessions, plus how to troubleshoot copying, pasting, and mouse controls."
 pubDate: 2026-06-05
 updatedDate: 2026-12-12
-revisionSummary: "Added a worked example. Practice detaching during a frontend debugging session"
+revisionSummary: "Added a frontend debugging exercise on detaching and reattaching."
 tldr:
   - "Use Ctrl+p/t/n/s/o to enter Pane, Tab, Resize, Scroll, and Session modes, then press a single action key"
   - "Mouse selection copies by default; configure copy_command when the terminal does not support OSC 52"
@@ -23,11 +23,11 @@ Most default Zellij operations follow a two-step pattern: enter a mode, then pre
 
 > **Huahua in one sentence**
 >
-> Remember `Ctrl+p`, `Ctrl+t`, `Ctrl+n`, `Ctrl+s`, and `Ctrl+o` as Pane, Tab, Resize, Scroll, and Session, and the rest of the workflow has a stable skeleton.
+> Start with `Ctrl+p` for panes, `Ctrl+t` for tabs, and `Ctrl+o` for sessions. The hints at the bottom of the screen tell you what to press next.
 
 > **Huahua's engineering note**
 >
-> A shortcut table is not a permanent specification. Zellij can override all bindings, so check the active configuration and current default file after changing presets or upgrading.
+> You can customize every shortcut in Zellij, so check the active configuration and current default file after changing presets or upgrading.
 
 ## Default shortcut reference
 
@@ -39,7 +39,7 @@ Most default Zellij operations follow a two-step pattern: enter a mode, then pre
 | **Scroll** | `Ctrl+s` | `j/k` scroll, `PageUp/PageDown` page, `e` edit scrollback, `c` copy the last command output |
 | **Session** | `Ctrl+o` | `d` detach, `w` open session manager |
 
-In most modes, `Esc` or `Enter` returns to Normal mode. Pane rename is `Ctrl+p` → `c`; `r` creates a pane to the right.
+In most modes, `Esc` or `Enter` returns to Normal mode. To rename a pane, press `Ctrl+p` followed by `c`. Pressing `r` in Pane mode creates a pane to the right.
 
 ## Direct actions without entering a mode
 
@@ -48,7 +48,6 @@ The default configuration also provides several direct actions:
 - `Alt` + arrow, or `Alt+h/j/k/l`: move focus.
 - `Alt+n`: create a pane.
 - `Alt+=`/`Alt++` and `Alt+-`: grow or shrink the focused pane.
-- `Ctrl+p` → `f`: toggle pane fullscreen.
 
 If these combinations conflict with a shell, desktop environment, or terminal, use the mode-based bindings or customize them with the [official keybinding guide](https://zellij.dev/documentation/keybindings.html).
 
@@ -84,7 +83,7 @@ To leave temporarily while keeping processes running:
 
 ## Mouse operations and version differences
 
-`advanced_mouse_actions` currently defaults to `true`. It allows dragging tiled pane borders and using `Ctrl` + scroll wheel to resize the focused pane. Ordinary scrolling cooperates with `scroll_mode_sync` to enter and leave Scroll mode.
+`advanced_mouse_actions` currently defaults to `true`. It allows dragging tiled pane borders and using `Ctrl` + scroll wheel to resize the focused pane. The `scroll_mode_sync` setting controls whether scrolling automatically switches you in and out of Scroll mode.
 
 Mouse behavior also depends on Zellij, the terminal emulator, and any remote connection. When clicking, selection, or scrolling behaves differently, check `mouse_mode`, `advanced_mouse_actions`, `copy_on_select`, and whether the host terminal intercepts the keys.
 
@@ -100,9 +99,9 @@ Leave the server running. Detach using the shortcut above, run `zellij list-sess
 | The page fails and the shell prompt is back | Scroll up for the last process error |
 | The editor intercepts a shortcut | Try a plain shell and compare the mode bar with your bindings |
 
-Finally stop the server in its own pane. Practicing both operations gives you a concrete way to distinguish leaving a workspace from terminating its work.
+Finally, stop the server in its own pane and reload the page again. Compare that result with what happened when you detached.
 
-## Next reading and official sources
+## Official sources and further reading
 
 - Official: [Configuring Keybindings](https://zellij.dev/documentation/keybindings.html), [Options](https://zellij.dev/documentation/options.html), and the current [`default.kdl`](https://github.com/zellij-org/zellij/blob/main/zellij-utils/assets/config/default.kdl).
 - For terminal-driven AI development, continue with [AI software development environment selection](/en/blog/89-ai-powered-software-development-environments/) and [Skills, Subagents, Commands, and Hooks in the Agent Era](/en/blog/29-agent-era-skills-subagents-commands-hooks/).

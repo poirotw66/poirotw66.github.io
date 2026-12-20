@@ -1,10 +1,10 @@
 ---
-title: "YOLO: Detect From One Full-Image Pass, but VOC 2016 Does Not Represent the Later YOLO Family"
-description: "A source-grounded reading of Redmon et al., CVPR 2016 / arXiv:1506.02640: object detection as a single forward-pass regression—an S×S grid, B boxes, and C class probabilities in one shot. On VOC 2007, YOLO reaches 63.4% mAP at 45 FPS; this is 2016 unified-detection evidence, not YOLOv3 COCO or Ultralytics product numbers."
+title: "YOLO: Real-Time Object Detection in One Pass"
+description: "How did the original YOLO detect objects in a single pass? The 2016 paper reports 63.4% mAP at 45 FPS on VOC 2007. Its error analysis shows where that speed came at a cost."
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "YOLO changes the control point: one full-image forward pass where a single CNN regresses box coordinates and class probabilities, instead of an R-CNN-style propose-then-classify-then-refine pipeline."
+  - "YOLO predicts bounding boxes and class probabilities in one pass over the image, skipping the separate region proposal stage in R-CNN."
   - "On PASCAL VOC with S=7, B=2, C=20, the output is a 7×7×30 tensor at 448×448 input. VOC 2007 (Table 1): YOLO 63.4% mAP at 45 FPS; Fast YOLO 52.7% mAP at 155 FPS. Compare Fast R-CNN 70.0% mAP at 0.5 FPS and Faster R-CNN VGG-16 73.2% mAP at 7 FPS."
   - "Failure modes (Figure 4): YOLO is dominated by localization errors (19.0%) and makes fewer background false positives than Fast R-CNN (4.75% vs 13.6%). VOC 2012 test YOLO is 57.9% mAP; later YOLOv2/v3/v8 and COCO 2017 leaderboards are outside this PDF."
 audience:
@@ -43,11 +43,11 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 ## The paper in 90 seconds
 
 - **Problem:** Pre-2016 detectors (DPM, R-CNN, Fast/Faster R-CNN) split proposals, features, scoring, and post-processing into separate stages that are hard to optimize end-to-end and slow at test time (for example R-CNN over 40 seconds per image; Fast R-CNN about 0.5 FPS).
-- **Core insight:** Recast detection as **single regression**: one CNN maps the full image directly to spatially separated bounding boxes and class probabilities. The control point is **one-shot global reasoning** versus **two-stage propose-then-classify**; the whole pipeline is one network trained end-to-end on detection loss (Sections 1-2, Figures 1-2).
-- **Strongest evidence:** PASCAL VOC 2007 (Table 1, train 2007+2012): **YOLO 63.4% mAP at 45 FPS** (Titan X, no batching); **Fast YOLO 52.7% mAP at 155 FPS**. Same table: Fast R-CNN **70.0% mAP at 0.5 FPS**; Faster R-CNN VGG-16 **73.2% mAP at 7 FPS**. Figure 4: YOLO's top error bucket is **localization at 19.0%**; background false positives are **4.75%** versus Fast R-CNN **13.6%**.
-- **Main boundary:** Coarse grid (two boxes and one class set per cell), VOC's 20 classes, not instance segmentation; VOC 2012 test **57.9% mAP** trails leaderboard leaders. **YOLOv2/v3/v8, COCO 2017, and Ultralytics product mAP are not in this PDF**; ResNet-152 ImageNet 4.49% is not a detection contract either.
+- **Core insight:** Recast detection as **single regression**: one CNN maps the full image directly to spatially separated bounding boxes and class probabilities. The same detection loss trains the whole network end to end (Sections 1–2, Figures 1–2).
+- **Key evidence:** PASCAL VOC 2007 (Table 1, train 2007+2012): **YOLO 63.4% mAP at 45 FPS** (Titan X, no batching); **Fast YOLO 52.7% mAP at 155 FPS**. Same table: Fast R-CNN **70.0% mAP at 0.5 FPS**; Faster R-CNN VGG-16 **73.2% mAP at 7 FPS**. Figure 4: YOLO's top error bucket is **localization at 19.0%**; background false positives are **4.75%** versus Fast R-CNN **13.6%**.
+- **Main limitation:** Each grid cell predicts two boxes with one shared set of class probabilities. This makes crowded scenes difficult. The model detects 20 VOC classes, cannot segment individual objects, and achieved **57.9% mAP** on the VOC 2012 test set.
 
-Core engineering takeaway: **YOLO's lasting contribution is one-pass detection with mAP and FPS reported together. VOC 2007's 63.4% / 45 FPS cannot serve as a 2026 video-streaming or COCO product SLA.**
+**Measure accuracy and speed together.** The original YOLO reached 63.4% mAP at 45 FPS on VOC 2007. Test both numbers again on your own video and hardware.
 
 > **Huahua in one sentence**
 >
@@ -57,13 +57,13 @@ Core engineering takeaway: **YOLO's lasting contribution is one-pass detection w
 
 This note reads [Redmon et al., CVPR 2016](https://openaccess.thecvf.com/content_cvpr_2016/html/Redmon_You_Only_Look_CVPR_2016_paper.html) against [arXiv:1506.02640 v5](https://arxiv.org/abs/1506.02640) (revised 2016-05-09). The PDF is marked with the [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/); the CVPR camera-ready is additionally under IEEE terms. Author order follows the PDF: **Joseph Redmon, Santosh Divvala, Ross Girshick, and Ali Farhadi** (University of Washington, Allen Institute for AI, Facebook AI Research).
 
-The reading focuses on Section 2 unified detection and network design, Sections 2.2-2.4 training/inference/limits, Section 3 comparisons to two-stage detectors, and Section 4.1-4.4 experiments (Tables 1-3, Figures 4-5), plus the original Darknet implementation boundaries. Post-YOLO versions, COCO 2017 leaderboards, and ResNet classification tables are **not** written back.
+The reading focuses on Section 2 unified detection and network design, Sections 2.2-2.4 training/inference/limits, Section 3 comparisons to two-stage detectors, and Section 4.1-4.4 experiments (Tables 1-3, Figures 4-5), plus the original Darknet implementation boundaries. Later YOLO versions, COCO 2017 results, and ResNet classification results fall outside this comparison.
 
-## The question the reader actually needs
+## The central question
 
 Once you can train AlexNet/ResNet-scale CNNs, how do you build a deployable **multi-object, multi-class, boxed** detector? Keep the R-CNN recipe of propose-then-classify, or encode the whole image once and regress boxes and probabilities? Redmon et al. choose the latter and report VOC mAP **and** FPS on the same table.
 
-The precise reading is not "is YOLO the most accurate 2026 detector?" The real question is: **how single-pass regression rewrites the pipeline and error profile, what VOC-era numbers support, and which later product numbers must not be imported.**
+**What happens to throughput and localization errors when the detector skips region proposals?**
 
 ## Evidence map
 
@@ -72,7 +72,7 @@ The precise reading is not "is YOLO the most accurate 2026 detector?" The real q
 | **Paper directly supports** | Figures 1-3 define the single-pass pipeline, S×S grid, and 24 conv + 2 fc stack; Equations (1)(3) with S=7, B=2, C=20 to 7×7×30; Table 1 VOC 2007 mAP/FPS; Figure 4 error breakdown; Table 2 Fast R-CNN+YOLO 75.0% mAP; Table 3 VOC 2012 YOLO 57.9% mAP. |
 | **Author claims** | Unified architecture is extremely fast; full-image context reduces background mistakes; representations generalize to artwork (Figure 5); YOLO can rescore Fast R-CNN to complement errors. |
 | **Not established** | Beating every contemporary mAP leader; small or densely grouped objects; a real-time SLA on arbitrary data; later YOLO family or COCO numbers. |
-| **Bloss0m engineering judgment** | Place this note in the detection section of the CV foundations sequence, after ResNet classification. Ultralytics, YOLOv8 COCO, and ResNet ImageNet results are not evidence for this paper. |
+| **Bloss0m engineering judgment** | Measure speed and localization error on your own images, especially scenes with many small objects. |
 
 ## Why the previous approach is insufficient
 
@@ -82,7 +82,7 @@ Sections 1 and 3 set the stage. **DPM** uses sliding windows with a disjoint fea
 
 > **Huahua's engineering note**
 >
-> Two-stage bottlenecks often sit in proposals plus per-box features; YOLO decodes a full-image tensor in one pass, but **VOC 2012 still trails Fast R-CNN+YOLO at 70.7% mAP**—speed and accuracy are not the same 2026 product table.
+> YOLO runs faster, while Fast R-CNN places boxes more accurately. Combining their predictions achieved **70.7% mAP on VOC 2012**, up from 57.9% for YOLO alone.
 
 ## Core intuition
 
@@ -90,15 +90,15 @@ Ignore the 24-layer laundry list for a moment. A street scene with people, dogs,
 
 At inference the network emits up to **98 candidates** (7×7×2), thresholds class×confidence scores, and optionally applies NMS for **+2-3% mAP** (Section 2.3)—far less pipeline than R-CNN.
 
-Contrast three next steps that later writing often collapses:
+Later accounts often blur these three approaches. Here’s how the next step differs in each one.
 
 - **Faster R-CNN (two-stage):** RPN proposals plus RoI classification; **73.2% mAP, 7 FPS** (Table 1)—accurate but slow.
 - **YOLO (this paper):** single-network regression; **63.4% mAP, 45 FPS**—trades some mAP for real-time throughput.
 - **Later YOLO product lines:** anchors, FPN, COCO training, and more—**numbers outside the 2016 PDF**.
 
-## Walk one example through the method
+## A worked example
 
-The walk follows Figure 1's street scene for **PASCAL VOC inference**, not a standalone experiment ID.
+Figure 1 shows how YOLO locates a person, a dog, and a horse in one image.
 
 1. **Input:** RGB image resized to **448×448×3** (Figure 1 step 1).
 2. **Intermediate representation:** 24 conv layers plus 2 fc layers output a **7×7×30** tensor—per cell two $(x,y,w,h,\text{conf})$ groups and 20-dimensional $\Pr(\text{class}\mid\text{object})$ (Figures 2-3, Section 2).
@@ -169,7 +169,7 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 5. **Do not mix in later results:** YOLOv2 anchors, YOLOv3 COCO, YOLOv8, RT-DETR, and others are later methods.
 6. **Keep ResNet separate:** ResNet teaches classification residuals; this paper teaches the detection pipeline—COCO +6 mAP transfer tables do not reverse into YOLO single-pass evidence.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **When to borrow this paper:** your product puts **end-to-end latency** and **detection quality** on the same decision table and can accept single-pass full-image decoding. Measure **one forward pass plus NMS** before debating mAP.
 
@@ -182,7 +182,7 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 
 > **Huahua's judgment**
 >
-> From ResNet, keep "rewrite the control point"; from YOLO, add one rule—**latency is a first-class metric, but VOC 2016 mAP/FPS is not a 2026 detector product guarantee.**
+> How many frames per second can the detector handle on your camera and GPU? Count missed objects while you measure speed.
 
 ## Artifacts and reproducibility
 
@@ -196,7 +196,7 @@ A minimal useful reproduction: run **single forward plus 7×7×30 decode** on a 
 
 ## Three things to remember
 
-1. **Technical idea:** detection equals one CNN regression over an S×S grid of boxes and classes—the control point is removing propose-then-classify pipelines.
+1. **Technical idea:** YOLO predicts boxes and classes across an S×S grid in one CNN pass, skipping the separate proposal stage.
 2. **Evidence:** VOC 2007 Table 1—YOLO **63.4% mAP at 45 FPS**; Fast YOLO **52.7% at 155 FPS**; Figure 4 shows more localization errors and fewer background errors; Fast R-CNN+YOLO **75.0%** comes from complementary mistakes.
 3. **Boundary:** VOC 2012 is **57.9%**, with coarse-grid and small-object limits; these are not YOLOv3/v8 or COCO results. The sequence from AlexNet to ResNet to YOLO moves from trainable classification to residual depth and unified real-time detection.
 

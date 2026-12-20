@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/88-claude-managed-agents-control-plane/title_image.webp"
 ---
 
-長時間 agent 真正難以生產化的地方，通常不是「模型能不能再多做一步」，而是系統能不能回答：這一步花了多少、由誰委派、使用哪個版本、在哪裡推論、載入了什麼技能，以及為什麼被允許或拒絕。
+一個 Agent 連續執行了幾個小時，最後因為超出預算而停下來。團隊能查出每一步花了多少錢、誰委派了工作、用了哪個版本、在哪裡推論、載入了哪些技能，以及哪些請求遭到拒絕嗎？
 
 2026 年 8 月 7 日的 Claude Platform release notes 同時列出 Managed Agents 的 session budget、advisor、`inference_geo` 與 GitHub skills；8 月 5 日則將 inference hooks 列為 Claude Enterprise beta。
 
@@ -48,12 +48,12 @@ Anthropic 的 [Managed Agents release notes](https://platform.claude.com/docs/en
 
 根據 [Session budgets 文件](https://platform.claude.com/docs/en/managed-agents/budgets)，session budget 是以 public list rates 計算的硬 spend cap。當 session 到達預算，系統會以 `budget_reached` 暫停，不再開始新的 model request；修改或移除 budget 後才能繼續。Deployment 設定的 budget 會套用到它啟動的每個 session。
 
-這個語義很適合拿來做最外層的 runaway protection，但要讀清楚它的邊界：
+這項設定有助於防止開銷失控，但有四點要注意：
 
 - 預算是在 model requests 之間檢查，不是每個 token 或每個 side effect 都能即時切斷。
-- 已經開始的 in-flight request 可能讓實際花費超過設定值一小段。
+- 已送出的請求仍會執行，可能導致實際支出超過預算。
 - multi-agent threads 共享 session budget；advisor consultation 也算在同一個 budget 裡。
-- public list price 是控制語義，不一定等於企業 negotiated billing 或完整工作流成本。
+- 系統用公開定價計算預算，結果可能與企業議定的費率或整個流程的實際成本不同。
 
 因此平台不應把 budget 直接當成「這個任務一定不會超過某個帳單數字」。更可靠的實作是預留 margin，另外追蹤 tool、sandbox、外部 API、human handoff 與 retry 的成本，並在接近 cap 時發出可操作的 warning，而不是等到 `budget_reached` 才讓 workflow 突然停止。
 
@@ -79,7 +79,7 @@ Managed Agents 的 multiagent roster 可以描述 primary agent、subagent 與 a
 
 `inference_geo` 讓團隊可以在 agent 或單一 session 指定模型推論的地理位置；官方 release notes 指向 data residency 文件，並提醒可用地區與價格需要一起查。
 
-這項設定只決定 provider 的 inference location，不代表整個 workflow 的資料都停留在同一 region。工具 API、sandbox、logs、memory store 與 backup 仍要分別標示資料流向。
+這項設定只能指定模型在哪裡推論。要確認資料是否始終留在同一地區，還得逐一追查工具 API、沙盒、日誌、記憶儲存和備份的資料流向。
 
 同一個更新也讓 Managed Agents session 從 GitHub repository 載入 skills；session mount repository 後，根目錄 `.claude/skills` 會在 session 開始時自動被發現。這對團隊重用操作知識很方便，但也把 skills 變成新的供應鏈輸入：
 
@@ -105,29 +105,29 @@ Anthropic 在 [Inference hooks 文件](https://platform.claude.com/docs/en/manag
 
 官方文件能證明 hook 的流程與欄位，但目前不能替部署團隊回答：security server 故障時哪個 failure mode 最適合、延遲是否可接受、所有 supported surface 是否一致，以及是否存在尚未發現的 bypass。這些要在自己的 threat model、load test 與 chaos exercise 中驗證。
 
-## 一份可操作的 runtime rollout contract
+## 如何分階段導入 Managed Agents
 
-### Stage 0：先定義可回放的 session state
+### 準備工作：決定每次工作階段要留下哪些紀錄
 
 把 session ID、tenant、actor、agent version、model、roster、skills、inference geo、budget、policy version 與 side-effect scope 放進最小 trace。不要等事故發生才發現只有 prompt text，卻沒有決策上下文。
 
-### Stage 1：用 budget 做 bounded execution
+### 第一階段：限制各項任務的預算
 
 先為不同 workflow 設定保守 budget，明確區分 model spend 與工具／外部服務成本。測試正常完成、retry、advisor、multi-agent fan-out、長時間 idle 與 budget reached 的 recovery。
 
-### Stage 2：固定 delegation 與 skill provenance
+### 第二階段：確認委派對象和技能來源
 
 為 parent／child agent 建立 allowlisted roster；對重要 agent 釘住可回溯的 version，並為 repository skill 建立 review owner、來源 ref、變更 diff 與撤銷流程。若目前不能 pin，至少把每次實際解析到的 commit 或內容 hash 記進 trace。
 
-### Stage 3：把 locality 變成資料流圖
+### 第三階段：畫出資料流向，標出處理地點
 
 列出 inference、tool call、sandbox、memory、logging、backup 與 human review 的實際位置，分別標註資料類型與 retention。`inference_geo` 是其中一個選項，不是完整 residency guarantee。
 
-### Stage 4：以 hook 做 policy canary
+### 第四階段：小規模試用請求攔截規則
 
 先針對高風險 prompt、敏感資料與高成本 workflow 啟用 hook，準備 signed request verification、timeout、retry、deny message、manual review 與 emergency disable。觀察 allow／deny rate、latency、false positive、重試與 handoff，不要只看模型輸出是否成功。
 
-### Stage 5：持續重跑 failure exercises
+### 第五階段：定期演練故障情境
 
 模型、agent version、skills、MCP server、policy server 與資料來源任何一項改變，都可能讓舊的 evaluation 失效。把 budget boundary、delegation trace、skill poisoning、region mismatch、hook outage 與 Activity Feed completeness 放進回歸測試。
 

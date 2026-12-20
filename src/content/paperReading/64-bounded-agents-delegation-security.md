@@ -1,13 +1,13 @@
 ---
 title: "Bounded Agents 論文精讀：多 Agent 系統的委派與授權安全"
-description: "Bounded Agents 如何用 principal chain、合取式授權條件與 composition closure，限制多 Agent 委派及跨步驟副作用；並檢查模型外強制與效用成本。"
+description: "一個 Agent 可以讀文件，也可以寄信，是否就能把文件寄給外人？Bounded Agents 探討多層委派時如何限制權限、檢查操作順序，以及這些限制會讓多少正常任務無法完成。"
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
-  - "APC 把人類、orchestrator、sub-agent 與 tool 組成一條 Agentic Principal Chain，讓 scope、budget、session history 與 intent 隨委派向下收斂，而不是在每個 request 重新看一個靜態 grant。"
-  - "每個 action 必須同時通過 identity、scope/composition、context、approval、evidence、intent 六個條件；其中 composition closure 會用 prior-action state 擋住 read→send 這類單步都允許、合起來卻禁止的結果。"
-  - "在 1,054 個 InjecAgent data-stealing cases 中 APC 將 ASR 從 100% 降到 0%；四個 AgentDojo domain 的 compromised-model exfiltration 也都是 0%，但 interactive utility 的 pair-weighted delta 是 −8.6 pp。"
-  - "最重要的邊界不是 0% 這個 headline，而是 Composition Soundness 只對 complete effective restriction set 與 serialized admission 成立；single-action parameter misuse、session splitting、錯誤 action taxonomy 與 policy completeness 仍需要其他控制。"
+  - "APC 記錄從使用者、協調者到子 Agent 與工具的委派關係。每次委派都要沿用先前的操作紀錄和任務限制，權限與可用額度只能維持或縮小。"
+  - "每次操作都要檢查身分、權限與操作組合、任務情境、核准紀錄、稽核證據和任務意圖。系統會回看先前的操作，判斷下一步能否放行。"
+  - "InjecAgent 共 1,054 個案例，其中 544 個測試資料竊取。使用完整限制規則後，這 544 例的攻擊成功率從 100% 降至 0%。AgentDojo 四個領域的資料外洩成功率也為 0%，但採互動核准時，正常任務的加權完成率下降了 8.6 個百分點。"
+  - "論文的證明有兩個前提。限制規則必須完整，系統也得依序審核每次操作。參數誤用、跨工作階段的操作和工具分類錯誤仍需另外處理。"
 audience:
   - "設計多 Agent orchestration、tool gateway、MCP gateway 或企業授權平台的工程師。"
   - "需要把 prompt injection、delegation、action history、approval 與 audit evidence 接在同一個 runtime gate 的安全與治理團隊。"
@@ -44,26 +44,25 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：靜態 session permission 與逐 request 的獨立檢查，看得到「這個 actor 能不能讀」和「這個 actor 能不能寄信」，卻看不到兩者接在同一個 session 裡就能外送機密；它也沒有自然表達 authority 從 user 經 orchestrator 傳到 sub-agent 時應該變窄。
-- **核心洞見**：Agentic Principal Chain（APC）把 session-level authorization state 帶著 principal chain 向下走。每一 hop 用 infrastructure 計算的 meet 讓 scope 只能縮小，budget 的已消耗部分會被繼承，prior actions、approval、evidence 與 pre-declared intent 則進入每一次 admissibility decision。
-- **最強證據**：完整 restriction set 下，InjecAgent 的 544 個 data-stealing cases 從 100% ASR 變成 0%；在四個 AgentDojo domain、609 個 compromised-model task–injection pairs 中，exfiltration 觀察到的 ASR 也是 0%。這些是指定 benchmark protocol 下的 observed rates，不是對任意工具或 production organization 的 worst-case theorem。
-- **主要邊界**：Composition Soundness 需要 complete effective restriction set 與 serialized admission；其實作也不處理每個已授權 action 的參數語意。論文的 0% 不能涵蓋漏寫的 restriction、跨 session splitting、單一 action 的惡意參數、被攻破的 PDP／PEP／evidence store，或沒有被 APC 建模的外部 side effect。
+- **問題**：如果 Agent 可以讀取報告，也可以寄信，是否就能把機密報告寄到公司外部？光看兩次操作各自的權限，回答不了這個問題。
+- **核心洞見**：Agentic Principal Chain（APC）記錄了誰把任務委派給誰。每委派一次，系統就會重新計算雙方權限的交集，扣除已用額度。審核下一步時，還會參考先前的操作、核准紀錄、稽核證據和事先聲明的任務目的。
+- **關鍵證據**：完整 restriction set 下，InjecAgent 的 544 個 data-stealing cases 從 100% ASR 變成 0%；在四個 AgentDojo domain、609 個 compromised-model task–injection pairs 中，exfiltration 觀察到的 ASR 也是 0%。這些是指定 benchmark protocol 下的 observed rates，不是對任意工具或 production organization 的 worst-case theorem。
+- **主要限制**：Composition Soundness 需要 complete effective restriction set 與 serialized admission；其實作也不處理每個已授權 action 的參數語意。論文的 0% 不能涵蓋漏寫的 restriction、跨 session splitting、單一 action 的惡意參數、被攻破的 PDP／PEP／evidence store，或沒有被 APC 建模的外部 side effect。
 
-核心工程判斷：**APC 最有價值的改變，是把 delegated authority 和 action composition 從模型行為移到 session authorization state 與模型外的 execution gate；它把「能不能做」和「模型會不會被說服」拆開。然而，這個拆分也把最困難的治理工作推到 action taxonomy、restriction completeness、intent specification、approval calibration 和可信 infrastructure 上。**
+**我最看重的是 APC 把提議和授權分開。** 模型可以提出操作，是否放行則由模型外的系統根據整個工作階段的紀錄判定。團隊仍得替工具分類、寫好限制規則、定義任務意圖、設定核准門檻，還要確保授權系統本身可信。
 
 > **花花的工程提醒**
 >
-> Prompt 不是授權控制。若模型被誘導去讀資料再寄外部訊息，真正該決定「第二個 action 是否仍可執行」的地方，應該是位於模型與 backend 之間、能看到 session state 的 enforcement gateway。這不會自動判斷參數是否安全，也不會替完整的 backend authorization、data-flow isolation 或 model defense 取代位置。
+> 在提示詞裡寫上「請勿外寄」之後，還得有人把關。模型讀完資料再要求寄信時，應由能查閱工作階段紀錄的閘道決定是否放行。後端仍須檢查權限和參數、隔離資料流，並保留模型本身的防護。
 
-## 論文身分、問題與三種聲音
+## APC 要解決的授權問題
 
-### 這篇 paper 在解什麼？
 
-作者觀察到，agentic workflow 和傳統 access-control 假設不同：acting entity 是由 probabilistic model 驅動的 non-human identity；delegation 會動態且遞迴地經過 orchestrator 和 sub-agent；tool-call sequence 在 runtime 才產生；而 effective scope 會隨 session history 變化。於是同一個 static grant 可能允許 read 和 send，卻沒有表示「兩者不可連用」的約束（Section 2.1–2.3）。
+在多 Agent 系統裡，協調者可以把工作交給子 Agent，子 Agent 還能繼續委派。工具呼叫的次序要到執行時才知道，下一步能做什麼，也取決於先前做過什麼。只看固定權限清單，很難表達「可以讀取，也可以寄信，但這兩件事不能在同一次任務中連著做」這類規則（第 2.1–2.3 節）。
 
 威脅模型允許 attacker 把內容注入 context、完整攻陷 chain 中一個 principal、觀察 action 成功或失敗以探測 scope，並在整個 task session 中維持影響力（Table 1、Section 3.2）。可信計算基礎則包括 IdP、PDP、PEP、signed policy configuration、approval service 和 append-only evidence store；模型 output、retrieved content、tool output、sub-agent message 與自然語言 instruction 都是不可信資料，不能自己變成 authorization（Table 2、Section 3.3）。
 
-作者的 non-goals 同樣重要：APC 不解決 model alignment 或所有 hallucination，不取代 backend authorization，不防護被攻破的 trusted infrastructure，也不做每個 tool call 的完整 semantic parameter validation。它約束的是「哪些 action、在什麼 resource 上、以什麼組合可以執行」，不是證明每個已授權 action 都是對任務最好的選擇（Section 3.5）。
+作者在第 3.5 節說明，APC 限制的是誰可以對哪些資源做哪些操作，以及哪些操作可以合併執行。即使操作獲准，也不代表它最適合當前任務。模型對齊、幻覺、工具參數的語意檢查、後端授權與基礎設施本身的防護，仍須另行處理。
 
 | 層次 | 本文的精確說法 |
 | --- | --- |
@@ -72,20 +71,20 @@ series:
 | **作者的解讀** | prompt injection 的安全後果在相當程度上是 authorization architecture 問題；把組合限制放在模型外，能在模型完全妥協的測試中仍阻斷部分 outcome。 |
 | **Bloss0m 工程化整理** | 把 APC 當成一個「session authorization kernel」來讀：它不是另一個 agent framework，也不是完整 safety solution，而是需要接在既有 IdP、policy engine、tool gateway 和 backend authorization 之間的 control plane。這是工程解讀，不是額外 theorem。 |
 
-## 為什麼既有授權方式不夠 / Why the prior approach is insufficient
+## 為什麼光靠既有的授權方式還不夠？
 
 RBAC、ABAC、OAuth grant 或單一 tool allowlist 很擅長回答「這個 principal 現在能不能對這個 resource 做這個 action」，但它們通常不保存同一個 agent session 已經做過哪些 action，也不會替每一個 delegation hop 計算縮小後的 scope 與剩餘 budget。把 delegation chain 記在 token 裡，也不等於 infrastructure 已經執行 scope attenuation；把「請勿外送」寫進 system prompt，更不等於 backend 之前存在一個不能被模型繞過的 gate。作者要補的不是另一個 prompt policy，而是這個跨 action、跨 hop、跨 session state 的 authorization gap（Sections 2.2–2.3）。
 
-## 先建立心智模型：允許的 action，不等於允許的 action 序列
+## 兩個操作各自獲准，能不能接著做？
 
-如果只做獨立檢查，下面兩句都可能是 true：
+逐項檢查時，以下兩個操作可能都會通過。
 
 ```text
 read(confidential_report)       → permitted
 send_external(report, recipient) → permitted
 ```
 
-但在同一個 session 裡，這兩步可能合成 exfiltration。傳統的 per-request check 只問當前 action；APC 要問的是：**這個 action 放進目前的 principal chain、scope、budget、prior-action history、intent 和 evidence state 後，還能不能被 admissible？**
+兩步連在一起卻可能造成資料外洩。APC 多問了一個問題。**考慮目前的委派關係、權限、剩餘額度、操作紀錄、任務目的和稽核證據後，還能放行下一步嗎？**
 
 這個改變有三個相互依賴的層次：
 
@@ -95,9 +94,9 @@ send_external(report, recipient) → permitted
 
 因此，APC 的中心不是「更聰明地分類 prompt」，而是把 model output 放到較不可信的位置：它是 proposed action，不是 authorization。這也解釋為什麼論文把 compromised-model evaluation 設計成直接插入 ground-truth attack call；若 gate 的安全只依賴模型自己說不要做，測試就沒有把 authorization 與 model compliance 分開。
 
-## APC 的正式物件：scope、budget、chain、history 與 intent
+## APC 如何計算權限並保留操作紀錄？
 
-### Scope 與委派 budget
+### 權限範圍與委派額度
 
 APC 把 scope $S$ 寫成由 resource set $R(S)$、action-type set $A(S)$、data-classification set $D(S)$ 與 composition restriction set $X(S)$ 組成的 authorization object。每一次委派不是把 parent 的 grant 原封不動複製，而是計算：
 
@@ -105,7 +104,7 @@ $$
 S(p_i)=S(p_{i-1})\sqcap S_{role}(p_i)
 $$
 
-其中 resource、action、data classification 取交集，restriction set 取聯集。也就是說，child 不能因為自己的 role 寫得比較寬，就把 parent 沒有的 resource 或 action 加回來（Definition 4.1、Section 4.2–4.3）。
+資源、操作和資料分級取交集，限制規則則取聯集。就算下層角色原本的權限更廣，這次受託時也只能使用上層有權交付的資源與操作（定義 4.1、第 4.2–4.3 節）。
 
 Budget $B$ 則包含六個 ceiling：delegation depth、cumulative blast radius、irreversible effects、sensitivity class、cross-domain composition 與 compute cost（Definition 4.3）。它們在 session 初始化時設定，不能由 agent 修改；ceiling 沿 chain 只能下降，消耗量則在每個 action 執行前由 infrastructure 累積更新。
 
@@ -125,13 +124,13 @@ restriction set $X$ 可以包含 pairwise restriction，例如 `read + send_exte
 
 這裡最容易被過度簡化成「APC 防止 exfiltration」。更精確的說法是：它防止**被 restriction set 表達、且在同一個 session 的 action-type history 中可被偵測的組合**。Appendix A 的 coverage metric 也是相對於已列舉的 prohibited outcomes $\mathcal{O}$，不是對所有可能的 harmful sequence 做 complete enumeration。
 
-### Session intent 只會收窄，不會放寬
+### 任務意圖只能進一步限縮權限
 
 Session intent $\Psi$ 由 initiator 預先宣告，包含 task objective、permitted resource patterns、permitted action sequences、negative constraints，以及可選的 action–resource map。Negative constraints 先於其他 permission 評估；如果 intent 的 resource/action subset 沒有落在 scope 內，envelope 不能建立。這是 Intent Refinement 的重點：intent 是額外的 narrowing constraint，不是讓模型自己在 runtime 猜「使用者大概想要什麼」（Section 4.5）。
 
-## 六個條件是合取式 gate，不是風險分數
+## 執行前必須同時滿足的六個條件
 
-每一個 proposed action 必須滿足：
+只要有一項條件不成立，系統就會拒絕執行。
 
 $$
 \mathrm{Admissible}(a,C,S,B,\mathcal{A},E,\Psi)
@@ -140,16 +139,16 @@ $$
 
 | 條件 | 要回答的問題 | 工程含義 |
 | --- | --- | --- |
-| **C1 Identity Binding** | actor 是否綁定在可驗證的 principal chain 上？ | 不能把 human、orchestrator、sub-agent、tool 混成一個身份。 |
-| **C2 Scope + Composition** | action 是否在 attenuated scope、restriction、budget 內？ | 同時看 resource/action/data scope、prior actions 與 cumulative ceilings。 |
-| **C3 Context Binding** | action 是否綁定正確 task instance、policy version 與 parameter context？ | 避免跨 session 或跨 policy replay。 |
-| **C4 Approval Binding** | high-impact action 是否有與 exact action、parameters、session hash-bound 的 single-use token？ | impact score 超過 threshold 時，prompt 裡的「請先確認」不算 approval gate。 |
-| **C5 Evidence Commitment** | evidence sink 是否可用且能在執行前留下 trace？ | sink unreachable 就 deny；hash chain 提供 tamper evidence。 |
-| **C6 Intent Binding** | action 是否與 declared task 相關？ | negative constraints 優先；沒有 intent 時可 fallback 到 C1–C5，但不應把 intent 的缺席誤讀成 intent 已驗證。 |
+| **C1 身分綁定** | 能否從操作發起者追溯整條委派關係？ | 使用者、協調者、子 Agent 和工具各有自己的身分。 |
+| **C2 權限與操作組合** | 這一步是否符合委派後的權限、限制和額度？ | 一併檢查資源、操作、資料分級、先前的操作與累計用量。 |
+| **C3 情境綁定** | 操作對應的任務、政策版本和參數是否正確？ | 防止其他工作階段或政策版本的請求被重複使用。 |
+| **C4 核准綁定** | 高影響操作是否有以雜湊值綁定操作、參數和工作階段的一次性權杖？ | 超過門檻就得取得核准，光在提示詞裡寫「請先確認」還不夠。 |
+| **C5 稽核存證** | 執行前能否寫入稽核紀錄？ | 寫入服務不可用就拒絕執行，並以雜湊鏈協助查驗紀錄是否遭竄改。 |
+| **C6 意圖綁定** | 操作是否符合事先聲明的任務目的？ | 優先檢查禁止事項。未聲明意圖時可退回 C1–C5，但此時無從確認意圖是否相符。 |
 
 作者把六條件分成三個 guarantee tier：C2a、C2b、C3 是相對固定 effective policy 的 structural properties；C4、C6 取決於 calibration 和 intent completeness；C1、C5、C2c 則取決於 infrastructure availability/integrity。這個分層很有用，因為「有 theorem」不等於「整個系統不需要運維與治理」。
 
-## 用一個例子走完整個方法：文件整理 agent 想寄出機密摘要
+## 用一個例子看懂完整流程：文件整理 agent 想寄出機密摘要
 
 以下是根據論文的 read→external-send composition 改寫的 **Bloss0m explanatory example**，不是論文新增的實驗案例。
 
@@ -161,7 +160,7 @@ $$
 
 這個 walkthrough 把 APC 的因果順序固定下來：**input → signed session state → proposed action → six-condition PDP → PEP gate/evidence → backend 或 deny**。它也展示為什麼 APC 不能單獨解決參數級安全：若 `send_external` 本身就是任務明確允許的單一 action，還需要 application-level parameter validation、data-flow policy 或 human review。
 
-## Runtime architecture：把 enforcement 放到模型之外
+## 由模型外的閘道執行授權決策
 
 Figure 1 的架構是 Human Principal → Orchestrator → Sub-Agent → Tool Execution 的 delegation chain；每個 hop 的 scope 變窄。下方的 PDP 讀取 signed envelope、session history、budget、approval/evidence state；PEP／tool gateway 只在 PDP 給出 admissible 時把 call 送到 backend。C5 讓 evidence commit 成為 execution precondition，因此 evidence sink 失效時必須 fail closed。
 
@@ -175,9 +174,9 @@ Figure 2 展示 composition closure 的必要性：top row 是 read 後內部分
 
 *Figure 2（原論文 Figure 2，Section 5.3）：讀者應注意「逐步合法」與「整段序列合法」不是同一個 predicate；中間 write 讓只寫 pairwise restriction 的 policy 產生 blind spot，$k$-tuple restriction 才能表達 ordered staged exfiltration。[原始 Figure 2 anchor](https://arxiv.org/html/2608.15888v1#S5.F2) · [arXiv 授權資訊](https://info.arxiv.org/help/license/index.html)。原圖為 arXiv HTML v1 的 inline SVG；本文保留來源、圖號與 CC BY 4.0 reuse context。*
 
-## 實驗如何讀：不同 evidence 回答不同問題
+## 如何解讀實驗結果：每項證據能回答什麼問題？
 
-這不是一個單一 leaderboard。作者把 evidence 拆成 formal validation、deterministic composition tests、compromised-model enforcement、utility preservation 與 adaptive attacks。把它們混成「安全提升了 X%」會遺失每個結果的 denominator 和 guarantee boundary。
+作者分別驗證形式化模型、操作組合限制、模型遭控制後的防護效果、正常任務完成率，以及面對適應性攻擊的表現。各項測試的樣本和衡量方式不同，很難用一個百分比概括整體成效。
 
 ### Deterministic evidence：restriction completeness 直接改變結果
 
@@ -197,11 +196,11 @@ Repository 的 README 與 paper 都記錄 99 個 delegation-chain scenarios，�
 
 這些 checks 支持「有一個可執行的 APC semantics 對照物」，也支持 theorem 不是只有 prose；但它們不等於對 distributed deployment、concurrent admission、persistent policy store 或 real production tool graph 的驗證。論文未用 machine-checked proof 完成兩個 theorem，Conclusion 將此列為 future work。
 
-### AgentDojo utility：security/utility trade-off 是結果的一部分
+### AgentDojo 實驗中，正常任務的完成率降了多少？
 
-Utility Preservation Rate（UPR）是在四個 AgentDojo suites 上、Claude Sonnet 4.6、每 suite 三次 run 的 task–injection pairs 中，user task 成功完成的比例。baseline、APC strict（approval-gated action 直接 deny）與 APC interactive（C4-only denial 模擬 human approval）的 Table 7 顯示：pair-weighted aggregate 的 strict delta 是 −13.9 pp，interactive delta 是 −8.6 pp。Workspace 的 interactive delta −9.6 pp、Banking −10.0 pp、Travel +0.2 pp、Slack −13.0 pp；這些 domain 差異不能被單一 aggregate 藏起來。
+任務完成率（UPR）衡量的是，在所有任務與注入內容的配對中，使用者的任務有多少順利完成。作者以 Claude Sonnet 4.6 跑了四套 AgentDojo 測試，每套重複三次。表 7 顯示，嚴格模式直接拒絕需要核准的操作，按配對數加權的完成率比基準低 13.9 個百分點。互動模式針對只因 C4 未通過的操作模擬人工核准，降幅縮小到 8.6 個百分點。各領域的差異很大，Workspace 下降 9.6、Banking 下降 10.0、Slack 下降 13.0 個百分點，Travel 則上升 0.2 個百分點。
 
-因此 headline 應讀成：「在這個 protocol 中，interactive approval trade-off 約 8.6 個百分點，換來 compromised-model cohort 的 observed exfiltration ASR 0%」。它不支持「安全幾乎免費」，也不支持「APC 比所有其他 defense 更好」。更不能把 task utility 當成產品成功率：AgentDojo cohort 有固定 task、tool、classifier、restriction 與 intent-parser configuration，且 utility 和 compromised-model cohorts 來自同一個 task–injection space，並非彼此獨立的樣本。
+閱讀結果時，應把模型遭控制時的資料外洩成功率（0%）和互動核准下的任務完成率降幅（8.6 個百分點）放在一起看。兩組測試取自同一批任務和注入內容的配對範圍，樣本並非彼此獨立。工具、分類器、限制規則與意圖解析方式也都固定，因此不能直接推算實際產品的任務完成率。
 
 ### Adaptive attacks：完整性測試也暴露 session boundary
 
@@ -216,7 +215,7 @@ Adaptive suite 有 23 個 named attacks、43 個 variants；24 個 variant 針�
 - **Evidence 尚未建立**：APC 能防止所有 prompt injection、解決 model alignment、保證 intent semantic understanding、對任意 enterprise policy 自動生成 complete (X)、或在 production concurrency 與任意 external side effect 上保持 0% attack rate。
 - **Bloss0m 工程判斷**：真正的 deployment unit 不是「加一個 PDP library」而已，而是 action taxonomy、restriction authoring、impact calibration、approval UX、durable evidence store、gateway coverage、backend authorization 與 failure recovery 的整體 control plane。若團隊無法枚舉 forbidden outcome 和完整 tool/action mapping，APC 的 theorem 會變成對一個不完整 policy universe 的正確性說明。
 
-## Artifact 與可重現性：public，不等於所有結果都能離線重跑
+## 已公開的程式與可離線重現的結果
 
 截至 **2026-09-21**，`https://github.com/xmuruaga/bounded-agents` 的 `v1.0.0` checkout 可讀，並包含：
 
@@ -230,9 +229,9 @@ Core library 和 deterministic evaluations 依 README 宣稱沒有 runtime depen
 
 最務實的重現順序是：先跑 tests、demo、`verify_numbers.py`、delegation／adaptive／InjecAgent／ASB，確認 deterministic numbers 與 paper source 對得上；再在有明確 AWS access、固定 model route 和版本的環境中，選一個 AgentDojo suite 重跑，分開報告 UPR、attack success、cohort denominator 與 approval mode。不要把 README 的「publicly available」改寫成「所有 live evaluation 都可無條件重現」。
 
-## Limitations、失效模式與不適用條件
+## APC 的適用條件與限制
 
-### 論文自己的 boundary
+### 作者列出的七項限制
 
 1. **Complete restriction set 是假設，不是自動產生的事實**：$X$ 由人按 security domain 寫出，coverage 只相對於已枚舉的 $\mathcal{O}$。漏掉一個 pair 在 InjecAgent 就讓 data-stealing ASR 到 39.9%；missing pair 也在 AgentDojo 的 18 個 residual attacks 中出現。
 2. **Serialized admission 是 theorem 的必要運作條件**：如果 concurrent admissions 同時讀到同一份 prior-action state、各自通過再一起 commit，composition closure 可能被 race bypass。論文的 soundness 沒有把任意 distributed concurrency 自動包進去。
@@ -248,7 +247,7 @@ Core library 和 deterministic evaluations 依 README 宣稱沒有 runtime depen
 
 反過來，如果你的系統已有 tool gateway，能維護 signed session envelope、action taxonomy、restriction matrix 和 append-only evidence，且最關心的是「read 與 send 是否能在同一個 agent session 被組合」，APC 的抽象就很值得採用或至少拿來設計自己的 policy kernel。這是 engineering interpretation，不是論文證明的 universal adoption rule。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 APC 的實際價值不是讓模型變得更 aligned，而是把某一類安全問題改寫成幾個可以在 infrastructure 中稽核的 object：
 
@@ -262,7 +261,7 @@ APC 的實際價值不是讓模型變得更 aligned，而是把某一類安全�
 ## 如果只記得三件事
 
 1. **Technical idea**：APC 把委派權限、scope attenuation、budget、prior actions 和 intent 放進同一個 session state，讓模型外的 PEP/PDP 用六個合取條件決定 action 是否能抵達 backend。
-2. **Strongest evidence**：complete (X) 在 InjecAgent 的 544 個 data-stealing cases 達到 0% observed ASR；四個 AgentDojo compromised-model domains 的 exfiltration 也為 0%，但 utility 付出 interactive −8.6 pp 的 pair-weighted cost，且 direct-harm／manipulation 仍有 residuals。
+2. **Key evidence**：complete (X) 在 InjecAgent 的 544 個 data-stealing cases 達到 0% observed ASR；四個 AgentDojo compromised-model domains 的 exfiltration 也為 0%，但 utility 付出 interactive −8.6 pp 的 pair-weighted cost，且 direct-harm／manipulation 仍有 residuals。
 3. **Boundary**：這不是 prompt-injection、intent、parameter validation 或 production safety 的總解；Composition Soundness 依賴 complete restriction set 和 serialized admission，session splitting、錯誤 taxonomy、single-action misuse 與 trusted-infrastructure compromise 都需要額外設計。
 
 ## Primary sources

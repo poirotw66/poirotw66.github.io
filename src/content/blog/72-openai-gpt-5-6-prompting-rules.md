@@ -1,12 +1,12 @@
 ---
 title: "GPT-5.6 Prompting 規則清單：從精簡提示到工具編排"
-description: "把 GPT-5.6 官方 prompting 收成可勾選規則：精簡、工具編排、何時不要把政策寫進 prompt。這篇是清單，不是 15% 那篇導讀。"
+description: "根據 GPT-5.6 官方指南整理的檢查清單，幫你精簡提示詞、安排工具呼叫順序，並判斷哪些規則應交給程式執行。"
 pubDate: 2026-07-27
 updatedDate: 2026-08-28
 tldr:
-  - "OpenAI 官方指南證實：在 GPT-5.6 刪除重複規則與範例能使評測分數提升 10-15%，Token 消耗降低 41-66%，成本下降 33-67%。"
+  - "OpenAI 在內部程式設計評測中精簡提示詞與工具說明後，分數提高了 10%–15%，token 用量減少 41%–66%，成本降低 33%–67%。"
   - "掌握四大實戰技巧：精簡提示詞、明確劃分自主權與授權邊界、運用 API 級 text.verbosity 控制長度、以及使用工具編排標籤。"
-  - "剖析 Programmatic Tool Calling (PTC)、Multi-agent (Beta) 與 Pro Mode (reasoning.mode: pro) 的最佳架構配置。"
+  - "工具呼叫多、處理規則固定時，可以試試程式化工具呼叫（PTC）。需要深入比較多種方案時，再測試 Pro Mode。"
 audience:
   - "開發 AI Agent、Prompt 與系統架構的軟體工程師與 AI 架構師"
   - "使用 OpenAI API 或建立企業級 AI 應用與自動化工作流的技術團隊"
@@ -21,7 +21,7 @@ image: "/blog/72-openai-gpt-5-6-prompting-rules/title_image.webp"
 ---
 隨著 OpenAI 正式推出最新的 **GPT-5.6** 模型家族（包含旗艦級 `gpt-5.6-sol`、平衡型 `gpt-5.6-terra` 與高吞吐量 `gpt-5.6-luna`），官方開發者文件同步更新了 [GPT-5.6 Model Guidance & Prompting Best Practices](https://developers.openai.com/api/docs/guides/latest-model)。這份指南不僅揭示了 GPT-5.6 在推理、意圖理解與前端視覺設計上的突破，更為 AI 工程師帶來了全新的 Prompt 書寫法則。
 
-過往在 GPT-4 時代被奉為圭臬的「塞滿 Few-shot 範例」、「反覆強調狂寫 ALWAYS/NEVER」以及「一步步思考」等提示詞密技，在 GPT-5.6 上不僅失去了效益，反而成為降低模型表現的干擾源。
+曾經為 GPT-4 寫的提示詞，可能有一長串範例，反覆強調 ALWAYS 和 NEVER，最後還加上一句「請一步步思考」。換成 GPT-5.6，這些指令有時反而會干擾模型。
 
 本文依 OpenAI 官方指南整理 GPT-5.6 的 Prompt 瘦身原則、自主權邊界劃分、`text.verbosity` 長度控制、Pro Mode 以及程式化工具呼叫（Programmatic Tool Calling, PTC）的架構實踐。
 
@@ -29,9 +29,9 @@ image: "/blog/72-openai-gpt-5-6-prompting-rules/title_image.webp"
 >
 > GPT-5.6 的 Programmatic Tool Calling (PTC) 與 Pro Mode 代表了 AI Agent 執行的分流轉折點。對於工具密集、多步驟資料處理，採用程式碼託管呼叫能大幅削減 RTT 延遲；而對於高價值的複雜架構審查，則應開啟 Pro Mode 與適當的推理努力程度（Reasoning Effort）。
 
-## 1. 核心實證：Less is More（Prompt 瘦身帶來 15% 效能提升）
+## 1. 精簡提示詞後，內部評測分數提高了多少？
 
-過去開發者習慣在 System Prompt 堆疊大量細節規章與重複的注意事項。然而，OpenAI 官方在內部 Coding Agent 評測中發現了一個震撼的數據：
+OpenAI 在同一組程式設計任務上，比較了原版與精簡版的系統提示詞和工具說明。
 
 > **將 System Prompt 與 Tool Description 精簡化，在相同的評測集上使任務評估分數（Evaluation Scores）提升了約 10%–15%，同時總 Token 消耗減少了 41%–66%，API 成本大幅下降 33%–67%。**
 
@@ -84,7 +84,7 @@ OpenAI 建議透過 API 參數 `text.verbosity`（設定 `low` / `medium` / `hig
 
 > **花花的工程提醒**
 >
-> 升級至 GPT-5.6 時，工程團隊應優先清理 System Prompt 中的重複提示與少量範例。資料顯示，極簡提示詞能降低最多 67% 的 API 費用，並使任務成功率提升 10%–15%。長度調控應優先使用 `text.verbosity` 參數而非模糊文字描述。
+> 這些數字來自 OpenAI 的內部評測。換成你的任務，可以先固定模型與題目，只刪掉重複規則和用不到的範例，再比較分數、延遲和費用。
 
 ## 4. Pro Mode 與推理設定最佳實踐 (`reasoning.mode: "pro"`)
 
@@ -128,7 +128,7 @@ GPT-5.6 引進了全新的 **Programmatic Tool Calling (PTC)**。模型能撰寫
 | **工具執行** | 多輪模型與 API 之間的往返 | 採用 Programmatic Tool Calling 託管編排 |
 | **推理模式** | 寫 "think step by step" 提示詞 | API 設定 `reasoning.mode: "pro"` 與 effort |
 
-透過掌握極簡提示詞、明確授權邊界、API 級別長度調控與 PTC 工具編排，開發者將能完全釋放 GPT-5.6 的真實實力，打造出更為高效、成本更低且品質卓越的 AI Agent 系統。
+最後再檢查一遍工具流程。若每次都要讀完上一步的結果才能決定下一步，就保留直接呼叫。若只是按固定規則彙整多筆查詢結果，可以試著交給程式，再比較兩種做法的耗時與成本。
 
 ## 延伸閱讀與參考來源
 

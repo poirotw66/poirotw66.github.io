@@ -23,7 +23,7 @@ image: "/blog/aws-documentation-drift-agentcore/title_image.webp"
 
 Documentation drift is usually not a matter of nobody caring about documentation. Code changes, documentation review, and domain knowledge are owned by different teams and move at different speeds. On September 20, 2026, the AWS Public Sector Blog described a solution that AWS Advanced Partner Corley built for Eutelsat: an agent reads source code from GitLab repositories, retrieves aerospace and satellite terminology from a domain knowledge base, and creates or updates project documentation in Atlassian Confluence.
 
-The interesting part is not that an agent can write documentation. It is the separation of four kinds of authority: **code is the source of truth for implementation facts; the RAG knowledge base supplies domain context; Confluence holds the publication artifact; and a human remains responsible for release and exceptions.** Without that separation in tool contracts, review flows, and audit traces, automatic synchronization can simply copy stale content into another system faster.
+The design assigns each part of the workflow a clear role. **Code shows what the system does. RAG supplies domain context. Confluence stores the project documentation. A person decides whether to publish and how to handle exceptions.** Without that separation in tool contracts, review flows, and audit traces, automatic synchronization can simply copy stale content into another system faster.
 
 > **Huahua in one sentence**
 >
@@ -110,9 +110,9 @@ In practice, split writing into four explicit stages: **read → plan → diff �
 
 When AgentCore Gateway exposes multiple MCP servers behind one endpoint, the platform still needs to verify at the Gateway, provider, and application layers: principal, tool scope, target resource, environment, and whether writes are allowed. A managed gateway reduces integration code; it does not make a tool description a security policy.
 
-## Human review is the control plane, not decoration
+## Where should reviewers spend the time they save?
 
-The Eutelsat/Corley results reported by AWS are: approximately 15–20 minutes of agent execution per repository; about 1–2 hours of human review for documentation generated from scratch; roughly one calendar week for 30 repositories; a few dollars of AWS cost per repository; and an estimated time saving of more than 90% versus a fully manual approach. The post also estimates one to three senior-engineer person-days for a medium-complexity repository, or 30–90 person-days across the estate.
+According to AWS, the agent took about 15–20 minutes per repository, with AWS charges of a few dollars each. Reviewing the new documentation took about 1–2 hours per repository. The team finished all 30 repositories in roughly one week and estimated that it saved more than 90% of the time a fully manual process would have taken. The post also estimates one to three senior-engineer person-days for a medium-complexity repository, or 30–90 person-days across the estate.
 
 These figures need to be read precisely:
 

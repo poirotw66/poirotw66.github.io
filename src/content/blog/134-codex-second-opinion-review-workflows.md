@@ -9,7 +9,7 @@ revisionAnchors:
 tldr:
   - "原版 Codex 可以安裝 `$advisor` skill 按需諮詢。自訂的 Apple Silicon CLI 提供原生 `/advisor`，讓主 Agent 自行選擇諮詢時機。"
   - "Codex `/review` 可針對本地差異產生唯讀審查，並以 `review_model` 指定不同於目前工作階段的模型。"
-  - "想在計畫、重複失敗或交付前取得第二意見，可指定自訂 reviewer subagent 的模型。需要強制唯讀時，請設定主對話的 sandbox。"
+  - "想在擬定計畫時、反覆遇到同一個錯誤時，或交付前聽聽另一個模型的意見，可指定自訂 reviewer subagent 的模型。需要強制唯讀時，請設定主對話的 sandbox。"
   - "Auto-review 審的是需要越過 sandbox 邊界的具體操作，不是程式設計判斷；Agents SDK 則能自行組裝真正的 manager–advisor 流程。"
 audience:
   - "使用 Codex app、CLI 或 IDE extension 的工程師"
@@ -30,7 +30,7 @@ image: "/blog/134-codex-second-opinion-review-workflows/title_image.webp"
 
 > **花花的判斷**
 >
-> Codex 的第二意見不是單一按鈕，而是一套依審查對象分層的工具；先說清楚「要檢查什麼」，再選 reviewer。
+> 先想想你想請人看的是計畫、程式碼，還是權限請求，再決定要用哪個工具。
 
 ## 安裝與使用 Advisor
 
@@ -50,7 +50,7 @@ $skill-installer Install the advisor skill from https://github.com/poirotw66/cod
 $advisor 請另一個模型找出這份方案最可能出錯的假設，提出一個驗證方法。等建議回來再實作。
 ```
 
-在原版 Codex 裡，skill 會請主 Agent 整理一份精簡的決策摘要，再交給新的 subagent。跨模型諮詢需要用戶端支援為 subagent 選模型，且帳戶有另一個可用的模型。Skill 會指示 subagent 避免呼叫工具或改檔。實際的 sandbox 與審批權限仍由主對話繼承，需由 sandbox 限制寫入時，請先把主對話切到唯讀。[官方 Subagents 權限說明](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)
+在原版 Codex 裡，skill 會請主 Agent 整理一份精簡的決策摘要，再交給新的 subagent。跨模型諮詢需要用戶端支援為 subagent 選模型，且帳戶有另一個可用的模型。Skill 會指示 subagent 避免呼叫工具或改檔。Subagent 會繼承主對話的 sandbox 與審批設定。如果要透過 sandbox 禁止寫入檔案，請先把主對話切到唯讀。[官方 Subagents 權限說明](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)
 
 #### 指定這次諮詢的模型
 
@@ -93,15 +93,15 @@ $advisor 請用 gpt-6.2-sol 審查這份計畫，指出最可能出錯的假設�
 
 `/advisor` 可查看設定，`/advisor off` 可關閉。啟用後，主 Agent 可以自行決定何時呼叫顧問，你也可以在任務中明確要求它先徵詢。顧問請求只包含主 Agent 整理的決策摘要，顧問沒有工具可呼叫。主 Agent 收到建議後仍負責取捨、實作和驗證。[自訂 CLI 指令說明](https://github.com/poirotw66/codex-advisor/blob/advisor-v0.1.0/docs/slash_commands.md#advisor)
 
-## 先校正答案：Codex 確實能用不同模型做 `/review`
+## 讓另一個模型執行 `/review`
 
 查核目前的 [Codex 官方 Code Review 文件](https://learn.chatgpt.com/docs/code-review)後，可以確認：Codex 的 `/review` 會啟動專用 reviewer，針對 Git checkout 中的未提交變更、指定 commit 或與 base branch 的差異，回報依優先度整理的發現，而且不會改動工作樹。文件也說明，可以在 `config.toml` 設定 `review_model`，讓這次審查使用不同於目前工作階段的模型。
 
-這比「把同一段問題再問一次」更接近一個正式 review 入口，但它的觸發點仍是**明確開始審查**，範圍是選定的程式差異。它不等於主要 Agent 在任何任務中途自動覺得困難，就自行呼叫顧問；那種任務階段的第二意見，可以用自訂 subagent 或自行編排的 SDK 流程補上。
+你得**主動啟動審查**，並選好要檢查的程式差異。如果想讓主 Agent 遇到難題時自行徵詢意見，可以用自訂 subagent，或透過 SDK 安排諮詢流程。
 
 | 機制 | 審查對象與觸發點 | 最適合回答 | 不代表什麼 |
 | --- | --- | --- | --- |
-| Codex `/review` + `review_model` | 人啟動對本地 diff、commit 或 branch 的審查 | 這個改動有沒有明顯的 correctness、security 或測試風險？ | 不會自動在每個中途決策點啟動，也不是合併批准 |
+| Codex `/review` + `review_model` | 人啟動對本地 diff、commit 或 branch 的審查 | 這個改動會不會讓程式出錯、引入安全問題，或漏掉該測的情況？ | 不會自動在每個中途決策點啟動，也不是合併批准 |
 | 自訂 reviewer subagent | 主 Agent 委派計畫、失敗原因或變更內容 | 有沒有被原執行者忽略的替代方案、假設或風險？ | 建議不是測試結果；subagent 不應替代 CI |
 | Auto-review | 操作需要跨出既有 sandbox／approval 邊界時 | 這個特定動作依政策是否應被放行？ | 不是架構或程式品質審查，也不會擴大權限 |
 | Agents SDK 的 advisor tool | 由應用程式定義呼叫時機 | 如何把第二意見納入自己的 Agent 產品流程？ | 不是 API 自動附帶的 Codex Auto-review |
@@ -157,9 +157,9 @@ Codex `/review` 的優勢是範圍具體。你可以選擇對照 base branch、�
 review_model = "YOUR_SUPPORTED_REVIEW_MODEL"
 ```
 
-把 placeholder 換成目前 Codex 版本與帳戶支援的模型 ID。Code Review 也能用自訂指示設定全域審查重點與回報格式；例如優先找行為回歸、資料遺失和缺少邊界測試。若 review 結果需要在獨立對話處理，官方文件另列 `chatgpt.reviewDelivery = "detached"` 設定。這些是審查工作流的控制，不代表 reviewer 的結論已經被測試證實。
+把範例中的模型名稱換成目前 Codex 版本與帳戶支援的模型 ID。Code Review 也能用自訂指示設定全域審查重點與回報格式；例如優先找行為回歸、資料遺失和缺少邊界測試。若 review 結果需要在獨立對話處理，官方文件另列 `chatgpt.reviewDelivery = "detached"` 設定。這些是審查工作流的控制，不代表 reviewer 的結論已經被測試證實。
 
-如果同一種判斷常常靠資深工程師口耳相傳，可以把可持續的規則放進 repo 的 `AGENTS.md`，並用 `## Code Review Rules` 標記，像是向後相容要求、不可跨越的資料界線、哪些例外可接受。OpenAI 的 Code Review 規則文章示範了規則如何貼近受影響程式碼、在 finding 裡指出對應規則；文中 98% 對 58.3% 的數字來自 OpenAI 自己設計的測試套件，應視為廠商內部評測，不是外部團隊的實際命中率。[Custom Code Review rules for Codex](https://developers.openai.com/blog/custom-code-review-rules-for-codex)・[AGENTS.md 官方指南](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+如果同一種判斷常常靠資深工程師口耳相傳，可以把長期適用的規則寫進專案的 `AGENTS.md`，並用 `## Code Review Rules` 標記，像是向後相容要求、不可跨越的資料界線、哪些例外可接受。OpenAI 的 Code Review 規則文章示範了規則如何貼近受影響程式碼、在 finding 裡指出對應規則；文中 98% 對 58.3% 的數字來自 OpenAI 自己設計的測試套件，應視為廠商內部評測，不是外部團隊的實際命中率。[Custom Code Review rules for Codex](https://developers.openai.com/blog/custom-code-review-rules-for-codex)・[AGENTS.md 官方指南](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
 
 ## Auto-review 審權限邊界，不審你的設計品味
 
@@ -172,13 +172,13 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 ```
 
-重點不是這兩行會讓 Codex「更有權限」。官方明確說 Auto-review 是 reviewer 替換人工處理 eligible approval 的方式，**不會擴大 sandbox、開啟額外網路或放寬檔案邊界**；一般已在 sandbox 允許範圍內的操作也不會逐一被它 review。它的 reviewer 評估的是具體準備執行的操作與政策，不是「這個重構是不是好設計」或「回答是不是正確」。而且它不是確定性的安全保證，不能取代合理的 sandbox、監控和組織政策。
+根據官方說明，這兩行設定讓 reviewer 代替人員審核符合條件的請求，**不會擴大 sandbox、開啟額外網路或放寬檔案邊界**；一般已在 sandbox 允許範圍內的操作也不會逐一被它 review。它的 reviewer 評估的是具體準備執行的操作與政策，不是「這個重構是不是好設計」或「回答是不是正確」。而且它不是確定性的安全保證，不能取代合理的 sandbox、監控和組織政策。
 
-因此，不要用 Auto-review 代替 `/review` 或程式測試。前者看權限升級的動作；`/review` 看程式差異；測試與 CI 才能對可機械驗證的條件提供穩定 gate。需要不可跳過的審查，應由 branch protection、CI 或人工批准實作，而不是只靠模型自行決定要不要再問一位 reviewer。
+因此，不要用 Auto-review 代替 `/review` 或程式測試。前者看權限升級的動作；`/review` 看程式差異；能自動驗證的條件，則交給測試與 CI 把關。需要不可跳過的審查，應由 branch protection、CI 或人工批准實作，而不是只靠模型自行決定要不要再問一位 reviewer。
 
 ## 自己做 Agent 產品：把 advisor 做成 manager 可呼叫的工具
 
-若你不是只在 Codex 裡用，而是在開發自己的 GPT Agent，OpenAI Agents SDK 提供更直接的架構：建立一個 specialist agent，讓主 Agent 把它作為 tool 呼叫。只要兩個 agent 分別設定 `model`，就能用一個較快的 executor 搭配另一個模型作 bounded consultation；manager 仍負責最終回答。官方把這種模式稱為「agents as tools」，與 handoff（把對話控制權交給專家）區分開來。[模型設定](https://developers.openai.com/api/docs/guides/agents/models)・[Orchestration and handoffs](https://developers.openai.com/api/docs/guides/agents/orchestration)
+若你不是只在 Codex 裡用，而是在開發自己的 GPT Agent，OpenAI Agents SDK 提供更直接的架構：建立一個 specialist agent，讓主 Agent 把它作為 tool 呼叫。只要兩個 agent 分別設定 `model`，就能讓速度較快的模型執行任務，只在特定問題上諮詢另一個模型。最後仍由主 Agent（manager）回答。官方把這種模式稱為「agents as tools」，與 handoff（把對話控制權交給專家）區分開來。[模型設定](https://developers.openai.com/api/docs/guides/agents/models)・[Orchestration and handoffs](https://developers.openai.com/api/docs/guides/agents/orchestration)
 
 概念程式如下，模型 ID 請換成部署環境實際支援的選項：
 
@@ -203,7 +203,7 @@ const executor = new Agent({
 });
 ```
 
-這段程式只建立路由能力，**不保證** executor 一定會在每一個指定節點呼叫顧問。若某種操作必須先審查，應由你的應用程式在流程層建立不可跳過的 checkpoint；若是工具副作用，則在 tool boundary 執行 policy／approval。OpenAI 也明確提醒，Responses API 與 Agents SDK 專案不會自動繼承 Codex Auto-review；自建 harness 必須自己加入 review 與 enforcement。[Guardrails and human review](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals)
+這段程式讓執行者可以呼叫顧問，**不保證** executor 一定會在每一個指定節點呼叫顧問。若某種操作必須先審查，應由你的應用程式在流程層建立不可跳過的 checkpoint；如果工具會改動資料或影響外部系統，就在呼叫工具前檢查政策與核准狀態。OpenAI 也明確提醒，Responses API 與 Agents SDK 專案不會自動繼承 Codex Auto-review；自建的執行環境要自行審核請求並落實審核結果。[Guardrails and human review](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals)
 
 ## OpenAI 自己的案例，能證明什麼、不能證明什麼
 
@@ -223,9 +223,9 @@ OpenAI 描述 DevDay 2025 的交付時，提到工程師用 Codex 熟悉 Guardra
 
 > **花花的工程提醒**
 >
-> 不同模型可以減少部分同源偏誤，卻不會自動提供獨立真相。審查結果要能指向 diff、測試或政策證據；無法驗證的建議就保留為待查，而不是當成通過章。
+> 換個模型可能會發現原本漏看的問題。即使兩個模型都同意，仍要對照 diff、測試或政策確認。無法驗證的建議就先列為待查。
 
-對一般 Codex 專案，一個務實的起點是三步：計畫或反覆失敗時，委派 reviewer subagent，需要強制唯讀時先設定主對話的權限；patch 完成後跑指定 `review_model` 的 `/review`；跨 sandbox 的操作交給 Auto-review 判斷。最後仍以測試、CI 和人工責任收尾。如果你在打造自己的 Agent 產品，再用 Agents SDK 的 manager-as-tool 把顧問呼叫納入可觀測、可評測的流程。
+對一般 Codex 專案，一個務實的起點是三步：計畫或反覆失敗時，委派 reviewer subagent，需要強制唯讀時先設定主對話的權限；patch 完成後跑指定 `review_model` 的 `/review`；跨 sandbox 的操作交給 Auto-review 判斷。最後跑完測試和 CI，再由負責人決定能否交付。如果你在打造自己的 Agent 產品，再用 Agents SDK 的 agents as tools 模式，記錄並評估每次諮詢的結果。
 
 ## 來源與延伸閱讀
 

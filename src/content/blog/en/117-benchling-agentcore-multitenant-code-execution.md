@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/117-benchling-agentcore-multitenant-code-execution/title_image.webp"
 ---
 
-When a multi-tenant product lets an AI agent run user-generated code, container isolation is only one part of the security question. The code must not see another tenant's data or send results out through the network. In a case study published on September 21, 2026, Benchling and AWS describe placing AgentCore Code Interpreter in a separate account for untrusted execution, then combining per-job temporary credentials, S3 VPC endpoint policies, DNS Firewall, and network-layer controls. It is a defense-in-depth pattern to evaluate, not proof that one DNS rule makes every possible exfiltration path impossible.
+When a multi-tenant product lets an AI agent run user-generated code, container isolation is only one part of the security question. The code must not see another tenant's data or send results out through the network. In a case study published on September 21, 2026, Benchling and AWS describe placing AgentCore Code Interpreter in a separate account for untrusted execution, then combining per-job temporary credentials, S3 VPC endpoint policies, DNS Firewall, and network-layer controls. Each layer covers a different risk. A single DNS rule cannot establish that all paths for data leakage are closed.
 
 > **Huahua in one sentence**
 >
@@ -32,9 +32,9 @@ The AWS Machine Learning Blog post is co-authored by Jeremy Stashewsky, Applicat
 
 Architecture details, validation methods, and operating figures below come from this AWS/Benchling customer case. AWS's [AgentCore Code Interpreter documentation](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/code-interpreter-tool.html) and [VPC configuration guide for AgentCore Runtime and tools](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html) document product and VPC capabilities. The [Route 53 Resolver DNS Firewall rule actions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-rule-actions.html), [VPC endpoint policy documentation](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html), and [STS AssumeRole API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html) explain the AWS control semantics. Those AWS references establish how the services work; they do not independently validate Benchling's deployment or test results.
 
-The public post does not include a Benchling repository, complete policies, deployment templates, or CI test suite that readers can run. I did not find a verifiable public runnable sample. Reproduction therefore requires implementation and testing against the team's own data model, account structure, and threat model.
+The public post does not include a Benchling repository, complete policies, deployment templates, or CI test suite that readers can run. I could not find a public example I could run and verify. Reproduction therefore requires implementation and testing against the team's own data model, account structure, and threat model.
 
-## The path from dispatch to data return
+## How a job receives data and returns results
 
 The case describes a five-step data path:
 

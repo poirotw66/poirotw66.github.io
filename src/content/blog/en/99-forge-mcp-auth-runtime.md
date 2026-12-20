@@ -85,7 +85,7 @@ For a standalone agent principal, `auth.type: oauth` with `grant: client_credent
 
 The managed token endpoint receives `{server: ref}` for an agent principal or `{server: ref, subject}` for a delegated user. The request carries the platform agent identity as a bearer token, plus optional `Org-Id` and `Workspace-Id` tenancy headers. The endpoint returns `access_token` and an optional `expires_in`; if it is omitted, Forge defaults to five minutes.
 
-The v0.18.1 `SubjectTokenStore` is an in-process memory cache by default. It stores access tokens, not refresh tokens; expired entries are evicted, and refresh begins roughly 30 seconds early. Delegated tokens also have a five-minute cache TTL cap. Even if the provider grants a longer lifetime, Forge asks the platform to re-evaluate the grant within that window. This is a useful disconnect bound, but it is not a guarantee of immediate revocation: downstream, platform, cache, and replica behavior still need testing.
+The v0.18.1 `SubjectTokenStore` is an in-process memory cache by default. It stores access tokens, not refresh tokens; expired entries are evicted, and refresh begins roughly 30 seconds early. Delegated tokens also have a five-minute cache TTL cap. Even if the provider grants a longer lifetime, Forge asks the platform to re-evaluate the grant within that window. The time limit bounds how long a cached grant can persist. To find out how quickly revocation takes effect, test the platform, caches, replicas, and downstream services.
 
 If the deployment has multiple replicas or needs grants to survive restarts, it should use a shared or durable store and test token rotation, cross-replica misses, and revocation. `${VAR}` endpoint and identity values are expanded at request/use time, so a rotated platform secret need not require a full runtime restart. That still does not solve secret-manager, audit-redaction, or process-memory risks by itself.
 
@@ -99,7 +99,7 @@ When the delegated token resolver receives 401, 403, or 404, Forge classifies it
 
 The `subjectConnPool` is not a larger shared connection cache. It means one independent MCP connection for each user subject. The first use runs the factory and `Initialize` under that subject's auth identity; later calls reuse it. A burst for one subject is merged through single-flight so it opens one connection, while distinct subjects do not block one another. A connection error can trigger `Evict`, allowing the next call to establish a fresh connection; `Close` tears down all subject connections.
 
-The implementation also uses a background-derived context and an establishment timeout of about 30 seconds. That keeps one caller's cancellation from tearing down a shared establishment that other callers are waiting for. It is a meaningful concurrency contract, but it also means an MCP server that treats connection state as a user session must be tested for identity binding, reconnect semantics, and cross-pod routing. A 200 from the token endpoint is not enough.
+The implementation also uses a background-derived context and an establishment timeout of about 30 seconds. This lets Forge finish opening a connection for other callers even if the first caller cancels. It is a meaningful concurrency contract, but it also means an MCP server that treats connection state as a user session must be tested for identity binding, reconnect semantics, and cross-pod routing. A 200 from the token endpoint is not enough.
 
 ### 4. Audit joins the invocation without becoming a content archive
 
@@ -162,7 +162,7 @@ This makes “where can the runtime connect?” part of the contract, but it doe
 | Failure mode | v0.18.1 path | Operational trade-off |
 | --- | --- | --- |
 | Delegated endpoint returns 401/403/404 | Classified as `ErrNoToken`, parked at the `{subject, server}` gate, and failed after timeout | The user experience is resumable, but consent delivery and timeout semantics must be reliable; not every 404 should hide a protocol error |
-| Consent signal arrives before the token is available | Resume re-resolves; if the token is still absent, the call waits or fails again | Grant notification and token custody need ordering guarantees, or users see “approved but still blocked” |
+| Consent signal arrives before the token is available | Forge checks for the token again when the call resumes. If it is still missing, the call waits or fails | Grant notification and token custody need ordering guarantees, or users see “approved but still blocked” |
 | Token is revoked or downstream returns 401 | Cache TTL and connection eviction let the next call obtain a fresh token | A five-minute cap reduces the stale window but increases token-endpoint traffic; test that the pool cannot keep sending a revoked token |
 | Multiple replicas use the default in-memory store | Each process sees only its own token, gate, and connection state | Simpler deployment trades away restart and cross-pod consistency; a shared store adds encryption, locking, and its own failure modes |
 | PDP times out, returns malformed data, or uses an unknown decision | Default-deny, with at most one transport retry | Fail-closed behavior protects the boundary but reduces availability during PDP incidents; denial reasons need to be observable |
@@ -171,7 +171,7 @@ This makes “where can the runtime connect?” part of the contract, but it doe
 | `allowed_hosts` unintentionally widens SOCKS5 ports | The HTTP hostname allowlist can cross into arbitrary TCP ports | Convenience and precise isolation pull in opposite directions; high-risk services should use explicit `allowed_tcp` boundaries |
 | Raw SOCKS5 has no invocation identity | Audit still records host, port, and decision, but not guaranteed task/user attribution | Network reachability and compliance traceability must be evaluated separately; restrict raw access or strengthen the upstream proxy |
 
-## `forge try` is an onboarding ladder, not an auth security test
+## What can you test with `forge try`?
 
 The value of `forge try` is that engineers can see the Forge runtime quickly, not that multi-user MCP has been proven. The official CLI reference describes a keyless demo agent that starts in under a minute, includes a weather skill and the built-ins `http_request`, `datetime_now`, and `math_calculate`, and uses the same tool registry, egress, audit, and progress hooks as `forge run`. It runs in-process without starting an A2A server, daemon, or port.
 

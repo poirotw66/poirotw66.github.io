@@ -1,14 +1,16 @@
 ---
 title: "Agentic RAG: When Vector Search Meets Agentic Reasoning"
-description: "An engineering walkthrough of agentic RAG: account-policy confusion, hybrid recall, bounded verification, evidence tracing, and a scoped first-party 100-question evaluation."
+description: "Why does a search for a locked account return instructions for the wrong system? See how agentic RAG checks the policy and how we scored 100 IT questions."
+
 pubDate: 2026-03-30
 updatedDate: 2026-10-19
 tldr:
-  - "Reserve agentic investigation for conflicting sources and conditional questions; keep simple requests on measured retrieval baselines."
-  - "In the first-party IT example, 98% weighted and 96/100 strict are distinct scores, with 0 unsafe outcomes within the frozen set."
+  - "Use search for simple requests. Ask an agent to investigate when versions or eligibility rules conflict."
+  - "Our IT assistant answered 96 of 100 questions correctly. Partial credit raised the score to 98%. We saw 0 unsafe answers in this test."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","RAG","Agentic RAG"]
 
@@ -21,7 +23,7 @@ showToc: true
 
 Enterprise knowledge Q&A often fails not because it retrieved no relevant text, but because **it retrieved several plausible answers and could not determine which one applies to this user, at this moment**. Vector similarity can bring candidates into view. It cannot by itself determine whether a policy has expired, an exception overrides a rule, or a user is permitted to see a source.
 
-That is the core question behind my report, "RAG 2026: When Vector Search Meets Agentic Reasoning." The engineering response should not be to put every question through a multi-step agent. **Keep simple questions on a measured retrieval baseline; reserve deeper investigation for conflicting sources, changing versions, and conditional answers.**
+That is the core question behind my report, "RAG 2026: When Vector Search Meets Agentic Reasoning." The engineering response should not be to put every question through a multi-step agent. **Test how well search handles simple requests. Reserve deeper investigation for conflicting sources, changing versions, and conditional answers.**
 
 > **Huahua in one sentence**
 >
@@ -34,9 +36,9 @@ An employee asks: "My company account is locked. What should I do first?" Retrie
 - Group-level account self-service recovery.
 - A service-desk procedure for a local-network account.
 
-Both contain "account," "locked," and "unlock." If retrieval combines both into one context, the LLM may produce fluent instructions that target the wrong system.
+Both documents contain “account,” “locked,” and “unlock.” Given both, a model might recommend self-service recovery to someone who has to contact the service desk.
 
-Investigate this first as an **evidence-selection and condition-resolution failure**, not simply a hallucination. The workflow should identify the account type, user eligibility, and valid policy date. If these are missing, it should ask rather than guess.
+Before calling that a hallucination, check which policy the model selected. It may have quoted the steps perfectly for the wrong system. Ask the employee, “Is this your group account or your local network account?” Then verify eligibility and the policy’s effective date.
 
 ## Architecture: inexpensive recall plus conditional verification
 
@@ -53,15 +55,15 @@ Investigate this first as an **evidence-selection and condition-resolution failu
 
 ### Why keep vector retrieval?
 
-Vector search finds related meaning expressed in different words; lexical methods such as BM25 handle exact codes, document numbers, and proper nouns. A hybrid retriever is often a useful starting point, but **hybrid always beats a single method** is not a law. Measure recall, precision, and latency on a frozen query set.
+Vector search can find a passage even when the user phrases the same idea differently. Lexical search such as BM25 is useful for exact product codes, document numbers, and names. To see whether combining them helps, compare recall, precision, and latency on the same queries.
 
-The agent's value is also not finding a guaranteed "single truth." Its value is taking observable, bounded steps: locate the governing section, check effective dates, compare conflicting statements, and decide whether to answer, clarify, or refuse. When evidence is absent, the agent must be able to stop.
+An agent can then locate the relevant clause, check effective dates, and decide whether to answer, clarify, or refuse. Log each step, limit the number of searches, and stop when no source supports an answer.
 
-## A shipped, first-party IT knowledge assistant
+## How we evaluated our IT assistant
 
-This site documents a delivered **IT/process knowledge Q&A** case. It is not credit adjudication, investment advice, or autonomous compliance decision-making.
+Our assistant answers questions about IT and internal procedures. Its evaluation says nothing about credit decisions, investment advice, or compliance decisions. Verified FAQ rules handle straightforward requests. For other queries, the assistant combines vector and BM25 results using reciprocal rank fusion (RRF). It grades documents and checks whether the passages sent to the model apply. If evidence is missing, it rewrites the query or declines to answer.
 
-The pipeline includes hybrid recall (vector, BM25, RRF), document grading, context validation, rewriting or refusal on insufficient evidence, and rule-first treatment of selected high-confidence FAQs. The numbers below are limited to its **particular frozen 100-question evaluation and implementation version**:
+We scored a **fixed set of 100 questions**. The table also shows two separate latency tests, one for the full workflow and one for the later rule-first path.
 
 | Metric | Reported value | Interpretation |
 | --- | --- | --- |
@@ -87,7 +89,7 @@ Divide requests into three practical classes:
 
 For the third class, cap tool calls, tokens, latency, and accessible resources. If a condition can be checked deterministically, prefer that check over relying only on self-reflection by another model.
 
-## A verification chain is a diagnostic contract, not extra prompting
+## Where did the answer go wrong?
 
 A useful RAG trace should let engineers answer:
 
@@ -115,7 +117,7 @@ Agentic RAG is worthwhile when it produces **better evidence within explicit cos
 
 ## Original report PDF
 
-The original presentation remains available for comparison with this rewritten engineering guide:
+Compare the examples above with the original presentation.
 
 - [Download PDF: Agentic-RAG-2026.pdf](/blog/07-agentic-rag/Agentic-RAG-2026.pdf)
 

@@ -8,8 +8,8 @@ tldr:
   - "純前端 · GitHub Pages · Playwright 爬蟲 · OSRM"
   - "All the appetite, none of the delivery"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: lab
 subtitle: "純前端 · GitHub Pages · Playwright 爬蟲 · OSRM"
 repoUrl: "https://github.com/poirotw66/fake-uber-eats"
@@ -22,7 +22,7 @@ image: "/projects/fake-uber-eats/og-cover.webp"
 ---
 
 
-**Uber Eats Not!!** 是一個高仿 Uber Eats 的靜態惡搞示範站，目標是提供一個「只有衝動、沒有代價」的外送點餐體驗：餐點不會到、錢不會少、多巴胺會到。如果你半夜滑手機、肚子餓、又不想真的花錢點餐，這裡將提供你滿滿的情緒價值。
+半夜肚子餓，想滑菜單又不想花錢？在 **Uber Eats Not!!**，你可以把宵夜加進購物車、結帳，再看著外送員開潛水艇送餐。放心，錢不會少，宵夜也不會到。
 
 👉 **線上體驗：** [www.bloss0m.com/fake-uber-eats/](http://www.bloss0m.com/fake-uber-eats/)
 
@@ -30,9 +30,9 @@ image: "/projects/fake-uber-eats/og-cover.webp"
 
 ## 1. 專案背景與痛點
 
-外送平台把「點餐衝動」封裝得太完美，有時候我們只是想體驗「逛菜單、加購物車、等待送達」的過程，卻不想產生真實的交易與熱量。如何只保留其 UX 而不引發真實交易？
+這個惡搞網站的起點很簡單：如果只想過過點餐的癮，從挑餐廳到盯著地圖等外送，能不能把整個過程搬進瀏覽器？
 
-這項專案面臨的挑戰在於：需要盡量貼近 Uber Eats 台灣版的視覺與互動；餐廳與菜單資料必須來自真實列表；但同時它只能是一個靜態網站，不能有後端伺服器負擔（零後端、零金流）。此外，還需要在地圖上實作真實的外送追蹤路線，讓「假裝送餐」的儀式感做足。
+我想保留台灣版 Uber Eats 的操作習慣，用真實餐廳和菜單，還要讓外送員在地圖上移動。難題是網站只放靜態檔案，沒有自己的後端，也不串接金流。
 
 ---
 
@@ -64,7 +64,7 @@ image: "/projects/fake-uber-eats/og-cover.webp"
 
 ![結帳流程](/projects/fake-uber-eats/03-checkout.webp)
 
-可調整數量、選擇小費、點選純 UI 的付款方式。送出訂單後不會有任何真實扣款。
+你可以改份數、加小費，甚至選付款方式。這些操作都只是模擬，送出後不會扣款。
 
 ### 3.4 惡搞外送追蹤
 
@@ -94,7 +94,7 @@ image: "/projects/fake-uber-eats/og-cover.webp"
 
 ## 5. 結語與免責聲明
 
-**Uber Eats Not!!** 成功還原「All the appetite, none of the delivery」的設計初衷，提供情緒價值拉滿的點餐流程，並展示了爬蟲、前端效能調校、地圖動畫與模組化開發的技術整合。
+「All the appetite, none of the delivery」就是這個專案的玩笑。為了讓一趟不存在的外送看起來像真的，我得先整理菜單、壓縮圖片，再讓地圖上的載具沿著路線移動。
 
 - 本專案與 Uber Eats 及 Uber 無任何關聯，純屬 parody / 教育與娛樂用途。
 - 餐廳名稱、菜單、圖片可能來自公開列表之爬蟲匯出，請勿用於商業訂餐、冒充官方或任何違反服務條款之行為。

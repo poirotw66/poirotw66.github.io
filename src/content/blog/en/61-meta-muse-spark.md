@@ -1,5 +1,5 @@
 ---
-title: "Meta Muse Spark Through 1.2: Multimodal Reasoning, Parallel Agents, and Version Boundaries"
+title: "What Changed Between the Original Meta Muse Spark and Version 1.2?"
 description: "From the original Muse Spark through 1.1 and 1.2, this article separates Meta's published multimodal, parallel-agent, coding, and API capabilities from undocumented internals."
 pubDate: 2026-07-08
 updatedDate: 2026-08-29
@@ -16,15 +16,15 @@ kind: "article"
 showToc: true
 image: "/blog/61-meta-muse-spark/title_image.webp"
 ---
-Meta introduced the original Muse Spark in April 2026 as the first Muse model from Meta Superintelligence Labs. Within months, the product line had moved through 1.1 and 1.2. Reading the original announcement now therefore requires attaching every capability to a version and access path rather than combining them into one timeless "Muse Spark."
+Meta introduced Muse Spark in April 2026 as the first Muse model from Meta Superintelligence Labs. Versions 1.1 and 1.2 followed within months. Which release introduced parallel reasoning, when did the API open up, and where does Muse Code fit in?
 
-This article stays within Meta's first-party material. Multimodality, tool use, parallel agents, published evaluations, and version availability can be confirmed. Undocumented internal algorithms are not filled in with a precise-sounding architecture story.
+I used Meta’s announcements to trace when each capability became available, how developers could access it, and what Meta tested. Some details of how the agents coordinate remain unpublished.
 
 > **Huahua in one sentence**
 >
 > Muse Spark evolved from demonstrating multimodal reasoning and parallel agents toward usable APIs and coding agents; the version number matters more than the family name.
 
-## What the original Muse Spark disclosed
+## What Meta disclosed about the original Muse Spark
 
 [Meta's original announcement](https://ai.meta.com/blog/introducing-muse-spark-msl/) describes Muse Spark as a natively multimodal reasoning model with tool use, visual chain of thought, and multi-agent orchestration. Published examples include visual localization, interactive annotations, and Contemplating mode, which runs multiple agents in parallel.
 
@@ -42,13 +42,13 @@ The public material does not say that Contemplating mode uses MCTS plus a proces
 
 Meta says it worked with more than 1,000 physicians to curate data for more factual and comprehensive health responses, with demonstrations involving nutrition and muscles activated during exercise. The announcement does not say those physicians directly performed RLHF, and it does not publish a DPO recipe, CGM-based personalized advice pipeline, or 3D muscle-model training method.
 
-The bounded conclusion is that Meta treats health as an important application and data-investment area. That does not establish clinical suitability or reveal its post-training pipeline.
+The collaboration shows how Meta invested in health data. The announcement leaves open how the model was trained after pretraining and whether it is suitable for clinical use.
 
 > **Huahua's engineering note**
 >
 > "Experts helped curate data" is not the same as a disclosed RLHF or DPO process. Medical use still needs separate checks for freshness, regional applicability, citations, refusal behavior, and escalation to a human professional.
 
-## Do not mix 1.0, 1.1, and 1.2
+## Which features arrived in each release?
 
 | Version | Published focus | Access and interpretation |
 | --- | --- | --- |
@@ -56,11 +56,11 @@ The bounded conclusion is that Meta treats health as an important application an
 | Muse Spark 1.1 | Tool and computer use, coding, one-million-token context, Meta Model API | The [July 2026 announcement](https://ai.meta.com/blog/introducing-muse-spark-meta-model-api/) moved the API into public preview |
 | Muse Spark 1.2 | Coding optimization and Muse Code | The [Meta developer entry point](https://developer.meta.com/ai/) presents 1.2 and Muse Code as the current developer line |
 
-The table exposes an important constraint: original-model benchmarks, 1.1 API capabilities, and 1.2 coding behavior are not interchangeable. Model IDs, pricing, regions, and preview terms should be checked on the implementation date.
+If you are evaluating 1.2 for coding, test that version on your own tasks. Before integrating it, check the current model IDs, pricing, regional availability, and preview terms.
 
 ## What engineering teams should test
 
-The most useful questions are not about the "System 2" label. They are two measurable system decisions:
+I would start with two questions.
 
 - **Do parallel agents reduce end-to-end latency?** Include orchestration, duplicated work, and synthesis in the measurement.
 - **Do multimodality and computer use pass reproducible evaluations?** Test visual misreads, tool failures, long-horizon state drift, and permission overreach.

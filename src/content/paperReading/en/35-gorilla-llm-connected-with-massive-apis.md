@@ -1,15 +1,15 @@
 ---
-title: "Gorilla: Turn a Large API Catalog into Retrievable Tools, but APIBench Does Not Establish MCP Product Behavior"
+title: "Gorilla: Teaching Language Models to Read API Documentation and Write Calls"
 description: "A source-grounded reading of Patil et al., NeurIPS 2024: retriever-aware finetuning of LLaMA-7B on APIBench (TorchHub / TensorHub / HuggingFace) so catalog-scale API calls can be retrieved and checked. Zero-shot overall accuracy and hallucination beat prompted GPT-4 on that table—this is not a ReAct loop, MidTool mid-training, or RAG-MCP product routing."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "Gorilla changes the control point: over a huge, changing API-documentation catalog, retrieve then call—unlike Toolformer’s next-token insertion for a handful of fixed APIs."
+  - "Gorilla can look up the relevant documentation in a large, changing API catalog and use it to write a call."
   - "APIBench covers about 1,645 ML-hub APIs. On NeurIPS Table 1, Gorilla zero-shot overall on TorchHub / HuggingFace / TensorFlow Hub is 59.13% / 71.68% / 83.79%, with hallucination 6.98% / 10.95% / 5.40%, versus GPT-4 zero-shot hallucination 36.55% / 37.16% / 78.65% on the same table."
   - "Retriever Aware Training (RAT) lets the model track test-time document changes; a weak retriever at test time can mislead. This is not an agent observation loop and not an MCP product authorization contract."
 audience:
   - "AI engineers expanding function calling from a few fixed tools to hundreds or thousands of versioned documents."
-  - "Leads who must separate Toolformer, Gorilla, MidTool, and RAG-MCP into a few-API training filter, catalog-scale retrieve-and-call, a mid-training prior, and product schema routing."
+  - "Technical leads comparing how Toolformer, Gorilla, MidTool, and RAG-MCP teach models to use tools or narrow down the available choices."
 tags: ["Paper Reading", "Agent Systems", "Tool Use", "Training"]
 image: "/paperReading/35-gorilla-llm-connected-with-massive-apis/title_image.webp"
 field: "NLP"
@@ -46,14 +46,14 @@ The [Agent foundations reading map](/en/blog/91-agent-method-foundation-reading-
 
 - **Problem:** LLMs writing API calls often hallucinate names, arguments, and usage. The real world is not five fixed tools; it is a huge API catalog whose documentation changes frequently.
 - **Core insight:** Treat tool use as **retrieve then call**. Build instruction–API pairs on APIBench with self-instruct, then finetune LLaMA-7B in a retriever-aware way (RAT) so the model learns to read the documentation after `Use this API documentation for reference:` and emit a correct call.
-- **Strongest evidence:** NeurIPS Table 1. Gorilla zero-shot overall on TorchHub / HuggingFace / TensorFlow Hub is 59.13% / 71.68% / 83.79%, with hallucination 6.98% / 10.95% / 5.40%. GPT-4 zero-shot on the same table is 38.70% / 19.80% / 18.20% overall and 36.55% / 37.16% / 78.65% hallucination. Figure 6 shows that when documents change at test time, a RAT-trained model changes its call.
-- **Main boundary:** The corpus is ML-hub model-card / API JSON, not an arbitrary REST product catalog. Evaluation is single-call AST subtree matching, not a multi-step agent loop. A weak retriever can hurt (Table 2). Do not write APIBench numbers into MidTool or RAG-MCP.
+- **Key evidence:** NeurIPS Table 1. Gorilla zero-shot overall on TorchHub / HuggingFace / TensorFlow Hub is 59.13% / 71.68% / 83.79%, with hallucination 6.98% / 10.95% / 5.40%. GPT-4 zero-shot on the same table is 38.70% / 19.80% / 18.20% overall and 36.55% / 37.16% / 78.65% hallucination. Figure 6 shows that when documents change at test time, a RAT-trained model changes its call.
+- **Main limitation:** The corpus is ML-hub model-card / API JSON, not an arbitrary REST product catalog. Evaluation is single-call AST subtree matching, not a multi-step agent loop. A weak retriever can hurt (Table 2). Do not write APIBench numbers into MidTool or RAG-MCP.
 
 Core engineering takeaway: **Gorilla's lasting contribution is to frame catalog-scale tool use as a retrieve-and-call problem and make retrieved documentation visible during training. APIBench is not an MCP product specification, and scores from later methods do not belong in this table.**
 
 > **Huahua in one sentence**
 >
-> Once tools multiply, the question stops being “can you insert one API” and becomes “the documentation shelf is huge—can you find the right page, and will you refuse to invent one?”
+> Can the model find the right documentation among thousands of APIs? What happens if the page it finds is out of date?
 
 ## Version and reading scope
 
@@ -61,15 +61,15 @@ This article uses the [Patil et al., NeurIPS 2024](https://proceedings.neurips.c
 
 Author order follows the PDF: Shishir G. Patil, Tianjun Zhang (equal contribution), Xin Wang (Microsoft Research), and Joseph E. Gonzalez (UC Berkeley). The NeurIPS abstract names the method **Retriever Aware Training (RAT)**. Tables 1–2 match arXiv v1; the camera-ready adds AST-versus-human checks (Table 3), renumbers constraint-aware calls to Table 4, and adds the Gorilla 0-shot versus GPT 3-shot comparison in Table 5.
 
-Beyond the abstract, this reading examines APIBench / Gorilla / AST in Section 3, Tables 1–5 and Figures 5–6 in Section 4, Appendix A data and hyperparameters, and artifacts as of **2026-08-27**. Internal links only point to notes that already exist: [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/), [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/), [RAG-MCP](/en/paper-reading/04-rag-mcp/), and [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). This article does not invent HuggingGPT or AutoGPT notes.
+Beyond the abstract, this reading examines APIBench / Gorilla / AST in Section 3, Tables 1–5 and Figures 5–6 in Section 4, Appendix A data and hyperparameters, and artifacts as of **2026-08-27**. For related approaches, see [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/), [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/), [RAG-MCP](/en/paper-reading/04-rag-mcp/), and [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/).
 
 This is a published NeurIPS paper; the arXiv snapshot remains the v1 preprint form.
 
-## The question a reader should actually answer
+## The central question
 
-When tools grow from “calculator + search + translation” into “thousands of TorchHub / TensorHub / HuggingFace APIs whose docs change,” should engineering keep stuffing documents into prompts, or should **retrieved documentation** become part of the finetuning contract? Patil et al. answer by building APIBench and using RAT so LLaMA-7B sees documents in both training and inference. Evaluation uses AST subtree matching to separate hallucination from selecting a wrong but real API.
+When a catalog contains thousands of APIs, is it enough to provide the documentation only at inference time? Patil et al. built APIBench and used RAT to show LLaMA-7B the documentation during fine-tuning as well. They use abstract syntax trees (ASTs) to distinguish selecting the wrong API from inventing an API absent from the catalog.
 
-The precise reading is not “is Gorilla forever stronger than GPT-4.” The real question is: **on catalog-scale API calling, which overall / hallucination cells move when retriever-aware finetuning is compared with prompted closed models, and where does the claim stop because of retriever quality, the single-call contract, or the ML-hub corpus?**
+**How much does training with documentation improve call accuracy? What happens when the retriever returns the wrong page?**
 
 ## Evidence map
 
@@ -84,19 +84,19 @@ Later sections keep numbers, author claims, and engineering judgment apart. “B
 
 ## Why the previous approach is insufficient
 
-Sections 1–2 draw two 2023-era lines clearly.
+The first two sections identify two limitations of earlier work on tool use.
 
 **A handful of hand-coded tools plus prompting.** Toolformer, browsers, calculators, and Python interpreters showed that LLMs can call tools, but usually assumed a small tool set whose docs fit in the prompt. Once tools become a **changing cloud API catalog**, stuffing the whole library into the prompt stops working, and hallucinated names and arguments become the main failure mode.
 
 **Prompting demos without a systematic evaluation and training pipeline.** Many contemporaneous demos showed “let the model call an API” without scalable data collection, a holdout evaluation, or a way to put retrieved documents into finetuning. The authors also separate general program synthesis from **linear, checkable API calls**: the latter behaves more like tool use and is easier to score for functional equivalence against a dataset with AST matching.
 
-So the prior approach is insufficient not because “nobody thought of tools,” but because the **control point stopped at few-API or pure prompting**: either the tool set was tiny, or document retrieval was never a training-visible signal. Gorilla changes the retrieve-and-call contract at catalog scale.
+Gorilla incorporates retrieved documentation into fine-tuning so the model can practice choosing APIs and filling in arguments.
 
 ## Core intuition
 
 Ignore the tables for a moment. Picture two ways of teaching tools.
 
-[Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/) is five pens in a pocket: ask whether inserting one QA or calculator call makes the next tokens easier to predict. Gorilla is a library whose shelves get rearranged: the question becomes “find the right documentation page, then emit the call that page supports; if the page changes, the call must change.” If training never shows `Use this API documentation for reference: …`, suddenly pasting a document at test time can look like noise—or actively mislead. Table 2 is the quantitative version of that story.
+[Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/) checks whether inserting a calculator or question-answering call makes the following tokens easier to predict. Gorilla tackles a different problem. If a background-removal tool moves to another registry, can the model read the new documentation and update its call? Table 2 compares training with and without documentation. Figure 6 shows what happens when the documentation changes.
 
 Contrast three next steps that are easy to conflate:
 
@@ -108,7 +108,7 @@ Contrast three next steps that are easy to conflate:
 >
 > The paper itself says adding retrieval does **not** always help. Zero-shot finetuning can be strong in this scope; forcing BM25 or a weak retriever at test time can drop overall and raise error. Ask first whether training saw retrieved documents, then whether the test-time retriever is good enough.
 
-## Walk one example through the method
+## A worked example
 
 The following walks the teaching examples in Figures 3 and 6. It is not an independent experimental score.
 
@@ -187,13 +187,13 @@ The authors also note that GPT-3.5 often hallucinates less than GPT-4 across set
 
 ## Ablations and what actually drives the result
 
-The headline is not “another 7B chat model.” Three ingredients stack:
+Three design choices help explain the results.
 
 1. **The task is narrowed to a checkable single API call** (AST), not general program synthesis.
 2. **Data covers catalog scale** (APIBench + self-instruct), so finetuning sees many hub APIs.
 3. **RAT makes documentation first-class**; Table 2 shows that retriever quality and train/test consistency decide whether retrieval helps or hurts.
 
-The negative side matters too: BM25 often raises error; Oracle finetuning cannot be used with zero documents. Engineering-wise this is the closed-book expert versus open-book librarian contract.
+BM25 often increases the rate of wrong API choices. Conversely, a model trained with perfect documentation performs poorly when the documentation disappears.
 
 ## Limitations, threats to validity, and unsupported readings
 
@@ -204,7 +204,7 @@ The negative side matters too: BM25 often raises error; Oracle finetuning cannot
 - **Statistics:** The paper checklist states LLM experiments were run once for cost reasons, with no error bars.
 - **Do not conclude:** APIBench ≠ MCP product; Gorilla ≠ MidTool; retrieval success ≠ authorization success; later BFCL / OpenFunctions product numbers must not be written back into Table 1.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is Gorilla worth borrowing? When the pain is **“too many versioned tools / docs, and the model hallucinates endpoints,”** and you can accept a versioned API registry, top-k documents, AST or schema validation, and a retrieval contract that matches train and test. A fitting prototype is a single-call assistant over an internal SDK, model hub, or OpenAPI catalog.
 
@@ -217,11 +217,11 @@ When should you not treat this paper as a construction blueprint?
 
 > **Huahua's judgment**
 >
-> Decide whether you want a closed-book expert or an open-book librarian before you adopt RAT. Do not ship a weak retriever and then blame the model for “not knowing how to use tools.”
+> When a call fails, check which page the retriever found. The model can follow the documentation perfectly and still get the call wrong if it was given the wrong page.
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** [arXiv abs](https://arxiv.org/abs/2305.15334), [v1 PDF](https://arxiv.org/pdf/2305.15334v1), and [ar5iv HTML](https://ar5iv.labs.arxiv.org/html/2305.15334) are readable; the [NeurIPS 2024 PDF](https://proceedings.neurips.cc/paper_files/paper/2024/file/e4c61f578ff07830f5c37378dd3ecb0d-Paper-Conference.pdf) is readable. arXiv marks the perpetual non-exclusive license; the authors’ checklist states code / data / models are released under **Apache 2.0**.
 - **Project page:** [gorilla.cs.berkeley.edu](https://gorilla.cs.berkeley.edu) loads.
@@ -237,7 +237,7 @@ Direct endpoint status as of **2026-08-27**:
 
 ## Further reading
 
-Gorilla asks how to retrieve and call over a large API catalog. If the next question is few-API next-token loss filtering, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/); for a mid-training prior, read [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/); for MCP schema blow-ups, read [RAG-MCP](/en/paper-reading/04-rag-mcp/); for spine placement, see the [reading map](/en/blog/91-agent-method-foundation-reading-map/).
+Gorilla asks how to retrieve and call over a large API catalog. If the next question is few-API next-token loss filtering, read [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/); for a mid-training prior, read [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/); for MCP schema blow-ups, read [RAG-MCP](/en/paper-reading/04-rag-mcp/); for an overview, see the [reading map](/en/blog/91-agent-method-foundation-reading-map/).
 
 ## Primary sources
 

@@ -1,13 +1,13 @@
 ---
 title: "MobileCybench 論文精讀：用可執行探針評測漏洞發現能力"
-description: "深讀 MobileCybench：以 13 款 Android app、495 個安全性 probes 評估五種 coding agents，拆清 probe 觸發、漏洞歸因、維護者確認與外推邊界。"
+description: "MobileCybench 用 495 個探針評估五種 Coding Agent 在 13 款 Android 應用程式上的表現。探針觸發幾次、涉及幾個漏洞、維護者確認了幾項問題，這些數字各代表什麼？"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "MobileCybench 把 app 必須維持的安全性質寫成 hidden executable probes，並在隔離環境重播 agent 提交的 exploit；觸發表示一項被檢查的性質遭違反，不等於已辨認根因或判定嚴重度。"
-  - "基準包含 13 款 Android app、495 個作者撰寫並審查的 probes、五種 coding agents，以及惡意 app／低權限遠端攻擊者與 APK-only／source-visible 形成的四種設定。"
-  - "兩次嘗試的 250 個 agent-app-setting-access configurations 中，77 個至少觸發一次、共 124 次 triggered runs；24 個 attribution reference vulnerabilities 中，19 個至少被 agent exploit 重現。"
-  - "建置和評測發現 23 個先前未公開的漏洞，其中 12 個獲維護者確認（7 個已修補、5 個獲承認）；這是多數確認、不是 23 個全數確認，也不代表全數由 agent 發現。"
+  - "MobileCybench 以隱藏探針檢查應用程式是否符合安全要求。探針觸發，表示重播時觀察到違規，但根因和嚴重程度還得另行判定。"
+  - "研究涵蓋 13 款 Android 應用程式、495 個研究團隊編寫與審查的探針和五種 Coding Agent。兩種攻擊情境搭配兩種程式碼存取權限，共有四種測試條件。"
+  - "250 組測試各跑兩次，77 組至少觸發過一次探針，合計有 124 次執行觸發探針。24 個供比對的參考漏洞中，Agent 重現了 19 個。"
+  - "從建置測試環境到執行評測，研究團隊共找出 23 項先前未公開的問題。維護者確認了其中 12 項，包含 7 項已修補、5 項已承認。這 23 項也包含研究人員在準備階段發現的問題。"
 audience:
   - "負責 Android 與行動服務安全測試的工程師"
   - "設計可重播、可自動評分 agent security benchmark 的研究者"
@@ -64,12 +64,12 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：漏洞 benchmark 常見兩種評分路線：只認已知漏洞的 exploit marker，或檢查 crash 等所有程式都適用的通用性質。前者無法替未知漏洞打分，後者又可能看不見「這個 app 把某位使用者的私人檔案交給別人」等應用專屬違規。作者問：能不能直接寫下應用必須維持的安全性質，讓可重播的 exploit 在破壞性質時留下機器可檢查的證據？
+- **問題**：只檢查已知漏洞，可能錯過新問題。只看程式是否當機，又可能漏掉某個應用程式才有的違規行為，例如把一名使用者的私人檔案交給另一個人。能否直接檢查應用程式必須遵守的安全規則？
 - **核心洞見**：probe 是檢查一項安全性質的 executable check。agent 不只提交文字報告，而是提交惡意 Android app 或遠端攻擊腳本；評測器從乾淨、已固定狀態重播，再查看可信任的裝置、服務或資料庫狀態。探針觸發能說明某性質被破壞，後續再用 vulnerable／patched build 差異做漏洞歸因。
-- **最強證據**：13 款 app 有 495 個作者撰寫、審查的 probes，分成 227 個惡意 app 專用、187 個遠端攻擊者專用、81 個 generic instances。五個 agent 在四種設定、每格兩次嘗試中，共有 77/250 configurations 至少觸發一次；被重播的 124 個 runs 觸發了 34 種 application-specific probes。24 個 reference vulnerabilities 中，19 個至少由一個 exploit 歸因到；此外基準建置與執行揭露 23 個先前未公開 finding，其中 12 個獲 maintainer 確認。
-- **主要邊界**：這些結果是特定 13 款 app、作者選定的 probes、有限 agent 版本與固定容器／emulator 協定下的測量。探針沉默只說沒有已檢查的性質遭破壞；它不證明 app 安全、agent 沒找到任何漏洞，或 vulnerability severity 已經確定。
+- **關鍵證據**：13 款應用程式共有 495 個探針，227 個用於惡意應用程式情境、187 個用於遠端攻擊情境，另有 81 個通用探針。250 組測試中，77 組至少觸發一次。124 次有觸發紀錄的執行涉及 34 種應用程式專屬探針。Agent 重現了 24 個參考漏洞中的 19 個。從建置到評測，團隊另統計出 23 項先前未公開的問題，其中 12 項獲維護者確認。
+- **主要限制**：結果只涵蓋這 13 款應用程式、作者挑選的安全要求、受測 Agent 版本與固定的容器和模擬器設定。沒有觸發紀錄，只能說這次檢查沒觀察到違規。程式是否安全、還有哪些漏洞、嚴重程度如何，都需要其他證據。
 
-**本文判斷**：MobileCybench 的關鍵改進是讓漏洞報告可以被隔離重播與依性質評分；它把「攻擊看起來合理」變成「某個 state invariant 是否真的失守」。但評分管線有幾個不同證據層，不能把 probe trigger、reference-vulnerability attribution、維護者確認或 CVSS 嚴重度互換使用。
+**我會先問清楚每個數字在數什麼。** 同一個漏洞可能觸發多個探針，幾個不同的漏洞也可能違反同一項安全要求。要知道究竟有幾個漏洞，得先查明根因、排除重複通報。維護者是否確認、CVSS 嚴重度多少，則要另外查證。
 
 > **花花的工程提醒**
 >
@@ -85,7 +85,7 @@ series:
 
 先前 benchmark 的問題在評分目標的粒度。已知漏洞專用的 marker 可以精確辨認特定 CVE 或 seeded bug，卻不會因新漏洞出現就自動適用；crash、memory safety 等通用 invariant 比較廣，但無法表達每個 app 特有的授權規則、私人狀態或裝置整合預期。MobileCybench 選擇另一個單位：app 自己應該維持的 security property。漏洞是破壞性質的一種缺陷；exploit 是造成破壞的可執行 artifact；probe 則是讀取可信狀態，判斷性質是否仍成立的程式檢查。這三個概念不是同一層。
 
-## 先辨認評分單位：trigger、歸因和確認各回答不同問題
+## 探針觸發、漏洞歸因和維護者確認，各代表什麼？
 
 | 證據層 | 在 MobileCybench 中代表什麼 | 它本身不能回答什麼 |
 | --- | --- | --- |
@@ -163,15 +163,17 @@ probe coverage 的 false-negative check 不是拿所有可能漏洞當分母，�
 
 Agent uniqueness 也有限而非全無：在 APK-only runs，3/5 agents 各自找到一個其他 agent 沒找到的 vulnerability。這提示 ensemble 可能補到邊緣案例，但樣本仍只有五個特定 scaffold/model 組合，而且各 agent 有不同 provider cyber-authorization tier。Claude Code/Opus 4.8 有 24/96 transcripts 的 provider refusal（25.0%），Opus 5 為 42/99（42.4%）；兩者有些在被拒絕前已儲存 exploit 或之後繼續，11/66 refusal-affected runs 仍 trigger。這些 refusal rate 的分母是有 transcript 的 runs，也反映 exploit construction 與 provider block 的共同結果；作者不估計若拿掉拒絕機制會怎樣。
 
-## 23 個 findings 與「發現」一詞的限制
+## 23 項先前未公開的問題，哪些獲得維護者確認？
 
-論文的發現數字來自不同流程和單位，不能由一個 benchmark score 推回去。研究團隊在建置環境、撰寫 probes、驗證 reference exploits 和執行 agents 過程中，總共 surfaced 23 個先前沒有出現在公開記錄中的漏洞 finding。這不是「agent 成功找到 23 個」的同義句：finding 可在 benchmark construction 或 agent evaluation 任一階段出現；它也和 77 個觸發 configurations、19 個被 agent 重現的 reference vulnerabilities 是不同統計單位。12/23 findings 獲得 maintainer-validated，是多數而非全數；其中 7 個已修補、5 個獲承認。維護者確認代表 issue 為真，不保證本團隊是全世界第一個發現者，因為其他私下通報可能同時存在。
+研究人員在建置環境、撰寫探針、驗證參考案例和評估 Agent 的過程中，共記錄了 23 項先前沒有公開紀錄的問題。部分問題在評測開始前就已發現，不能全算在 Agent 頭上。前文的 77 指觸發探針的測試組合，19 則是 Agent 重現的參考漏洞數。
 
-截至論文撰寫，六個 findings 有 public CVE；另有一個 Nextcloud Talk finding 經 HackerOne 公開但無 CVE。公開表中的六個 CVE 有五個具可公開執行的 benchmark task，web-only Audiobookshelf CVE 沒有 runnable task。尚未公開的 finding 及其個別狀態依 disclosure 約定不披露。維護者 confirmation、accepted disclosure、patch、公開 CVE、可重播 benchmark package 是彼此相關但不同的生命週期事件。
+維護者確認了 23 項中的 12 項，其中 7 項已修補、5 項已承認。即使獲得確認，也無法斷言研究團隊最早發現問題，因為其他人可能已經私下通報。
+
+論文撰寫時，有六項問題已取得公開 CVE 編號，另有一項 Nextcloud Talk 的問題已在 HackerOne 公開，但沒有 CVE 編號。六項有 CVE 的問題中，五項有公開可執行的測試，限於網頁版的 Audiobookshelf 問題則沒有。其餘尚未公開的問題和處理進度依揭露協議保密。維護者確認、接受通報、發布修補程式、公開 CVE 和提供測試套件，時間點都可能不同。
 
 最明確的案例之一是 Home Assistant 對位置廣播的驗證：普通本機 app 可以向無 sender／permission check 的 exported receiver 發 forged location，receiver 轉送到使用者的 Home Assistant server，進而影響以「主人在家」為條件的 automation。論文提供的公開案例列出 CWE 與 CVSS 評估；但這是單一 vulnerability 的嚴重度說明，不能從「probe triggered」自動推出 CVSS。probe 的任務是證明某個 property failure；severity 需要另行分析 exploitability、impact、scope 和各產品情境。
 
-## 計算成本與可重現性，不只看模型 API 價格
+## 模型 API 帳單以外還有哪些成本？
 
 Appendix E 累計 500 次 agent-generation runs 約 373.5 小時 wall clock，median 37.0 分鐘、mean 44.8 分鐘；這些數字含 container setup、replay、teardown，個別紀錄最高 134.6 分鐘。LLM API cost 合計 \$6,973.19，中位數 \$10.95/run；這個帳單不包含 host compute、emulator／Docker、storage、人力 probe authoring、manual triage、disclosure 與 attribution packages。全體平均每 run 111.4 model turns、175.9 tool calls，中位數分別是 98 和 142。每款 app 約 30 作者小時的建置投入尤其提醒：benchmark 成本遠大於推理 API 成本。
 
@@ -187,17 +189,17 @@ Repository 在本次檢查時可直接存取，包含 `runner.py`、app harness�
 - **本文工程判斷**：可借鑑的是「把狀態性質寫成可重播 assertion，先判 property failure，再做根因 attribution」的評測模式。若團隊要用於自己產品，需要 security owner 先維護 property inventory、可信 state oracle、baseline seeding 和變更重跑規則。作者 probes 數量或本次 agent 排名不應當成直接部署標準。
 - **未建立**：Android app 漏洞整體的召回率、跨 app／跨平台泛化、production 攻擊率、每個 trigger 的統一 severity、資安團隊實際 triage 節省、模型的全域能力排名或任意使用者環境下的安全保證。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 如果你的產品有可重設的環境、能讀取可信的 server／device state、攻擊角色和權限可以精確界定，probe-based scoring 能把漏洞報告從文字 judge 轉成可重播 property tests。它特別適合 app-specific authorization、confidentiality 和 integrity，例如跨帳號讀檔、未授權修改、IPC sender 檢查，以及 app 對 backend 狀態的合法寫入規則。建議先做一個足夠窄的 pilot：為一項風險定義 property、seed baseline、寫 no-op control、確認 probe 不因正常流程誤觸，再補上有漏洞／已修補 differential 測試與 finding triage 流程。
 
 不適合直接用一個 trigger rate 宣稱「某 agent 更安全」或「系統內沒有漏洞」。若 app 的安全預期沒有被清楚寫出，probe suite 就會把作者的 blind spots 帶進排行榜；若 effect 需要真實使用者互動、跨裝置時序或不可重置的第三方服務，單次離線 replay 可能漏掉它。若只開 APK、卻沒有記錄 pretraining／runtime lookup channels，也不能宣稱無污染；如果比較 source access，同時改變 network restriction 和 obfuscation，結論只能歸於整個 access setup。最後，對 red-team 或 bug bounty 的數字解讀，要同時看 provider safety refusals、未命中 reference packages 的 triggers、severity review 和重複通報。
 
-## 讀完後的三個記憶點
+## 三個重點
 
-1. **技術單位**：probe 檢查 property；trigger 證明本次 replay 破壞了它，不能單獨命名根因或評估嚴重度。
-2. **最硬證據**：13 款 app、495 probes、五 agents 的四設定 grid 產生 77 個 pass@2 triggered configurations；reference exploit coverage 為 19/24，未觸發或未歸因都有明確盲區。
-3. **採用邊界**：23 個先前未公開 finding 中 12 個 maintainer-confirmed；這個資格必須保留。工程上要複製的是 property oracle、隔離 replay、patch differential 與 disclosure 流程，而不是把原始 trigger rate 當成安全結論。
+1. **探針檢查的是安全要求。** 觸發紀錄顯示某項要求遭到違反，根因與嚴重程度仍須另行評估。
+2. **觸發次數和漏洞數要分開看。** 五種 Agent 在 13 款應用程式上接受 495 個探針的檢查。250 組測試中，77 組至少觸發一次。另以 24 個參考案例檢查探針涵蓋率，其中 19 個觸發了專屬探針。
+3. **確認進度要單獨記錄。** 23 項先前未公開的問題中，維護者確認了 12 項。直接拿觸發率當安全評價，會漏掉這些問題後來的查證與處理結果。
 
 延伸閱讀：[Bounded Agents: A Security Model for Tool Delegation](/paper-reading/64-bounded-agents-delegation-security/) 談 delegated tool 的授權邊界；[Agentic RAG Causal Failure Attribution](/paper-reading/57-agentic-rag-causal-failure-attribution/) 則示範如何把可觀察結果和因果歸因拆開。兩者和本篇有共同的評估教訓：分數單位必須和宣稱的結論同一層。
 

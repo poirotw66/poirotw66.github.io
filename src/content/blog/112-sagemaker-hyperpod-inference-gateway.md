@@ -1,11 +1,11 @@
 ---
-title: "Amazon SageMaker HyperPod Inference Gateway：GPU-aware routing 的價值與邊界"
+title: "Amazon SageMaker HyperPod Inference Gateway：根據 GPU 狀態分派請求，何時能縮短等待時間？"
 description: "拆解 Amazon SageMaker HyperPod Inference Gateway 如何用 KV cache、queue depth、LoRA 與 prefix cache 訊號做 Kubernetes-native 路由，並核對 EKS add-on、CRD、失敗行為與 AWS benchmark 的證據邊界。"
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
   - "HyperPod Inference Gateway 把 Body-Based Router 與 Endpoint Picker 放進 EKS add-on，讓請求依 model、GPU 負載、KV cache、LoRA adapter 與 prefix cache 被送到較適合的 serving pod。"
-  - "導入面是 Kubernetes-native：安裝 add-on、套用 InferenceGatewayConfig CRD，既有 OpenAI-compatible client 不必改 SDK；但 model server、TLS、IAM、JWT 與監控前置條件仍由團隊負責。"
+  - "團隊可在 Kubernetes 安裝附加元件、套用 InferenceGatewayConfig 設定，現有的 OpenAI 相容用戶端不用更換 SDK。模型伺服器、TLS、IAM、JWT 和監控仍要由團隊設定。"
   - "AWS 報告在混合 GPU、突發流量與共享 prompt prefix 下改善 TTFT P95/P99；這是 AWS 在特定硬體、模型與 baseline 上的 vendor benchmark，不是普遍的 82% 保證。"
   - "Tier 1 目前解決的是單一 cluster 內的 intelligent routing；跨 cluster／region failover 屬 AWS 描述中的 Global Inference Router（Tier 2），不應當成現成的 per-cluster 能力。"
 audience:
@@ -22,17 +22,17 @@ wideHeader: true
 image: "/blog/112-sagemaker-hyperpod-inference-gateway/title_image.webp"
 ---
 
-大型語言模型（LLM）部署到 GPU fleet 後，請求路由不再只是把連線平均分給幾個 replica。某一個 pod 可能正在處理長 context、KV cache 已接近飽和，或已經把請求所需的 LoRA adapter 留在 GPU memory；另一個看似空閒的 pod，卻可能要先載入 adapter 或重新計算 prompt prefix。只看連線數的 round-robin 與 least-connections，無法看見這些 inference state。
+大型語言模型（LLM）部署到 GPU fleet 後，請求路由不再只是把連線平均分給幾個 replica。某一個 pod 可能正在處理長 context、KV cache 已接近飽和，或已經把請求所需的 LoRA adapter 留在 GPU memory；另一個看似空閒的 pod，卻可能要先載入 adapter 或重新計算 prompt prefix。無論是輪流分派（round-robin），還是優先選擇連線數最少的節點（least-connections），都沒有考慮這些推論狀態。
 
 AWS 在 2026 年 9 月 18 日介紹 [Amazon SageMaker HyperPod Inference Gateway](https://aws.amazon.com/blogs/machine-learning/introducing-amazon-sagemaker-hyperpod-inference-gateway/)，提出的答案是把 LLM-aware routing 放進既有 HyperPod on Amazon EKS。這篇文章的重點不是「一個 addon 讓所有推論都快 82%」，而是檢查一個更實際的工程問題：當路由器終於能讀到 GPU 與 model-serving state 時，它改善了哪些 workload，又把哪些責任留給平台團隊？
 
 > **花花的一句話**
 >
-> GPU-aware routing 的核心不是更複雜的 load balancer，而是讓每一個請求的去向能依據「哪個 pod 現在最適合處理它」決定，而不是只依據「哪個 pod 輪到它」。
+> 一個 pod 可能還在忙，卻已載入這次請求需要的 LoRA adapter。把請求交給它，有時反而比等空閒的 pod 重新載入更快。
 
-## 先把 AWS 的 claim 分成三層
+## AWS 現在提供什麼？哪些功能還在規劃？
 
-這項產品同時包含產品能力、benchmark 數字與未來 roadmap。三者若混成一個 headline，會高估目前能直接部署的範圍：
+AWS 公告同時介紹了現有功能、測試成績和未來計畫。要判斷現在能部署什麼，先把這三項分開看：
 
 | 層次 | AWS 公開的內容 | 讀者應如何解讀 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Body-Based Router → model pool / HTTPRoute
 Endpoint Picker → model-serving pod
 ```
 
-這個切分很重要。BBR 解決的是 request body 裡的 `model` 欄位如何對應到正確的 model pool；EPP 解決的是同一個 pool 裡，哪個 endpoint 最適合接下來的一個 request。把兩者混成「gateway 會自動最佳化 GPU」會看不出配置與故障到底發生在哪一層。
+BBR 根據請求內容的 `model` 欄位找到對應的模型池，EPP 再從池內選出最適合處理這次請求的端點。把兩者混成「gateway 會自動最佳化 GPU」會看不出配置與故障到底發生在哪一層。
 
 ### Body-Based Router：先做 model-level dispatch
 
@@ -67,14 +67,14 @@ BBR 讀取 OpenAI-compatible request body 的 `model` 欄位，將請求送往�
 EPP 從 model-serving pod 暴露的 Prometheus metrics 讀取候選 endpoint 的狀態，再以可調權重的 scorer 選出 backend。AWS blog 列出的訊號包括：
 
 - **KV cache utilization**：避開 key-value memory 接近飽和的 pod，降低長 context 互相阻塞的機率。
-- **Queue depth**：避開已有較深 backlog 的 pod。
+- **Queue depth**：避開已有大量請求排隊的 pod。
 - **LoRA adapter residency**：優先選擇已經把請求 adapter 載入 GPU memory 的 pod，減少 adapter swap。
 - **Prefix cache hit rate**：共享 prefix 的對話或文件問答，優先送往可能保留 prefix 的 pod。
 - **Running requests**：在仍健康的 endpoint 間平衡 active work。
 
-這些訊號不是永遠同向。偏好 cache hit 的 pod 可能同時有較長 queue；偏好低 queue 的 pod 可能沒有 LoRA adapter。可調權重讓團隊把 scorer 變成 workload policy：互動式聊天偏向 TTFT 與 cache locality，離線批次則可能更重視吞吐與均勻利用率。這也表示 routing weight 是需要版本化、壓測與回滾的 production configuration，不是一次設定後永遠正確的 magic number。
+不同指標可能指向不同的 pod。有快取可用的 pod 可能排了很長的隊，排隊最短的 pod 卻可能還沒載入需要的 LoRA adapter。可調權重讓團隊把 scorer 變成 workload policy：互動式聊天偏向 TTFT 與 cache locality，離線批次則可能更重視吞吐與均勻利用率。因此，路由權重也要納入版本管理，調整前先做壓力測試，並準備好回復原設定的方式。
 
-### Kubernetes-native 的交付面
+### 在 Kubernetes 上如何設定 Gateway？
 
 Gateway 由 HyperPod Inference add-on 交付，建立在 Gateway API、HTTPRoute、InferencePool 與 Endpoint Picker 等 Kubernetes primitives 上。配置入口是 `inference.sagemaker.aws.amazon.com/v1alpha1` 的 `InferenceGatewayConfig`；HyperPod Inference Operator 的 model resource 則是 `v1`，兩者版本不同，不能因為都屬於同一個 API group 就混用。
 
@@ -84,7 +84,7 @@ Gateway 由 HyperPod Inference add-on 交付，建立在 Gateway API、HTTPRoute
 
 ## 安裝不是只有一條 `aws eks create-addon`
 
-AWS blog 用四步驟描述快速路徑：安裝 add-on、給 model pod label、套用 `InferenceGatewayConfig`、送出 OpenAI-compatible request。這個 mental model 很好，但 production checklist 不能省略下列前置條件：
+AWS blog 用四步驟描述快速路徑：安裝 add-on、給 model pod label、套用 `InferenceGatewayConfig`、送出 OpenAI-compatible request。真正要上線，還要檢查以下條件：
 
 1. **確認 add-on 版本與相依元件。** 目前官方 Developer Guide 列出 `v2.0.0-eksbuild.2` 作為 gateway 起始版本；使用 Application Load Balancer endpoint type 時，需要 AWS Load Balancer Controller；自動 TLS issuance 需要 cert-manager 與相應的 ACM import permissions。
 2. **確認 model server metrics。** 文件列出 vLLM v0.9.2 以上與 SGLang v0.3.5.post1 以上的條件。較舊 vLLM 仍可能使用其他訊號路由，但 KV cache metric 會被忽略；較舊 SGLang 若不支援 `--enable-metrics`，container 甚至可能無法啟動。
@@ -114,7 +114,7 @@ spec:
 
 這段 YAML 只表達 routing topology，不是完整的 production security manifest。尤其 `tls: {}` 的自動憑證路徑、JWT issuer/JWKS、ACM、IRSA 與 ALB 權限，都應該在 GitOps review 中被分開審查。
 
-## 失敗時會怎麼退化？先看 scope，再談 self-healing
+## 發生故障時，哪些問題能自動恢復？
 
 AWS blog 描述了從 pod 到 region 的逐層退化；但其中跨 cluster／region 的部分依賴尚在 roadmap 的 GIR。比較準確的讀法如下：
 
@@ -131,7 +131,7 @@ AWS blog 描述了從 pod 到 region 的逐層退化；但其中跨 cluster／re
 >
 > Self-healing 只能修復系統已經知道的局部故障；它不能替你定義 429 的重試策略、驗證 JWT、清理 CRD finalizer，也不能把尚未啟用的跨 region router 當成災難復原方案。
 
-## Benchmark 顯示的是「不均勻時才有價值」
+## 哪些情境下，AWS 測到的改善最明顯？
 
 AWS 的測試設計比 headline 更值得看。官方表示使用 4 個 8B–235B 模型，在 p5.48xlarge（H100）與 g5（A10G）上部署，流量經過 internal Application Load Balancer；client node group 與 model server node group 分離，以避免高併發時資源互相競爭。比較對象是相同 model replicas 上的 Kubernetes round-robin，gateway 使用 default routing configuration，沒有先為每種 workload 手動調權重。
 
@@ -146,13 +146,13 @@ AWS 的測試設計比 headline 更值得看。官方表示使用 4 個 8B–235
 | Shared prompt prefix | Llama 3.1 8B | –26% | –43% | Comparable |
 | Uniform fleet, steady traffic | Qwen3 235B | Comparable | Comparable | Comparable |
 
-「Comparable」在原文中是落在 run-to-run variance 內，不是 gateway 完全沒有成本或額外複雜度。這組結果支持一個相對克制、也更可重現的判斷：當 fleet 已經完全同質、流量平穩、cache locality 不重要時，GPU-aware routing 不一定帶來顯著收益；當硬體不均、流量 bursty 或 prefix 重複時，路由器才有足夠 state 可以利用。
+「Comparable」表示差異落在重複測試的正常波動範圍內，並不表示 Gateway 沒有額外成本。從這組數據看，當 GPU 規格一致、流量平穩、請求很少重用快取時，按 GPU 狀態分派請求可能幫助有限。如果硬體規格不同、流量忽高忽低，或多個請求共用相同的提示詞前綴，路由器就有更多依據可選出合適的 pod。
 
 這些仍是 AWS 的 vendor measurements。文章沒有提供完整 workload trace、每種 scorer 的權重與版本、GPU 成本、gateway overhead、失敗注入結果，或獨立團隊在不同 serving stack 上的重跑。因此，不應把 `–82%` 的 first-token latency headline 寫成產品普遍保證。採用前應至少用自己的模型、context 分布、LoRA 比例、流量 burst、autoscaling policy 與 client retry 行為重做 baseline。
 
-## 導入決策：先測 routing state，再算 GPU savings
+## 導入前怎麼衡量 GPU 成本？
 
-HyperPod Inference Gateway 適合的不是「所有 Kubernetes inference 都應該加一層 proxy」，而是已經遇到下列問題的團隊：
+如果團隊符合以下條件，值得試試 HyperPod Inference Gateway：
 
 - 同一個 model pool 使用不同 GPU 世代或不同 memory profile。
 - 互動式請求對 TTFT 敏感，且長 context 讓 KV cache 造成 pod 間差異。

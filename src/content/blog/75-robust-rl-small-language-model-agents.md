@@ -1,6 +1,6 @@
 ---
 title: "小型語言模型做強化學習為何容易崩潰"
-description: "70M–500M SLM 在 PPO 對齊時常見的梯度凍結、數值溢出與策略崩潰，以及 PPL 能力空間假說能解釋什麼。這篇講失敗模式，不是口號式「邁向穩健」。"
+description: "70M–500M SLM 在 PPO 對齊時常見的梯度凍結、數值溢出與策略崩潰，以及 PPL 能力空間假說能解釋什麼。"
 pubDate: 2026-07-29
 updatedDate: 2026-08-29
 tldr:
@@ -21,7 +21,7 @@ image: "/blog/75-robust-rl-small-language-model-agents/title_image.webp"
 > **花花的一句話**
 > 閱讀論文原文：[Towards Robust Reinforcement Learning for Small-Scale Language Model Agents](https://huggingface.co/papers/2607.25091)
 
-在開發具備自主代理能力（Agentic AI）的系統時，70M 至 500M 參數級別的小型語言模型（SLM）因其極低的推論延遲與邊緣運算（On-Device）適應性，成為業界的熱門選擇。然而，相較於千億參數的巨型模型，要在這個微量級距中利用 **PPO（Proximal Policy Optimization）** 進行人類偏好對齊（RLHF）一直被視為極度不穩定的玄學。
+在開發具備自主代理能力（Agentic AI）的系統時，70M 至 500M 參數級別的小型語言模型（SLM）因其極低的推論延遲與邊緣運算（On-Device）適應性，成為業界的熱門選擇。然而，相較於千億參數的巨型模型，要在這個微量級距中利用 **PPO（Proximal Policy Optimization）** 進行人類偏好對齊（RLHF）一直被視為一項很難穩定重現的挑戰。
 
 近期發表的論文《*Towards Robust Reinforcement Learning for Small-Scale Language Model Agents*》針對此現象進行了系統性的大規模實證，透過 15 組 (模型, 語料庫) 的交叉實驗，成功拆解了 SLM 規模下 PPO 常見的**三大崩潰模式**，並提出了極具實務價值的「**能力空間假說（Capacity-Headroom Hypothesis）**」。
 
@@ -41,7 +41,7 @@ image: "/blog/75-robust-rl-small-language-model-agents/title_image.webp"
 許多開發者在對 500M 以下的 SLM 進行 PPO 訓練時，常會遇到梯度爆炸或模型完全講出亂碼的情況。論文總結了三個在底層架構上最常被忽略的「靜默殺手」：
 
 ### 1. 梯度流動受阻（Gradient Flow Obstruction in PEFT）
-在使用 TRL 框架結合 LoRA 進行參數量化微調（PEFT）時，系統可能會因為實作上的漏洞，**靜默地將 LoRA 參數凍結（Non-trainable）**。這會導致 Policy 模型雖然能不斷生成 Roll-outs 並計算 Loss，但底層權重根本沒有被更新。
+在使用 TRL 框架結合 LoRA 進行參數高效率微調（PEFT）時，系統可能會因為實作上的漏洞，**靜默地將 LoRA 參數凍結（Non-trainable）**。這會導致 Policy 模型雖然能不斷生成 Roll-outs 並計算 Loss，但底層權重根本沒有被更新。
 **解決方案**：採用 **Merge-and-Reinitialize** 技巧。先將 SFT 的 LoRA 權重合併至 Base Model（並將此視為 Reference Model），接著掛載一個全新（Zero-initialized）的 LoRA 進行 PPO 更新，確保梯度流暢。
 
 ### 2. bf16 降精度帶來的數值溢出（Numerical Instability in bfloat16）
@@ -75,7 +75,7 @@ image: "/blog/75-robust-rl-small-language-model-agents/title_image.webp"
 ![Capacity-headroom hypothesis](/blog/75-robust-rl-small-language-model-agents/x3.webp)
 *圖三：能力空間假說的實證圖。橫軸為 SFT 困惑度（對數尺度），縱軸為 PPO 帶來的獎勵增幅。當 SFT 先驗足夠流暢（PPL < 20）時，PPO 才能有效運作。*
 
-### PPL < 20 的黃金交叉線
+### 為什麼這組實驗在 PPL 接近 20 時出現轉折？
 如圖三所示，**SFT 模型的困惑度（Perplexity, PPL）與 PPO 能帶來的獎勵增幅呈強烈的負相關**，並且在 $\text{PPL} \approx 20$ 處出現明顯的轉折點：
 - **$\text{PPL} < 20$**：模型具備足夠的語言流暢度，能將生成的樣本維持在 Reward Model 可靠的訓練分佈內，此時 PPO 能帶來顯著的成效與獎勵提升。
 - **$\text{PPL} \in [20, 50]$**：預期增幅極其有限，甚至可能出現效能衰退（Regression）。這時的算力資源與其拿去跑 PPO，不如拿去清理 SFT 數據或是提升 LoRA Rank。
@@ -87,7 +87,7 @@ image: "/blog/75-robust-rl-small-language-model-agents/title_image.webp"
 
 《Towards Robust Reinforcement Learning for Small-Scale Language Model Agents》為終端 Edge Agent 開發團隊提供了一套極具可操作性的 PPO 實務指南。它告訴我們，在為資源受限環境打造 AI Agent 時，與其盲目擴充參數或放棄 PPO 改用 DPO，不如先審視你的 SFT PPL 是否達標，並老老實實地將浮點運算精度與防護機制（Safety Mechanisms）做好。
 
-只有在穩固的工程腳手架之上，小巧精悍的 SLM 才能真正展現出超越體型的智慧。
+例如，訓練日誌裡的損失值一直在變，LoRA 權重卻可能從頭到尾都沒更新。
 
 > **花花的一句話**
 >
@@ -95,7 +95,7 @@ image: "/blog/75-robust-rl-small-language-model-agents/title_image.webp"
 >
 > **花花的工程提醒**
 >
-> 如果你正在針對 500M 以下的 Edge 模型做 RLHF，別忘了先用 SFT 跑到 PPL < 20 再開始 PPO！同時強烈建議在 PPO Loop 中關閉 bf16 改用 float32，這能幫你省下無數個因為 NaN 崩潰而熬夜找 Bug 的夜晚。
+> PPL 接近 20 是這 15 組實驗觀察到的轉折點。換了語料或模型，先用自己的資料重測。如果 PPO 一開始就出現 NaN，可以把核心迴圈從 bf16 改成 float32，比較錯誤是否消失。
 
 ## 延伸閱讀路徑
 

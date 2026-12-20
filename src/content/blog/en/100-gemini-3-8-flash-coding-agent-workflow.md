@@ -1,6 +1,6 @@
 ---
 title: "Gemini 3.8 Flash Coding-Agent Workflow: Routing Uncertainty from Planning to Execution"
-displayTitle: "Uncertainty Routing for Coding Agents"
+displayTitle: "How Astra and Flash Divide the Work"
 subtitle: "Astra plans; Flash checks assumptions and executes bounded work"
 description: "Using Astra planning and Flash execution as an example, this article adds a SPEC verification gate, escalation rules, and a careful reading of DeepSWE costs."
 pubDate: 2026-09-15
@@ -96,21 +96,21 @@ Before delivery, a person reviews the actual diff, test output, error handling, 
 
 ## Why might this split be economical?
 
-### A frontier model's value is uncertainty compression
+### A stronger reasoning model can narrow down the options
 
 The value of a frontier model is not only that it can write more code. It can turn a vague requirement into fewer plausible branches. When the problem involves architecture, responsibility boundaries, data lifecycles, or security conditions, avoiding the wrong branches can be worth more than producing tens of thousands of additional tokens later.
 
 That is an engineering inference in this article, not an official definition from any model provider. I call it **uncertainty compression**: use the stronger model to turn “we do not know what to change” into “we know what to verify,” then let an execution model handle repeatable operations.
 
-### The execution model's value is stable long-loop work
+### The executor must handle repeated edits and tests
 
 The implementation phase of a coding agent is rarely a single elegant answer. It is often read, edit, compile, inspect the error, retry, test, and edit again. If the task boundary is clear, the tool environment is stable, and the tests provide reliable signals, an executor (execution model) that uses more steps may still produce lower per-task cost and consume less frontier-model allowance.
 
 But “more steps” is not free. It consumes time, tool calls, tokens, review attention, and failure budget. I therefore treat “Flash is cheaper” as a hypothesis to validate with completed-task results, not as a conclusion.
 
-### Usage limits and API prices are different surfaces
+### How usage limits differ from API prices
 
-OpenAI's Astra usage window is a Work/Codex product rule; Gemini API pricing is a separate billing surface. Google's [official pricing page](https://ai.google.dev/gemini-api/docs/pricing?hl=en) currently lists Gemini 3.8 Flash standard paid-tier input at USD 0.75 per million tokens and output, including thinking tokens, at USD 3.75 through December 31, 2026; the prices become USD 1.50 and USD 7.50 on January 1, 2027. Those are API token prices, not a Gemini subscription fee and not my actual bill.
+OpenAI's Astra usage window is a Work/Codex product rule; Google bills Gemini API usage separately. Google's [official pricing page](https://ai.google.dev/gemini-api/docs/pricing?hl=en) currently lists Gemini 3.8 Flash standard paid-tier input at USD 0.75 per million tokens and output, including thinking tokens, at USD 3.75 through December 31, 2026; the prices become USD 1.50 and USD 7.50 on January 1, 2027. Those are API token prices, not a Gemini subscription fee and not my actual bill.
 
 Total cost also includes retries, tool-result context, caching, review time, and failed tasks. The site's [LLM inference cost article](/en/blog/94-llm-api-pricing-inference-cost/) explains why API prices, public benchmarks, and derived cost scenarios should not be collapsed into one number.
 
@@ -134,7 +134,7 @@ The data comes from the [DeepSWE v1.1 leaderboard](https://deepswe.datacurve.ai/
 It does not support these conclusions:
 
 * Flash High has universally surpassed Astra.
-* 74% is a normal-project success rate; it also means roughly one quarter of the tasks were not solved.
+* Teams should expect a 74% success rate on their own projects.
 * The average task cost is every team's real cost.
 * 166 steps are necessarily worse than 29, or necessarily more reliable.
 

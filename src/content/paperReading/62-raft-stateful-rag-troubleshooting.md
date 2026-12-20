@@ -1,13 +1,13 @@
 ---
 title: "RAFT 論文精讀：故障排除 Agent 的狀態式檢索增強框架"
-description: "深讀 RAFT：A Stateful Retrieval-Augmented Framework for Troubleshooting Agents（arXiv:2609.20754）：把封閉支援案例整理成狀態轉移軌跡，在 entry level 檢索中間狀態，再回傳完整 parent case。"
+description: "RAFT 把已結案的技術支援紀錄整理成時間軸。每當調查有新進展，就找出曾經遇過相同狀況的案例，讓 Agent 看到當時如何查明原因、解決問題。"
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
-  - "RAFT 把 troubleshooting 的檢索單位從孤立 chunk 改成案例內有順序的 timeline entry；目前狀態命中哪個 entry，就把該 entry 的 parent trajectory 一起交給 Agent。"
+  - "RAFT 按調查進度搜尋過往案例。它會標出最相似的階段，並附上完整的處理過程。"
   - "合成 Windows Server benchmark 中，RAFT 的 Case Hit 在 0%、30%、60% 進度分別為 0.842、0.871、0.888；相同設定下 vanilla RAG 為 0.673、0.719、0.769。"
-  - "Apache Jira 的 30 個人工稽核 duplicate groups 與 570 個 distractors 提供方向性的 transfer evidence，但沒有 confidence intervals，也沒有 gold root-cause／resolution coverage 標註。"
-  - "這不是已證明能提高最終修復率的 troubleshooting agent；它是可獨立評測的 retrieval layer，真正部署仍要處理抽取品質、隱私、索引更新與案例不完整。"
+  - "Apache Jira 測試用了 30 組人工核對的重複通報和 570 筆干擾案例。結果與合成測試的趨勢一致，但沒有信賴區間，也缺乏根因與修復步驟的標準答案。"
+  - "論文只測了檢索效果，修復成功率是否提高仍待驗證。實際使用時也得考慮資料抽取品質、隱私、索引更新和紀錄缺漏。"
 audience:
   - "設計 production RAG、support agent 或 incident-response memory 的平台與搜尋工程師"
   - "需要判斷何時保留案例軌跡、何時只回傳片段，以及如何評估 state-aware retrieval 的研究者"
@@ -45,35 +45,35 @@ series:
 
 本文讀的是 [RAFT: A Stateful Retrieval-Augmented Framework for Troubleshooting Agents](https://arxiv.org/abs/2609.20754) 的 arXiv v1。論文於 2026-09-17 提交，並註明已接受 EMNLP 2026 Industry Track；本文核對了 [arXiv HTML／PDF](https://arxiv.org/html/2609.20754v1) 的 Sections 1–6、Tables 1–9、Figures 1–2、Appendices A–D，以及 Microsoft 的 [RAFT artifact repository](https://github.com/microsoft/RAFT)。原論文頁面標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)；下方原圖與證據頁面的來源和定位都保留在圖說中。
 
-這篇 paper 問的不是「把 support case 丟進 embedding model 會不會找到相似句子」，而是更貼近現場的問題：**當一個 ticket 從症狀、假設、檢查一路走到 root cause 與修復時，檢索器能不能找到曾經走過相似中間狀態、而且真的留下可行動證據的完整案例？** RAFT 的回答是：先把 closed case 抽成由 meaningful state transitions 串成的 directed timeline，再對每個 entry 做 hybrid retrieval；命中 entry 後回升到 parent case，讓 Agent 同時看到「哪個狀態相似」和「那個案例最後怎麼走到解法」。
+兩張工單都寫著「登入失敗」，但工程師查過紀錄後，可能已經排除了完全不同的原因。**調查進行到一半，怎麼找到曾經查到同一步的舊案例？** RAFT 把已結案的工單整理成時間軸，每當調查有重要進展就記下一筆。系統搜尋這些紀錄，標出最相似的一筆，再附上整個案例，讓 Agent 看見當時的判斷和後來的處理方式。
 
 ## 90 秒掌握論文
 
-- **問題**：傳統 RAG 把長而雜的 support history 切成 chunks，容易只抓到症狀、客服禮貌文字或單一 log，卻遺失診斷順序與修復脈絡。
-- **核心洞見**：troubleshooting 的檢索單位不應只是文件或 chunk，而是案例內「目前理解如何改變」的 timeline entry；查詢也不是一次性的，而是 active case 每得到新證據就更新一次。
-- **最強證據**：在 826 個由 Microsoft Learn Windows Server 文件生成的合成案例上，RAFT 比 vanilla RAG、HippoRAG2 與 Fast-GraphRAG 在三個 progress points 的三項指標都高；Case Hit 0%／30%／60% 為 0.842／0.871／0.888，且相對 vanilla RAG 的 Case Hit 差異都有 issue-group clustered bootstrap 的統計支持（[Section 5.4、Table 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[Appendix C.3、Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
-- **主要邊界**：Apache Jira 的 30 組 duplicate cases 與 570 個 distractors 只提供方向性的 transfer evidence；論文評估的是 retrieval layer，不是最終 diagnosis、resolution success、工程師生產力或 production incident。
+- **問題**：傳統 RAG 把冗長的支援紀錄切成片段，可能只找到症狀、客服客套話或一行系統紀錄，漏掉工程師如何逐步排查問題。
+- **核心洞見**：每當新證據改變了工程師對問題的理解，系統就更新查詢，重新比對舊案例中各階段的調查紀錄。
+- **關鍵證據**：在 826 個由 Microsoft Learn Windows Server 文件生成的合成案例上，RAFT 比 vanilla RAG、HippoRAG2 與 Fast-GraphRAG 在三個 progress points 的三項指標都高；Case Hit 0%／30%／60% 為 0.842／0.871／0.888，且相對 vanilla RAG 的 Case Hit 差異都有 issue-group clustered bootstrap 的統計支持（[Section 5.4、Table 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[Appendix C.3、Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
+- **主要限制**：Apache Jira 測試只有 30 組重複通報和 570 筆干擾案例。論文沒有衡量最終診斷是否正確、修復是否成功，或工程師省下多少時間。
 
-核心工程判斷：**RAFT 最有價值的改變，是把「哪個案例相似」改寫成「目前這個 investigation state 對上哪個歷史 state」，再用 parent trajectory 保留因果脈絡。它讓 retrieval 更像 stateful memory，但沒有因此自動得到正確診斷；抽取錯誤、過時修復、資料隱私與案例缺漏仍會沿著整條 trajectory 被帶進 context。**
+我最看重的是 RAFT 會指出**舊案例在哪一步和目前的調查相似**。不過，把整段歷史交給 Agent 也可能讓它沿用錯誤的摘要或過時的解法。團隊仍需處理隱私問題，並檢查原始紀錄是否完整。
 
 > **花花的工程提醒**
 >
-> 把歷史 ticket 變成 timeline 不是單純的 chunking upgrade。production index 應同時保存原始 evidence、state 的版本與 reviewer decision，並讓 Agent 看見 matched anchor；否則你只是在把一個不可追溯的摘要，包裝成看似更有結構的記憶。
+> 建立索引時，把原始證據、每次修訂的版本和審查結果一併存下來，也要標出哪一筆紀錄符合查詢。否則，摘要看起來再有條理，出錯時也很難追查。
 
 ## 既有方法為什麼不夠：症狀相似，不等於現在的狀態相似
 
-企業 support case 通常不是一問一答。初始 ticket 可能只有 error code 和一句「登入失敗」；接著工程師查看 log、提出多個 hypothesis、排除其中一些，再確認 root cause，最後驗證 mitigation。不同案例可能在 opening symptom 很像，但在第二個檢查後走向完全不同；也可能症狀不同，卻在中段暴露出同一個 root cause 或相同的 remediation。
+工單一開始可能只有錯誤代碼和一句「登入失敗」。工程師查看紀錄，列出可能原因，逐一排除，最後才確認根因並驗證修復方式。兩個症狀相同的案例，做完第二項檢查就可能分道揚鑣。反過來，兩個看似無關的症狀，查到一半才發現根因相同。
 
 Vanilla RAG 直接對原始 emails、notes、logs 做 chunk-level embedding。它遇到四個問題（[Section 3](https://arxiv.org/html/2609.20754v1#S3)）：
 
-1. **訊號散落且混有噪音**：有用的技術細節跨越多個 turns，非技術內容卻可能在 lexical 或 semantic score 中搶到位置。
-2. **命中後缺乏 coherent case**：即使一個 chunk 來自正確案例，Agent 仍不知道它前後發生了什麼；把多個 chunks 拼回完整 history 又很浪費 token budget。
-3. **closed 不代表 actionable**：有些 ticket 因為客戶不再回覆或行政流程而結案，沒有可重用的診斷或修復證據。
-4. **privacy 不是 retrieval 後才處理的附加功能**：企業資料含有 PII，必須在抽取與索引邊界先做 abstraction、redaction 或 deployment-specific filtering。
+1. **線索分散**：關鍵細節可能散落在多次對話裡，和技術無關的內容卻因用詞相近而排在前面。
+2. **缺少前後文**：即使片段出自正確案例，Agent 也不知道前後發生了什麼。把所有片段拼回去又會占用大量上下文。
+3. **結案原因各異**：客戶沒有回覆、行政流程結束，都可能讓工單結案，紀錄裡未必有可沿用的診斷或解法。
+4. **隱私要提早處理**：企業紀錄可能包含個資，抽取資料、建立索引時就要依使用情境去識別化、遮蔽或篩除敏感內容。
 
 這也說明 RAFT 為何沒有把全部 higher-order reasoning 固定在 offline graph 裡。作者把 retrieval scope 限定在「找相似案例與診斷／行動所需證據」，至於案例之間如何形成更高階的 issue family，仍交給 online Agent 根據 active case 判斷（[Problem Statement](https://arxiv.org/html/2609.20754v1#S3)）。
 
-## 核心直覺：先找 matched state，再把它放回完整 trajectory
+## 先比對調查進度，再看完整案例
 
 ![RAFT 原論文 Figure 1：offline case indexing、entry-level state-aware retrieval 與 optional case graph](/paperReading/raft-stateful-rag-troubleshooting/paper/figure-1-raft-overview.webp)
 
@@ -87,9 +87,9 @@ Vanilla RAG 直接對原始 emails、notes、logs 做 chunk-level embedding。�
 | RAFT entry-level retrieval | 所有 timeline entries 中與當前 query 最像的 state | distinct parent cases、完整 structured representation，以及觸發命中的 anchor entry | 抽取錯誤會把錯誤 state 與錯誤 trajectory 一起放大 |
 | RAFT + graph expansion | seed cases 之外，和設定中的 root cause／resolution view 相近的鄰居 | 額外的 case-level related evidence | graph view、k、edge threshold 與維護成本會影響噪音 |
 
-所以 RAFT 的 central control point 不是「用了 graph」；Figure 1 裡 graph 甚至是 optional。主要改變是：**把每個案例切成語義上的狀態轉移，對 entry 做排名，然後把 entry 的命中結果 promotion 回 parent case。** 這保留了局部相似度，也保留了完整處理路徑。
+圖 1 的關聯圖是選配。**RAFT 先按相似程度排列各階段的紀錄，再找出每筆紀錄所屬的案例。** 這樣既能指出相似之處，也能保留完整的處理經過。
 
-## 用一個例子走完整個方法：同一個案例如何從 symptom 走到 resolution
+## 用一個例子看懂完整流程：從發現問題到解決問題
 
 下面的例子取自論文 Appendix A 的合成案例風格，但為了說明流程而縮寫，**不是額外的實驗 trace，也不是 RAFT 對這個案例的獨立結果**。原案例是 Windows Server 的 logonHours auditing 問題；本文只保留它的狀態轉移。
 
@@ -99,11 +99,11 @@ Vanilla RAG 直接對原始 emails、notes、logs 做 chunk-level embedding。�
 4. **Output：parent trajectory 加 anchor。** 混合 semantic similarity 與 BM25 的 RRF score 對全部 entries 排名；再依 context budget 貪婪地挑選最多 n 個 distinct parent cases。每個被選中的 case 同時回傳完整 `h̃_i` 與最高分的 `k*` anchor，讓 Agent 知道「為什麼這個案例被叫回來」。
 5. **Likely failure point：state extraction 或 evidence drift。** 如果抽取器把「廣泛 SACL」誤記成已確認解法，後續查詢可能命中一條看似相似、其實不適用的 trajectory。若歷史 resolution 已被新版本取代，完整回傳 trajectory 也不會自動判斷它過時。
 
-這個例子裡最重要的不是最後那個 SACL 設定，而是 query 在調查過程中會改變。0% progress 的 query 與 60% progress 的 query，不應被當成同一個 static lookup；它們應該對應歷史案例內不同深度的 states。
+這個例子說明了查詢為什麼要跟著調查進度改變。剛接到工單時，適合找症狀相似的舊案例。等到調查進行了六成，工程師更想知道，別人查到這一步時又做了哪些檢查？
 
-## 技術機制：兩層 representation，而不是一張萬能 knowledge graph
+## RAFT 如何整理工單、建立索引和搜尋案例
 
-### Offline indexing：從 raw history 到 structured case
+### 離線建索引，把原始紀錄整理成案例
 
 論文把 historical corpus 寫成 `H = {h_i}`。每個 raw case 有 unique id `u_i`、metadata `m_i`，以及按時間排列的 turns `x_1 ... x_T`。抽取後的 structured representation 可概括成：
 
@@ -123,9 +123,9 @@ h_i → h̃_i = (reviewer assessment ρ_i,
 
 *圖 2（原論文 Figure 2，Appendix B.2）：worker 逐批讀取 ordered artifacts，將 state、handoff notes 與 targeted edits 帶到下一次 pass；reviewer 再用 source evidence 與 revision history audit、修正並輸出 assessment。原圖來源：[arXiv Figure 2 anchor](https://arxiv.org/html/2609.20754v1#A2.F2)／[arXiv PDF](https://arxiv.org/pdf/2609.20754v1)。原論文頁面標示 CC BY 4.0；本文為本地鏡像，重用時請遵守原授權。*
 
-### Timeline entry：state transition，不是任意摘要段落
+### 什麼情況下要新增一筆紀錄？
 
-每個 `φ_k` 是 contiguous segment，代表 investigation 的一個有意義階段。作者舉出的 transition 包括 opening symptom、加入／排除／確認 hypothesis、確認 root cause，以及提出並驗證 resolution。沒有新 insight 的 acknowledgement 或小更新會併回目前 entry，所以目標是讓 `K_i << T_i`，但每個 entry 仍有 action、investigated hypotheses 與 current understanding。
+每個 `φ_k` 涵蓋一段連續的調查紀錄。首次通報症狀、提出或排除假設、確認根因、提出解法或驗證成效，都可能另開一筆。簡單的回覆或沒有新線索的更新則併入原紀錄。這樣能讓紀錄筆數遠少於對話輪數（`K_i << T_i`），同時保留每個階段的行動、假設與判斷。
 
 這個定義保留了三個容易在文章中被壓平的區分：
 
@@ -145,27 +145,27 @@ R = {(full structured case h̃_c, matched entry k*_c) : c in selected cases}
 
 Graph `G=(V,E)` 位於第二層。實驗以 root-cause text 加 resolution text，對 case pairs 做 semantic + BM25 的 RRF，取 top-k neighbor、去掉低於固定 embedding threshold 的 link，再 symmetrize。graph expansion 的角色是把與 seed case 有同一 underlying cause 或 remediation strategy、但 entry-level symptom 不相似的 sibling 拉進來；它不是 RAFT 主收益的必要條件。
 
-## 實驗如何讀：證據支持的是 retrieval quality，不是 repair success
+## 如何解讀實驗結果：檢索品質提升，修復成功率也會提高嗎？
 
 ![RAFT 原論文 Table 2／Table 3 evidence page：synthetic benchmark 的三項 metrics 與 matched-entry depth 結果](/paperReading/raft-stateful-rag-troubleshooting/paper/table-2-results-page.webp)
 
 *圖 3（原論文 Table 2 與 Table 3 的原文 evidence panel，Section 5.4）：Table 2 比較三個 progress points 的 Case Hit、Root Cause Coverage 與 Resolution Steps Coverage；Table 3 檢查命中位置是否隨 active case 進度往 trajectory 深處移動。原文定位：[Table 2 anchor](https://arxiv.org/html/2609.20754v1#S5.T2)／[Table 3 anchor](https://arxiv.org/html/2609.20754v1#S5.T3)／[arXiv PDF](https://arxiv.org/pdf/2609.20754v1)。這是原論文頁面中的表格證據，不是本文重新繪製的 benchmark 圖；原論文頁面標示 CC BY 4.0，本文為本地鏡像。*
 
-### 研究問題、控制條件與 headline result
+### 實驗如何比較四種檢索方法？
 
 作者先用 Microsoft Learn Windows Server troubleshooting documentation 建立 structured wiki，再由每個 root cause 生成 2–4 個 cases；最後得到 826 個合成 support cases，分布在 Active Directory、Windows Security、Remote Desktop、Group Policy、Licensing and Activation、Networking、Backup and Storage 七類（[Section 5.1、Table 1](https://arxiv.org/html/2609.20754v1#S5.T1)、[Appendix A](https://arxiv.org/html/2609.20754v1#A1)）。每個 root-cause group 留一個 case 作 test query，其餘進 index。
 
 比較方法包括 vanilla RAG、HippoRAG2、Fast-GraphRAG 與 RAFT。所有方法共用 `text-embedding-3-large`、`gpt-5.2` 作 indexing，以及 `gpt-5.4` 作 evaluation；沒有 metadata filtering，且 context budget 是 6,000 tokens。RAFT、vanilla RAG 與 HippoRAG2 最多回傳 5 個 distinct cases；Fast-GraphRAG 依其 entity／relation／chunk budget 配置（[Section 5.2](https://arxiv.org/html/2609.20754v1#S5.SS2)）。這些控制使比較主要聚焦在 retrieval mechanism，但也代表合成 cases 平均 2,767 tokens，遠短於作者所說 production cases 可能達到的數萬 tokens。
 
-三個 progress points 以 test case 的 turns prefix 建立 query：0% 只有 initial symptom，30% 與 60% 暴露更多 investigation context。三個 metrics 的問題不同：
+作者分三次查詢。進度 0% 時只提供初始症狀，30% 和 60% 時分別提供前 30% 和前 60% 的對話。每次查詢都評估三項指標。
 
-- **Case Hit**：至少一個 retrieved case 是否與 query 共用 root cause 與 resolution。
-- **Root Cause Coverage**：retrieved context 是否蘊含 gold root-cause explanation 被 atomize 後的 claims，由 LLM judge 判定。
-- **Resolution Steps Coverage**：retrieved context 是否支持 gold remediation procedure 的 claims。
+- **Case Hit**：找回的案例中，是否至少有一個與目前問題的根因、解法都相同？
+- **Root Cause Coverage**：把標準答案對根因的解釋拆成一項項敘述，再由語言模型判斷檢索結果能支持其中多少項。
+- **Resolution Steps Coverage**：檢索結果能支持標準修復流程中的多少個步驟？
 
 因此 Case Hit 高，表示找到了同一 issue group 的案例；不等於 Agent 已完成正確診斷，更不等於實際修復成功。
 
-### Synthetic result：RAFT 的優勢和它的解釋
+### 合成測試中，只有初始症狀時也能找到相關案例嗎？
 
 Table 2 的 Case Hit 是：
 
@@ -178,19 +178,19 @@ Table 2 的 Case Hit 是：
 
 對照答案是：RAFT 在三個 stage 都更常找回同一 root-cause／resolution group，且不是只在後期 context 比較完整時才有效。Authors 對 RAFT 和 vanilla RAG 在相同 held-out groups、progress points、context budgets 的 paired results 做 issue-group clustered bootstrap；Table 5 的 Case Hit differences 為 0% `+16.79 pp [13.91, 19.78]`、30% `+14.79 pp [12.02, 17.73]`、60% `+12.19 pp [9.75, 14.68]`。
 
-機制上的佐證來自 matched-entry depth：命中 entry 的平均深度從 0% query 的 9.1%，移到 30% 的 20.0%，再到 60% 的 54.0%（Table 3）。這與 state-aware hypothesis 一致：早期症狀會對上早期 entry；active case 得到更多診斷證據後，query 會對上歷史案例更深的中間狀態，而不是永遠重新命中 opening symptom。
+表 3 還記錄了系統找到的是舊案例中的哪個階段。當查詢進度從 0% 到 30%、60%，命中的位置平均也從舊案例的 9.1% 移到 20.0%、54.0%。隨著新證據增加，系統確實更常找到調查中段的紀錄。
 
 但這不能解讀成「GraphRAG 一律不適合 support」。在這個 setting，HippoRAG2 與 Fast-GraphRAG 的 entity-centric graph 沒有超過 vanilla RAG；作者的合理解釋是，這個 task 優先需要 coherent similar cases 與 actionable guidance，而不是跨文件的抽象 relation inference。它不會證明所有 production GraphRAG 都會退步。
 
 ### Coverage、noise 與 ablation：哪些現象值得保留
 
-RAFT 不只在 Case Hit 高，Table 2 也在 Root Cause Coverage 與 Resolution Steps Coverage 的九個欄位都取得最高 point estimate。不過 Appendix C.3 對 confidence intervals 的解讀更保守：early-stage coverage gains 和 30% root-cause gain 有統計支持，60% root-cause 的 interval 跨過 0，30% resolution gain 接近 interval boundary，60% resolution gain 沒有可支持的差異 claim。這是很重要的 claim-strength 邊界：表格的最佳數字不自動等於每一格都已被證明優勢。
+表 2 比較三項指標和三種進度，RAFT 在九種組合中的估計值都最高。但附錄 C.3 的信賴區間顯示，只有初期的兩項涵蓋率，以及進度 30% 時的根因涵蓋率，能明確看出改善。到了 60%，根因涵蓋率的差異區間跨過零。修復步驟涵蓋率在 30% 時接近顯著門檻，60% 時也沒有足夠證據證明有改善。
 
 Appendix C.4 做 paired query robustness：加入 typo、刪掉 40% updates，或插入 unrelated turn。typos 與 dropout 的兩方法差異沒有被統計解決；插入 unrelated turn 時，RAFT 的 Case Hit 下降幅度小於 vanilla RAG，尤其 60% progress 的 paired difference favor RAFT `+39.94 pp [35.73, 44.10]`。但作者明說這是 controlled query-robustness 與 benchmark evidence，不是 noisy corpus robustness、production-scale behavior 或 cross-domain generalization。
 
 Graph contribution 也應該讀成有限的 engineering option。以 k=3 的 budget-matched graph expansion，full-sibling recovery 在 0% 與 30% 稍有改善，60% 幾乎不變；overall Case Hit change 只有 `+0.22`、`−0.28`、`−0.06 pp`。因此 graph 是 evidence-diversification mechanism，而非 RAFT 主要 retrieval gain 的來源。Indexing-model ablation 則顯示 gpt-5.4-mini 與 low-reasoning 只有 modest drops，gpt-5.4-nano 退步較明顯；這支持「抽取品質重要，但較小模型可能可用」的 cost trade-off，不支持任意便宜模型都安全。
 
-## Apache Jira transfer：更接近真實，但樣本仍小
+## 換成 Apache Jira 的真實工單，結果如何？
 
 Apache Jira evaluation set 來自 Cassandra、Hadoop、HBase、Spark 的 public issue histories。後來的 duplicate report 作 held-out query，較早且在 query 開啟前已 `Fixed` 的 issue 作 exact target；其他 570 個 Fixed issues 是 distractors，不被視為 certified semantic negatives，因為 Jira links 可能不完整。最終是 30 個人工稽核 duplicate groups、600 cases 的 corpus；所有 30 組可評估 0%／30%，60% 只剩 19 組有足夠 pre-disclosure history（[Appendix D](https://arxiv.org/html/2609.20754v1#A4)）。
 
@@ -202,7 +202,7 @@ RAFT 沿用 synthetic 實驗的 extraction prompt、schema、models 與 retrieva
 
 RAFT 的限制不是附錄裡可以略過的 housekeeping，而是決定這個 retrieval layer 能不能安全轉移到 production 的條件：合成資料規模仍中等，Apache Jira transfer sample 很小，且論文沒有評估 end-to-end troubleshooting outcome。更不能把較高 Case Hit 解讀成「一定找到正確修復」；抽取、freshness、privacy 與 incomplete history 都可能讓整條 trajectory 帶入錯誤。
 
-## Evidence map：Paper、Evidence 與 Bloss0m judgment 要分開
+## 論文提出了什麼？實驗又證實了什麼？
 
 ### Paper 直接提出的內容
 
@@ -233,7 +233,7 @@ RAFT 的限制不是附錄裡可以略過的 housekeeping，而是決定這個 r
 2. **Evidence gate**：每個 entry 要能回到原始 artifacts、revision history 與 reviewer decision；只保存 LLM 摘要會讓 error propagation 難以稽核。
 3. **Outcome gate**：在線上除了 Case Hit，還要量 final diagnosis correctness、resolution verification、stale-action rate、privacy leakage、latency、token cost，以及 failure cases。
 
-## Artifact 與可重現性：實作可用，release 目前是 partial
+## 哪些資料已公開？能重現哪些實驗？
 
 截至 **2026-09-21**，我獨立檢查了 Microsoft 的 [RAFT repository](https://github.com/microsoft/RAFT)：
 
@@ -246,7 +246,7 @@ RAFT 的限制不是附錄裡可以略過的 housekeeping，而是決定這個 r
 
 README 提供的 quickstart 需要 `git clone`、Python 3.11+、`pip install -e .` 與 provider credentials；`LocalPipeline` 適合 quick local experiments，production usage 還需要自行準備 case source、persistent vector／hybrid index 與 retry queue。這是「實作可讀、部分資料可取」而不是「任何人不需額外資料即可重現所有結果」。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 ### 可能值得採用的條件
 
@@ -265,11 +265,11 @@ README 提供的 quickstart 需要 `git clone`、Python 3.11+、`pip install -e 
 
 比較務實的 rollout 是先把 RAFT 當 retrieval component，而不是 autonomous troubleshooter：離線抽取與 reviewer audit → versioned index → online query／matched anchor → Agent 自己判斷是否採用 → action 前再做 current-state verification。這個 sequence 是 **工程解讀**，不是作者聲稱的 production protocol；它只是把論文的 retrieval boundary 和 artifact caveat 翻成較安全的導入方式。
 
-## 讀完後的三個記憶點
+## 三個重點
 
-1. **Technical idea**：RAFT 的核心是「entry-level state match + parent trajectory return」；optional graph 只是第二層的 related-case expansion，不是主要 insight。
-2. **Evidence**：合成 Windows Server benchmark 與小型 Apache Jira audit 都支持較高 Case Hit；matched-entry depth 也隨 progress 變深，但 coverage、graph contribution 與 transfer 都有更細的統計邊界。
-3. **Boundary**：它證明的是 retrieval layer 在特定 protocol 下更會找相似案例，不是證明 Agent 已經會正確診斷、修復 production ticket，或能免除 extraction、privacy、freshness 與 index maintenance。
+1. **做法**：先找出與目前調查進度相似的紀錄，再回傳整個案例。需要尋找其他相關案例時，還能沿著關聯圖擴大搜尋。
+2. **結果**：在合成的 Windows Server 案例和小規模 Apache Jira 測試中，RAFT 都更常找到相符案例。調查越深入，命中的紀錄也越靠近舊案例的後半段。
+3. **限制**：檢索命中率提高，能否讓工程師更常診斷正確、修復成功，仍待實測。資料品質、隱私和索引更新也得另外管理。
 
 ## 延伸閱讀
 

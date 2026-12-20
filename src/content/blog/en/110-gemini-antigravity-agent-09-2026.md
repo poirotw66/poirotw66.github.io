@@ -32,7 +32,7 @@ That difference is best understood as a **protocol migration**. It is not a clai
 
 ## Split compatibility into two paths first
 
-The first important signal in the release note is that impact should not be estimated by asking whether a system “uses Antigravity.” Route it by the data type the runtime observes:
+To estimate the impact of this release, check which data each client reads:
 
 | Integration path | Required 09-2026 change | Main risk |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ So “we only run remote” is not a complete risk assessment. The official guid
 
 [The AI Agent Guide](/en/blog/64-ai-agent-guide/) treats tools, state, the control loop, and evaluation as one production contract. This release is a concrete reminder to observe “what the model returned” and “what the runtime did” separately.
 
-## 09-2026 changes the tool contract, not a quality leaderboard
+## What compatibility checks does 09-2026 require?
 
 The Antigravity guide describes a managed agent on the Gemini API: one interaction can reason, execute code, manage files, and browse the web inside a Google-hosted Linux sandbox. It also says that 09-2026 defaults to Gemini 3.8 Flash and that the underlying model can be configured through `agent_config`. Those are product and execution details. They do not justify the conclusion that every agent task becomes more accurate or that migration eliminates the need for re-evaluation.
 
@@ -74,7 +74,7 @@ File editing is the easiest row to underestimate. In 05-2026, `write_file` rewro
 
 Likewise, byte offsets in `read_file` and line ranges in `view_file` are not interchangeable coordinates. If a trace stores only “the byte range that was read” without a file snapshot or hash, replay after migration may look successful while reading different text.
 
-## Adapter boundary: canonical inside, versioned outside
+## Use one internal format and support multiple protocol versions
 
 Do not make every planner, policy engine, trace viewer, and test helper know about `write_to_file` and PascalCase fields. A more durable design is a vendor-neutral canonical operation layer, for example:
 
@@ -162,9 +162,9 @@ This release makes the portability boundary of an agent system unusually visible
 
 The most durable abstraction is not a particular set of Google tool names. It is three observable boundaries: what the model proposed, what the adapter normalized, and what the broker allowed. That is also the point of [the Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/): state, permissions, evaluation, and traces must be connected or compatibility failures will be discovered only after a side effect.
 
-## Conclusion: treat preview upgrades as interface lifecycle
+## When is the migration complete?
 
-The important lesson of Antigravity 09-2026 is not whether we can attach a larger “supports the new model” label. It is that every agent-runtime team should expect the provider's agent ID, step schema, tool names, argument casing, file-edit semantics, and environment state to evolve.
+As Antigravity 09-2026 illustrates, a preview update can change the agent ID, step schema, tool names, argument casing, file-edit semantics, and environment state.
 
 Migration is complete only when each compatibility path has an owner; every built-in tool has success and rejection fixtures; every side effect can be traced from raw call to authorized operation; and, after the old preview retires, the system still has verifiable human, disable, and in-house adapter rollback paths.
 

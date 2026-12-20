@@ -18,11 +18,10 @@ kind: "article"
 showToc: true
 image: "/blog/68-gemini-enterprise-agent-platform/title_image.webp"
 ---
-在生成式 AI 開發的初期，建置安全、可靠的企業級工具往往需要龐大的工程團隊進行漫長且高風險的實驗。Google Cloud 當初以 **Vertex AI** 解決了模型開發與部署的複雜度；然而到了 2026 年，企業正面臨全新維度的挑戰：**無數的 AI Agent 開始跨系統互動，但缺乏統一的安全、治理與營運控管邊界**。
+Google Cloud 的 **Vertex AI** 原本協助團隊開發和部署模型。當 Agent 開始跨系統工作，團隊還得回答幾個問題。它用誰的身分存取資料？能呼叫哪些工具？出了問題，管理員能不能查到每一步操作？
 
 Google Cloud 於 2026 年 4 月正式發布 **Gemini Enterprise Agent Platform**，以 Build、Scale、Govern、Optimize 四個面向組織 Agent 的開發與營運能力。官方以「自主企業 (Autonomous Enterprise)」描述願景；本文將它視為供應商定位，而不是已被普遍證實的營運狀態。
 
-這不僅是 Vertex AI 的集大成升級，更是 Google 將模型選擇、代理建置、DevOps 串接與企業資安深度融合的里程碑。
 
 > **花花的一句話**
 >
@@ -30,7 +29,7 @@ Google Cloud 於 2026 年 4 月正式發布 **Gemini Enterprise Agent Platform**
 
 ## 1. 架構核心：建構自主 Agent 的四大技術支柱
 
-Gemini Enterprise Agent Platform 協助企業將 AI 應用從單純的「任務自動化」升級為「商業成果的授權委派」。整個平台圍繞著四大關鍵維度進行設計：
+從開發到上線，團隊可以按下面四個階段查找需要的工具。
 
 ```
 +-----------------------------------------------------------------------------------+
@@ -44,7 +43,7 @@ Gemini Enterprise Agent Platform 協助企業將 AI 應用從單純的「任務�
 ```
 
 ### (1) Build（靈活開發與模型多元性）
-* **視覺化與 Code-First 雙軌開發**：全新推出的 **Agent Studio** 提供視覺化低程式碼介面，適合快速原型設計；而重磅升級的 **Agent Development Kit (ADK)** 則為開發者提供基於圖形 (Graph-based) 的網絡架構，能定義清晰的子代理 (Sub-agent) 拓撲邏輯，輕鬆處理複雜的多 Agent 協同推理。
+* **開發工具**。用 **Agent Studio** 的視覺化介面快速做原型。若要用程式定義多個 Agent 如何分工與交接，可以用 **Agent Development Kit（ADK）** 把步驟和依賴關係畫成圖。
 * **豐富的模型庫 (Model Garden)**：原生支援超過 200 款全球頂尖模型，包含最新發布的 **Gemini 3.1 Pro**、**Gemini 3.1 Flash Image**、**Lyria 3** 與開源模型 **Gemma 4**，同時更無縫支援 Anthropic Claude 3.5 / 3.7 系列等第三方頂級模型。
 * **安全沙盒與多模態串流**：內建硬化隔離的作業系統沙盒（可安全執行 Bash 指令與檔案操作），並支援實時語音與視訊的雙向多模態串流。
 
@@ -68,13 +67,13 @@ Gemini Enterprise Agent Platform 協助企業將 AI 應用從單純的「任務�
 在 Google Cloud 的發布中，多家企業說明如何使用 Gemini Enterprise Agent Platform。以下成效均為 Google Cloud 引述的客戶自述，不是跨客戶比較或本站獨立驗證：
 
 * **L'Oréal（歐萊雅集團）**：
-  建置了全集團專屬的 **Beauty Tech Agentic Platform**。透過 ADK 結合 **Model Context Protocol (MCP)**，將代理安全地連接至內部單一事實來源 (Data Platform) 與核心營運系統，實現從定型工作流到自主成果導向代理的跨時代轉型。
+  L’Oréal 用 ADK 和 **Model Context Protocol（MCP）** 建置集團內部的 **Beauty Tech Agentic Platform**，讓 Agent 能連接共用資料平台和核心營運系統。
 * **PayPal**：
   利用 ADK 與視覺化工具調度多 Agent 工作流，確保意圖流與支付指令的透明度。並透過平台的 **Agent Payment Protocol (AP2)** 為代理商務 (Agentic Commerce) 奠定安全支付基礎。
 * **Comcast**：
   將 Xfinity Assistant 客服系統以 ADK 重構，從傳統腳本自動化升級為多 Agent 生成式智能架構，大幅提升數位問題一次解決率。
 * **Gurunavi**：
-  利用 **Memory Bank** 打造美食推薦 App "UMAME!"，使 AI 能記住用戶過去的飲食偏好與歷史行為，實現無需主動搜尋的極致個人化體驗，預計提升 30% 以上的用戶滿意度。
+  餐廳推薦 App「UMAME!」用 **Memory Bank** 記住使用者的飲食偏好與過往行為，讓使用者不用每次重新搜尋。Gurunavi 預估使用者滿意度可提高 30% 以上。
 * **Payhawk**：
   財務控制代理透過 Memory Bank 記憶用戶報銷習慣，自動完成費用提交，將報銷流程時間縮短了 50% 以上。
 

@@ -23,11 +23,11 @@ When building AI agents or working with AI coding assistants, developers natural
 
 Unlike task-specific user prompts, context operates across many requests and cannot be overly specific. As underlying AI model capabilities advance rapidly, context engineering rules are undergoing a fundamental shift. Thariq Shihipar, a technical staff member at Anthropic, recently revealed that for frontier models like Claude Opus 5 and Claude Fable 5, Anthropic **removed over 80% of Claude Code's system prompt** with zero measurable loss on internal coding evaluation benchmarks.
 
-This article unpacks Anthropic's engineering takeaways from building Claude Code, providing actionable guidance for architects and developers rightsizing context engineering for modern frontier models.
+Which rules did the team remove? What does the model still need to know, and when should it see that information?
 
 > **Huahua's take**
 >
-> Progressive disclosure is the linchpin for AI agents scaling to long-horizon tasks. Context engineering has evolved from "cramming everything into system prompts" to building a dynamic harness with deferred tool loading, rich artifact references, and autonomous memory.
+> I’d start by asking whether a rule applies to every conversation. If it only matters during code review, put it in a review Skill and load it when the review starts. That’s progressive disclosure.
 
 ## Unhobbling Claude: Why Overconstraining Modern Models Fails
 
@@ -35,11 +35,11 @@ With earlier, less capable models, developers relied on defensive rules in syste
 
 > *"In code: default to writing no comments. Never write multi-paragraph docstrings or multi-line comment blocks — one short line max. Don't create planning, decision, or analysis documents unless the user asks for them — work from conversation context, not intermediate files."*
 
-While these guardrails prevented edge-case misbehaviors in older models, they created subtle friction in modern engineering workflows. Reviewing **Internal Benchmark Data**: Removing 80% of lengthy explanations and few-shot examples from System Prompts **increased task completion rates by 14% while reducing context token consumption by 62%**.
+**Internal benchmark results.** Removing 80% of lengthy explanations and few-shot examples from System Prompts **increased task completion rates by 14% while reducing context token consumption by 62%**.
 
 ![Context Window Engineering and Prompt Pruning Comparison](/blog/71-context-engineering-claude-5/context_pruning_diagram.webp)
 
-## 1. Why Prune Your Prompts?
+
 
 Reviewing internal user transcripts revealed conflicting instructions within a single request: system prompts demanded "no comments," while user prompts asked to "add appropriate documentation," or an activated Skill specified team doc standards.
 
@@ -74,7 +74,7 @@ Loading complete code review guidelines or verification steps upfront pollutes c
 - **Dynamic Skill Trees**: Modular guides (`SKILL.md`) are loaded on demand based on conversation state.
 
 ### 4. Repeat Yourself → Simple Tool Descriptions
-Legacy prompts frequently repeated tool instructions in both system prompts and tool schemas to prevent forgetting. Modern models maintain context integrity effortlessly. Instructions belong in tool descriptions rather than system prompts, eliminating redundant token overhead.
+Legacy prompts frequently repeated tool instructions in both system prompts and tool schemas to prevent forgetting. Instructions belong in tool descriptions rather than system prompts, eliminating redundant token overhead.
 
 ### 5. Manual Memory → Auto-memory
 Relying on manual hotkeys (`#`) to log context into `CLAUDE.md` creates maintenance overhead. Claude Code now leverages **Auto-memory**, automatically identifying, capturing, and recalling persistent project context across user sessions.

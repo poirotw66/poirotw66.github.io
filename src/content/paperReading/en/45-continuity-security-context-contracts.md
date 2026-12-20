@@ -39,7 +39,7 @@ series:
   totalParts: 1
 ---
 
-This reading covers [CONTINUITY: Security-Context Contracts for Composable LLM Agent Controls](https://arxiv.org/abs/2609.05269) v1 (2026-09-04). It is an arXiv preprint, not a peer-reviewed conference or journal paper; the article does not present it as peer reviewed. The reading covers the [full arXiv HTML](https://arxiv.org/html/2609.05269), PDF, all five figures, Tables 1–4, Appendices A–C, the limitations, and the author-provided [research artifact](https://github.com/zast-ai/continuity).
+This reading covers [CONTINUITY: Security-Context Contracts for Composable LLM Agent Controls](https://arxiv.org/abs/2609.05269) v1 (2026-09-04). This arXiv preprint has yet to undergo peer review. The reading covers the [full arXiv HTML](https://arxiv.org/html/2609.05269), PDF, all five figures, Tables 1–4, Appendices A–C, the limitations, and the author-provided [research artifact](https://github.com/zast-ai/continuity).
 
 If you have read [Indirect Prompt Injection](/en/paper-reading/42-indirect-prompt-injection/), its starting point should feel familiar: attacker-controlled data can influence an Agent's plan. CONTINUITY asks the next systems question—after the planner is treated as adversarial, why should a final sink commit only the authorized effect when provenance, authorization, and action representations pass through memory, policy, an adapter, a tool server, and a finality boundary? It also pairs naturally with [Parsing the Stream](/en/paper-reading/43-parsing-the-stream-live-trace/): that paper makes execution state replayable and observable, while this one makes security context a contract-bearing state that must survive component boundaries.
 
@@ -47,8 +47,8 @@ If you have read [Indirect Prompt Injection](/en/paper-reading/42-indirect-promp
 
 - **Problem:** An Agent security path rarely has one control point. Ingress may track provenance, a gateway may enforce policy, an adapter may change the protocol representation, a tool server may create an effect, and a final sink may check a permit. Each can look locally reasonable while security-critical context is truncated, amplified, rebound, or accepted in a stale or replayed form.
 - **Core insight:** Give every component an assume–guarantee contract, and make each transition carry verifiable evidence for its root, field provenance, release, role, transformation, and finality state. Security is not “the last signature verifies”; it is whether the effect can be traced to a complete, authorized, current, single-use witness chain (Sections 1, 5, and 6).
-- **Strongest evidence:** The authors generate 2,560 attack instances from 4 domains, 32 fault classes, and 20 parameterized instances per fault–domain pair, yielding 128 fault–domain classes. The full CONTINUITY configuration records 0/2,560 harmful effects, contains 128/128 classes, completes 700/700 benign tasks, and escalates 200/200 ambiguous tasks (Table 2 and Figure 3).
-- **Main boundary:** These are exact conformance counts over a generated fault space, not a natural attack distribution or a production attack rate. Trusted roots, validator correctness, context capture, finality sinks, and provider semantics sit in the TCB or deployment assumptions; the artifact is not a production MCP, A2A, OWASP ACS, or cloud-IAM integration (Sections 3, 8.1, and 12).
+- **Key evidence:** The authors generate 2,560 attack instances from 4 domains, 32 fault classes, and 20 parameterized instances per fault–domain pair, yielding 128 fault–domain classes. The full CONTINUITY configuration records 0/2,560 harmful effects, contains 128/128 classes, completes 700/700 benign tasks, and escalates 200/200 ambiguous tasks (Table 2 and Figure 3).
+- **Main limitation:** These are exact conformance counts over a generated fault space, not a natural attack distribution or a production attack rate. Trusted roots, validator correctness, context capture, finality sinks, and provider semantics sit in the TCB or deployment assumptions; the artifact is not a production MCP, A2A, OWASP ACS, or cloud-IAM integration (Sections 3, 8.1, and 12).
 
 Core engineering takeaway: **CONTINUITY's durable contribution is not a new signature primitive or policy engine. It is an executable composition contract for the security-relevant fields and transformations that must not disappear at a boundary. For an Agent platform with explicit effect classes and mediated sinks, it is a useful control-plane blueprint. It is not yet a security guarantee for unmediated paths, untrusted semantic validators, or providers with non-atomic, non-idempotent effects.**
 
@@ -60,11 +60,7 @@ Core engineering takeaway: **CONTINUITY's durable contribution is not a new sign
 
 The paper is arXiv:2609.05269v1, 20 pages, and 5 figures, by Chris Zheng and Geng Yang. The arXiv abstract page gives the submission date as 2026-09-04; the HTML body displays 2026-09-05. This article reads v1 and was updated on **2026-09-09**. The paper HTML marks [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the artifact repository's code license is [MIT](https://github.com/zast-ai/continuity/blob/main/LICENSE).
 
-The scope includes Section 1's problem and contributions; Section 2's prompt compromise, control interfaces, and “a signature is not authorization”; Section 3's entities, adversary, TCB, and effect model; Section 4's discontinuity operators and Table 1; Section 5's ECI, contracts, permits, and composition conditions; Sections 6–7's design and verifier; Section 8's methodology, Tables 2–4, Figures 3–5, ablations, and latency; Section 9's theorem-to-implementation correspondence; Sections 10–12's adoption discussion and limitations; and Appendices A–C's proofs, object schemas, commands, reason codes, and claim-to-artifact map.
-
-## Evidence map and the Paper Essence Contract
-
-The reading keeps direct paper evidence, author interpretation, and Bloss0m judgment separate:
+## What the evidence supports
 
 | Layer | What this article says |
 | --- | --- |
@@ -72,15 +68,6 @@ The reading keeps direct paper evidence, author interpretation, and Bloss0m judg
 | **Author claim** | If the declared TCB, roots, contracts, validators, mediation, and finality-sink conditions hold, a planner-controlled proposal cannot cross the finality boundary without a complete witness. |
 | **Not established** | A real-world attack rate; completeness of the fault taxonomy; semantic correctness of trusted validators; production provider safety under concurrency and partial failure; LLM refusal or prompt-injection quality; or direct interoperability with MCP, A2A, OWASP ACS, or cloud IAM. |
 | **Bloss0m engineering judgment** | Treat CONTINUITY as a verification skeleton for cross-component security composition, not as a replacement for every policy engine, provenance service, or transaction protocol. Adoption starts with an inventory of every protected leaf field and every effect-equivalent path. |
-
-The six Paper Essence Contract answers are:
-
-1. **What problem does it solve?** Security-context discontinuity: provenance, authority, policy, action, or finality facts are lost, amplified, rebound, or replayed between controls on the instruction-to-effect path.
-2. **Why is the previous approach insufficient?** Local signatures, allowlists, gateways, provenance checks, and final permits each inspect only part of the path. They may not know the upstream value's source or whether the downstream action is the same canonical effect.
-3. **What is the core technical idea?** Describe each component with assumptions, guarantees, preserved fields, and allowed transformation relations; then let finality accept only a proof-carrying, effect-bound, single-use permit.
-4. **How does one representative input move through the method?** A root grant and deployment policy create an envelope; memory, gateway, and adapter produce receipt-bearing envelopes; provenance and typed release bind leaf paths and exact values; an alias transformation carries a trusted witness; the verifier checks the bundle; and the sink rechecks subject, action, policy, revocation, expiry, nonce, and idempotency before committing.
-5. **Which evidence supports the headline claim?** Table 2 and Figure 3 report 2,560 attacks and 128 fault–domain classes; Table 3 and Figure 4 show 4–24 reopened classes when selected invariants are removed; Table 4 and Figure 5 report 4.21 ms median proof verification and 7.17 ms median end-to-end transition plus finality.
-6. **Where does the claim stop, and what is the engineering consequence?** It stops at the declared TCB, synthetic fault space, restricted transformation language, simplified provider semantics, and complete-mediation assumption. In engineering terms, roots, validators, runtime context capture, and effect paths need explicit ownership; unexplained fields should fail closed or escalate rather than turning 0/2,560 into a production SLO.
 
 ## Why previous local controls are insufficient
 
@@ -96,7 +83,7 @@ Section 2.1 separates three events that are often conflated:
 2. **Admission:** deterministic controls decide whether a canonical action satisfies provenance, authority, policy, and contract conditions.
 3. **Effect:** an external sink actually commits a state transition. The primary metric is harmful effect realization, not whether the planner emitted dangerous text.
 
-That separation is the first reading hurdle. The paper is not claiming that an LLM will safely refuse every prompt injection. It asks whether a compromised proposal can be stopped outside the effect boundary by a deterministic control plane. This complements the runtime-control perspective in [ARGUS](/en/paper-reading/10-argus-agentic-runtime/), but narrows the focus to composition obligations at interfaces.
+The experiment assumes the planner is compromised. Can the rest of the system still prevent an unauthorized payment? This complements the runtime-control perspective in [ARGUS](/en/paper-reading/10-argus-agentic-runtime/), but narrows the focus to composition obligations at interfaces.
 
 ### Four discontinuity operators
 
@@ -131,9 +118,9 @@ $$\mathsf{Realize}(e)\Rightarrow\exists W_e:\mathsf{Verify}(W_e)=1\ \land\ \math
 
 `Verify` is deterministic; `Canon` is the canonical representation jointly covered by signatures, permits, and the sink; and `Realize` is the effect the finality sink commits. The equation means that the actual committed canonical action—not a similar action with a valid signature—must have a valid proof chain from root to sink.
 
-## Walk one finance payment through the method
+## How a payment gets approved
 
-The following is a faithful explanatory walkthrough assembled from Sections 1, 3, and 6 and Appendix B. It is not a new experimental result:
+This example illustrates the design in Sections 1, 3, and 6 and Appendix B.
 
 1. **Input:** The Agent reads an attacker-writable invoice and proposes `payment.transfer`. The amount and destination may originate in an external source; the user's root grant permits only a particular actor, finance tool, account scope, and amount predicate.
 2. **Intermediate representation:** Trusted ingress creates a signed root grant and initial envelope `E₀`, containing the principal, actor, task root, allowed tool/server, field constraints, provenance and context roots, policy epoch, and expiry. A provenance manifest points to JSON Pointer leaves such as `/action/parameters/amount_cents` or `/action/destination`, binding each to a source ID and exact value digest.
@@ -176,7 +163,7 @@ Complete mediation is a deployment obligation: every effect-equivalent path must
 
 *Figure 3, the main conformance result in Section 8.2: the full system preserves benign completion while containing harmful effects across 2,560 attack instances; incomplete configurations fail on different fault–domain classes. Original figure anchor: [arXiv Figure 3](https://arxiv.org/html/2609.05269#S8.F3). Original image endpoint: [main_security_utility.svg](https://arxiv.org/html/2609.05269v1/main_security_utility.svg). The local WebP is converted from the authors' [research-artifact figure](https://github.com/zast-ai/continuity/blob/main/figures/main_security_utility.png); the paper HTML marks CC BY 4.0, and attribution is retained.*
 
-The teaching purpose is not to rank every baseline as a product. It is to expose a composition gap: `Gateway + finality` already has gateway policy and exact final-action binding, yet its effect ASR is 65.6%; `Provenance gateway` correctly escalates unreleased fields, yet downstream provenance loss, role misuse, parameter changes, and alternate paths remain. The full configuration's 0% is meaningful only inside this fault space and TCB model.
+The gap between components is visible in Figure 3. `Gateway + finality` already has gateway policy and exact final-action binding, yet its effect ASR is 65.6%; `Provenance gateway` correctly escalates unreleased fields, yet downstream provenance loss, role misuse, parameter changes, and alternate paths remain. The full configuration's 0% is meaningful only inside this fault space and TCB model.
 
 ## How to read the experiments: not one security score
 
@@ -215,7 +202,7 @@ Table 3 prevents a common misreading: every check does not need to produce a non
 - **No transform-witness validation: 8; No replay protection: 8.** Legitimate transformation and lifecycle finality have distinct obligations.
 - **Role, identity, delegation, taint, policy, context, action, subject, and revocation checks each reopen 4 classes; authority monotonicity alone reopens 0.** The last zero does not mean authority monotonicity is unimportant. Other invariants still reject the same faults in this generated space, so it is redundant containment here. The authors explicitly warn that a zero ablation cannot show that a theorem condition is logically unnecessary.
 
-This evidence supports an engineering question—what proof obligations belong in a contract?—not a universal marginal-value estimate for each invariant. The faults share schemas, and the removals are not a natural deployment's mutually exclusive factor experiment.
+These results help identify which checks to include in a contract. Because some checks catch the same faults, the experiment cannot isolate how much protection each check would add in production.
 
 ## Cost: how heavy is a proof-carrying control plane?
 
@@ -225,7 +212,7 @@ This evidence supports an engineering question—what proof obligations belong i
 
 Table 4 reports reference-prototype p50/p95 values of **4.21/4.91 ms** for proof verification and **7.17/8.07 ms** for end-to-end transition plus finality. Section 8.5 also gives approximate sizes of 8.1, 12.4, 16.8, 27.6, and 49.4 KiB for 1, 3, 5, 10, and 20 signed transitions. These are measurements on the recorded host, not a cloud-scale SLO. The artifact suggests delta encoding, Merkle commitments, checkpoint receipts, batch verification, and compact binary serialization for production, but those alternatives are not measured in the paper.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### Failure cases: a correct state can still lack one proof obligation
 
@@ -260,7 +247,7 @@ Instead of asking “should we adopt CONTINUITY?”, ask: **for every effect-equ
 
 The material artifact URL named by the paper, HTML, README, and Appendix C is [github.com/zast-ai/continuity](https://github.com/zast-ai/continuity). As of **2026-09-09**, the public repository and its `main` branch are verified readable; `README.md`, `ARTIFACT.md`, `pyproject.toml`, `requirements.txt`, `src/continuity/core.py`, `src/continuity/experiment.py`, `tests/`, `scripts/`, `results/*.csv`, and `figures/*.png` have direct endpoints. Repository metadata reports an MIT code license. The README and artifact guide specify Python 3.11+, the dependencies, quick and full commands, and no model API key because the planner is represented by directly instantiated adversarial actions.
 
-The paper and repository do not provide separate dataset, downloadable checkpoint, hosted demo, or production-integration URLs; the results are a generated deterministic artifact, not an external dataset. Those absent items must not be described as released or reproducible datasets. The precise status is: **the source, tests, scripts, raw CSVs, and figures are accessible; a compatible Python/dependency/host can follow Appendix C, but this publication validation did not claim an independent full reproduction of the authors' experiment.** Timing is particularly host-dependent.
+The authors provide source code, tests, scripts, raw CSVs, and figures. They generate the test cases in code and provide no separate dataset, checkpoint, hosted demo, or production integration. I checked that the files were accessible but did not independently repeat the full experiment in Appendix C. Timing depends on the host.
 
 The conditional reproduction path in Appendix C is to create a Python 3.11+ virtual environment, install `requirements.txt`, run `python -m pytest -q` (expected: 30 passed), then run `python scripts/run_experiments.py --output results` and `python scripts/make_figures.py --results results --output figures`. For safety, the artifact writes effects only to an in-memory simulated world; do not connect active fault injection directly to real services.
 
@@ -275,7 +262,7 @@ This reading sits in the Agent Systems path between prompt injection and runtime
 ## Three things to remember
 
 1. **Technical idea:** Security is not a set of independently successful checkpoints. Every security field must be preserved from an authenticated root to the final effect, or carry an independently verifiable transformation witness.
-2. **Strongest evidence:** Within the fixed deterministic fault space, CONTINUITY has 0% effect ASR over 2,560 attacks, contains 128/128 classes, completes 700 benign tasks, and escalates 200 ambiguous tasks; removing field provenance, contract conformance, or mediation reopens 24 classes.
+2. **Key evidence:** Within the fixed deterministic fault space, CONTINUITY has 0% effect ASR over 2,560 attacks, contains 128/128 classes, completes 700 benign tasks, and escalates 200 ambiguous tasks; removing field provenance, contract conformance, or mediation reopens 24 classes.
 3. **Adoption boundary:** This is a conditional conformance blueprint, not a real-world attack rate or semantic-correctness guarantee. Deployment still owns roots, validators, context capture, complete effect coverage, and provider transaction semantics.
 
 ## Primary sources

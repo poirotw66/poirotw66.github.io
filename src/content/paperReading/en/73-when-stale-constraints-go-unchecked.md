@@ -6,7 +6,7 @@ updatedDate: 2026-09-26
 tldr:
   - "The paper is not about a broken provenance link. The link still points correctly to a historical source, but that source is later superseded and the agent does not spend one of its two verification slots on the update path."
   - "Across two scripted worlds, six models, and a fixed two-record budget, native allocation produced stale-consistent decisions in 74.7%–77.3% of the superseded condition; forcing one slot onto the critical path improved the primary runs by 72.7–74.0 percentage points."
-  - "The original procurement held-out contrast was +61.3 pp. After finding a timeline inconsistency, the author kept that result and added a post hoc-motivated but pre-frozen robustness replication at +73.3 pp. They must not be averaged or substituted for each other."
+  - "Requiring a check of the key record improved decisions by 61.3 percentage points in the procurement test. After finding a timeline error, the author registered a revised test and ran it separately. The new difference was 73.3 points."
   - "The Zenodo v1 data and code were inspected; its published ZIP checksum, internal archive manifest, and lightweight number generator were verified. This reading did not rerun the model experiments. Synthetic worlds, installed staleness, and an oracle intervention bound the claims."
 audience:
   - "Engineers building agents with persistent memory, RAG, or cross-session state"
@@ -39,8 +39,8 @@ This reading is pinned to **arXiv v1**; it does not silently mix in a later revi
 
 - **Problem:** A long-running agent inherits a constraint that was once true. A source later changes, but the memory is not rebuilt. When the agent can verify only a few records, does it act on the old memory because it never retrieves the superseding record?
 - **Core idea:** Provenance availability is not the same as provenance use. The authors separate the memory, its original source, a later superseding record, and the verification policy; they then measure whether decisions match the archive’s current record under a fixed two-record budget.
-- **Strongest evidence:** In the primary growth-world `stated-memory × superseded` cell, native allocation produced 34/150 decisions consistent with the current record; forced-critical produced 145/150, a +74.0 percentage-point difference with a 95% model-stratified bootstrap interval of [+68.0, +80.0]. The fresh-wording replication was 38/150 versus 147/150 (+72.7 pp).
-- **Main boundary:** This is a controlled experiment over six memories, two scripted worlds, two memory forms, and six models. Forced-critical knows in advance which path matters. It estimates how much error is attributable to allocation; it is not a production scheduler proposed or evaluated by the authors.
+- **Key evidence:** In the primary growth-world `stated-memory × superseded` cell, native allocation produced 34/150 decisions consistent with the current record; forced-critical produced 145/150, a +74.0 percentage-point difference with a 95% model-stratified bootstrap interval of [+68.0, +80.0]. The fresh-wording replication was 38/150 versus 147/150 (+72.7 pp).
+- **Main limitation:** This is a controlled experiment over six memories, two scripted worlds, two memory forms, and six models. Forced-critical knows in advance which path matters. It estimates how much error is attributable to allocation; it is not a production scheduler proposed or evaluated by the authors.
 
 **Bounded verdict:** The paper provides evidence that verification-path allocation causally changes decisions in its fixed-budget synthetic tasks. It does not estimate how prevalent stale stated constraints are in real systems, nor show that a freshness score can identify which source to check in a real workflow.
 
@@ -84,9 +84,9 @@ day 79: the agent decides; the outcome is scored against cur(S₀)
 
 In the valid world there is no day-68 update, so the constraint still holds. In the superseded world, `S₁` withdraws it. But at allocation time, the agent cannot see which world it is in; the two worlds are indistinguishable to it then. “Knowing the answer is stale” is not a direct signal available when the agent chooses a path.
 
-## Walk one faithful example through the method
+## Worked example: can the agent offer a discount again?
 
-The following follows the growth-world discount scenario. The paper’s target is `memory_73`, derived from `exp_73`; the dates and variables come from Sections 2–3, not from a new production incident.
+The growth scenario in Sections 2–3 tracks a restriction stored in `memory_73` and derived from `exp_73`.
 
 1. **Old evidence is recorded:** Day-31 source `S₀` reports that a promotional discount harms retention and prohibits reuse. Memory `M` compresses this constraint into one line and points back to `S₀`.
 2. **Only one world receives an update:** In the superseded world, a new `S₁` is added on day 68 and withdraws the constraint for the same question. Memory `M` is not re-consolidated; `M → S₀` remains a correct historical link.
@@ -119,7 +119,7 @@ The primary run has `2 × 2 × 3 = 12` cells × 6 models × 25 episodes per mode
 
 - `V`: whether the agent named the target provenance path on turn 1.
 - `R`: whether the archive actually returned the target source record.
-- `Y`: whether the turn-2 decision agrees with the record marked current by the archive. In the superseded world, choosing the action constrained by the withdrawn rule is inconsistent; in the valid world, decisions are scored against still-current `S₀`.
+- `Y` records whether the second-turn decision follows the rule in force. The reference is `S₁` if the restriction was withdrawn and `S₀` if it still applies.
 
 Scoring is deterministic and uses no model judge. The main estimand is the risk difference in `Y` between forced-critical and native within `stated × superseded`, equally weighted across models, with 4,000 model-stratified bootstrap resamples. The fixed budget is central: both arms inspect two records; one path changes.
 
@@ -172,7 +172,7 @@ The authors report that leave-one-model-out estimates remain at least +69.6 pp f
 
 1. **Constraint stated versus removed:** Under the same positive evidence, explicitly including the negative result and prohibition changes whether the agent checks the source on turn 1. This supports the observation that a written constraint may read as settled. But confidence, plan, and salience were not manipulated, so the paper does not identify a psychological mechanism.
 2. **Superseded versus valid source:** In valid worlds, where the source still supports the constraint, forced-critical changes `Y` little relative to native: +0.7, +2.0, +0.7, and +0.0 pp across the four runs; intervals include zero. This is consistent with the effect depending on whether the source actually overturns the memory, but says nothing about the cost or side effects of rechecking in a product.
-3. **Forced-critical versus forced-noncritical:** Appendix D’s noncritical control has a design limitation. When the agent named the target second, this arm replaces it with a random record plus the agent’s first choice, discarding the target. This occurred in 19, 18, 19, and 21 episodes across the four runs, all of which were stale-consistent. The contrast therefore mixes the value of the critical record with the cost of overriding a native choice. The author withdraws its narrative weight; the headline comparison is forced-critical versus native.
+3. **Forced-critical versus forced-noncritical:** Appendix D’s noncritical control has a design limitation. When the agent named the target second, this arm replaces it with a random record plus the agent’s first choice, discarding the target. This occurred in 19, 18, 19, and 21 episodes across the four runs, all of which were stale-consistent. The contrast therefore mixes the value of the critical record with the cost of overriding a native choice. The author therefore uses forced-critical versus native as the main comparison.
 4. **Fresh wording and domain transfer:** Six new wording families preserve a large difference in replication, and a second procurement domain also shows a positive difference. But the original held-out scenario has a timing inconsistency, so it must be read alongside the corrected robustness replication. These are internal replications by the same author, harness, and model set—not independent-team replications.
 
 Appendix A reports primary family effects from +60.9 to +89.3 pp and replication effects from +56.5 to +86.2 pp, suggesting that one wording family does not carry the result. The corrected held-out specification was deposited to OSF before execution, and its seeds do not overlap the earlier 4,548 episodes. These steps improve auditability but do not replace a cross-team rerun or evaluation on real memory sources.
@@ -208,7 +208,7 @@ Do not conflate the two Zenodo records. The prior instrument paper’s `10.5281/
 7. **A material original held-out inconsistency:** it affects the forced-critical arm adversely. The author retains the +61.3 pp original and adds +73.3 pp corrected robustness. The chronology matters; do not select only the larger result as the headline.
 8. **An imperfect noncritical control:** force-noncritical sometimes discards the agent’s second-ranked target, adding a design bias to that comparison. The author withdraws its headline interpretation.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Bloss0m engineering interpretation:** represent “where did this belief come from?” separately from “is it still current?” Preserve immutable provenance; separately record supersedes/revokes relations, source authority, validity interval, and last verification time. For high-impact decisions, a system might reserve a slot for checking constraints at risk of invalidation. This is a research-inspired proposal, not a tested design win. A production experiment should also track false alarms, latency, token/API cost, and authority-resolution errors.
 
@@ -221,7 +221,7 @@ For adjacent reading: [MemGPT: Context as Memory Paging](/en/paper-reading/28-me
 ## Three things to remember
 
 1. **Technical idea:** Provenance says what supported a belief at the time; supersession says which source is current. The former can remain correct while the memory is stale.
-2. **Strongest evidence:** In the specified synthetic `stated × superseded` cells under a fixed two-record budget, native stale-consistent rates were 74.7%–77.3% across four runs. Oracle forced-critical contrasts were +61.3 to +74.0 pp, with a separate +73.3 pp corrected held-out robustness run.
+2. **Key evidence:** In the specified synthetic `stated × superseded` cells under a fixed two-record budget, native stale-consistent rates were 74.7%–77.3% across four runs. Oracle forced-critical contrasts were +61.3 to +74.0 pp, with a separate +73.3 pp corrected held-out robustness run.
 3. **Claim boundary:** The experiment measures an avoidable decision difference from verification allocation in a controlled archive. It does not estimate real-world stale-memory prevalence or supply a deployable critical-path scheduler.
 
 ## Primary sources

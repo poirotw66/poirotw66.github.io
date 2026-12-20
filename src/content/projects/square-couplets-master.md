@@ -1,15 +1,15 @@
 ---
 title: "Square Couplets Master：AI 春聯斗方生成器"
-description: "使用 Google Gemini AI 將願望關鍵字轉為傳統春聯斗方藝術作品，支援參考圖片風格、多種解析度（1K/2K/4K）與三種模型（Gemini 2.5 Flash / Gemini 3.1 Flash / Gemini 3 Pro），並提供設定面板與結果預覽介面。"
+description: "輸入「財富」、「健康」或「萬馬奔騰」，用 Gemini 生成菱形春聯斗方。可上傳風格參考圖、切換模型，並選擇 1K、2K 或 4K 輸出。"
 pubDate: 2025-02-25
 updatedDate: 2026-10-23
 tldr:
-  - "使用 Google Gemini AI 將願望關鍵字轉為傳統春聯斗方藝術作品，支援參考圖片風格、多種解析度（1K/2K/4K）與三種模型（Gemini 2.5 Flash / Gemini 3.1 Flash / Gemini 3 Pro），並提供設定面板與結果預覽介面"
+  - "輸入祝福語，選一張喜歡的圖片作為風格參考，就能預覽並下載斗方。"
   - "Gemini · 春聯斗方 · 書法藝術 · React · Vite"
   - "關鍵字 → 春聯斗方藝術圖（1K/2K/4K）"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: lab
 subtitle: "Gemini · 春聯斗方 · 書法藝術 · React · Vite"
 repoUrl: "https://github.com/poirotw66/Square_Couplets_Master"
@@ -23,9 +23,9 @@ image: "/projects/square_couplets_master/gemini3-1-flash-萬馬奔騰.webp"
 ---
 
 
-**春聯斗方大師 (Square Couplets Master)** 為使用 Google Gemini AI 生成傳統春聯斗方藝術作品的應用。輸入關鍵字（如財富、健康、萬馬奔騰等），可選上傳參考圖片以引導風格，由 AI 產出菱形斗方書法藝術圖。
+**春聯斗方大師（Square Couplets Master）** 用 Google Gemini 把祝福語做成菱形的書法斗方。試著輸入「財富」、「健康」或「萬馬奔騰」。如果心裡已有想要的風格，也可以上傳一張參考圖。
 
-本系統支援 1K、2K、4K 解析度與多模型選擇，並在 Web 介面中提供模型與解析度設定、結果預覽與下載，適合農曆新年春聯、斗方佈置、賀卡、禮品或將祝福語轉為可列印藝術圖的個人創作。
+在網頁上選好模型和解析度（1K、2K 或 4K），就能預覽並下載圖片。你可以把成品印出來當作新年布置，也可以用在賀卡或禮物上。
 
 ---
 
@@ -41,7 +41,7 @@ image: "/projects/square_couplets_master/gemini3-1-flash-萬馬奔騰.webp"
 
 ## 2. 模型與解析度選擇
 
-專案前端針對三種模型做了清楚分工，使用者可依據需求選擇：
+想先試構圖，還是準備列印？可以依照需要的解析度和預算選擇模型。
 
 | 模型 | 解析度支援 | 特點 | 建議用途 |
 |------|------------|------|----------|

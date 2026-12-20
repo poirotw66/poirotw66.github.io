@@ -1,6 +1,6 @@
 ---
-title: "Gemini 3.8 Flash Coding Agent 工作流：以不確定性路由規劃與執行"
-displayTitle: "Coding Agent 不確定性路由"
+title: "Gemini 3.8 Flash Coding Agent 工作流：哪些事交給 Astra 規劃，哪些事交給 Flash 執行？"
+displayTitle: "Astra 和 Flash 如何分工？"
 subtitle: "Astra 規劃、Flash 查核與執行，讓任務風險決定模型分工"
 description: "以 Astra 規劃、Flash 執行為例，說明如何在 Coding Agent 工作流加入 SPEC 查核、升級條件與成本評估。"
 pubDate: 2026-09-15
@@ -42,7 +42,7 @@ image: "/blog/100-gemini-3-8-flash-coding-agent-workflow/title_image.webp"
 
 > **花花的一句話**
 >
-> 路由的是不確定性：先把未知轉成可查核的規格，再讓執行者核對現況；假設不成立，就暫停並升級。
+> 先列清楚有哪些假設需要驗證，再讓執行模型對照程式碼逐項查核。假設不成立，就停下來請規劃者重新評估。
 
 ## 先說結論：路由不確定性，不固定模型職稱
 
@@ -73,13 +73,13 @@ image: "/blog/100-gemini-3-8-flash-coding-agent-workflow/title_image.webp"
 
 SPEC v0 的用途是指出「要查什麼、怎麼判定」，不是先替執行者宣告答案正確。
 
-### 2. 執行層先做 repository reconnaissance
+### 2. 執行模型先讀程式碼，核對規格
 
 Flash High 接手後，先只讀取任務相關的程式碼、設定與測試，核對入口、資料流、既有行為、測試位置及規格列出的變更面。它應把每個關鍵假設標成「已確認」、「與現況衝突」或「尚未確認」，並附上檔案或測試依據；此時先不要修改程式。
 
 這是 **plan verification gate**。若入口、相依模組、業務行為或權限邊界與 SPEC 不符，執行者應停下來，指出衝突及其影響。規劃層或人類更新 SPEC，確認變更面與驗收條件後，才開始實作。這一步避免把錯誤假設包裝成一份確定的計畫。
 
-### 3. 在確認後執行有界的測試迴圈
+### 3. 確認規格後，在核准範圍內修改和測試
 
 SPEC 查核通過後，執行模型才進入修改循環：
 
@@ -96,17 +96,17 @@ SPEC 查核通過後，執行模型才進入修改循環：
 
 ## 為什麼這種拆分可能划算？
 
-### Frontier model 的價值是 uncertainty compression
+### 先用推理能力較強的模型釐清需求
 
 「高階模型」的價值不只在於它能多寫幾行 code，而在於它能把模糊需求轉成較少的可行分支。當問題涉及架構、責任邊界、資料生命週期或安全條件時，先少走幾條錯路，往往比後面多產生幾萬個 token 更有價值。
 
-這是本文的工程推論，不是某一家模型的官方定義。我把它稱為 **uncertainty compression**：先用較強的模型把「不知道要改什麼」變成「知道要驗證什麼」，再讓執行模型承擔可重複的操作。
+我的假設是，即使還不知道要改哪段程式，只要規劃模型能列出要驗證的事項，就可以把後續查核和重複操作交給執行模型。
 
-### Executor 的價值是把長迴圈做得夠穩
+### 執行模型要能穩定完成多輪修改和測試
 
 coding agent 的實作階段常常不是一個漂亮的一次性回答，而是讀檔、修改、編譯、看錯誤、重試、跑測試、再修改。只要任務邊界清楚、工具環境穩定、測試訊號可靠，executor（執行模型）即使需要更多步驟，也可能換來更低的單任務成本與較少的高階模型額度消耗。
 
-但「更多步驟」不是免費的。它會消耗時間、工具呼叫、token、review 注意力與失敗風險。所以我不把「Flash 更便宜」當成結論，只把它當成要用每個任務的完成結果驗證的假設。
+但「更多步驟」不是免費的。每多一步，就可能花更多時間、呼叫更多工具、消耗更多 token，也會增加審查負擔和出錯的機會。所以我不把「Flash 更便宜」當成結論，只把它當成要用每個任務的完成結果驗證的假設。
 
 ### 額度與 API 成本不是同一件事
 
@@ -116,7 +116,7 @@ OpenAI 的 Astra 使用窗口屬於 Work／Codex 產品使用規則；Google Gem
 
 ## 官方模型定位與 DeepSWE 榜單告訴了什麼？
 
-Google 將 Gemini 3.8 Flash 描述為面向長程 software engineering、自主 Agent 與複雜企業工作流的 Flash 模型。[Gemini API 文件](https://ai.google.dev/gemini-api/docs/latest-model)列出 1M token context、64K 最大輸出，以及 low／medium／high 的 thinking level；[Google DeepMind 官方模型卡](https://deepmind.google/models/model-cards/gemini-3-8-flash/)也列出 hallucination、偶發延遲或 timeout，以及較高 thinking effort 可能消耗更多 token 等限制。這些資料支持它成為「執行工作馬」的候選，但不等於它在每個 repository、每種語言或每種產品決策上都可靠。
+Google 將 Gemini 3.8 Flash 描述為面向長程 software engineering、自主 Agent 與複雜企業工作流的 Flash 模型。[Gemini API 文件](https://ai.google.dev/gemini-api/docs/latest-model)列出 1M token context、64K 最大輸出，以及 low／medium／high 的 thinking level；[Google DeepMind 官方模型卡](https://deepmind.google/models/model-cards/gemini-3-8-flash/)也列出 hallucination、偶發延遲或 timeout，以及較高 thinking effort 可能消耗更多 token 等限制。這些資料顯示，Flash 值得列入執行模型的候選名單，但不等於它在每個 repository、每種語言或每種產品決策上都可靠。
 
 另一個容易被誤讀的訊號是 DeepSWE v1.1 leaderboard。以下是我在 2026 年 9 月 27 日查閱時，頁面標示於 2026 年 9 月 22 日更新的 113 個任務快照；排行榜會持續變動，引用數值時應一併註明快照日期：
 
@@ -134,7 +134,7 @@ Google 將 Gemini 3.8 Flash 描述為面向長程 software engineering、自主 
 它不能支持以下結論：
 
 * Flash High 已經全面勝過 Astra。
-* 74% 等於一般專案的成功率；它也代表約四分之一任務沒有被解決。
+* 一般專案也能達到 74% 的成功率。
 * 平均任務成本就是所有團隊的真實成本。
 * 166 步一定比 29 步差，或一定更可靠。
 
@@ -142,7 +142,7 @@ Google 將 Gemini 3.8 Flash 描述為面向長程 software engineering、自主 
 
 > **花花的工程提醒**
 >
-> SPEC 是壓縮不確定性，不是把 executor 變成無人監督的部署按鈕。應該追蹤的是「測試與審查都通過的完成任務」，不是漂亮的榜單分數。
+> SPEC 能讓執行模型知道要查核什麼，部署前仍需人工確認。應該追蹤的是「測試與審查都通過的完成任務」，不是漂亮的榜單分數。
 
 ## 這個工作流在哪些任務上比較適合？
 
@@ -159,7 +159,7 @@ Google 將 Gemini 3.8 Flash 描述為面向長程 software engineering、自主 
 
 | 風險訊號 | 可能發生的事 | 我的處理方式 |
 | --- | --- | --- |
-| SPEC 過早固定錯誤假設 | executor 高效率地完成了錯的設計 | 回到 Astra 或人類重新 framing |
+| SPEC 過早固定錯誤假設 | executor 高效率地完成了錯的設計 | 請 Astra 或工程師重新釐清需求 |
 | 測試覆蓋不足 | 綠燈只代表舊測試沒被破壞 | 增加驗收測試，人工檢查業務語意 |
 | 跨服務、資料遷移或權限變更 | 小 diff 也可能有大範圍副作用 | 提高審查層級，禁止無人批准交付 |
 | 多輪修復仍無法收斂 | token、時間與 diff 迅速膨脹 | 設定步數／時間／變更面上限並升級 |

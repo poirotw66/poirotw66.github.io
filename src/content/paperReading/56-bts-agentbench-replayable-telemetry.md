@@ -1,13 +1,13 @@
 ---
 title: "BTS-AgentBench 論文精讀：從遙測紀錄建立可重播的 Agent 評測"
-description: "精讀 Jeong-Yoon Kim 的 BTS-AgentBench（arXiv:2608.27334 v1）：從 BTS 建築遙測建立只讀工具、可執行任務、有限互動契約與證據化評測；精確重播很強，但不等於生產安全或任意領域的可攜性。"
+description: "Jeong-Yoon Kim 如何把建築感測器紀錄做成可重播的多輪測試？以壓力讀數為例，看 BTS-AgentBench 怎麼檢查數值、查詢時間和資料來源。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
-  - "論文的主要貢獻不是宣稱某個模型最強，而是把固定的建築遙測與 metadata 編譯成可執行、可重播、帶證據的多回合 Agent benchmark。"
-  - "核心分層是 read-only tool store → static executable task → typed interaction contract → operator-facing episode → deterministic verifier；每次加入澄清、修訂、時間政策或品質判斷，都要重新執行來源計算。"
-  - "532 筆 BTS release 通過 0 findings 的 contract preflight，兩次獨立 raw-to-episode build 對上 11 個 logical tool-store exports 與 356/87/89 split；三個模型的一次性 test run 則為 GPT-5.5 79/89、Gemini 71/89、Claude Opus 58/89。"
-  - "最重要的邊界是只讀、離線、有限回合的建築遙測；它沒有評估寫入控制、安全關鍵致動、維護規劃或長程 troubleshooting，也不能把 benchmark 分數當成 production safety。"
+  - "BTS-AgentBench 根據建築物的遙測紀錄和設備資料產生多輪測試。每道題都能重新執行，答案也能追溯到原始讀數。"
+  - "先用唯讀工具查出標準答案，再設計對話和評分規則。使用者補充條件、改了查詢時間或要求判斷資料品質時，只要涉及新的計算，就得重新查詢原始資料。"
+  - "532 道題都通過規則檢查。兩次獨立建置產生相同的 11 份資料匯出結果，訓練、開發和測試集也分別重建出 356、87、89 題。三個模型各測一次，GPT-5.5 完成 79 題、Gemini 71 題、Claude Opus 58 題。"
+  - "實驗只測有限回合的離線查詢，沒有要求 Agent 控制設備、規劃維修或長時間排除故障。光靠這些分數無法判斷現場操作是否安全。"
 audience:
   - "設計 Agent benchmark、tool-use harness、資料代理或企業評測流程的 AI 工程師"
   - "需要把來源資料、互動契約、證據、replay 與失敗診斷接成可稽核 pipeline 的技術負責人"
@@ -38,12 +38,12 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題**：建築現場累積了多年 sensor 與 equipment 的只讀遙測，但 raw history 不是可直接交給 Agent 的多回合任務。若逐筆手寫任務，既難保留站點的本地名稱與關係，也難維護來源答案、split 與 evidence 的一致性。
+- **問題**。大樓可能已經累積好幾年的感測器紀錄。要把紀錄寫成考題，得沿用現場設備的名稱和關係，還要讓每道題的標準答案、來源和分組彼此對得上。靠人工逐題維護很容易出錯。
 - **核心洞見**：把 benchmark construction 當成一條可重播的編譯鏈：先將 metadata 與歷史資料放進只讀 tool store，再由固定規則建立 static task，最後把原本的計算包進 typed、有限的互動契約。互動表面可以增加澄清、目標修訂、nearest timestamp、品質決策與證據追問，但來源計算與 gold 必須一起重新執行。
-- **最強證據**：兩次獨立的 raw-to-episode build 對上 11 個 logical tool-store exports，也逐筆重現 BTS 的 356/87/89 train/dev/test release；公開的 532 筆 episode 通過 coded contract preflight。這是 construction consistency 的證據，不是 operator realism 或生產部署的證據（論文 Table 7、Appendix A.3）。
-- **主要邊界**：BTS-AgentBench 是只讀、離線、有限回合的 building-telemetry benchmark。它的零 controller success 是 construction-exclusion 條件，不是任務難度的獨立估計；XAI4HEAT 的 41/41 也只說明第二個遙測 corpus 上的執行可行性，不能外推到任意 event log 或物理控制。
+- **關鍵證據**：兩次獨立的 raw-to-episode build 對上 11 個 logical tool-store exports，也逐筆重現 BTS 的 356/87/89 train/dev/test release；公開的 532 筆 episode 通過 coded contract preflight。這是 construction consistency 的證據，不是 operator realism 或生產部署的證據（論文 Table 7、Appendix A.3）。
+- **主要限制**：BTS-AgentBench 是只讀、離線、有限回合的 building-telemetry benchmark。它的零 controller success 是 construction-exclusion 條件，不是任務難度的獨立估計；XAI4HEAT 的 41/41 也只說明第二個遙測 corpus 上的執行可行性，不能外推到任意 event log 或物理控制。
 
-核心工程判斷：**這篇工作的價值在於把「任務答案從哪裡來、互動需要什麼、評分如何重播」寫成同一份可執行契約。它適合用來建造和審核受限的 read-only telemetry 評測集；若問題已經變成寫入設備、授權操作或真實現場安全，論文沒有提供足夠證據。**
+**查對數值還不夠。** 例如，使用者要查早上 7 點 03 分的壓力，最近的一筆紀錄卻晚了 23.64 秒。Agent 有沒有說明時間差、指出資料來自哪個感測器？這些都能寫成可重複執行的評分規則。
 
 > **花花的工程提醒**
 >
@@ -55,16 +55,16 @@ series:
 
 讀者問題可以定成：**如何把一個已收集、站點特定的遙測 corpus，轉成可以執行、驗證、重播，且有多回合操作語境的 Agent benchmark？** 這個問題需要分開四個常被混在一起的物件：
 
-1. **來源 corpus** 是 BTS 的 metadata 與 timestamp/value histories；它保留站點、equipment、zone、point class 與 stream identifier。
-2. **Static task** 是由只讀 runtime 計算出的固定查詢、gold、evidence、verifier 與 split。
-3. **Episode** 是把 static task 放入有限的 user simulator，加入可追蹤的 clarification、revision、policy、commitment 或 evidence phases。
-4. **Model trace** 是評測時才產生的 Agent tool calls 與回答；它不參與 task retention，也不會回頭修補 benchmark。
+1. **來源資料**。BTS 保存讀數、時間，以及站點、設備、區域、測點類別和資料串流的識別碼。
+2. **靜態任務**。用唯讀工具完成一次查詢，記下標準答案、證據、可用工具、評分方式與資料集分組。
+3. **一段互動（episode）**。使用者模擬器根據靜態任務發問，再按需要補充條件、改變目標、追問理由或要求指出資料來源。
+4. **模型執行紀錄**。評測時才記錄 Agent 呼叫了哪些工具、如何回答。這些紀錄不參與選題，也不能用來回頭修改題庫。
 
 論文把來源 task 記作 $r$，把改變 Agent-facing interface、但保留 computation 與 target 的 episode 記作 $r^{\star}$。這個星號不是「更真實的對話」保證，而是提醒我們：surface 變了，來源計算不應被悄悄換掉。每個 episode 都有 deterministic user simulator、read-only tools、Agent trace 與 programmatic evaluator；成功要同時滿足 telemetry target 與 interaction obligations，且沒有 mutable final database state（論文 Section 3.1）。
 
 ## 既有做法為什麼不夠 / Why the obvious alternatives are insufficient
 
-### Raw telemetry 很豐富，卻不是可執行任務
+### 感測器紀錄要補上哪些資訊，才能拿來出題？
 
 BTS 的原始資料含有長時間序列與標準化 Brick metadata，但「有資料」不等於「有一個可問、可答、可評分的操作 episode」。一個 Agent 若要回答站點內的 point lookup、日平均、跨視窗比較或品質決策，至少需要穩定的 stream binding、工具參數、時間政策、可接受的答案形式，以及指出 contributing stream 的 evidence。
 
@@ -78,7 +78,7 @@ BTS 的原始資料含有長時間序列與標準化 Brick metadata，但「有�
 
 ## 核心直覺：先編譯契約，再讓 Agent 互動 / Core intuition
 
-最容易誤解的地方，是把這篇論文想成「一個用 template 產生合成對話的工具」。比較準確的心智模型是：
+從原始紀錄到能自動評分的對話，資料依序經過以下步驟。
 
 ```text
 BTS metadata + raw histories
@@ -117,7 +117,7 @@ $D$ 是 normalized read-only store，$P_k$ 是只看 typed fields 的 eligibilit
 
 *Figure 1，原論文 Section 2 的「Building telemetry data and metadata」段落，並在 Section 3 作為整體 pipeline overview：讀者應注意左側 source telemetry 如何經 read-only tools 與 contract stages 連到右側的 nearest-lookup episode 與 evidence-backed answer。見 [原始 Figure 1 anchor](https://arxiv.org/html/2608.27334v1#S2.F1) 與 [原始圖片端點](https://arxiv.org/html/2608.27334v1/figure1.png)。arXiv HTML 頁面標示論文為 CC BY 4.0；本地 PNG 轉為 WebP，保留原始 attribution，未將圖改畫成新的 evidence。*
 
-## 用一筆 released row 走完整個方法 / Walk one representative input through the method
+## 以測試集中的一筆壓力讀數為例
 
 下面不是我另造的 toy benchmark，而是 repository 的 `test_timestamp_value_lookup_00051` worked row；它用來說明資料如何流過各層，不能當成額外的統計樣本。完整的 [construction walkthrough](https://github.com/kjy7567/BTS-AgentBench/blob/ecc80721f3da941cda611bab041a054cfa8d79e6/CONSTRUCTION_WALKTHROUGH.md) 與 [replay trace](https://github.com/kjy7567/BTS-AgentBench/blob/ecc80721f3da941cda611bab041a054cfa8d79e6/examples/REPLAY_TRACE.md) 都保留了這列的 lineage。
 
@@ -200,7 +200,7 @@ Paper 的 strongest construction evidence 在 Appendix A 與 Table 7。兩個獨
 
 對照不只有三個模型。construction-time controller 是排除 shortcut 的 audit；model trace 的 deterministic scorer 則拆出 final、evidence、phase、task 與 protocol。`accomplished` 需要 `task_ok AND protocol_ok`，所以一個初始 telemetry value 對了，仍可能因 clarification、goal revision、品質承諾或 evidence follow-up 缺失而不是完成。
 
-### Table 5：family 結果不是一張模型排行榜
+### 表 5：哪些任務最容易出錯？
 
 | Family | Rows | GPT-5.5 | Gemini 3.1 Pro | Claude Opus 4.7 |
 | --- | ---: | ---: | ---: | ---: |
@@ -217,7 +217,7 @@ Paper 的 strongest construction evidence 在 Appendix A 與 Table 7。兩個獨
 
 **這個實驗問什麼？** 在固定 release 與 simulator 下，Agent 是否能完成來源查詢與所有 interaction obligations？**控制了什麼？** rows、工具、simulator、one-tool-per-turn、stopping protocol 與 scorer；變的是 model route、prompt profile 與 model output。**觀察到什麼？** 直接 lookup 與 aggregation 的 cells 多在 90–100%，pairwise、rank、point disambiguation 明顯較低。**可能的解釋？** 後三者需要跨回合 state、比較／排序欄位與 evidence closure，而不是只抄回一個 value。**不能推出什麼？** 每個 model 只有一次 retained execution，未測 repeated-call variance；不同 provider 的 configuration 也不適合當成完全同質的 head-to-head leaderboard。這些解讀對應論文 Section 6.3、Section 7.1、Table 5。
 
-### Table 6：為什麼 final score 不夠
+### 表 6：為什麼答對數值仍會失分？
 
 | Model | Final | Evidence | Phase | Task | Protocol |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -241,7 +241,7 @@ XAI4HEAT 是第二個連續遙測 corpus，但 source boundary 不同：它提�
 
 **這個實驗問什麼？** corpus-specific adapter 是否能讓同一個 downstream construction/evaluation topology 在第二個連續 telemetry schema 上執行？**控制了什麼？** shared tools、phases、scorer 與 held-out-site protocol；改變的是 adapter、source identifiers、domain wording、values 與 supported family subset。**觀察到什麼？** 204 筆可以建立，41 筆 held-out test trace 全部由 retained GPT-5.5 完成。**合理解釋？** shared contract topology 確實能在兩個被測的 telemetry corpora 間重用。**不能推出什麼？** 不能推出 arbitrary event logs、incident narratives、manufacturing state transitions 或 write-side tools 只要換一個 mapping 就能套用。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
 ### Paper directly supports
 
@@ -292,7 +292,7 @@ XAI4HEAT 是第二個連續遙測 corpus，但 source boundary 不同：它提�
 
 可行的最小 reproduction 是：先取得三個正確檔名的 BTS archives，驗證 `DATA_SOURCES.md` 的 SHA-256，再安裝 Python 3.11.11 與 pinned dependencies，執行 `make replay RAW_DIR=/absolute/path/to/BTS_RAW_ARCHIVES`，最後比對 11 個 logical exports、fixed selection identities、static/episode split hashes 與 controller audit。若沒有 raw archives，仍可以執行 package verifier、閱讀 release rows、重算 retained model traces（需相容 tool store），但不能把這條路徑稱為從來源到 release 的完整再現。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 ### 什麼時候值得採用
 
@@ -310,10 +310,10 @@ XAI4HEAT 是第二個連續遙測 corpus，但 source boundary 不同：它提�
 
 也不要把它當成任意資料型態的轉換器。若來源是 incident event log、需要跨事件因果、會改變外部 state，或 operator 語境本身沒有 bounded contract，就要另建工具、phase vocabulary、evaluator 與 domain audit。最後，若真正目標只是比較模型的 final answer，應先確認是否願意承擔 interaction-contract construction、replay storage 與 source-license 維護成本；這篇 paper 的額外價值正是那些不在 final answer 裡的層次。
 
-## 讀完後的三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：BTS-AgentBench 把 read-only telemetry 編譯成 static executable task，再用 typed contract 增加有限互動；surface 改變不應偷換 source computation。
-2. **最強證據**：兩次獨立 raw-to-episode build 對上 11 個 logical exports 與 356/87/89 release，並通過 0-findings preflight；這支持 construction replay，不支持 production safety。
+2. **關鍵證據**：兩次獨立 raw-to-episode build 對上 11 個 logical exports 與 356/87/89 release，並通過 0-findings preflight；這支持 construction replay，不支持 production safety。
 3. **採用邊界**：兩個 continuous telemetry corpora 的結果不能代表 arbitrary logs、寫入控制或物理現場；模型結果是固定 89-row、一次呼叫的 benchmark traces，必須保留 uncertainty。
 
 ## 下一步閱讀 / Next reading

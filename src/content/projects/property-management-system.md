@@ -8,8 +8,8 @@ tldr:
   - "React · TypeScript · Tailwind · Vite · Google Sheets"
   - "單機與雲端雙模式 · Google Sheets 同步"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: lab
 subtitle: "React · TypeScript · Tailwind · Vite · Google Sheets"
 repoUrl: "https://github.com/poirotw66/pms_react"
@@ -23,9 +23,9 @@ image: "/projects/pms-react/0_homepage.webp"
 ---
 
 
-**綜合物業管理系統** 是一個全面的物業管理應用，協助你管理名下或代管物件、承租人、合約、報修與資產資訊。系統支援單機 LocalStorage 與 Google Sheets 雲端同步兩種模式，目標是簡化日常管理流程、提高資訊透明度，並確保所有事件都有紀錄可查。
+**綜合物業管理系統** 把房客、租約、租金和維修紀錄放在一起。想知道哪幾份租約快到期、哪一期租金還沒收齊，或上次報修的冷氣是否還在保固期內，都可以在這裡查。
 
-此系統適用於個人房東、中小型物業管理公司或代租代管業者，作為集中管理承租人、合約與報修事務的輕量級工具。
+個人房東可以直接把資料存在瀏覽器裡。物業管理公司或代管團隊若要共用資料，也可以選擇同步到 Google Sheets。
 
 ---
 
@@ -45,14 +45,14 @@ image: "/projects/pms-react/0_homepage.webp"
 
 ![首頁儀表板](/projects/pms-react/0_homepage.webp)
 
-登入後首頁會顯示即將到期合約、待收款提醒與主要導覽入口，讓管理者一眼掌握當下需處理的急迫事項。
+登入後，首頁會先列出快到期的租約和未收款項。管理者可以先從這兩份清單安排當天的工作。
 
 ### 2.2 承租人與物件管理
 
 ![承租人管理設定](/projects/pms-react/1_custom.webp)
 ![物件與資產管理](/projects/pms-react/2_item.webp)
 
-在承租人與物件管理中，可以詳細設定與勾選物件包含的設備、家具與生活機能，並將特定承租人綁定至物件。
+在物件頁面勾選屋內的設備、家具和周邊生活機能，再指定承租人。
 
 ### 2.3 合約管理與每期狀態
 

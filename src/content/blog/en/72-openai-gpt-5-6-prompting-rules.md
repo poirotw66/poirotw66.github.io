@@ -1,12 +1,12 @@
 ---
 title: "GPT-5.6 Prompting Checklist: From Shorter Prompts to Tool Orchestration"
-description: "Turns GPT-5.6 official prompting into a checklist: lean prompts, tool orchestration, and when not to encode policy in prompts. This is the checklist—not the 15% article."
+description: "Use this checklist based on the official GPT-5.6 guide to trim prompts, coordinate tool calls, and decide which rules to enforce in code."
 pubDate: 2026-07-27
 updatedDate: 2026-08-28
 tldr:
-  - "OpenAI official guidance confirms: pruning redundant rules and few-shot examples in GPT-5.6 increases evaluation scores by 10-15%, reduces tokens by 41-66%, and cuts costs by 33-67%."
+  - "In OpenAI’s internal coding tests, shorter system prompts and tool descriptions raised evaluation scores by 10%–15%, reduced token use by 41%–66%, and cut costs by 33%–67%."
   - "Master four core practices: lean prompts, explicit autonomy boundaries, API-level text.verbosity control, and tool orchestration tags."
-  - "Explore architectural best practices for Programmatic Tool Calling (PTC), Multi-agent beta, and Pro mode (reasoning.mode: pro)."
+  - "Try Programmatic Tool Calling (PTC) for repetitive data processing and test Pro mode when you need to compare complex alternatives."
 audience:
   - "Software engineers and AI architects building AI agents, prompts, and automated system workflows"
   - "Engineering teams utilizing the OpenAI API or developing enterprise AI applications"
@@ -29,9 +29,9 @@ This article unpacks OpenAI's official model guidance, breaking down lean prompt
 >
 > GPT-5.6's Programmatic Tool Calling (PTC) and Pro mode represent an execution fork for AI agents. Bounded, tool-heavy data pipelines should offload to hosted code execution to minimize RTT latency, while high-value architecture reviews should leverage Pro mode with calibrated reasoning effort.
 
-## 1. Core Benchmark Finding: Leaner Prompts Boost Evaluation Scores by 15%
+## 1. How much did shorter prompts improve scores?
 
-Developers frequently over-engineer system prompts with exhaustive micro-rules and defensive guidelines. However, internal coding agent evaluation runs conducted by OpenAI revealed a striking benchmark result:
+OpenAI compared the original system prompts and tool descriptions with shorter versions on the same coding tasks.
 
 > **Configurations with leaner system prompts and simplified tool descriptions improved task evaluation scores by roughly 10%–15%, while reducing total token consumption by 41%–66% and lowering API costs by 33%–67%.**
 
@@ -93,7 +93,7 @@ relevant. Omit generic praise and unnecessary sign-offs.
 
 > **Huahua's engineering note**
 >
-> When migrating to GPT-5.6, engineering teams should prune redundant system prompt instructions and few-shot examples first. Internal evaluation data shows leaner prompts cut API costs by up to 67% while boosting task success rates by 10-15%. Use the API-level `text.verbosity` parameter rather than vague prompt adjectives for output length control.
+> These figures come from OpenAI’s internal tests. To see what changes for your workload, hold the model and test cases fixed, remove duplicate rules and unused examples, then compare scores, latency, and cost.
 
 ## 4. Pro Mode Best Practices (`reasoning.mode: "pro"`)
 
@@ -140,7 +140,7 @@ For tasks requiring a single tool call or where every intermediate output alters
 | **Tool Execution** | Multi-turn model-to-API round trips | Hosted Programmatic Tool Calling |
 | **Reasoning Mode** | Prompts like "think step by step" | API configuration (`reasoning.mode: "pro"`, effort) |
 
-By adopting lean prompts, clear autonomy boundaries, API-level verbosity controls, and PTC orchestration, developers can unlock the full potential of GPT-5.6 to build faster, cheaper, and more reliable AI agents.
+Finally, review the sequence of tool calls. If each result determines the next action, keep the calls direct. If the task simply aggregates several results according to fixed rules, try doing that in code and compare latency and cost.
 
 ## Primary Sources and Further Reading
 

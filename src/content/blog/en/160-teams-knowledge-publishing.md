@@ -1,6 +1,6 @@
 ---
 title: "Why is a Teams assistant still citing the old FAQ?"
-mobileLead: "Give publication to the back office and retrieval to the conversation service. Compare the edited version, published content and actual citation to find the gap."
+mobileLead: "Backoffice publishes the FAQ, and Teams Agent retrieves it. To find where an update went missing, compare the edit with the published text and the passage the assistant cited."
 description: "An updated FAQ can still yield an old answer. Trace one revision from Teams Backoffice to the source quoted by Teams Agent."
 pubDate: 2026-12-12
 updatedDate: 2026-12-12
@@ -26,7 +26,7 @@ imageAlt: "Illustration of a document being published and checked"
 
 Suppose an application moves from email to a form. An editor updates the FAQ, but “Where should I send it?” still produces the old address in Teams. In this fictional investigation I would keep the original wording. It might expose language the revised document no longer covers.
 
-In my early [Agentic RAG work](/en/projects/agentic-rag/) I could trace a query back to the retrieved passages. Now there is an earlier question. Did the edit reach the knowledge available to the conversation?
+In my early [Agentic RAG work](/en/projects/agentic-rag/) I could trace a query back to the retrieved passages. Now I also need to check whether the chat service can retrieve the updated FAQ at all.
 
 ## Maintain one service or separate the responsibilities?
 
@@ -42,7 +42,7 @@ Keeping administration and conversation together makes it convenient to change a
 | Publication is current but retrieval finds the old passage | Compare the source and version returned to the reader |
 | Retrieval finds the revision but the answer gives an email address | Inspect the supplied passages and conversation history |
 
-Ask “Where should I send it?” and “Where is the form?” in fresh conversations, then replay the original exchange. If only the existing conversation fails, I would inspect its history first. This is an acceptance test design without a claim of a real incident or a production measurement.
+Ask “Where should I send it?” and “Where is the form?” in fresh conversations, then replay the original exchange. If only the existing conversation fails, I would inspect its history first. The example below uses simulated data to show how I would test the change.
 
 ## Where did the retired address enter the answer?
 
@@ -77,12 +77,12 @@ Use one account that can open the form. Save a conversation that recommended ema
 | Where should I send it? | Form, cites v2 | Email, cites v2 |
 | Where is the form? | Form, cites v2 | Form, cites v2 |
 
-A citation check alone would pass the top right cell. Hold the v2 passage constant, remove the previous assistant reply and compare the suggested actions. Record any rewritten query too. History could have altered the search before the model composed its answer.
+Look at the first row on the right. The assistant cites v2 but still tells the user to send an email. Checking the citation alone would miss that error. Hold the v2 passage constant, remove the previous assistant reply and compare the suggested actions. Record any rewritten query too. History could have altered the search before the model composed its answer.
 
 If every chat fails on the same wording, check whether a search ran at all. For an answer cache hit, repeat the run in a test environment with the cache bypassed. For a real search, identify the target index and check whether old passages remain active. The [Azure AI Search indexing guide](https://learn.microsoft.com/en-us/azure/search/search-howto-reindex) illustrates the distinction between updating and rebuilding an index. It is a conceptual reference here.
 
 ## When would I roll back?
 
-Suppose a shared library upgrade moves the revision into a field an older reader silently drops. Give the same published fixture to both readers. Compare document ID, revision and visibility. Pause the switch if a revision is missing and retain the failing fixture. Treating an empty value as current would conceal the incompatibility.
+Suppose a shared library upgrade moves the revision into a field an older reader silently drops. Have both versions read the same published document. Compare the document ID, revision and access permissions. If either version misses the revision, pause the rollout and save that document for debugging. Treating an empty value as current would conceal the incompatibility.
 
 Can the old mailbox still receive applications? If it has closed, restoring v1 would send users to a dead end. Withdraw the bad instruction and ask the owner to confirm a working channel. Require a usable form and supporting passage in all four cells, then check that an unauthorized account cannot see a restricted link. Try changing the conditions in the [interactive deck](/en/slides/teams/).

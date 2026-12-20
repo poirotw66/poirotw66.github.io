@@ -1,6 +1,6 @@
 ---
 title: "Self-Scaffolding for Agentic Coding: Ornith 1.0 Training and Evaluation Limits"
-description: "Read Ornith 1.0's self-scaffolding: what scaffolding solves in agentic coding, what benchmarks can prove, and where trust boundaries sit. Ornith is the case study, not the search entry point."
+description: "How does Ornith 1.0 learn to organize its own tools for coding tasks? We look at what its benchmarks show and which risks still need testing before deployment."
 pubDate: 2026-07-23
 updatedDate: 2026-08-28
 tldr:
@@ -20,11 +20,11 @@ image: "/blog/69-ornith-1-0-self-scaffolding-llm/title_image.webp"
 ---
 **Primary source:** [Ornith-1.0: Self-Scaffolding LLMs for Agentic Coding | DeepReinforce Blog](https://deep-reinforce.com/ornith_1_0.html)
 
-In June 2026, the open-source AI community witnessed a groundbreaking release: DeepReinforce introduced **Ornith-1.0**, a self-improving family of open-source models designed specifically for agentic coding.
+In June 2026, DeepReinforce released **Ornith-1.0**, a family of open-source models for agentic coding.
 
-The flagship **Ornith-1.0-397B** achieved a staggering **77.5** on Terminal-Bench 2.1 and **82.4** on SWE-Bench Verified. This not only surpassed leading open-source models of similar scale like MiniMax M3 and DeepSeek-V4-Pro, but also outperformed Anthropic's flagship closed-source model, **Claude Opus 4.7** (70.3 / 80.8).
+DeepReinforce reports that **Ornith-1.0-397B** scored **77.5** on Terminal-Bench 2.1 with Terminus-2 and **82.4** on SWE-Bench Verified. Claude Opus 4.7 scored 70.3 and 80.8, respectively. On SWE-Bench Pro, the order reversed, with Claude Opus 4.7 scoring 64.3 to Ornith’s 62.2.
 
-Even more impressive, the compact **Ornith-1.0-9B**, deployable on edge devices, matched or exceeded the performance of much larger 31B and 35B models.
+The smaller **Ornith-1.0-9B** scored 69.4 on SWE-Bench Verified, close to Qwen 3.5-35B’s 70.0.
 
 > **Huahua in one sentence**
 >
@@ -124,7 +124,7 @@ Across standard benchmarks, Ornith-1.0 demonstrates remarkable efficiency across
 
 ### Medium & Edge Scales (35B & 9B Class)
 * **Ornith-1.0-35B**: Achieved **64.2** on Terminal-Bench 2.1, completely outperforming the 397B Qwen 3.5-397B (53.5), and reached **75.6** on SWE-Bench Verified.
-* **Ornith-1.0-9B**: Reached **69.4** on SWE-Bench Verified, matching or surpassing 31B models like Gemma 4-31B (52.0) and Qwen 3.5-35B (70.0).
+* **Ornith-1.0-9B** scored **69.4** on SWE-Bench Verified, ahead of Gemma 4-31B (52.0) and just behind Qwen 3.5-35B (70.0).
 
 ## 6. Engineering recommendations for teams
 
@@ -140,8 +140,8 @@ Based on Ornith-1.0's Self-Scaffolding success, we offer four key engineering re
 > 3. **Implement Dual-Layer Evaluation (Deterministic Monitor + LLM Judge)**:
 >    Relying on a single verifier creates blind spots. Combine code-level boundary monitoring with LLM-based intent auditing for production safety.
 >
-> 4. **Capitalize on Edge Model Cost-Efficiency**:
->    Ornith-1.0-9B demonstrates that well-scaffolded 9B/35B models can match 100B+ models on domain-specific coding tasks, cutting inference costs by over 80%.
+> 4. **Test smaller models on your own tasks.**
+>    The 9B and 35B versions approach larger models on some coding tasks. To estimate savings, measure actual usage, retries, and task success rates.
 
 ## 7. Engineering perspective: benchmark leadership is not automatic authorization
 

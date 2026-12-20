@@ -5,11 +5,11 @@ pubDate: 2026-07-09
 updatedDate: 2026-12-12
 reviewedDate: 2026-12-12
 tldr:
-  - "先用具名 CPU 工作階段驗證輸出，再申請 GPU。"
+  - "先替 CPU 工作階段取個名字，確認能取回輸出後再申請 GPU。"
   - "資料集要另外上傳，停止機器前先檢查下載的檔案。"
 audience:
-  - "對 AI Engineering、實作方法與技術決策感興趣的工程師及產品團隊。"
-  - "希望拿到可執行重點，而不只是行銷摘要的讀者。"
+  - "想從本機終端機使用 Colab 運算資源的開發者"
+  - "準備讓 Agent 代跑訓練任務並取回結果的工程師"
 category: "AI Engineering"
 tags: ["AI Agent","Gemini","Machine Learning","Developer Tools","CLI"]
 cluster: "ai-agent"
@@ -32,7 +32,7 @@ colab new --help
 colab exec --help
 ```
 
-在 WSL 的 Ubuntu 環境中，已用這個版本核對說明頁。兩個子指令都接受 `-s` 指定工作階段，`exec` 另有 `-f` 可以讀本地檔案。若找不到 `colab`，先確認 uv 的工具目錄已加入 PATH。下面的遠端流程依官方範例整理，這次沒有登入帳號或配置雲端機器。
+我在 WSL 的 Ubuntu 環境裡核對過這個版本的指令說明。兩個子指令都接受 `-s` 指定工作階段，`exec` 另有 `-f` 可以讀本地檔案。若找不到 `colab`，先確認 uv 的工具目錄已加入 PATH。下面的遠端流程依官方範例整理，這次沒有登入帳號或配置雲端機器。
 
 ## 先用 CPU 確認工作階段
 
@@ -45,7 +45,7 @@ colab status -s smoke
 colab stop -s smoke
 ```
 
-預期標準輸出包含 `42`。如果建立失敗，先確認帳號權限與額度。若已建立但後續指令失敗，仍要檢查 `colab sessions`，手動停止這次建立的工作階段。別將本機終端機關閉視為已經釋放資源。
+預期標準輸出包含 `42`。如果建立失敗，先確認帳號權限與額度。若已建立但後續指令失敗，仍要檢查 `colab sessions`，手動停止這次建立的工作階段。關掉本機終端機後，雲端機器可能還在跑。
 
 > **花花的工程提醒**
 >
@@ -68,10 +68,10 @@ colab stop -s trainer
 
 ## 哪些步驟適合交給 Agent？
 
-讓 Agent 依照核准的檔案清單上傳、執行、下載與檢查結果。把 GPU 類型、最長執行時間、重試次數與費用上限交給外層工作流管理。每次都記下工作階段名稱，讓失敗處理程序能在下載失敗或使用者取消時找到該停止的機器。
+讓 Agent 依照核准的檔案清單上傳、執行、下載與檢查結果。由負責啟動任務的程式限制 GPU 類型、執行時間、重試次數和費用。每次都記下工作階段名稱，讓失敗處理程序能在下載失敗或使用者取消時找到該停止的機器。
 
 ## 延伸閱讀路徑
 
 1. 先以 [AI Agent 實戰指南](/blog/64-ai-agent-guide/)確認工具權限、停止條件與人工核准邊界。
-2. 再讀[長時間 Agent 的 Harness 設計](/blog/10-effective-harnesses-for-long-running-agents/)，處理 timeout、checkpoint、重試與資源清理。
+2. 再讀[長時間 Agent 的 Harness 設計](/blog/10-effective-harnesses-for-long-running-agents/)，了解逾時、進度保存、重試與資源清理的做法。
 3. 上正式環境前，用[部署前模擬](/blog/25-deployment-simulation/)演練額度耗盡、工作中斷與產物下載失敗。

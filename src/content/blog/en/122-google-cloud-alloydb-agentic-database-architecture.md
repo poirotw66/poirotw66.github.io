@@ -4,7 +4,7 @@ description: "A close look at AlloyDB for agents’ read-only nodes, dedicated C
 pubDate: 2026-09-27
 updatedDate: 2026-09-27
 tldr:
-  - "AlloyDB routes agent read bursts to temporary microVM PostgreSQL nodes that access fresh data through MCP but do not perform transactional writes."
+  - "AlloyDB routes agent read bursts to temporary PostgreSQL nodes running in microVMs. Agents connect through MCP to read recent data but cannot commit transactions through these nodes."
   - "Google describes isolation across compute, network paths, and dedicated Colossus storage segments, a stronger boundary than adding read quotas on the primary."
   - "Thousands of nodes, millions of agents, sub-millisecond I/O, and zero primary impact are Google architecture or test claims; the feature remains in Preview with limited independent reproduction."
 audience:
@@ -64,7 +64,7 @@ Independent compute alone does not prove the primary is protected. Teams also ne
 
 The public material repeatedly describes agent nodes as read-only and says they can read “up-to-the-second” or “sub-second freshness” production data. That is useful for search, retrieval, scenario analysis, and simulation: agents can use PostgreSQL SQL, indexes, vector, full-text, and spatial search, and can join current operational data with BigQuery or Spark lakehouse data.
 
-The read-only boundary is also a capability boundary. An agent node cannot commit a write to the OLTP primary, nor can its query be treated as part of a production write transaction. If an agent needs to place an order, change inventory, issue a refund, or update a customer record, an application service with explicit permissions and validation should use the established transaction path. Authorization, version checks, idempotency, conflict handling, and audit should be verified before committing the side effect. This is the same separation illustrated by the [Step Functions and AgentCore decision-validation case](/en/blog/102-aws-step-functions-agentcore-validation/): an agent’s reasoning output is not transaction authorization by itself.
+An agent node cannot commit a write to the OLTP primary, nor can its query be treated as part of a production write transaction. If an agent needs to place an order, change inventory, issue a refund, or update a customer record, an application service with explicit permissions and validation should use the established transaction path. Authorization, version checks, idempotency, conflict handling, and audit should be verified before committing a transaction. This is the same separation illustrated by the [Step Functions and AgentCore decision-validation case](/en/blog/102-aws-step-functions-agentcore-validation/): an agent’s reasoning output is not transaction authorization by itself.
 
 “Fresh” also has limits. A lag under one second does not mean a synchronous, transactionally consistent read against a particular primary commit, and it does not explain whether multiple queries share a consistent snapshot. For inventory, accounting, or risk workloads that depend on defined consistency semantics, teams need to confirm visibility, retry, and transaction boundaries in Preview documentation and with the service team, then use application-level version checks or pre-write validation as needed.
 
@@ -85,7 +85,7 @@ The post also omits details needed for an external rerun: node hardware, region,
 
 Google says agent nodes can start in seconds, scale back to zero when work ends, and are billed per active node-second. This can suit workloads with short traffic spikes and idle nodes between runs. It avoids paying continuously for a fleet of provisioned replicas just to wait for the next burst.
 
-But scale to zero does not mean every request avoids waiting or every task is cheap. Scheduling, connection setup, microVM startup, and the first-query latency at burst onset need measurement. The number of nodes required for a one-minute task, whether requests queue, and whether nodes are reused or shared all affect latency and billing. Google says billing is per second, but has not published a price sheet or end-to-end cost model sufficient to estimate a specific workload from the announcement. Teams should also count model tokens, agent orchestration, the MCP gateway, network transfer, lakehouse queries, and data governance.
+Once the node count reaches zero, how long will the next request take, and how much will it cost? Scheduling, connection setup, microVM startup, and the first-query latency at burst onset need measurement. The number of nodes required for a one-minute task, whether requests queue, and whether nodes are reused or shared all affect latency and billing. Google says billing is per second, but has not published a price sheet or end-to-end cost model sufficient to estimate a specific workload from the announcement. Teams should also count model tokens, agent orchestration, the MCP gateway, network transfer, lakehouse queries, and data governance.
 
 Use the team’s own traces to estimate capacity and cost: record queries per task, peak concurrency, node-active time, cold-start latency, P95/P99 query time, rejected queries, and primary latency. Compare fixed read replicas, quotas on the primary, and an agent-node pool on the same dataset and query mix, then decide whether the burst protection justifies the cost.
 
@@ -95,7 +95,7 @@ Use the team’s own traces to estimate capacity and cost: record queries per ta
 
 ## Workloads worth evaluating and an adoption checklist
 
-This design is most worth testing when many short-lived agents concurrently make read-only queries against fresh operational data and the primary’s tail latency must remain stable. If traffic is steady, the read set is small, or existing replicas are affordable, a new data platform may add more integration and governance surface than value. If work requires writes, cross-region disaster-recovery guarantees, or strict snapshot semantics, the public architecture description is not enough to decide whether the service fits.
+This design is most worth testing when many short-lived agents concurrently make read-only queries against fresh operational data and the primary’s tail latency must remain stable. If traffic is steady, the read set is small, or existing replicas are affordable, the extra work of integrating and managing a new platform may outweigh the benefits. If work requires writes, cross-region disaster-recovery guarantees, or strict snapshot semantics, the public architecture description is not enough to decide whether the service fits.
 
 After requesting Preview access, start with a controlled workflow that cannot trigger production side effects and verify:
 

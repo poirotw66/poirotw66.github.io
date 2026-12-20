@@ -61,7 +61,7 @@ The questions should also be atomic. Do not ask “How should this support ticke
 
 1. Is this a billing issue?
 2. Is the customer calm, frustrated, or angry?
-3. Is the priority can wait, this week, or today?
+3. Does this need attention today, sometime this week, or can it wait?
 4. Does this need human review?
 
 The application composes the final action. If policy changes, a team can adjust a weight, threshold, or branch in code instead of rewriting a giant prompt that contains every business rule.
@@ -84,7 +84,7 @@ TypeSafe’s workflow evals use security incidents, agent-trace observability, i
 
 This architecture is especially relevant to agents. A runtime does not need to ask a prose-generating model to own every tool call. It can ask whether to escalate, which tool applies, or whether evidence is sufficient, then keep permissions, transactions, and human intervention in the runtime.
 
-## 193.6x faster and 444.6x cheaper: inspect the measurement contract first
+## How did TypeSafe measure the speed and cost savings?
 
 The TypeSafe homepage currently shows **193.6x faster** and **444.6x cheaper**. These are not universal model benchmarks; they come from the company’s workflow tasks. The workflow-evals page says the chart averages four workflows, comparing each model configuration on accuracy, cost, and time under the same workflow, and also compares structured workflows with versions that put the entire policy into a prompt.
 
@@ -110,7 +110,7 @@ The accurate reading is not “Jev is 193.6x faster than every LLM.” It is: �
 
 ## RLCD and the parallel sampler: what the public material supports
 
-TypeSafe calls its training method Reinforcement Learning for Calibrated Decisions, or RLCD. The company contrasts it with RLHF and RLVR: the target is not preference for a piece of prose or verification of a string, but probabilities that better reflect epistemically honest confidence.
+TypeSafe calls its training method Reinforcement Learning for Calibrated Decisions, or RLCD. The company contrasts it with RLHF and RLVR: the target is not preference for a piece of prose or verification of a string, but probabilities that reflect how certain the model can reasonably be given the evidence.
 
 TypeSafe also describes a new model architecture and a parallel sampler, and says that Jev can answer multiple questions in one call. That supports a reasonable engineering inference: when the output space is a fixed decision type rather than arbitrary-length text, the model can specialize its output space, sampling strategy, and hardware utilization.
 
@@ -136,7 +136,7 @@ These are three different failure modes:
 
 > **Huahua's engineering note**
 >
-> Typed output makes errors easier for a system to catch; it does not make the domain truth automatic. Before production, measure semantic error, confidence calibration, human-escalation rate, and high-risk false approvals on held-out cases.
+> A ticket can have every field filled in correctly and still go to the wrong department. Before production, measure semantic error, confidence calibration, human-escalation rate, and high-risk false approvals on held-out cases.
 
 ## The SDK makes it feel like an API primitive, not a chat product
 
@@ -151,9 +151,9 @@ From an integration perspective, treat the call as a small decision function:
 
 This split also makes provider comparisons clearer. TypeSafe’s [System One Adapter](https://github.com/typesafe-ai/system-one-adapter-python) provides a drop-in replacement driven by OpenAI or Anthropic APIs. It can compare native structured output, prompted JSON, probability or discrete answer modes, retries, and latency. It does not prove that Jev wins; it helps you run the same questions, state, and policy against a reproducible interface.
 
-Jev also has a cardinality boundary. TypeSafe says that above 255 choices it uses a two-stage scoring process followed by an explicit choice, which can introduce extra latency. High-cardinality classification, long documents, and tasks that require open-ended explanation should not be treated as ideal simply because the API returns typed values.
+The number of choices also affects how Jev processes a question. TypeSafe says that above 255 choices it uses a two-stage scoring process followed by an explicit choice, which can introduce extra latency. High-cardinality classification, long documents, and tasks that require open-ended explanation should not be treated as ideal simply because the API returns typed values.
 
-## The other side of the cost advantage: you are buying workflow discipline
+## What else goes into the cost of running Jev?
 
 TypeSafe’s launch post lists input pricing at about USD 0.042 per million tokens and says output tokens are currently not separately metered; the homepage presents that as USD 42 per billion input tokens. That is attractive for high-volume routing, support triage, agent-trace review, or batch screening.
 
@@ -203,7 +203,7 @@ These gates also apply to ordinary structured-output LLMs. The real difference i
 >
 > The most interesting part of TypeSafe is not the claimed speedup. It is the attempt to repackage a model from a text service that answers questions into a decision component inside a workflow. Whether the direction works will depend on calibration, error cost, and replayability—not one demo multiplier.
 
-## A next reading path
+## Further reading for agent developers
 
 If you are designing an agent runtime, start with the [AI Agent architecture guide](/en/blog/64-ai-agent-guide/), then compare its execution boundaries with the [Agentic AI Platform Contract](/en/blog/93-agentic-ai-platform-contract/). For putting Jev and general LLMs on the same cost sheet, read [How to estimate LLM inference cost](/en/blog/94-llm-api-pricing-inference-cost/). For a more complete separation of planning, execution, and review, see [A Gemini 3.8 Flash coding-agent workflow](/en/blog/100-gemini-3-8-flash-coding-agent-workflow/).
 

@@ -1,5 +1,5 @@
 ---
-title: "RAG: Attach Retrieval to Generation, but Do Not Treat 2020 RAG as a Production RAG Platform"
+title: "RAG: How Retrieved Passages Shape a Language Model’s Answers"
 description: "A source-grounded reading of Lewis et al., NeurIPS 2020: BART is paired with a dense retriever over Wikipedia, and RAG-Sequence / RAG-Token condition generation on retrieved passages. RAG-Seq reaches 44.5 Exact Match on NQ; this is a 2020 method paper, not a 2025 production RAG platform and not an agent loop."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
@@ -8,7 +8,7 @@ tldr:
   - "RAG-Sequence shares one document across the whole output; RAG-Token may switch documents per token. On NQ test Exact Match, RAG-Seq is 44.5 and RAG-Token 44.1, above DPR extractive 41.5 and T5-11B+SSM 36.6 (Table 1)."
   - "This is seq2seq RAG over Wikipedia, not a production hybrid stack, a citation-faithfulness product, or a search / read / final agent loop. Later methods such as RAG-Anything, RAG-MCP, GraphRAG, DocMemo, and BM25-at-scale address different questions; their numbers do not belong in this paper."
 audience:
-  - "AI engineers who need to pull 2020 RAG out of later production RAG platforms and keep “retrieval conditions generation” as its own contract."
+  - "AI engineers who want to understand how the original RAG model uses retrieved passages to generate answers."
   - "Technical leads who must treat Wikipedia-as-memory, dense-only retrieval, and generated answers as adoption boundaries."
 tags: ["Paper Reading", "RAG", "Retrieval", "Information Retrieval"]
 image: "/paperReading/31-retrieval-augmented-generation/title_image.webp"
@@ -54,14 +54,14 @@ For the reading method itself, pair this with the [three-pass approach](/en/blog
 
 - **Problem:** Large pretrained models store facts in their parameters, yet still lag task-specific architectures on knowledge-intensive work; parametric memory is hard to update, hard to inspect, and prone to hallucination.
 - **Core insight:** Pair a pretrained seq2seq generator (BART) with a pretrained dense retriever (initialized from DPR) over a Wikipedia index. The decision point moves from “answer from parameters only” to “retrieve passages, then condition generation.” RAG-Sequence shares one document across the sequence; RAG-Token may switch documents per token.
-- **Strongest evidence:** Table 1 open-domain QA: on NQ, RAG-Seq 44.5 and RAG-Token 44.1 beat DPR 41.5, REALM 40.4, and T5-11B+SSM 36.6. Table 2 generation and classification: on Open MS-MARCO, RAG-Seq is +2.6 Bleu and +2.6 Rouge-L versus BART; on FEVER-3, 72.5 sits 4.3 points below the then pipeline SOTA of 76.8, with no intermediate retrieval supervision.
-- **Main boundary:** The memory is the December 2018 Wikipedia dump split into 21M 100-word chunks, not a private corpus; retrieval is dense MIPS, not a production hybrid; there is no agentic search / read / final loop, and no 2026 enterprise sense of citation faithfulness.
+- **Key evidence:** Table 1 open-domain QA: on NQ, RAG-Seq 44.5 and RAG-Token 44.1 beat DPR 41.5, REALM 40.4, and T5-11B+SSM 36.6. Table 2 generation and classification: on Open MS-MARCO, RAG-Seq is +2.6 Bleu and +2.6 Rouge-L versus BART; on FEVER-3, 72.5 sits 4.3 points below the then pipeline SOTA of 76.8, with no intermediate retrieval supervision.
+- **Main limitation:** The memory is the December 2018 Wikipedia dump split into 21M 100-word chunks, not a private corpus; retrieval is dense MIPS, not a production hybrid; there is no agentic search / read / final loop, and no 2026 enterprise sense of citation faithfulness.
 
 Core engineering takeaway: **RAG's most useful contribution is attaching retrievable non-parametric memory to a generator. This paper does not define a complete production RAG platform, a tool router, or an agent required to read evidence before answering.**
 
 > **Huahua in one sentence**
 >
-> Facts the parameters cannot hold or revise come from a Wikipedia index. The generator is still BART. The world has not become a browser, and it has not become MCP.
+> BART doesn't have to memorize every fact. Before it writes an answer, a retriever finds a few relevant Wikipedia passages for it to consult.
 
 ## Version and reading scope
 
@@ -75,11 +75,11 @@ DPR (Karpukhin et al.) appears here only as the retriever RAG uses. Unless the R
 
 This is a published NeurIPS paper, not a preprint.
 
-## The question the reader actually needs
+## The central question
 
-When a model must do knowledge-intensive generation, should engineering keep stuffing the world into parameters, or give it a replaceable non-parametric memory and let retrieved documents enter the generation condition? Lewis et al. answer: use pretrained BART as parametric memory, a DPR-initialized dense retriever over Wikipedia as non-parametric memory, and finetune end-to-end so $z$ is a latent variable for $y$.
+Can a model use an external collection of documents to answer questions about facts it did not memorize? Lewis et al. pair BART with a dense retriever initialized from DPR. The retriever searches Wikipedia, and the model treats the retrieved document $z$ as a latent variable when generating the answer $y$.
 
-The precise reading is not “is RAG today’s enterprise search product?” The real question is: **does attaching retrieval to generation move the score, on which tasks, and where does it fail because the memory is Wikipedia, the retriever is dense-only, or the answer need not be a citation?**
+**Which tasks benefit from looking up Wikipedia passages before answering?** Even when the answer is right, do the retrieved passages support it?
 
 ## Evidence map
 
@@ -94,19 +94,19 @@ Later sections keep numbers, author claims, and engineering judgment apart. “S
 
 ## Why the previous approach is insufficient
 
-Section 1 draws two 2020-era lines.
+Section 1 compares two ways of answering factual questions.
 
 **Parametric memory only.** Pretrained language models can store facts in weights (the paper cites Petroni et al. and Roberts et al. on closed-book QA). The downsides are stated as design facts: the memory is hard to expand, hard to revise, hard to attribute, and can hallucinate.
 
 **Differentiable retrieval that stops at extraction.** REALM and ORQA attach a masked LM to a differentiable retriever with promising results, but the downstream tasks remain open-domain **extractive** QA. The seq2seq workhorse of NLP had not yet been given non-parametric memory.
 
-So the prior approach is insufficient not because “nobody thought of retrieval,” but because **the control point was split**: either generate from parameters alone and leave world updates to retraining, or retrieve only to support span extraction. RAG changes the generator’s condition: $y$ must be marginalized over latent documents $z$.
+RAG combines retrieval with free-form generation. To estimate the probability of an answer $y$, it takes a weighted sum over candidate documents $z$.
 
 ## Core intuition
 
-Ignore the tables first. Closed-book is an exam with no notes: the whole of Wikipedia is compressed into BART’s weights. Open-book puts relevant passages on the desk before the answer is written. RAG is the second exam — and the passages arrive by dense nearest-neighbor search, not by browser clicks and not by few-shot prompting.
+Think of a closed-book exam. The model has to rely on what it learned in training. RAG makes the exam open-book by letting a retriever select passages to consult. Even if no passage contains the answer verbatim, the model can still compose one.
 
-Contrast three next steps that later writing often collapses:
+Later accounts often blur these three approaches. Here’s how the next step differs in each one.
 
 - **Closed-book seq2seq** (BART / T5): the next tokens are $y$, with no $z$ in the condition.
 - **RAG (this paper):** the next tokens are still generated $y$, but $p(y|x)$ is marginalized over retrieved Wikipedia passages. There is no thought channel and no environment observation.
@@ -116,7 +116,7 @@ Contrast three next steps that later writing often collapses:
 >
 > Do not read “the model retrieved Wikipedia” as “the system already is production RAG.” This paper does not define reranker inputs, outputs, or evaluation, and it has no ACL, private-corpus governance, or requirement to read evidence before the final answer.
 
-## Walk one example through the method
+## A worked example
 
 The walkthrough uses Figure 2’s Jeopardy teaching example for RAG-Token. It is not an independent experimental result. The input entity is Hemingway.
 
@@ -126,7 +126,7 @@ The walkthrough uses Figure 2’s Jeopardy teaching example for RAG-Token. It is
 4. **Output:** Figure 2’s posterior path corresponds to a Jeopardy clue that places both novels under one author. Table 3 gives a paper example: for input `The Divine Comedy`, RAG-S writes the three-part Inferno / Purgatorio / Paradiso split; BART writes Purgatorio twice.
 5. **Likely failure point:** if the task does not need facts (story generation in Appendix H), the retriever can collapse, fetching the same documents regardless of input; the generator learns to ignore $z$ and the model becomes BART. If the index is stale, leader questions drop from about 70% to 12% / 4% (Section 4.5). An extractive system scores 0% when the answer string is in none of the retrieved documents; RAG is still 11.8% correct on those NQ cases — that is parametric memory filling a hole, not a citation guarantee.
 
-The Hemingway item teaches **how the mechanism completes**. For open-domain QA scores, go to Table 1; for whether learned retrieval is load-bearing, go to Table 6.
+The Hemingway clue illustrates how RAG-Token draws on more than one passage in a single sentence. Table 1 compares open-domain QA results, and Table 6 tests whether fine-tuning the retriever helps.
 
 ## Technical mechanism
 
@@ -140,7 +140,7 @@ $$
 
 A larger inner product between $\mathbf{d}(z)$ and $\mathbf{q}(x)$ makes that passage more likely to enter the top-$k$. Raising $k$ lets more passages into the marginal; Figure 3 shows this helps RAG-Sequence on NQ monotonically, while RAG-Token peaks around 10 documents. Training uses $k\in\{5,10\}$.
 
-The generator $p_{\theta}(y_i|x,z,y_{1:i-1})$ is BART-large (400M in the methods text; Appendix G counts 406M, plus two BERT-base 110M encoders, for 626M trainable parameters). The input is the concatenation of $x$ and $z$. Those $\theta$ are the parametric memory.
+The generator $p_{\theta}(y_i|x,z,y_{1:i-1})$ is BART-large (400M in the methods text; Appendix G counts 406M, plus two BERT-base 110M encoders, for 626M parameters in total, including the frozen document encoder). The input is the concatenation of $x$ and $z$. Those $\theta$ are the parametric memory.
 
 The two marginals change **how long one document is allowed to govern**:
 
@@ -150,7 +150,7 @@ $$
 p_{\text{RAG-Sequence}}(y|x)\approx\sum_{z\in\text{top-}k}p_{\eta}(z|x)\prod_{i=1}^{N}p_{\theta}(y_{i}|x,z,y_{1:i-1}).
 $$
 
-Raising some $p_{\eta}(z|x)$ bets the entire answer on that one document. Decoding cannot be a single beam: run beam search per $z$ (Thorough Decoding also scores hypotheses that did not appear in that document’s beam); for long outputs, Fast Decoding approximates $p_{\theta}(y|x,z_i)\approx 0$ when $y$ was never generated from that $z_i$.
+Increasing a document’s $p_{\eta}(z|x)$ gives it more influence over the score for the entire answer. Decoding cannot be a single beam: run beam search per $z$ (Thorough Decoding also scores hypotheses that did not appear in that document’s beam); for long outputs, Fast Decoding approximates $p_{\theta}(y|x,z_i)\approx 0$ when $y$ was never generated from that $z_i$.
 
 **RAG-Token** may draw a different document per token:
 
@@ -194,7 +194,7 @@ Observation: on NQ, RAG-Seq 44.5 beats DPR 41.5 and REALM 40.4 without salient-s
 
 The authors’ account of why generation can beat extraction: documents that lack a verbatim span can still contribute; when the answer is in none of the retrieved documents, RAG is still 11.8% correct on NQ and an extractive model would score 0%. That **supports** “generation can patch holes with parametric memory.” It **does not support** “every answer has a provenance span.”
 
-The table **cannot** support a 2026 open-domain QA leaderboard, and it **cannot** be read as if DPR’s left-column 57.9 were absent. DPR is the retrieve-and-extract baseline in this table, not the paper this note is teaching.
+
 
 ### Table 2 / Table 4: generation is more specific than BART, but does not beat gold-context SOTA
 
@@ -240,17 +240,17 @@ The Broader Impact section already notes that Wikipedia is not unbiased and that
 1. **Wikipedia as memory.** 21M 100-word chunks from a December 2018 dump. Private corpora, permissions, and freshness SLAs are not in the table. Hot-swap shows that swapping the index changes answers, not that a production freshness pipeline exists.
 2. **Dense-only.** The main system is FAISS MIPS. BM25 appears only as an ablation, and it wins on FEVER. This paper is not a hybrid-stack blueprint.
 3. **Not an agent loop.** No thought, browser actions, or “read before final” gate. [Before Reasoning Can Fail](/en/paper-reading/15-before-reasoning-fails/) and later agent methods address a different problem.
-4. **Not a citation product.** The answer can be right while the documents are wrong; 11.8% of NQ successes occur when the answer string is missing from retrieved text. FEVER reports label accuracy; the evidence-sentence subtask was not run.
+4. **Not a citation product.** The answer can be right while the documents are wrong; on NQ questions where no retrieved passage contains the answer string, RAG still answers 11.8% correctly. FEVER reports label accuracy; the evidence-sentence subtask was not run.
 5. **TriviaQA SOTA is conditional.** The left column still has DPR ahead; 68.0 is the Wiki test.
 6. **Human evaluation is messy.** Table 4 disagrees with the prose 17%; the specificity column does not sum to 100%.
 7. **Keep later evidence separate.** Self-RAG, RAG-Anything, RAG-MCP, GraphRAG, DocMemo, FinRank, and 2025–26 agentic RAG leaderboards do not belong in these tables.
 8. **Retrieval can collapse.** Appendix H: on story generation and similar tasks the retriever becomes independent of the input and the model equals BART.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is this paper worth borrowing? When the task is knowledge-intensive generation or short-answer QA, you **will** maintain a replaceable document index, and you accept that answers are generated rather than guaranteed extractive spans. In that case, log retrieved $z$, generated $y$, and whether $y$ can actually be aligned to $z$ as separate fields. The query encoder may be learned; the document encoder and index may stay frozen and then be hot-swapped.
 
-When should this paper not be used as a construction drawing?
+When would following the paper’s approach be a poor fit?
 
 - If the files are scans, tables, or formulas that must dereference to the original artifact, read [RAG-Anything](/en/paper-reading/03-rag-anything/). This paper assumes text chunks.
 - If the problem is selecting one schema among many tools, read [RAG-MCP](/en/paper-reading/04-rag-mcp/). That is tool routing, not Wikipedia QA.
@@ -266,7 +266,7 @@ When should this paper not be used as a construction drawing?
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** the [arXiv abs](https://arxiv.org/abs/2005.11401), [v4 PDF](https://arxiv.org/pdf/2005.11401v4), and [HTML](https://arxiv.org/html/2005.11401v4) are readable under the [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/). The [NeurIPS 2020 abstract page](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html) and [camera-ready PDF](https://proceedings.neurips.cc/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf) open.
 - **Code:** the paper points at Hugging Face Transformers `examples/rag/`. That path is **404** on current `main`. The historical tag [v4.21.3 research_projects/rag](https://github.com/huggingface/transformers/tree/v4.21.3/examples/research_projects/rag) is reachable (HTTP 200). The [model docs](https://huggingface.co/docs/transformers/model_doc/rag) remain. This is not a frozen official runtime.

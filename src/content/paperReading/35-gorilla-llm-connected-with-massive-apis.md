@@ -4,12 +4,12 @@ description: "Gorilla 如何結合 API 文件檢索與微調，讓模型產生�
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "Gorilla 改的控制點是：在巨大、會變動的 API 文件目錄上，先檢索再呼叫，而不是像 Toolformer 那樣對少數固定 API 做 next-token 插入。"
+  - "當 API 多達上千個，文件又經常更新時，Gorilla 可以先查到對應的文件，再依照文件寫出呼叫方式。"
   - "APIBench 約 1,645 個 ML hub API；NeurIPS Table 1 上 Gorilla zero-shot 整體準確率 TorchHub／HuggingFace／TensorFlow Hub 為 59.13%／71.68%／83.79%，幻覺率 6.98%／10.95%／5.40%；同表 GPT-4 zero-shot 幻覺率為 36.55%／37.16%／78.65%。"
-  - "Retriever-aware training（RAT）讓模型能跟測時文件變更；差的檢索器在測試時反而會誤導。這不是 agent observation 迴圈，也不是 MCP 產品授權契約。"
+  - "研究團隊在微調時就提供 API 文件，讓模型學會根據新版文件調整呼叫方式。不過，如果測試時找錯文件，準確率反而可能下降。"
 audience:
-  - "正在把 function calling 從「幾個固定工具」擴到「上百上千個會變文件」的 AI 工程師。"
-  - "需要把 Toolformer、Gorilla、MidTool、RAG-MCP 拆成 few-API 訓練過濾器／目錄級檢索＋呼叫／mid-training 先驗／產品 schema 路由四層的技術負責人。"
+  - "準備把工具清單從幾個固定 API 擴充到上千個、還要跟上文件更新的 AI 工程師。"
+  - "想比較 Toolformer、Gorilla、MidTool 和 RAG-MCP 如何訓練模型或篩選工具的技術負責人。"
 tags: ["Paper Reading", "Agent Systems", "Tool Use", "Training"]
 image: "/paperReading/35-gorilla-llm-connected-with-massive-apis/title_image.webp"
 field: "NLP"
@@ -46,28 +46,28 @@ series:
 
 - **問題**：LLM 寫 API 呼叫時容易幻覺名稱、參數與用法；真實世界不是五個固定工具，而是會頻繁更新的巨大 API 目錄。
 - **核心洞見**：把工具使用做成 **檢索＋呼叫**：用 self-instruct 在 APIBench 上生成指令—API 對，再以 retriever-aware 方式微調 LLaMA-7B（RAT），讓模型學會讀取「Use this API documentation for reference: …」後面的文件並發出正確呼叫。
-- **最強證據**：NeurIPS Table 1。Gorilla zero-shot 在 TorchHub／HuggingFace／TensorFlow Hub 的 overall 為 59.13%／71.68%／83.79%，hallu 為 6.98%／10.95%／5.40%；同表 GPT-4 zero-shot 為 38.70%／19.80%／18.20% overall，hallu 36.55%／37.16%／78.65%。Figure 6 顯示測時改文件時，RAT 模型會跟著改呼叫。
-- **主要邊界**：語料是 ML hub 的 model-card／API JSON，不是任意 REST 產品目錄；評測是單次 AST 子樹匹配，不是多步 agent loop；差的檢索器會拖垮表現（Table 2）。不要把 APIBench 數字寫進 MidTool 或 RAG-MCP。
+- **關鍵證據**：NeurIPS Table 1。Gorilla zero-shot 在 TorchHub／HuggingFace／TensorFlow Hub 的 overall 為 59.13%／71.68%／83.79%，hallu 為 6.98%／10.95%／5.40%；同表 GPT-4 zero-shot 為 38.70%／19.80%／18.20% overall，hallu 36.55%／37.16%／78.65%。Figure 6 顯示測時改文件時，RAT 模型會跟著改呼叫。
+- **主要限制**：語料是 ML hub 的 model-card／API JSON，不是任意 REST 產品目錄；評測是單次 AST 子樹匹配，不是多步 agent loop；差的檢索器會拖垮表現（Table 2）。不要把 APIBench 數字寫進 MidTool 或 RAG-MCP。
 
 核心工程結論：**Gorilla 最值得保留的觀點，是將目錄級工具使用視為「檢索＋呼叫」問題，並讓模型在訓練時就看見檢索文件。APIBench 不是 MCP 產品的服務規格，後續方法的分數也不能混入本篇結果。**
 
 > **花花的一句話**
 >
-> 工具一多，問題就從「會不會插一次 API」變成「文件目錄那麼厚，你找不找得到、找錯了會不會硬叫」。
+> 當目錄裡有上千個 API，模型能不能找到正確的文件？如果手上的文件是舊版，它還會照著寫嗎？
 
 ## 版本與閱讀範圍 / Version and reading scope
 
-本文以 [Patil et al., NeurIPS 2024](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e4c61f578ff07830f5c37378dd3ecb0d-Abstract-Conference.html) 相機就緒論文集版本為主要數據與表號來源，並對照 [arXiv:2305.15334 v1](https://arxiv.org/abs/2305.15334) 預印本（2023-05-24 首發）。這是已正式發表的 NeurIPS 論文；arXiv 快照仍維持 v1 預印本型態。
+本文以 [Patil et al., NeurIPS 2024](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e4c61f578ff07830f5c37378dd3ecb0d-Abstract-Conference.html) 正式論文集版本為主要數據與表號來源，並對照 [arXiv:2305.15334 v1](https://arxiv.org/abs/2305.15334) 預印本（2023-05-24 首發）。這是已正式發表的 NeurIPS 論文；arXiv 快照仍維持 v1 預印本型態。
 
-作者順序依 PDF：Shishir G. Patil、Tianjun Zhang（共同一作）、Xin Wang（Microsoft Research）、Joseph E. Gonzalez（UC Berkeley）。NeurIPS 摘要將方法命名為 **Retriever Aware Training（RAT）**。Table 1 與 Table 2 的主要數字與 arXiv v1 一致；相機就緒版本相較預印本補充了 AST 與人工評估一致性（Table 3），並將約束條件呼叫與提示比較擴充為 Table 4 與 Table 5。
+作者順序依 PDF：Shishir G. Patil、Tianjun Zhang（共同一作）、Xin Wang（Microsoft Research）、Joseph E. Gonzalez（UC Berkeley）。NeurIPS 摘要將方法命名為 **Retriever Aware Training（RAT）**。Table 1 與 Table 2 的主要數字與 arXiv v1 一致；正式版相較於預印本補充了 AST 與人工評估一致性（Table 3），並將約束條件呼叫與提示比較擴充為 Table 4 與 Table 5。
 
 本文重點聚焦於 APIBench 建構、RAT 微調機制、AST 子樹匹配評測，以及檢索器對呼叫準確率與幻覺率的實質影響。方法定位與延伸脈絡參照站內已有的 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)、[MidTool](/paper-reading/23-midtool-agentic-tool-use/)、[RAG-MCP](/paper-reading/04-rag-mcp/) 與 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/) 分析。
 
 ## 讀者真正要回答的問題
 
-當工具從「計算機＋搜尋＋翻譯」變成「TorchHub／TensorHub／HuggingFace 上千個會改文件的 API」時，工程上是該繼續靠提示塞文件，還是該把**檢索進來的文件**寫進微調契約？Patil et al. 的回答是：先建 APIBench，再用 RAT 讓 LLaMA-7B 在訓練與推論都看見文件；評測用 AST 子樹匹配分開「幻覺」與「選錯但存在的 API」。
+如果模型要從上千個 API 中挑出一個，等到使用時才給它文件就夠了嗎？Patil 等人建立 APIBench，在微調 LLaMA-7B 時就把文件附在指令後面。評測時再用抽象語法樹（AST）比對，區分模型是選錯了現有的 API，還是編出了一個目錄裡找不到的 API。
 
-比較精確的讀法不是「Gorilla 是不是永遠比 GPT-4 強」。真正的問題是：**在目錄級 API 呼叫上，retriever-aware 微調相對於直接提示閉源模型，移動了哪些 overall／hallu，又在哪裡因為檢索品質、單次呼叫契約、或 ML hub 語料而出界？**
+**微調時讓模型練習讀文件，能提高多少呼叫準確率？如果找錯文件，模型還能做出正確選擇嗎？**
 
 ## 證據地圖 / Evidence map
 
@@ -82,21 +82,21 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1–2 把 2023 年前的兩條線寫清楚。
+論文前兩節指出，早期教模型使用工具的方法有兩個限制。
 
 **少數手寫工具＋提示**：Toolformer、瀏覽器、計算機、Python 解釋器等工作證明 LLM 可以呼叫工具，但通常假設工具集合小、文件可塞進 prompt。作者指出：一旦工具變成「會更新的雲端 API 目錄」，提示注入整本文件不再可行，幻覺名稱與參數會變成主失敗模式。
 
 **只展示 prompting、缺少系統評測與訓練管線**：同時間有不少「讓模型呼叫 API」的 demo，但缺少可擴的資料收集、holdout 評測、以及把檢索文件寫進微調的方法。作者也把一般程式合成與「線性、可核對的 API 呼叫」分開：後者比較像工具使用，較容易用 AST 對資料集做功能等價檢查。
 
-因此舊方法不夠的地方不是「沒人想過工具」，而是**控制點停在 few-API 或純提示**：要嘛工具太少，要嘛沒有把「文件檢索」當成訓練看得見的訊號。Gorilla 改的正是目錄規模下的檢索＋呼叫契約。
+Gorilla 把文件檢索納入微調流程，讓模型在訓練時就練習根據文件選擇 API、填入參數。
 
 ## 核心直覺 / Core intuition
 
 先不要看表。想像兩種教模型用工具的方式。
 
-[Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/) 像口袋裡只有五支筆：問自己「插一次 QA／計算機會不會讓後面幾個 token 更好猜」。Gorilla 像走進一座會改架的 API 圖書館：問題變成「先找到正確那一頁文件，再照文件發出呼叫；文件換了，呼叫也要跟著換」。訓練時若從不讓模型看見「Use this API documentation for reference: …」，推論時突然塞一份文件，模型可能當噪音、甚至被帶壞——Table 2 就是這件事的定量版。
+[Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/) 會檢查插入一次問答或計算機呼叫後，模型是否更容易預測接下來的文字。Gorilla 關心的是另一個問題。假設去背工具換了名稱或位置，模型能看懂更新後的文件，改用新的呼叫方式嗎？Table 2 比較了訓練時有沒有看過文件的兩種模型，Figure 6 則展示文件更新後的結果。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **Toolformer（note 25）**：下一步是 next-token 要不要插入一次 API；工具很少，損失過濾器決定留下與否。
 - **Gorilla（本篇）**：下一步是目錄裡檢索哪份文件、並發出可被 AST 核對的呼叫；訓練可以是 zero-shot 或 RAT。
@@ -106,7 +106,7 @@ Section 1–2 把 2023 年前的兩條線寫清楚。
 >
 > 論文自己寫：加上檢索**不總是**加分。zero-shot 微調在本範圍內可以很強；測時硬塞 BM25／差檢索，overall 會掉、err 會升。先問「訓練時有沒有見過檢索文件」，再問「測時檢索器夠不夠好」。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下把 Figure 3／Figure 6 的教學例走完機制，不是獨立實驗分數。
 
@@ -116,7 +116,7 @@ Section 1–2 把 2023 年前的兩條線寫清楚。
 4. **Output**：單次 API 呼叫字串（常伴隨 domain／provider／說明）。評測時把候選建成 AST，與資料集做子樹匹配（Figure 4）：匹配則算對；完全對不上資料集則算幻覺；對上錯誤 API 則算 err。
 5. **Likely failure point**：檢索取回錯文件時，zero-shot 訓練的模型可能被帶歪（Table 2 左側 BM25 欄）；約束題（參數量／準確率下界）會讓 overall 下降（Table 4）；HuggingFace 非 exhaustive，對非 Gorilla 模型作者改成較鬆的 domain 多選檢查——跨模型比較時要讀註解。
 
-這條例子教的是**機制怎麼走完**。要看三 hub 主表，應回到 Table 1；要看檢索是否多餘，應看 Table 2；要看測時改文件，應看 Figure 6。
+Table 1 比較三個平台的結果，Table 2 檢驗加上文件檢索是否有幫助，Figure 6 則展示文件更新時模型如何應對。
 
 ## 技術機制 / Technical mechanism
 
@@ -141,7 +141,7 @@ Section 1–2 把 2023 年前的兩條線寫清楚。
 
 ![Gorilla 論文 Figure 1：同一語音轉文字提示下，GPT-4 幻覺不存在模型、Claude 選錯函式庫，Gorilla 給出可用呼叫。](/paperReading/35-gorilla-llm-connected-with-massive-apis/paper/figure-1-api-call-examples.webp)
 
-*原文 Figure 1，論文 Introduction：閉源提示 vs Gorilla 的 API 呼叫對照。原圖可定位到 [ar5iv Figure 1](https://ar5iv.labs.arxiv.org/html/2305.15334#S1.F1)（資產 [code-examples.png](https://ar5iv.labs.arxiv.org/html/2305.15334/assets/code-examples.png)）。取自 arXiv／ar5iv 源檔；arXiv 頁面標示 perpetual non-exclusive license。本文依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 做教學引用；NeurIPS 正式版另受會議出版條款約束。*
+*原文 Figure 1，論文 Introduction：閉源提示 vs Gorilla 的 API 呼叫對照。原圖見 [ar5iv Figure 1](https://ar5iv.labs.arxiv.org/html/2305.15334#S1.F1)（資產 [code-examples.png](https://ar5iv.labs.arxiv.org/html/2305.15334/assets/code-examples.png)）。取自 arXiv／ar5iv 源檔；arXiv 頁面標示 perpetual non-exclusive license。本文依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 做教學引用；NeurIPS 正式版另受會議出版條款約束。*
 
 ![Gorilla 論文 Figure 3：上半為 self-instruct 與 API 資料庫訓練，下半為 zero-shot 或檢索增強推論。](/paperReading/35-gorilla-llm-connected-with-massive-apis/paper/figure-3-system-overview.webp)
 
@@ -151,7 +151,7 @@ Section 1–2 把 2023 年前的兩條線寫清楚。
 
 *原文 Figure 4，論文 Section 3.3：AST 子樹匹配評測。見 [ar5iv Figure 4](https://ar5iv.labs.arxiv.org/html/2305.15334#S3.F4)（資產 [ast.png](https://ar5iv.labs.arxiv.org/html/2305.15334/assets/ast.png)）。授權同上。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Table 1：目錄級準確率與幻覺
 
@@ -185,13 +185,13 @@ Figure 6 不是分數表，而是機制示意：文件升級或 registry 遷移�
 
 ## 消融與真正驅動結果的東西 / Ablations and what drives the result
 
-真正驅動 headline 的，不是「又一個 7B 對話模型」，而是三件事疊加：
+理解 Gorilla 的實驗結果時，有三個細節值得注意。
 
 1. **任務被收窄成可核對的單次 API 呼叫**（AST），而不是一般程式合成。
 2. **資料覆蓋目錄規模**（APIBench + self-instruct），讓微調看過大量 hub API。
-3. **RAT 讓文件成為一等公民**；但 Table 2 證明檢索品質與 train／test 一致性決定它是增益還是傷害。
+3. **RAT 把文件放進訓練範例**；但 Table 2 證明檢索品質與 train／test 一致性決定它是增益還是傷害。
 
-反面也重要：BM25 常增加 err；Oracle 微調卻不能在零文件時使用。工程上這很像「你到底在部署哪一種契約」——閉卷專家，還是開卷圖書管理員。
+Table 2 顯示，使用 BM25 有時會增加選錯 API 的比例，反過來說，微調時總能看到正確文件的模型，一旦拿不到文件，表現也會大幅下滑。
 
 ## 限制、效度威脅與不該推出的結論 / Limitations and unsupported readings
 
@@ -202,11 +202,11 @@ Figure 6 不是分數表，而是機制示意：文件升級或 registry 遷移�
 - **統計**：清單式 checklist 寫明 LLM 實驗因成本只跑一次，無 error bar。
 - **不要推出**：APIBench ≠ MCP 產品；Gorilla ≠ MidTool；檢索成功 ≠ 授權成功；後續 BFCL／OpenFunctions 產品線數字不屬於 Table 1。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 什麼時候值得借用 Gorilla？當你的痛點是 **「工具／文件太多且會變，模型會幻覺 endpoint」**，而且你可以接受：版本化 API registry、top-k 文件、AST 或 schema 驗證、以及 train／test 一致的檢索契約。適合的原型是內部 SDK／model hub／openapi 目錄的單次呼叫助手。
 
-什麼時候不要把這篇當成施工圖？
+哪些情況下不適合直接照著論文做？
 
 - 需要 thought–action–observation 多步迴圈時，讀 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)。
 - 只有少數固定 API、要問「這次呼叫有沒有讓後面 token 更好猜」時，讀 [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)。
@@ -215,11 +215,11 @@ Figure 6 不是分數表，而是機制示意：文件升級或 registry 遷移�
 
 > **花花的判斷**
 >
-> 先決定你要的是閉卷專家還是開卷管理員，再決定要不要 RAT。不要一邊用差檢索器、一邊怪模型「不會用工具」。
+> 遇到錯誤呼叫，先看檢索器找到了哪一份文件。文件本身就不對，模型即使照著寫也會出錯。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-08-27** 的直接 endpoint 狀態：
+以下是 **2026-08-27** 逐一檢查各個連結的結果：
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/2305.15334)、[v1 PDF](https://arxiv.org/pdf/2305.15334v1)、[ar5iv HTML](https://ar5iv.labs.arxiv.org/html/2305.15334) 可讀；[NeurIPS 2024 PDF](https://proceedings.neurips.cc/paper_files/paper/2024/file/e4c61f578ff07830f5c37378dd3ecb0d-Paper-Conference.pdf) 可讀。arXiv 標示 perpetual non-exclusive license；作者 checklist 稱程式／資料／模型以 **Apache 2.0** 開源。
 - **Project page**：[gorilla.cs.berkeley.edu](https://gorilla.cs.berkeley.edu) 可開啟。
@@ -227,7 +227,7 @@ Figure 6 不是分數表，而是機制示意：文件升級或 registry 遷移�
 - **模型**：HuggingFace 上可見 `gorilla-llm/*` 公開模型卡（API 列表可查）；本環境對部分模型頁 HTML 回 401，故權重下載路徑標為 **usable／需在瀏覽器再確認**，不宣稱已重跑 Table 1。
 - **最小有用 reproduction**：從 `data/apibench` 取一筆 JSON，手寫 `Use this API documentation for reference:` 前後兩種 prompt，比較模型是否改呼叫；再用 AST／字串匹配檢查是否落在資料集。這不能重現整張 Table 1。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：目錄級工具使用是 **檢索＋呼叫**；RAT 讓 API 文件在訓練時就進 prompt，而不只是推論時臨時貼上。
 2. **證據**：Table 1 上 Gorilla 0-shot 在三 hub 以更高 overall、更低 hallu 勝過同表 GPT-4 0-shot；Table 2 顯示差檢索會傷害，Oracle＋RAT 則推高上限；Figure 6 展示測時改文件。

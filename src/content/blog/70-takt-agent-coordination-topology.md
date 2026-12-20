@@ -1,11 +1,11 @@
 ---
 title: "多 Agent 怎麼協調：TAKT 的 YAML 工作流"
-description: "TAKT 用 YAML 工作流 topology 排多個 coding agent。這篇講協調控制點，不是又一篇「深度剖析」。"
+description: "TAKT 用 YAML 安排多個 Agent 分工寫程式。從規劃、實作到審查和修正，看看誰能改檔案、何時換模型，以及何時該停下來讓人接手。"
 pubDate: 2026-07-24
 updatedDate: 2026-08-28
 tldr:
   - "TAKT 以外部 YAML 拓撲替代單一 Prompt 指引，強行約束 AI Agent 在 Plan-Implement-Review-Fix 迴圈中的角色權限與切換邏輯。"
-  - "支援異質模型分層調度（Model Tiering）：由高階推理模型負責規劃與審查，低成本模型負責搬磚實作，達成顯著的 Token 成本最佳化。"
+  - "支援異質模型分層調度（Model Tiering）：由高階推理模型負責規劃與審查，低成本模型負責實作，達成顯著的 Token 成本最佳化。"
 audience:
   - "AI 系統架構師與 Platform Engineer"
   - "專注於 Agentic Coding 與 SDLC 自動化的開發團隊"
@@ -28,7 +28,7 @@ image: "/blog/70-takt-agent-coordination-topology/title_image.webp"
 
 ## 為什麼傳統單一 Agent 模式在複雜開發中會失效？
 
-在常規的 AI 輔助開發流程中，開發者習慣將所有需求、編碼規範與評測指令打包進單一 Prompt，期待模型能一口氣完成「分析 -> 設計 -> 寫 code -> 自自我審查 -> 修正」。然而，這種模式在正式團隊與長流程任務中存在三大瓶頸：
+在常規的 AI 輔助開發流程中，開發者習慣將所有需求、編碼規範與評測指令打包進單一 Prompt，期待模型能一口氣完成「分析 -> 設計 -> 寫 code -> 自我審查 -> 修正」。然而，這種模式在正式團隊與長流程任務中存在三大瓶頸：
 
 1. **Context 膨脹與記憶衰減**：當一個 Agent 同時承載架構設計、寫代碼與 Unit Test 時，歷史對話累積過多無關細節，導致後期的程式碼質量顯著下降。
 2. **審查職責模糊（Self-Review Softness）**：要求同一個模型既當實作者又當審查者，模型傾向於「寬容」自己的變更，容易跳過邊界條件的檢驗。
@@ -94,23 +94,23 @@ steps:
 
 開發者常提出一個非常核心的疑問：**「使用 TAKT 是否意味著能讓昂貴模型做規劃、便宜模型去搬磚，從而大幅降低 Agent 的訂閱與 API 成本？」**
 
-答案是：**完全正確，這正是 TAKT 在工程落地時最關鍵的經濟效益所在！**
+可以這樣分工。至於能省多少錢，還要把審查與反覆修正的費用算進去。
 
-### 1. 「高階指揮、便宜搬磚」的兩階段架構
+### 1. 規劃、實作與審查怎麼選模型
 
 在無調度的單一 Agent 模式下，開發者使用 Claude Code 或 Cursor 等高階工具時，無論是設計 API 規格還是寫 500 行簡單的 CRUD 程式碼，都是以相同的昂貴模型 Token 計費。若跑 20 輪對話，累積的 Input/Output Token 成本極為可觀。
 
 TAKT 透過步驟級別的 Provider 與 Model 指定，實現了**分層模型策略（Model Tiering）**：
 
 * **規劃與設計階段（Plan Phase）**：調用高推理能力的高價模型（例如 Claude 3.7 Sonnet, OpenAI o3-mini）。昂貴模型在此階段僅消耗少量 Token 產出精確的架構規格（Architecture Spec）與介面合約。
-* **代碼實作階段（Implement Phase）**：將產出的 Spec 餵給低成本、高吞吐的模型（例如 DeepSeek V3/R1, Claude Haiku 或開放權重模型）。便宜模型負責「搬磚」寫出大量程式碼與測試案例。
-* **評測與開閘階段（Review Phase）**：重新召回高階評測模型檢查程式碼品質與安全性。若發現瑕疵，將評測報告 JSON 丟回給便宜模型執行修正（Fix）。
+* **代碼實作階段（Implement Phase）**：將產出的 Spec 餵給低成本、高吞吐的模型（例如 DeepSeek V3/R1, Claude Haiku 或開放權重模型）。由它依照規格撰寫程式碼與測試案例。
+* **審查階段（Review Phase）**：重新召回高階評測模型檢查程式碼品質與安全性。若發現瑕疵，將評測報告 JSON 丟回給便宜模型執行修正（Fix）。
 
 ### 2. Context Scoping：讓便宜模型 Prompt 保持極簡
 
 便宜模型在進行複雜任務時容易出錯，很大程度上是因為 Prompt 太長包含太多雜訊。TAKT 透過 **Step-level Context Isolation** 解決了這個問題：
 
-- 搬磚模型在 `implement` 步驟時，**不需要讀取整個專案歷史或昂貴模型的思考過程（CoT）**。
+- 負責實作的模型在 `implement` 步驟時，**不需要讀取整個專案歷史或昂貴模型的思考過程（CoT）**。
 - 它只接受上一步 `plan` 所輸出的結構化 **Output Contract**（規格與 Task 目標）。
 - 輸入上下文極短（Short Context Window），使得便宜模型不僅出錯率大幅降低，Token 消耗量更降低了 60% 至 80%。
 
@@ -140,7 +140,7 @@ TAKT 支援多種底層引擎，並區分為 SDK 模式與 CLI 模式：
 ### 1. 強依賴 Git 倉庫狀態與初始化 Commit
 TAKT 的沙盒隔離機制完全建立在 **Git Worktree** 之上。這意味著：
 * TAKT 必須運行在已初始化的 Git 倉庫內，且**必須至少包含一個初始 Commit**。
-* 無法直接在非 Git 資料夾或全新的空白空目錄中運行 `takt run`。
+* 無法直接在非 Git 資料夾或空目錄中運行 `takt run`。
 
 ### 2. CLI 模式下的外部環境與依賴門檻
 雖然 SDK 模式（如 `claude-sdk`, `opencode`）僅需 Node.js 與 API Key，但若選擇 CLI Provider 模式（如 `claude`, `cursor`, `copilot`）：
@@ -151,7 +151,7 @@ TAKT 的沙盒隔離機制完全建立在 **Git Worktree** 之上。這意味著
 ### 3. 沙盒隔離與網路存取（Network Access）的衝突
 預設情況下，TAKT 的步驟沙盒（例如 macOS Seatbelt 或 Linux bubblewrap）會對 Agent 施加嚴格的檔案與網路限制：
 * 預設會封鎖外部網路連線，防止 Agent 擅自向外部發送敏感數據。
-* **副作用**：若搬磚模型在實作或測試過程中需要執行 `npm install`、`pip install` 或下載外部套件，會直接遭沙盒阻擋而失敗，必須手動開啟網路存取或放寬至 `full` 模式，這同時也削弱了安全邊界。
+* **副作用**：若負責實作的模型在實作或測試過程中需要執行 `npm install`、`pip install` 或下載外部套件，會直接遭沙盒阻擋而失敗，必須手動開啟網路存取或放寬至 `full` 模式，這同時也削弱了安全邊界。
 
 ### 4. 檔案大小與 Package 規模限制
 為了防止 Agent 在掃描專案時 Prompt 瞬間暴增或系統死鎖，TAKT 對輸入資產設有硬性邊界：
@@ -159,8 +159,8 @@ TAKT 的沙盒隔離機制完全建立在 **Git Worktree** 之上。這意味著
 * 單一檔案文字大於 **1 MB** 會自動跳過不進行讀取。
 * 包含超過 **500 個檔案** 的大型 Package 或路徑拒絕直接載入。
 
-### 5. Review-Fix 死迴圈與 Token 振盪風險
-若 YAML 拓撲中的 `review` 條件（Output Contract）定義過於模糊，或是搬磚模型的編碼能力與 Reviewer 要求的標準相差過大：
+### 5. 反覆審查與修正可能耗盡預算
+若 YAML 拓撲中的 `review` 條件（Output Contract）定義過於模糊，或負責實作的模型一直達不到審查標準：
 * 流程可能在 `implement -> review -> fix -> review` 之間產生振盪（Oscillating Fix Loop）。
 * **工程應對措施**：必須強制設定 `max_steps` 上限，並在連續修復失敗時觸發 Human Checkpoint，交由工程師接管，否則自動化仍有浪費 Token 的風險。
 
@@ -171,7 +171,7 @@ TAKT 的沙盒隔離機制完全建立在 **Git Worktree** 之上。這意味著
 | **流程控制** | 依賴 Prompt 提示詞引導，Agent 自行決定下一步 | 外部 YAML Workflow 強制約束 Step 轉移條件 |
 | **審查機制** | 容易被 Agent 自行跳過或敷衍審查 | 顯式（Explicit）Plan-Implement-Review-Fix 迴圈 |
 | **Context 管理** | 對話輪次增加導致 Context 膨脹與記憶喪失 | 每個 Step 擁有獨立 Persona、Knowledge 與最小上下文 |
-| **模型成本最佳化** | 全程使用同一高價模型，Token 費用居高不下 | 高價模型規劃/審查 + 低成本模型搬磚 (Model Tiering) |
+| **模型成本最佳化** | 全程使用同一高價模型，Token 費用居高不下 | 高價模型規劃/審查 + 低成本模型實作 (Model Tiering) |
 | **變更安全性** | 直接寫入當前 Working Tree，易污染本地環境 | 預設以獨立 Git Worktree 執行，提供完整 Audit Log |
 | **系統限制與邊界** | 無硬性沙盒邊界，易直接改壞全域環境 | 強依賴 Git Commit、預設封鎖網路存取、設有檔案規模上限 |
 | **可重用性** | 依賴個人 Prompt 記憶與習慣 | 流程可版本控管（Versionable）並在團隊間分享 |
@@ -182,7 +182,7 @@ TAKT 的沙盒隔離機制完全建立在 **Git Worktree** 之上。這意味著
 
 ## 總結與工程啟示
 
-TAKT 的出現代表了 AI 輔助開發（Agentic Coding）正在從「個人 Prompt 技巧」走向「聲明式架構工程（Declarative Infrastructure for Agents）」。它告訴我們：**好的 AI 開發流程，重點不在於找到一個完美無瑕的提示詞，而是在於設計一套健全的協調拓撲與約束機制。**
+讀一份 TAKT 的 YAML，就應該能看出誰有權改程式、什麼情況算審查通過、哪些問題需要退回修改。
 
 對於正在規劃 Enterprise 級別 AI 輔助開發體系的團隊來說，TAKT 的設計理念提供了極具價值的借鑑：
 1. **將審查（Review）與實作（Implementation）解耦**。

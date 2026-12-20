@@ -23,7 +23,7 @@ wideHeader: true
 guideVersion: "2026.09"
 image: "/blog/95-weknora-architecture/title_image.webp"
 ---
-If enterprise AI were a knowledge factory, the hard part would rarely be connecting an LLM to a chat window. The hard part is getting documents in, finding defensible evidence, invoking tools safely, and explaining why each answer took its path. **WeKnora** is worth studying because it does not stop at a RAG demo: Tencent positions it as an open-source LLM knowledge platform that supports RAG, autonomous reasoning Agents, a self-maintaining Wiki, and MCP while turning parsing, chunking, indexing, queues, permissions, and observability into a self-hostable system.
+How soon after a company uploads a policy can employees find it? Can the system identify the latest version, cite the right passage, and check that each employee has permission to read it? **WeKnora** is worth studying because it does not stop at a RAG demo: Tencent positions it as an open-source LLM knowledge platform that supports RAG, autonomous reasoning Agents, a self-maintaining Wiki, and MCP while turning parsing, chunking, indexing, queues, permissions, and observability into a self-hostable system.
 
 This article uses Tencent/WeKnora’s official repository, architecture documentation, and `v0.8.0` changelog as its baseline, checked on **September 8, 2026**. It is not a line-by-line code review. I first state what the official sources explicitly establish, then label the engineering conclusions that follow from those boundaries. For the RAG vocabulary, start with [Enterprise RAG: A Complete Guide](/en/blog/65-enterprise-rag-guide/); for the Agent control-plane language, see [The Complete Guide to AI Agents](/en/blog/64-ai-agent-guide/).
 
@@ -101,7 +101,7 @@ This pipeline separates “uploaded,” “parsed,” “indexed,” and “enri
 | Index | Parsing completes but search returns nothing | Chunks, embeddings, and BM25/vector indexes | Do not switch to a larger generation model first |
 | Enrichment | Basic retrieval works but Wiki/graph fields are absent | Enrichment jobs and pending count | Do not treat incomplete enrichment as complete knowledge |
 
-This follows the same diagnostic rule as [Enterprise RAG: A Complete Guide](/en/blog/65-enterprise-rag-guide/): locate the failure in ingestion, parsing, indexing, reranking, context, or generation before changing the model. WeKnora’s status and queue design provide operational seams for that diagnosis.
+This follows the same diagnostic rule as [Enterprise RAG: A Complete Guide](/en/blog/65-enterprise-rag-guide/): locate the failure in ingestion, parsing, indexing, reranking, context, or generation before changing the model. WeKnora’s job status and queue records help pinpoint the failing step.
 
 ## 3. Answer flow: hybrid retrieval with SSE
 
@@ -125,11 +125,11 @@ An answer can be read as seven stages:
 | Agent | plan/ReAct → knowledge/MCP/web/Skill → observe → answer | Decomposition, cross-source work, or actions | Tool scope, OAuth, sandbox, max steps, human escalation |
 | Wiki | Agent creates structured Markdown → graph/revision | Turning exploration into maintainable knowledge | Revision, source, author, rollback, staleness |
 
-“Agent” is not a larger chat button. It allows more states and side effects to cross the boundary. That helps with dynamic tasks, but changes latency, cost, permissions, and reproducibility at every step. This is why [Agentic AI Platform Contract](/en/blog/93-agentic-ai-platform-contract/) treats Evidence, Policy, Judge, and Trace as one surface instead of reporting only answer accuracy.
+In Agent mode, the system can call tools and change external data. That helps with dynamic tasks, but changes latency, cost, permissions, and reproducibility at every step. This is why [Agentic AI Platform Contract](/en/blog/93-agentic-ai-platform-contract/) treats Evidence, Policy, Judge, and Trace as one surface instead of reporting only answer accuracy.
 
-## 4. Agent, MCP, Skills, and memory: closing the action plane
+## 4. How WeKnora controls access to tools and memory
 
-WeKnora’s Agent capabilities are several distinct boundaries rather than one framework abstraction.
+Several components share responsibility for deciding what an agent can do.
 
 ### ReAct is orchestration, not an authorization system
 
@@ -206,7 +206,7 @@ Beyond standard Docker Compose, the official architecture document lists several
 
 Optional profiles show the same trade-off. You can begin with ParadeDB’s built-in BM25 + pgvector path, then switch to Qdrant, Milvus, Weaviate, Doris, or external Elasticsearch/OpenSearch. You can enable Neo4j GraphRAG, SearXNG Web Search, MinIO, and Langfuse, but every added service creates another version, network, backup, permission, and alerting responsibility.
 
-## 7. One complete walk: an enterprise policy question
+## 7. How WeKnora answers a question about company policy
 
 Suppose someone asks, “How does a new engineer request production read-only access?” This is not just a text-generation problem; the platform must prove it used the right policy version without turning a request into an automatic permission mutation.
 
@@ -262,7 +262,7 @@ If you are putting WeKnora into a PoC, answer these eight questions first:
 
 Missing one item does not mean you cannot experiment. It means that item belongs in the PoC acceptance criteria rather than a “governance later” backlog.
 
-## Conclusion: a decomposable knowledge operating system
+## What to expect when self-hosting WeKnora
 
 After reading WeKnora, I would not reduce it to “another Tencent RAG project.” A more accurate reading is a Go control plane connecting multi-format document processing, hybrid retrieval, Wiki, ReAct Agents, MCP, sandboxed Skills, long-term memory, and enterprise governance into a self-hostable, replaceable, observable workflow.
 

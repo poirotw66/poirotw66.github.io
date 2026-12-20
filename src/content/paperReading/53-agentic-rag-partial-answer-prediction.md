@@ -4,13 +4,13 @@ description: "如何從 Agentic RAG 的中間答案與軌跡訊號預測品質�
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
-  - "這篇研究不等最後答案才評估 Agentic RAG，而是在每一輪產生 partial answer 後預測 quality 與 utility，判斷下一輪是否仍值得花 retrieval 與 generation 成本。"
-  - "Quality predictor 比 utility predictor 更容易學；在 Search-R1 上，最佳 quality Pearson 約 0.438，utility 最佳約 0.321，顯示「現在夠不夠好」和「再做一輪會不會變好」不是同一個訊號。"
-  - "控制器以預測的 partial quality／utility 做 early stopping；thetaP=0.3、thetaU=0.2 時，平均 iterations 由 3.21 降到 2.86，少 10.89%，仍保留自然停止品質的 97.60%。"
-  - "證據仍受限於 Search-R1、R1-Searcher、三個 multi-hop QA benchmark、F1 probe 與固定 threshold；公開 code 可讀，但大型 trajectory、index、checkpoint 與資料沒有隨 repository 提供。"
+  - "每輪搜尋後，系統先估計目前答案有多好、比上一輪進步多少，再決定值不值得繼續查。"
+  - "在 Search-R1 上，預測值與實際分數的皮爾森相關係數，答案品質最高約 0.438，單輪增益最高約 0.321。相較之下，判斷這一輪進步了多少更難。"
+  - "將品質與增益門檻分別設為 0.3 和 0.2，平均檢索輪數從 3.21 降到 2.86，少了 10.89%，答案 F1 仍有原本的 97.60%。"
+  - "實驗只測了 Search-R1、R1-Searcher 和三個多跳問答資料集，採用 F1 和固定門檻。作者公開了程式碼，但沒有附上完整的搜尋紀錄、索引、模型檢查點或資料集。"
 audience:
-  - "設計 agentic RAG、multi-hop retrieval、trajectory evaluation 或 adaptive inference 的 AI 工程師"
-  - "需要在回答品質、retrieval rounds、token、延遲與 early stopping 之間做可驗證取捨的研究與平台團隊"
+  - "開發多輪檢索系統，或想根據問題難度調整推論成本的工程師"
+  - "需要衡量提早停止對答案品質、檢索輪數、詞元用量與延遲有何影響的團隊"
 tags: ["Paper Reading", "RAG", "Agentic RAG", "Retrieval", "Evaluation", "Observability"]
 image: "/paperReading/53-agentic-rag-partial-answer-prediction/title_image.webp"
 field: "Information Retrieval"
@@ -43,174 +43,174 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：Agentic RAG 在多輪 query、retrieve、read、reasoning 之後才產生最終答案；如果每個 instance 都跑到自然停止，可能在答案已經足夠後繼續花成本，也可能在已經失敗時反覆搜尋。論文問的是：能不能在每一輪的 partial answer 出現時預測它的 quality 與 utility？
-- **核心洞見**：partial quality 與 incremental utility 是兩個不同 target。Quality 問「現在的 answer 有多接近 ground truth」，utility 問「從上一輪到現在增加了多少」；前者較可預測，後者的正負方向更受 trajectory、retrieval noise 與 task 影響。
-- **最強證據**：作者在 Search-R1 與 R1-Searcher 的 HotpotQA、2WikiMultiHopQA、MuSiQue 上測試 supervised 與 unsupervised predictors。Search-R1 的 quality Pearson 最高約 0.438、utility 最高約 0.321；controller 在 thetaP=0.3、thetaU=0.2 時將平均 iterations 由 3.21 降至 2.86，減少 10.89%，保留 97.60% 的自然停止品質。
-- **主要邊界**：partial answer 以 F1 against gold answer probe；它不等於 open-ended answer quality，也不代表 threshold 能直接轉移到新的 retriever、model、corpus、答案型態或 controller。probing 本身還需要 generation cost。
+- **問題**：有時候第一輪就找到了答案，系統卻還在查。有時候系統從一開始就找錯方向，多查幾輪也無濟於事。能不能在每輪結束時就看出這些跡象？
+- **核心洞見**：答案品質（quality）衡量目前的答案和標準答案有多接近。單輪增益（utility）衡量這一輪比上一輪進步或退步多少。後者較難預測，也無法直接告訴我們下一輪會不會進步。
+- **關鍵證據**：作者用 HotpotQA、2WikiMultiHopQA、MuSiQue 測試 Search-R1 和 R1-Searcher，比較監督式與非監督式預測方法。Search-R1 的品質和增益預測，最高皮爾森相關係數分別約為 0.438 和 0.321。當 thetaP=0.3、thetaU=0.2，平均輪數從 3.21 降到 2.86，減少 10.89%，F1 仍有自然停止時的 97.60%。
+- **主要限制**：F1 衡量中間答案和標準答案的字詞重疊程度，很難據此判斷一篇長答案寫得好不好。換了檢索器、模型、語料庫或答案格式，門檻也得重新驗證。另外，為了評分而生成中間答案，本身就要花錢。
 
-核心工程判斷：**這篇 paper 把 Agentic RAG 的 stopping decision 從固定 round cap 推向 trajectory-aware control，最有價值的不是 10.89% 這個單一節省率，而是把「目前品質」「下一輪增益」「自然停止基線」「額外 probe 成本」放在同一個可記錄的 decision contract 裡。** 但它仍是 benchmark-bound 的 predictor/controller 研究，不是 production RAG 的普遍 early-stopping guarantee。
+**少查 10.89% 的輪數，能省下多少錢？** 要回答這個問題，得把每輪生成中間答案的成本也算進去，再跟原本讓系統自行停止的結果比較。我會把每輪的品質估計、增益估計、停止理由和花費都記下來，才能看出哪些問題提早停得好，哪些停得太早。
 
 > **花花的工程提醒**
 >
-> Early stopping 不是「預測夠好就停止」這麼簡單。若 predictor 看不到 missing evidence、query rewrite、retriever recall、answer abstention 或 downstream risk，停止節省的可能只是 token，卻把不可見的 correctness debt 留給下一層。
+> 假設問題要比較兩家公司的營收，系統卻只查到其中一家。就算模型對這個數字很有把握，也還缺另一半證據。決定要不要停之前，先看看問題的每一部分是不是都有資料支持。
 
 ## 版本、來源與讀者問題
 
-本文讀的是 [Predicting Partial Answer Quality and Utility in Agentic Retrieval-Augmented Generation](https://arxiv.org/abs/2609.16453) v1，arXiv 於 2026-09-15 提交；作者為 Fangzheng Tian、Debasis Ganguly 與 Craig Macdonald，metadata 另列 CIKM 2026 accepted full paper。本文核對了 [完整 arXiv HTML](https://arxiv.org/html/2609.16453v1)、[PDF](https://arxiv.org/pdf/2609.16453v1)、Figures 1–5、Tables 1–4、Section 3–7、limitations／future work，以及作者的 [agentic_rag_predictions code repository](https://github.com/DanielTian97/agentic_rag_predictions)。論文頁面標示 ACM article 的 CC BY 4.0，本文的 body figures 直接取自原始 HTML assets。
+本文讀的是 [Predicting Partial Answer Quality and Utility in Agentic Retrieval-Augmented Generation](https://arxiv.org/abs/2609.16453) v1，arXiv 於 2026-09-15 提交；作者為 Fangzheng Tian、Debasis Ganguly 與 Craig Macdonald，論文資料頁另註明 CIKM 2026 已接受這篇完整論文。本文核對了 [完整 arXiv HTML](https://arxiv.org/html/2609.16453v1)、[PDF](https://arxiv.org/pdf/2609.16453v1)、Figures 1–5、Tables 1–4、Section 3–7、limitations／future work，以及作者的 [agentic_rag_predictions code repository](https://github.com/DanielTian97/agentic_rag_predictions)。論文頁面標示 ACM article 的 CC BY 4.0，本文插圖取自論文 HTML 版。
 
 讀者問題是：**對會反覆搜尋的 Agentic RAG，什麼時候「再查一輪」真的值得，什麼時候只是把已經穩定的答案再攪亂？** 這個問題可以接在 [VikingRAG 的結構化 evidence navigation](/paper-reading/48-vikingrag-structured-document-retrieval/)、[DocMemo 的 dynamic evidence discovery](/paper-reading/21-docmemo-dynamic-evidence-discovery/) 與 [EvoOntology 的 self-evolving retrieval structure](/paper-reading/50-evoontology-self-evolving-ontology/) 後面讀：本篇把重點從「怎麼找」移到「何時停」。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
-| **論文直接支持** | Partial quality／utility 的定義、trajectory prefix、probe scheme、supervised／unsupervised predictors、Search-R1 與 R1-Searcher setup、三個 multi-hop QA datasets、相關係數、ablation、threshold controller 與 iteration／quality trade-off。 |
-| **作者主張** | Quality 比 utility 更容易預測；trajectory signals 能在自然停止前提供 early-stopping evidence；簡單 controller 可以降低平均 iterations 並保留大部分自然停止品質。 |
-| **證據尚未建立** | predictor 在 open-ended long-form answer、不同 corpus、不同 LLM、不同 retriever、工具失敗或 adversarial retrieval 下的 transfer；也沒有證明 F1 probe 等於真實使用者 utility。 |
-| **我的工程推論** | 把 stop decision 記成可回放的 controller event：trajectory prefix、predicted P／U、threshold version、evidence gap、probe cost、natural-stop comparator 與 human／policy override 必須一起保存。 |
+| **論文直接支持** | 研究定義了答案品質和單輪增益，並在兩個模型、三個多跳問答資料集上比較預測方法、特徵組合與停止門檻。 |
+| **作者主張** | 估計目前的品質比估計單輪增益容易。從歷次搜尋紀錄判斷何時停止，可減少平均檢索輪數，保留大部分原有的答案品質。 |
+| **證據尚未建立** | 換成開放式長文、其他模型或語料庫，或碰到工具失敗和惡意內容時，還能不能準確預測？F1 分數又有多能反映讀者的實際需求？ |
+| **我的工程推論** | 要能重現每次停止的決定，就得記下歷次搜尋、預測分數、門檻版本、缺少的證據、評估成本、自然停止的結果，以及人工或規則介入的紀錄。 |
 
-### Paper Essence Contract
+### 六個問題看懂研究
 
-1. **它解決什麼問題？** 它要在 Agentic RAG 每輪中間狀態形成時，預測 partial answer quality 與 utility，讓系統可以提早停止、避免無效的額外 retrieval。
-2. **為什麼既有方法不夠？** 固定 iteration cap 不知道每個 instance 的 saturation point；只看最後答案又無法在下一輪以前做控制；只預測 quality 也不能回答「再做一輪是否會增加價值」。
-3. **核心技術想法是什麼？** 從 trajectory prefix 建立 answer、retrieval、confidence、similarity 與 query-iteration alignment features，訓練 quality／utility predictors，再把預測值交給簡單的 state-based early-stopping controller。
-4. **一個 input 怎麼走？** question → initial answer／retrieval trajectory → 每輪取得 partial answer probe → 建立 prefix features → 預測 P_i 與 U_i → 依 thetaP／thetaU 判斷 stop、rollback 或 continue → 與 natural stopping 比較 iterations 與 quality。
-5. **什麼證據支撐 headline claim？** Table 2 的 trajectory statistics、Table 3 的 predictor correlations、Table 4 的 feature ablation、Figure 3 的 utility distribution、Figure 4 的 trajectory patterns 與 Figure 5 的 stopping trade-off。
-6. **claim 在哪裡停止？** 研究展示的是固定 models、datasets、retriever、probe 與 threshold 下的 control evidence，不是可任意轉移的 quality oracle，也沒有處理所有 open-ended、tool-use 或 production risk。
+1. **它解決什麼問題？** 每輪檢索結束時，系統能否根據中間答案判斷該不該停？
+2. **為什麼既有方法不夠？** 每道題需要的輪數不同，統一設上限容易讓簡單題查太久、難題又查不夠。等最終答案出來才評分，就來不及調整了。
+3. **核心技術想法是什麼？** 從歷次搜尋紀錄中取出答案、檢索結果、信心分數、相似度，以及查詢和原始問題的關聯程度，訓練模型估計品質與增益，再由控制器決定下一步。
+4. **一個問題怎麼處理？** 產生初步答案 → 逐輪檢索並生成中間答案 → 根據搜尋紀錄估計 $P_i$ 和 $U_i$ → 對照兩個門檻，決定停止、退回先前答案或繼續查 → 與自然停止時的輪數和品質比較。
+5. **哪些數據支持結論？** 表 2 到表 4 分別列出搜尋紀錄的統計、預測與實際分數的相關性，以及特徵消融實驗。圖 3 到圖 5 呈現增益分布、答案隨輪次變化的情形，以及提早停止的代價。
+6. **這些結果適用到哪裡？** 研究固定了模型、資料集、檢索器、評估方式與門檻。面對開放式問答或需要呼叫工具的任務，效果還有待驗證。
 
 ## 核心直覺：讓 Agent 看見「現在答案」與「下一輪價值」的差別
 
-一般 agentic RAG loop 會把「還能不能找到更多 evidence」和「是否已經有足夠 answer」混成一個 continue heuristic。這篇 paper 先把它拆開：
+「還能找到更多資料嗎？」和「現有資料夠不夠回答問題？」是兩個不同的問題。先分清楚四個概念。
 
-- **Partial quality $P_i$**：第 $i$ 輪的 answer $a_i$ 對 gold answer $a^*$ 的品質，作者以 F1 作為 benchmark probe。
+- **Partial quality $P_i$**：第 $i$ 輪的答案 $a_i$ 和標準答案 $a^*$ 之間的 F1 分數。
 - **Utility $U_i$**：本輪相對前一輪增加的品質，定義為 $U_i = P_i - P_{i-1}$；它可以是正、負或接近零。
-- **Natural stopping**：原始 Search-R1 或 R1-Searcher 按自己的 agent loop 停止；這是 controller 的 quality／cost comparator，不是 oracle。
-- **Control decision**：predictor 只看目前與過往 trajectory prefix，不能直接偷看未來 gold score；controller 用 predicted P／U 與 thresholds 做 stop、rollback 或 continue。
+- **Natural stopping**：讓 Search-R1 或 R1-Searcher 按原有規則自行停止，作為比較成本與品質的基準。
+- **Control decision**：預測器只看截至當下的紀錄。控制器再將兩個預測值與門檻比較，決定停止、退回舊答案，或繼續搜尋。
 
-這個拆分讓一個常見錯誤變得可見：如果目前 answer 已很穩，quality 可能高而 utility 低，繼續 search 的 expected value 很小；如果目前 answer 很差但 utility 正，下一輪可能仍值得做；如果 quality 低且 utility 負，盲目繼續不一定能修復。真正的 controller 需要兩個 signal，且要知道 predictor uncertainty 與證據缺口，而不是只設一個 fixed cap。
+例如，答案得分很高，最近幾輪卻幾乎沒有進步，繼續查的收益可能很小。反過來，分數雖低卻逐輪上升，多查一輪或許值得。要是分數低又持續下滑，就得檢查搜尋方向有沒有偏掉。
 
 ## Worked example：沿著 Figure 1 走一遍 Agentic RAG
 
 ![Figure 1：Agentic RAG pipeline 與每輪 partial-answer prediction 的位置](/paperReading/53-agentic-rag-partial-answer-prediction/paper/figure-1-in-trajectory-prediction.png)
 
-*圖 1（原論文 Section 3.1，trajectory 與 in-trajectory prediction）：question 先進入初始 reasoning，再反覆 query、retrieve、產生 partial answer；predictor 在每輪 prefix 上估計品質／utility，controller 再決定停止或繼續。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S3.F1)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
+*圖 1（原論文 Section 3.1，搜尋流程與預測時機）：模型先根據問題做初步推理，再逐輪查詢、檢索和生成中間答案。每一輪結束後，預測器估計品質和單輪增益，控制器再決定是否繼續。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S3.F1)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
-用論文 Figure 1 的抽象流程來看，一個 input 不是直接走到 answer，而是形成 trajectory：
+圖 1 描述了從收到問題到決定是否停止的五個步驟。
 
-1. **初始狀態**：question $q^*$、初始 reasoning／retrieval state $r_0$ 與模型依 parametric knowledge 產生的 $a_0$。$i=0$ 也可以沒有外部 passage，因此它不是「空答案」。
-2. **第 $i$ 輪**：agent 產生 query $q_i$、取得 context $c_i$、更新 retrieval state $r_i$，再 greedy decode 出 partial answer $a_i$。
-3. **形成 prefix**：trajectory 可寫成 $tau_i = (q^*, r_0, \{q_j,c_j,r_j\}_{j=1}^{i})$。Predictor 只能使用 prefix 內的 answer、retrieval 與 trajectory features。
-4. **建立 target 的離線真值**：研究者用 benchmark gold answer 計算 $P_i = F1(a_i,a^*)$，再計算 $U_i=P_i-P_{i-1}$。production controller 不會知道這個 gold score，所以需要學習預測。
-5. **controller 做決策**：若預測 quality 高或 predicted utility 已經低到值得停止，就結束；若曾經進入高品質狀態卻後續退化，state machine 可以 rollback 到較早的 answer；其他情況繼續 retrieval。
+1. **初始狀態**：收到問題 $q^*$ 後，模型建立初始推理或檢索狀態 $r_0$。即使還沒讀到外部文件，也可以憑已有知識產生答案 $a_0$。
+2. **第 $i$ 輪**：代理產生查詢 $q_i$、取回相關內容 $c_i$，更新檢索狀態 $r_i$，再用貪婪解碼產生中間答案 $a_i$。
+3. **整理歷次紀錄**：截至本輪的紀錄可寫成 $\tau_i = (q^*, r_0, \{q_j,c_j,r_j\}_{j=1}^{i})$。預測器只能使用這段紀錄中的資訊。
+4. **離線計算分數**：研究者用標準答案計算 $P_i = F1(a_i,a^*)$ 和 $U_i=P_i-P_{i-1}$。實際上線時沒有標準答案可查，必須靠模型估計。
+5. **決定下一步**：若預測結果顯示目前答案已經夠好，就停止搜尋。如果之前的答案品質很高，後來卻變差，控制器可以退回最早達標的答案。其他情況則繼續搜尋。
 
-這個 worked example 的重點不是 Figure 1 的箭頭很漂亮，而是 decision point 被放在 partial answer 形成之後、下一輪成本發生之前。也要注意它保留了 evaluator mismatch：F1 是研究用 probe；真實使用者可能在意 citation completeness、freshness、policy compliance、解釋性或 abstention，而不是字面 token overlap。
+系統做決定的時機很重要。這一輪已經有了答案，下一輪還沒開始花錢。至於要用什麼標準決定「夠好」，得看任務。使用者可能更在意引用齊不齊全、資料新不新、解釋能不能看懂，以及證據不足時系統會不會坦白說不知道。單靠 F1 很難看出這些差別。
 
-## 方法與 predictor：從 trajectory prefix 取訊號
+## 如何從歷次搜尋預測答案品質與增益
 
-### Signals 分成 answer、retrieval 與 trajectory
+### 預測器會看哪些資訊？
 
-作者把 feature family 分成幾組。Intra-iteration features 觀察本輪 query／context 的 query performance prediction、answer confidence 與 answer state；inter-iteration features 觀察相鄰或窗口內的 answer／query／context similarity、RBO、SBERT similarity 與 confidence delta；question-iteration alignment 則問新 query 與原問題是否仍對齊。這些 signals 的目的不是宣稱某個 feature 是因果原因，而是用 prefix 的可觀測變化估計 P_i 與 U_i。
+作者把特徵分為三組。第一組只看本輪，包括查詢與檢索內容的品質估計、模型對答案的信心和目前答案的狀態。第二組比較最近幾輪的答案、查詢與檢索內容，例如排名重疊程度（RBO）、語意相似度（SBERT）和信心分數的變化。第三組則檢查新查詢有沒有偏離原始問題。這些特徵用來估計 $P_i$ 與 $U_i$，無法單憑它們判斷分數變動的原因。
 
-Predictor 有 supervised 與 unsupervised 兩條路。Supervised 路徑用 cross-encoder／regressor 類模型直接學 partial answer quality 或 utility；unsupervised 路徑組合 similarity、confidence、retrieval signals。部分版本用 MLP 以 window $w$ 聚合最近 $1$、$3$、$5$ 個 states，hidden layers 是 16 與 8。作者也比較 probing 與 non-probing：probe 可以更直接量 partial answer，但需要額外 generation；non-probing 省成本，改用已有 trajectory。
+監督式方法用交叉編碼器或迴歸模型預測答案品質或增益。非監督式方法則綜合相似度、信心分數和檢索結果。部分實驗用多層感知器（MLP）整合最近 1、3 或 5 輪的狀態，兩個隱藏層分別有 16 和 8 個單元。作者也比較了兩種做法。一種額外生成中間答案來評估（probing），另一種只用已有紀錄，省下這次生成的成本。
 
-### Controller 的四種 state 不是一個 threshold
+### 控制器如何區分四種狀態？
 
-Controller 以 thetaP 與 thetaU 產生 state。用 paper 的語意整理：
+控制器將預測的品質和增益分別與 thetaP 和 thetaU 比較。
 
-- **State 0**：predicted quality 高、predicted utility 也支持目前已足夠，停止 current trajectory。
-- **State 1**：quality 高但 utility signal 不穩，可能停止或保守地觀察下一個 decision。
-- **State 2**：品質尚未到門檻，或新 evidence 仍有潛在價值，繼續。
-- **State 3**：從 state 0／1 後退化，回到最早的 high-quality state，而不是把最後一個 answer 當成最好答案。
+- **State 0**：預測品質高，增益估計也支持停止，結束搜尋。
+- **State 1**：品質高，但增益不穩定。可以停止，也可以再觀察一輪。
+- **State 2**：品質尚未到門檻，或新證據仍可能有幫助，繼續搜尋。
+- **State 3**：曾達到狀態 0 或 1，後來品質卻下降，退回最早達標的答案。
 
-這個整理揭示兩個 implementation risk。第一，rollback 必須保存 answer、evidence 與 trajectory pointer，而不是只重寫一個字串。第二，threshold 是 model／dataset／probe／metric specific；thetaP=0.3 不代表另一個 F1 定義、不同 answer length 或 open-ended judge 也可用。
+實作時有兩個細節。第一，要退回較早的答案，就得保留當時的答案、證據和對應的搜尋紀錄。第二，門檻會受模型、資料集和評分方式影響。換了 F1 定義、答案長度或開放式問答的評分模型，都要重新驗證 thetaP=0.3 是否合適。
 
-## 實驗設定：兩個 agent、三個 benchmark、固定的 retrieval world
+## 實驗設定：兩個代理、三個評測資料集、固定的檢索環境
 
-作者用 Qwen2.5-7B 的 Search-R1 與 R1-Searcher，retrieval 以 E5 對 2018 Wikipedia passage 做 top-3 retrieval，工具與 evaluation harness 使用 PyTerrier／FlashRAG 相關環境。Datasets 是 HotpotQA、2WikiMultiHopQA 與 MuSiQue；metrics 主要是 answer F1、partial quality、utility、Pearson、Kendall tau、平均 iterations 與 relative quality preservation。資料切分把多個 training splits 合併，evaluation 使用各 benchmark 的 dev／evaluation setup。
+作者採用以 Qwen2.5-7B 為基礎的 Search-R1 和 R1-Searcher，透過 E5 從 2018 年的維基百科檢索前三段相關內容。實驗環境使用 PyTerrier 和 FlashRAG。作者合併多個訓練集，再依 HotpotQA、2WikiMultiHopQA、MuSiQue 各自的規則評估。指標包括答案 F1、中間答案品質、單輪增益、Pearson 和 Kendall 相關係數、平均輪數和相對於自然停止時保留的品質。
 
-Table 2 的 trajectory statistics 提供重要 baseline。Search-R1 在 HotpotQA、2Wiki 與 MuSiQue 的 final F1 約為 0.549、0.429、0.274；delta F1 約 0.265、0.155、0.155；average utility 約 0.097、0.045、0.047；平均 iterations 約 2.730、3.463、3.337。R1-Searcher 的 final F1 約為 0.529、0.454、0.272，平均 iterations 約 2.311、2.386、2.718。這些數字提醒我們，trajectory length、quality 與 per-step gain 不是固定比例；不同 agent 的「多一輪」本來就有不同含義。
+表 2 列出自然停止時的結果。依 HotpotQA、2Wiki、MuSiQue 的順序，Search-R1 最終 F1 約為 0.549、0.429、0.274，比初始答案高出約 0.265、0.155、0.155。平均每輪增益約為 0.097、0.045、0.047，平均輪數約為 2.730、3.463、3.337。R1-Searcher 最終 F1 約為 0.529、0.454、0.272，平均輪數約為 2.311、2.386、2.718。可以看出，多查一輪能帶來多少改善，會隨模型和題目而變。
 
-Compute、retrieval index、model checkpoint 與 generation cost 是實驗邊界的一部分。論文的 result table 不是一個可以不看 hardware、batch、provider 與 probing cost 就重算的 token budget；若把 probe 每輪都加入 production，節省的 retrieval rounds 可能被 evaluator generation 抵銷。
+光看輪數還算不出實際花費。硬體、批次大小、模型版本、檢索索引和供應商定價都會影響成本。如果每輪都得額外生成一份中間答案，省下的檢索費用可能就被抵銷了。
 
-## RQ1：partial quality 與 utility 真的可預測嗎？
+## RQ1：能預測答案品質和單輪增益嗎？
 
 ![Figure 3a：Search-R1 上 utility prediction 的分布與 trajectory trace](/paperReading/53-agentic-rag-partial-answer-prediction/paper/figure-3a-utility-search-r1.svg)
 
-*圖 3a（原論文 Section 6.1，RQ1／Search-R1）：utility distribution 大多聚集在接近零的區域，兩側仍有 improvement 與 regression tail；它說明下一輪的增益不是穩定常數。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F3)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
+*圖 3a（原論文 Section 6.1，RQ1／Search-R1）：大部分輪次的增益接近零，但少數答案明顯改善或退步。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F3)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
 ![Figure 3b：R1-Searcher 上 utility prediction 的分布與 trajectory trace](/paperReading/53-agentic-rag-partial-answer-prediction/paper/figure-3b-utility-r1-searcher.svg)
 
-*圖 3b（原論文 Section 6.1，RQ1／R1-Searcher）：換一個 agent 後，utility 的零附近聚集、正負 tails 與 fluctuation 仍值得分開觀察；不能只用一個 average gain 取代 trajectory。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F3)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
+*圖 3b（原論文 Section 6.1，RQ1／R1-Searcher）：換成 R1-Searcher，增益仍集中在零附近。只看平均值會忽略個別答案在各輪之間的起伏。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F3)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
-Figure 3a 與 3b 的共同訊息是 distribution 集中在零附近，但仍有正、負 tail。Figure 4 的 trajectory analysis 更細分三種形狀：positive trajectories 在前幾輪改善後 plateau；negative trajectories 早期下跌且通常難以恢復；zero trajectories 上下波動，總體沒有 net improvement。這些 pattern 正是「quality high」與「utility low」可能同時出現的原因。
+圖 3a 和 3b 顯示，多數輪次的增益接近零，少數則大幅進步或退步。圖 4 進一步把整段搜尋分成三類。有些題目在前幾輪進步後就趨於穩定，有些很早就退步，後來也很難挽回，還有些上下起伏，最後和起點差不多。第一類最能說明為什麼答案品質高，單輪增益卻很低。
 
-Table 3 的 correlation 顯示 quality 比 utility 更容易預測。Search-R1 的最佳 quality Pearson 約 0.438、Kendall tau 約 0.345；最佳 utility Pearson 約 0.321、tau 約 0.208。R1-Searcher 的 quality 也約在 0.4 附近，而 utility 最佳約 0.321。Supervised predictor 通常最強；把 all feature families 合在一起接近或達到最佳，但 probing 對相關係數的增益有限，而且要付 generation cost。這支持「trajectory prefix 有 signal」，不支持「predictor 已經是可靠 oracle」。
+表 3 顯示，答案品質比單輪增益容易預測。Search-R1 的最佳品質預測結果為 Pearson 約 0.438、Kendall tau 約 0.345，最佳增益預測結果分別約為 0.321 和 0.208。R1-Searcher 的品質預測 Pearson 也在 0.4 左右，增益預測最高約 0.321。監督式模型通常表現最好，合併所有特徵也接近最佳結果。額外生成中間答案只讓相關係數略有提高，卻增加了成本。歷次搜尋紀錄確實有參考價值，但預測仍可能出錯。
 
-## RQ2：哪些 feature family 真的有用？
+## RQ2：哪些特徵有助於預測？
 
-Table 4 以 Search-R1 做 ablation。Quality predictor 的 Pearson：
+表 4 用 Search-R1 做消融實驗。依序看最近 1、3、5 輪的紀錄，品質預測的 Pearson 相關係數如下。
 
-- intra-iteration：window 1／3／5 約 0.323／0.351／0.347；
-- inter-iteration：約 0.312／0.331／0.334；
-- question-iteration alignment：約 0.306／0.326／0.330；
-- all families：約 0.343／0.363／0.358，且差異達到 paper 報告的 p<.05。
+- 單輪特徵： 約 0.323／0.351／0.347；
+- 跨輪特徵：約 0.312／0.331／0.334；
+- 新查詢與原始問題的關聯：約 0.306／0.326／0.330；
+- 合併所有特徵：約 0.343／0.363／0.358，論文報告的差異達 p<.05。
 
-這裡有兩個讀法。第一，window 3 常比 window 1 穩定，表示最近幾輪的 change pattern 比單一步驟更有資訊；window 5 沒有持續更好，說明把更長歷史塞進 predictor 不是免費提升。第二，all features 只帶來 bounded improvement，並不是每個 signal 都應被放進 production。Feature acquisition、logging、privacy、latency 與 missingness 會改變實際成本。
+只看一輪通常不如看三輪，但擴大到五輪也未必更準。合併特徵帶來的改善有限，部署前還得考慮蒐集和記錄的成本、隱私、延遲，以及部分特徵缺失時怎麼處理。
 
-## RQ3：early stopping 的節省與 quality trade-off
+## RQ3：提早停止省了幾輪，答案品質又差多少？
 
 ![Figure 5：quality preservation 與平均 iterations 的 early-stopping trade-off](/paperReading/53-agentic-rag-partial-answer-prediction/paper/figure-5-tradeoff.svg)
 
-*圖 5（原論文 Section 6.3，RQ3）：Search-R1 的 threshold controller 在平均 iterations 與相對自然停止品質之間形成 trade-off；較激進的 stopping 可以省更多輪，但 quality preservation 會下降。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F5)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
+*圖 5（原論文 Section 6.3，RQ3）：越早讓 Search-R1 停止，平均搜尋輪數越少，保留的答案品質也越低。[原始圖與 caption](https://arxiv.org/html/2609.16453v1#S6.F5)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
-自然停止的 Search-R1 平均 iterations 是 3.21。thetaP=0.3、thetaU=0.2 的 controller 把平均 iterations 降到 2.86，減少 10.89%，並保留自然停止 quality 的 97.60%。把 thetaU 調到 0.3，quality preservation 提升到 98.49%，但平均 iterations 增加約 0.06。這是很合理的 frontier：更嚴格地要求 utility 變差才停，節省較少但保留品質較多。
+Search-R1 自然停止時平均搜尋 3.21 輪。設為 thetaP=0.3、thetaU=0.2 後，平均降到 2.86 輪，少了 10.89%，F1 仍有自然停止時的 97.60%。把 thetaU 調高到 0.3 後，平均多查約 0.06 輪，保留的 F1 則提高到 98.49%。
 
-固定 iteration cap 是對照，不是同一種 controller。較 sharp 的 cap 會讓 quality drop 更明顯；probing 能提供額外 partial-answer information，但每輪都要生成 evaluator output，所以額外品質不能脫離 latency／token cost 讀。paper 的 evidence 支持 adaptive controller 在這個 harness 中優於粗糙 fixed cap，不支持一個 threshold 對所有 traffic 都最佳。
+實驗也比較了直接限制檢索輪數的做法。上限設得越低，品質下降越明顯。依照每一題的搜尋過程調整停止時機，在這組實驗中表現較好。不過，實際選門檻時還要算進每輪評估多花的時間和詞元。
 
-## Artifact 與可重現性：公開 code，不等於完整重跑包
+## Artifact 與可重現性：公開程式碼能重現哪些結果？
 
-作者的 [GitHub repository](https://github.com/DanielTian97/agentic_rag_predictions) 是 public、default branch 為 master，包含 control、predictions、probing、prediction_head、tests、environment.yml 與 figures／docs 相關路徑。我獨立查看 README 與 tree：它清楚列出 probing、feature、predictor、controller 的程式碼與 lightweight tests；同時也說明需要 Python 3.11、PyTorch、FAISS、Java、model provider access、retrieval indices、data 與 checkpoints。
+作者的 [GitHub repository](https://github.com/DanielTian97/agentic_rag_predictions) 公開了生成中間答案、擷取特徵、預測分數與控制搜尋的程式碼，以及輕量測試。預設分支是 master，可查看 control、predictions、probing、prediction_head、tests 和 environment.yml。README 列出的需求包括 Python 3.11、PyTorch、FAISS、Java、模型服務的存取權、檢索索引、資料和模型檢查點。
 
-大型 trajectory dumps、retrieval results、dense／sparse indices、model checkpoints 與資料沒有隨 clean clone 提供；repository 也沒有明確的 open-source license file。README 的語意比較接近「可檢查 code path、可重新產生部分 checkpoint／control flow」，而不是下載後即可重現 Tables 2–4 與 Figure 5。這是可用但條件式的 artifact status：code 可讀、測試可跑，但完整 reproduction 需要外部資料、index、model 與 compute。
+截至 2026-09-17，程式庫未附完整的搜尋紀錄、檢索結果、稠密與稀疏索引、模型檢查點或資料集，也找不到明確的開源授權檔。下載後可以檢查程式流程、執行輕量測試，但要重現表 2 到表 4 和圖 5，還得另外準備資料、模型和算力。
 
-Paper 的 DOI [10.1145/3799682.3840904](https://doi.org/10.1145/3799682.3840904) 是 CIKM 2026 record；我在 2026-09-17 以 DOI endpoint 獨立檢查時得到 HTTP 404，因此本文把它保留為 publication identifier，不把目前 endpoint 寫成可下載 artifact。它也不能替代 GitHub 上缺失的 data／checkpoint bundle。若要做可信重跑，還需要固定 Qwen2.5-7B checkpoint、retriever version、2018 Wikipedia snapshot、top-3 index、probe prompt／decode policy、threshold config、evaluation split 與 hardware／generation accounting。
+論文的 DOI [10.1145/3799682.3840904](https://doi.org/10.1145/3799682.3840904) 是 CIKM 2026 的出版識別碼。我在 2026-09-17 查詢時收到 HTTP 404，因此只把它列為識別碼。要重現實驗，還需要固定 Qwen2.5-7B 的模型檢查點、檢索器版本、2018 年版維基百科快照、取回前三筆結果的索引、評估提示詞、解碼策略、門檻和資料切分方式，並記錄硬體與生成成本。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-下面是本文的 engineering judgment，不是 paper claim。我會把每次 controller decision 記成不可變 event：
+為了事後能查出系統為什麼停在某一輪，我會保留以下紀錄。這些是我的部署建議。
 
-| Event field | 為什麼要留 | 不留會發生什麼 |
+| 紀錄欄位 | 為什麼要留 | 不留會發生什麼 |
 | --- | --- | --- |
-| trajectory prefix hash 與 step index | 知道 predictor 看到哪一段 history | 同一個 answer 之後無法回放 signal |
-| partial answer、retrieved evidence 與 source version | 把 P_i／U_i 的 input 連回 evidence | 只能看到分數，無法判斷 evidence 是否缺失 |
-| predicted P、predicted U、uncertainty 與 threshold version | 知道 stop／continue 的理由 | threshold 改版後無法解釋舊 decision |
-| natural-stop comparator 與 fixed-cap counterfactual | 衡量節省和品質代價 | 10.89% 變成沒有 baseline 的 marketing number |
-| probe latency、tokens、model、provider 與 cache state | 把 evaluator cost 納入 TCO | probe 可能吃掉停止節省 |
-| policy override、abstention、rollback pointer | 允許高風險 query 不服從 predictor | predictor 錯時只剩最後 answer，沒有安全出口 |
+| 搜尋紀錄的雜湊值和輪次 | 確認預測器當時看到哪些資訊 | 即使答案相同，也無法還原預測依據 |
+| 中間答案、檢索到的證據和來源版本 | 核對分數的依據 | 只看得到分數，無法確認證據是否齊全 |
+| 預測品質、增益、不確定性和門檻版本 | 說明停止或繼續的原因 | 門檻改版後難以解釋舊決定 |
+| 自然停止和固定輪數上限的對照結果 | 衡量省下的輪數和品質損失 | 看不出 10.89% 是跟什麼比較 |
+| 評估延遲、詞元數、模型、供應商和快取狀態 | 算出評估成本 | 可能高估實際節省的費用 |
+| 規則介入、拒答紀錄和可退回的輪次 | 讓高風險問題有其他處理方式 | 預測錯誤時無法找回先前的答案 |
 
-這份 contract 也需要一個 explicit evidence gap。當 query 尚未覆蓋必要 entity、retriever 給出互相衝突的 passages、citation 不完整、工具回傳 unknown，controller 不能只看 predicted P；它應該把 continue、abstain、human review 或 deterministic verifier 交給 policy layer。這是從 paper evidence 推出的工程延伸，不是 paper 在 benchmark 上測過的 safety mechanism。
+我也會記下還缺哪些證據。如果問題涉及的對象還沒查全、不同來源互相矛盾、引用不完整，或工具回報結果未知，就算預測分數高，也該依規則決定要繼續查、拒答、交給人工審核，或用程式驗證。論文的實驗沒有測試這些防護措施。
 
 ### 什麼時候值得使用？
 
-Early stopping 值得考慮的情境是：query traffic 很大、每輪 retrieval／generation 成本可量化、任務有可計算或可校準的 partial-quality proxy、trajectory logging 完整、natural-stop baseline 穩定，而且錯誤可以被 abstain 或 downstream verifier 捕捉。它最像 adaptive compute controller，不是 answer correctness 的替代品。
+當查詢量大、每輪成本可量化、能校準中間答案的評分，而且有完整紀錄和穩定的自然停止基準時，提早停止值得一試。還需要拒答或驗證機制，攔下因為太早停止而答錯的結果。
 
 ### 什麼時候不要直接使用？
 
-若任務是 open-ended long-form research、法律／醫療高風險建議、答案品質高度依賴 citation completeness、或 retriever／corpus 正在劇烈變動，不應直接把 $P_i$ F1 predictor 與 thetaP／thetaU 搬進 production。若 query 中包含 novel entity、工具失敗、跨語言資料、adversarial passage 或需要最新資料，也要先驗證 probe 與 training distribution。固定 cap 雖然粗糙，但在 predictor 未校準、trajectory 不可觀測或 stop error 代價極高時，可能比未驗證的 adaptive stopping 更容易治理。
+長篇研究、醫療或法律建議往往特別重視引用是否完整。若語料庫常變、涉及新名詞或跨語言資料、工具可能失敗，或檢索結果混入惡意內容，也得先確認評估方法是否適用。預測器還沒校準、無法追查歷次決策或誤停代價很高時，固定輪數上限可能更容易管理。
 
 ## 限制、失敗模式與證據邊界
 
-Paper 的核心限制首先是 task／metric：F1 對短答案與 multi-hop QA 有用，但不能完整描述 open-ended explanation、citation validity、freshness、policy compliance 或 user utility。其次是 model／retriever：只測 Search-R1、R1-Searcher、Qwen2.5-7B、E5 top-3、2018 Wikipedia 與三個 benchmark；不同 model size、retrieval depth、tool failure pattern、corpus drift 或 answer format 可能改變 predictor。
+F1 適合評估短答案的多跳問答，很難評估長篇解釋是否清楚、引用是否有效、資料是否過時，或回答是否符合使用者需求和規範。研究只測了 Search-R1、R1-Searcher、Qwen2.5-7B、E5 前三筆結果、2018 年版維基百科與三個資料集。換模型大小、檢索深度或答案格式，都可能改變預測效果。
 
-再來是 probe cost 與 controller simplicity。In-trajectory probing 可以取得更直接的 partial answer，但會消耗生成 latency；non-probing 降低成本，卻依賴已有 signals。Controller 是簡單 heuristic state machine，不是 uncertainty-aware optimal stopping。paper 也指出 advanced agentic RAG 與 open-ended long-form 是 future work；因此不能把 97.60% 當成品質保證，也不能把 10.89% 當成固定成本節省。
+每輪生成中間答案能提供較直接的資訊，但也會增加延遲。省去這一步就只能依靠現有紀錄。控制器依簡單規則決定下一步，沒有把預測的不確定性納入計算。作者把更複雜的代理和開放式長文留待後續研究。因此，97.60% 並非品質保證，10.89% 也不能直接當成省下的費用比例。
 
-最後是 reproducibility boundary。Repository 沒有大型資料、index、checkpoint 與明確 license；沒有 confidence interval 的 headline transfer analysis 也不能由本文自行補出。即使 clean clone 能驗證 control flow，也不代表能在相同 corpus／model／hardware 重現全部 tables。這些是 artifact、成本與轉移的 diagnostics，不是對作者工作的否定。
+公開程式庫缺少大型資料、索引、模型檢查點和明確的授權檔。即使能確認程式流程，也很難在相同環境中重現所有表格。論文也沒有提供換到其他環境後的效果估計與信賴區間。
 
-## 三個記憶點
+## 三個重點
 
-1. **Quality 和 utility 不是一件事**：現在答案可能已經夠好，但再查一輪沒有增益；也可能目前不夠好，但下一輪仍有正 utility。
-2. **Adaptive stopping 必須和 natural-stop baseline 一起報**：Search-R1 從 3.21 降到 2.86 iterations、少 10.89%，同時保留 97.60% quality，才是一個有語境的 trade-off。
-3. **Predictor 不是 oracle**：F1 probe、固定 threshold、三個 benchmark、特定 model／retriever 與不完整 artifact 決定了 claim boundary；production 仍需要 evidence gap、abstention、logging 與 verifier。
+1. **分開看品質和增益**：答案可能已經很好，這一輪卻沒什麼進步。也可能目前仍答得不好，但每輪都有改善。
+2. **把節省的輪數和品質變化一起報告**：Search-R1 從平均 3.21 輪降到 2.86 輪，少了 10.89%，F1 仍有自然停止時的 97.60%。
+3. **預測可能出錯**：換了模型或任務就得重新校準。上線時還要記錄決策、檢查證據是否齊全，必要時拒答或另行驗證。
 
 ## 原始出處
 

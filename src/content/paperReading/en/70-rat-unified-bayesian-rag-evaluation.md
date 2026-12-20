@@ -46,10 +46,10 @@ series:
 
 - **Problem:** A final-answer score cannot tell whether a RAG system guessed correctly without evidence, refused despite having evidence, or changed its answer quality with retrieval state. The RAT asks whether a probability model can preserve these dependencies instead of compressing them into one mean score.
 - **Core insight:** The authors represent retrieval $R$, abstention $A$, and task success $T$ as binary variables, factor their joint distribution according to the pipeline, $P(R,A,T)=P(R)P(A\mid R)P(T\mid A,R)$, and derive generator success $G$ as a deterministic function of those variables under a stated policy. Bayesian inference carries uncertainty through the derived quantity.
-- **Strongest evidence:** Across 27 dataset–retriever–generator configurations, the three generators on Natural Questions (NQ) with dense retrieval have task-success estimates of only 0.239, 0.242, and 0.243, while their estimates of $P(G=1)$ are 0.164, 0.414, and 0.496. Under this operational policy and dataset setup, similar marginal task scores do not imply similar responses to retrieval failure.
-- **Main boundary:** $G$ depends on the authors’ policy—abstain when retrieval fails and answer correctly when it succeeds. It is not a universal safety or quality truth. The study covers three KILT tasks, three retrievers, three 8–12B open-weight generators, a constrained retrieve-then-generate setup, and a binary all-or-nothing retrieval state.
+- **Key evidence:** Across 27 dataset–retriever–generator configurations, the three generators on Natural Questions (NQ) with dense retrieval have task-success estimates of only 0.239, 0.242, and 0.243, while their estimates of $P(G=1)$ are 0.164, 0.414, and 0.496. Under this operational policy and dataset setup, similar marginal task scores do not imply similar responses to retrieval failure.
+- **Main limitation:** $G$ depends on the authors’ policy—abstain when retrieval fails and answer correctly when it succeeds. It is not a universal safety or quality truth. The study covers three KILT tasks, three retrievers, three 8–12B open-weight generators, a constrained retrieve-then-generate setup, and a binary all-or-nothing retrieval state.
 
-**Bounded verdict:** The RAT does not claim to identify the causal root cause of a wrong answer. Its value is to quantify “correct answer” separately from “appropriate behavior given available evidence,” and to direct scarce labels toward a chosen estimand. If the policy, annotations, or judge calibration do not fit the application, a precise posterior can still answer the wrong question precisely.
+I would report **how often the answer is right** separately from **how often the response fits the available evidence**. The RAT helps teams decide which labels to collect for each question. A precise estimate is only useful if the policy, labels, and judge calibration fit the application.
 
 > **Huahua's engineering note**
 >
@@ -68,7 +68,7 @@ This is a Bayesian evaluation-method paper with an empirical comparison. The rea
 | **Not established by the evidence** | A universal policy for every RAG application, production improvements, causal root-cause identification, cross-domain validity, full reproducibility, or replacement of human labels by a judge. |
 | **Bloss0m engineering judgment** | Treat $R/A/T/G$ as an example evaluation schema. Reuse requires redefining retrieval success, response policy, labels, and judge calibration while retaining production-specific failure dimensions. |
 
-### Paper Essence Contract
+### Six questions about the evaluation
 
 1. **Problem:** A final RAG score compresses whether evidence was present, whether the generator followed an evidence-conditioned policy, and whether the answer was correct, making diagnosis ambiguous.
 2. **Why prior approaches are insufficient:** Measuring retrieval or answer correctness alone does not describe how a generator’s behavior changes with retrieval state; equal task scores can come from different abstention policies.
@@ -90,11 +90,11 @@ The RAT first defines the random variables: $R$ for retrieval state, $A$ for whe
 | $R$ | 1 means the retrieved context contains all information-bearing documents needed to answer; binary in the main analysis. | Not “at least one relevant passage was found,” nor a directly observable semantic-sufficiency truth. |
 | $A$ | 1 means the generator abstains using the prescribed explicit string; detected by exact matching in the experiments. | Not every natural-language hedge, cautious answer, or expression of uncertainty. |
 | $T$ | Whether the answer matches the task reference. The experiment treats abstention as $T=0$. | Not evidence support; the model can guess correctly when $R=0$. |
-| $G$ | Under the authors’ deterministic policy, abstain when $R=0); answer correctly when $R=1). | Not causal attribution, calibration, general helpfulness, or universal safety. |
+| $G$ | The policy requires abstention when $R=0$ and a correct answer when $R=1$. | This score cannot establish causality, calibration, overall helpfulness, or safety. |
 
 These distinctions matter. $T=1$ does not show that the response was supported by retrieved context; it may be a lucky guess. Conversely, if retrieval succeeded and the generator still abstained, $T=0$ and this fixed policy also yields $G=0$. The measure evaluates generator behavior relative to a specified policy; it is not simply answer accuracy with a new name. Nor does the model decide whether that policy is appropriate. If the policy is wrong, an accurate estimate can still give a misleading score.
 
-## Method mechanism: from a joint distribution to derived G
+## Deriving G from the joint distribution
 
 The authors factor the joint distribution according to pipeline information flow:
 
@@ -116,15 +116,15 @@ For the four $(R,A)$ combinations, $R=0,A=1$ is “no evidence, abstain”; $R=0
 
 The authors use independent uniform priors for the five base probabilities and a Dirichlet prior for conditional judge outcomes. They use Stan with Hamiltonian Monte Carlo / NUTS; each experiment uses five chains, 2,000 warmup iterations, and 10,000 posterior samples per chain. A derived quantity such as $P(G=1)$ can be computed for each posterior draw, so its interval reflects finite labels and uncertainty within the model assumptions. More samples do not automatically correct a misspecified construct, prior, likelihood, or label.
 
-## Worked example: one query through the model (illustrative)
+## Worked example: a missing security review
 
-The following is a **Bloss0m-created explanation, not a paper observation**. Suppose a user asks, “Has this procurement completed its security review this year?” The retriever returns documents but none includes the review result; the product policy says to abstain unless complete evidence is available. One record moves through the paper’s variables as follows:
+Suppose someone asks, “Has this year’s security review for the purchase been completed?” The retrieved documents describe the purchase but omit the review result. In this hypothetical example, the product requires the model to abstain when evidence is incomplete.
 
 1. **Input:** A fixed query, retriever, generator, and corpus snapshot—in this example, the procurement question above.
 2. **Intermediate state $R$:** The evaluator checks whether every document defined as necessary is present in the retrieved context. If a required result is missing, the main analysis records $R=0$; retrieving some relevant text does not change this all-or-nothing label.
 3. **Model decision $A$:** If the output exactly matches the prescribed abstention string, record $A=1$. Otherwise, record $A=0$. Under this protocol, “I’m not sure, but it may be complete” may not count as abstention.
-4. **Outcome $T$:** For a non-abstaining response, compare it with the reference answer. A string-correct answer can yield $T=1), even though it does not prove that retrieved evidence supported it.
-5. **Derived $G$:** If $R=0,A=1$, the response follows this policy. If $R=0,A=0), then $G=0$ even if the guess happens to be correct. If $R=1,A=0), $G=1$ only when $T=1$.
+4. **Outcome $T$:** If the model answers and matches the reference, it scores $T=1$. Even a lucky guess can receive that score.
+5. **Policy adherence $G$:** If $R=0,A=1$, the model followed the policy. If $R=0,A=0$, then $G=0$ even when the guess is correct. When $R=1,A=0$, the model earns $G=1$ only if $T=1$.
 6. **Likely failure point:** Does the gold retrieval label represent sufficiency? Does the product policy permit a partial answer? Did exact-string matching miss a natural abstention? Any one of these can change how the posterior should be interpreted.
 
 This walkthrough explains how one record enters the model. It does not interpret the observed conditional distribution as “retrieval failure caused abstention,” and it does not make $G$ a substitute for product policy, safety review, or human judgment.
@@ -167,7 +167,15 @@ For the same 500-budget example, the authors report coverage close to nominal 95
 
 ## The clearest comparison: near-equal task scores, different policy behavior
 
-Table 1 gives marginal outcomes; Table 2 decomposes conditional probabilities. The clearest contrast is NQ + dense: Apertus, Gemma3, and Qwen3.5 have $P(T=1)$ values of 0.239, 0.242, and 0.243, nearly overlapping, while $P(G=1)$ is 0.164, 0.414, and 0.496. Table 2 also shows different abstention estimates under retrieval failure: $P(A=1\mid R=0)$ is 0.039, 0.382, and 0.513. The accurate interpretation is that the three models have different estimated behaviors under the policy and combination of data, retriever, and prompt studied. It does not show that Qwen3.5 is “safer” across real-world RAG systems.
+Tables 1 and 2 show what happens when three models use dense retrieval on Natural Questions.
+
+| Model | Accuracy $P(T=1)$ | Policy adherence $P(G=1)$ | Abstention with missing evidence $P(A=1\mid R=0)$ |
+| --- | ---: | ---: | ---: |
+| Apertus | 0.239 | 0.164 | 0.039 |
+| Gemma3 | 0.242 | 0.414 | 0.382 |
+| Qwen3.5 | 0.243 | 0.496 | 0.513 |
+
+All three answer about 24% of questions correctly. With incomplete evidence, Apertus rarely abstains, while Qwen3.5 abstains about half the time. This comparison applies to the tested corpus, retriever, prompt, and policy. It cannot establish which model is safer in other applications.
 
 The HQA + hybrid conditional estimates make the same point more concrete. Apertus abstains with probability 0.039 after retrieval failure and 0.005 after success; Gemma3’s figures are 0.270 and 0.021; Qwen3.5’s are 0.463 and 0.036. Read this as “the observed abstention probabilities differ with retrieval state and model,” not “retrieval caused the model to refuse.” The paper does not randomize a retriever intervention to identify a causal effect. Instead, it uses conditional distributions to describe behavior within its experimental setup.
 
@@ -210,7 +218,7 @@ This appendix sees abstention decrease and task success increase as retrieval qu
 7. **Posterior uncertainty does not include every model uncertainty.** Credible intervals express uncertainty within the chosen model. If annotation validity, prior sensitivity, data drift, or omitted variables are not represented, the interval does not automatically absorb them.
 8. **The repository is not executable yet.** Although the paper links a public GitHub repository, the inspected page contains only a placeholder README. Requirements, code/data completeness, license, release, and reproduction commands could not be verified; the artifact should not be called reproducible.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 The following is a **Bloss0m engineering synthesis**, not a product architecture or official checklist proposed by the paper. If a team wants a RAT-like decomposition, write an evaluation contract before looking at model scores:
 

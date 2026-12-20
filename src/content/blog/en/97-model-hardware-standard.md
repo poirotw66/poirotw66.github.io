@@ -1,5 +1,5 @@
 ---
-title: "Model Hardware Standard: an MCP-shaped interface for physical devices"
+title: "Model Hardware Standard: A Shared Interface for AI Agents and Physical Devices"
 description: "An evidence-led look at Anthropic's Model Hardware Standard research preview: standardized drivers, discovery, and device control for agents, while identity, authorization, approvals, and physical safety remain platform responsibilities."
 pubDate: 2026-09-09
 updatedDate: 2026-09-09
@@ -21,7 +21,7 @@ showToc: true
 image: "/blog/97-model-hardware-standard/title_image.webp"
 ---
 
-When an AI agent moves from files, databases, and APIs to microscopes, liquid handlers, robotic arms, or the laser systems inside a quantum computer, the first problem is usually not whether the model can reason. It is that every device has a different interface, state format, and operating vocabulary. Anthropic’s **[Model Hardware Standard (MHS) research preview](https://www.anthropic.com/news/model-hardware-standard-research-preview)**, announced on August 27, 2026, tries to converge that layer into a common shape through which an agent can discover, read, write, and orchestrate physical devices.
+When an AI agent moves from files, databases, and APIs to microscopes, liquid handlers, robotic arms, or the laser systems inside a quantum computer, the first problem is usually not whether the model can reason. It is that every device has a different interface, state format, and operating vocabulary. Anthropic’s **[Model Hardware Standard (MHS) research preview](https://www.anthropic.com/news/model-hardware-standard-research-preview)**, announced on August 27, 2026, proposes a shared interface for discovering devices, reading their state, changing settings, and coordinating actions.
 
 The conclusion up front: MHS is best understood as an **MCP-shaped interface for the physical world**, addressing adapters, discoverability, and orchestration. It is not a complete hardware-safety standard, and it does not make a model a trusted controller. Public materials still describe MHS as a limited, application-based research preview; the final specification and open-source release are not yet available.
 
@@ -61,7 +61,7 @@ But `write` means “request a state change,” not “approve a safe action.”
 
 MHS also emphasizes device-characteristic tags. Facts such as a robot arm’s weight, what a device can measure or adjust, and which safety limits are enforced may previously have lived in paper manuals, one engineer’s computer, or tacit team knowledge. Public materials say users can add this context in natural language; the driver can then produce a reference file describing device capabilities and limits.
 
-That is valuable **context packaging**, not automatic proof of physical truth. Tags can be stale, wrong, incomplete, or silent about a constraint that appears only when two devices operate together. A platform should record provenance, version, reviewer, and scope; it should not treat a complete-looking description as a verified interlock.
+These descriptions help an agent interpret the equipment, but they can diverge from actual conditions. Tags can be stale, wrong, incomplete, or silent about a constraint that appears only when two devices operate together. A platform should record provenance, version, reviewer, and scope; it should not treat a complete-looking description as a verified interlock.
 
 ### 4. Give different agent paths the same device surface
 
@@ -122,7 +122,7 @@ These controls do not diminish MHS. They put it in the right place: MHS supplies
 
 ## Failure boundary: who owns the error?
 
-Four questions help assign responsibility:
+Start by identifying where the failure occurred.
 
 | Failure boundary | Example failure | Owner |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ As of September 9, 2026, the public state is best summarized in two columns:
 | Started by Anthropic and HHMI Janelia, with partners across science, robotics, electronics, and manufacturing | A generally available specification, version governance, and interoperability test suite |
 | Limited, application-based research preview intended to build safety evaluations and best practices before open-sourcing | A public, complete protocol for auth, approval, audit, revocation, and incident response |
 | Targets devices with programmable interfaces and can be reached through MCP, CLI, and APIs | Hardware without a programming interface remains out of scope; broad cross-vendor and cross-domain interoperability is not established |
-| Early proof of concepts at Genentech, Janelia, and QuEra; QuEra reports 99.3% on a specific 700-trial recovery test | General safety, reliability, cost, or performance benchmarks; no evidence that arbitrary agents can operate unattended |
+| Early proofs of concept at Genentech, Janelia, and QuEra; QuEra reports 99.3% on a specific 700-trial recovery test | General safety, reliability, cost, or performance benchmarks; no evidence that arbitrary agents can operate unattended |
 
 The official [MHS website](https://www.modelhardwarestandard.com/) still describes the project as a limited research preview with application-based access. That status is part of the adoption decision, not a footnote: teams can study the interface shape and safety architecture now, but should not treat MHS as a finished industry standard or production certification.
 

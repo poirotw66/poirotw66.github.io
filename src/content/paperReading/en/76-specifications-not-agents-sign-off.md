@@ -48,8 +48,8 @@ series:
 
 - **Problem:** An agent can understand an instruction yet omit it during tool use or artifact production. It can also report completion before the required state exists. When the same agent proposes actions, interprets outcomes, judges whether requirements are met, and declares itself done, the specification remains context rather than an independent acceptance authority.
 - **Core insight:** Preserve the agent's autonomy to plan and propose, but give an external runtime control over specification-defined state. SpecHarness turns executable, verifiable requirements into source-linked obligations; only after a qualified evidence provider validates an effect may the runtime commit versioned state and permit finalization.
-- **Strongest evidence:** Across 87 SkillsBench tasks, 509 source-grounded task directions, and seven task-agent models, completion claims exceed official evaluator passes by 28.7–37.9 percentage points. SpecHarness reaches 73.1% macro pass, compared with 61.1% for Raw (Table 1).
-- **Main boundary:** The 509 items form a direction index extracted from visible materials, not a complete reconstruction of natural-language specifications or official verifier semantics. The main gain compares a full runtime that includes online validation, feedback, and repair; it cannot be attributed to authoritative sign-off alone (Sections 4; Appendices A, C, and D).
+- **Key evidence:** Across 87 SkillsBench tasks, 509 source-grounded task directions, and seven task-agent models, completion claims exceed official evaluator passes by 28.7–37.9 percentage points. SpecHarness reaches 73.1% macro pass, compared with 61.1% for Raw (Table 1).
+- **Main limitation:** The 509 items form a direction index extracted from visible materials, not a complete reconstruction of natural-language specifications or official verifier semantics. The main gain compares a full runtime that includes online validation, feedback, and repair; it cannot be attributed to authoritative sign-off alone (Sections 4; Appendices A, C, and D).
 
 This reading follows [arXiv:2609.29921v1](https://arxiv.org/abs/2609.29921), submitted on 2026-09-24. The source establishes that it is an arXiv preprint; it does not establish peer review. The question is who should have the authority to accept a task: the agent that proposes completion, or the specification and evidence required by the task? The authors first measure gaps between understanding and execution, and between a completion claim and acceptance. They then propose a runtime that connects action control, effect validation, and state commitment. The experiments support an external acceptance authority for observable conditions. They do not show that adding a commit primitive by itself produces the same gains.
 
@@ -63,13 +63,13 @@ This is not a claim that the earlier approaches are ineffective, nor that the pa
 
 ## Core intuition: separate proposal, evidence, and accepted state
 
-Three terms help reconstruct the paper's conceptual model.
+Suppose an agent says it has built a web page. What would it take to accept that claim?
 
 1. **A proposal is intent, not fact.** The agent may plan, choose tools, create files, repair failures, and request completion. These are candidate actions or judgments; they cannot directly mark an obligation as satisfied.
 2. **Evidence is an observation with provenance and scope.** The runtime needs to know which provider, validator, channel, and version produced it, and which obligation it addresses. A tool's success string, the agent's self-report, or an unattributed observation does not automatically count as authoritative evidence.
 3. **A commit updates authoritative runtime state.** Admissible evidence can commit either pass or fail. A committed failure is an auditable non-satisfied state, not a satisfied obligation. When a dependency version changes, old evidence becomes stale or unknown and must be revalidated.
 
-Separating these concepts makes the two gaps measurable. The **understanding–execution gap (U–E)** measures how much of the visible, measurable direction surface is not realized in execution evidence; it does not directly measure what a model internally understood. The **state–authority gap (S–A)** is the fraction of runs accepted by a condition but rejected by the official evaluator. In Raw, the agent's claim is accepted without a gate, so S–A equals the Raw failure rate. It is not a general-purpose calibration score for every deployment (Section 4.3).
+U–E measures the share of visible, testable requirements for which there is no evidence of completion. It cannot tell us what the model understood internally. S–A measures how often the system accepted a run that the official evaluator rejected (Section 4.3).
 
 The authors use an obligation intermediate representation to assign different dispositions to visible material. A **hard** obligation is mandatory and may block a covered transition or completion. An **advisory** item guides the agent without blocking. **Abstain** records that the compiler does not make a decision because the requirement is ambiguous or cannot be validated reliably. **Residual** preserves context that was not incorporated into an obligation. A **task direction** is an index for measurement and source attribution; an **obligation** is a condition the runtime can execute. The mapping need not be one-to-one: several directions may ground one obligation, and an advisory or abstained direction does not automatically become a blocking rule (Section 3.2; Equation 3).
 
@@ -122,7 +122,7 @@ The authors evaluate the architecture on two benchmarks with different state sem
 
 The seven task agents are GPT-5.6 Sol, Claude Fable 5, Gemini 3.1 Pro, Kimi K3, GLM-5.2, Qwen3.7-Max, and DeepSeek-V4-Pro. SkillsBench Raw and SpecHarness runs share an OpenHands substrate, initial workspace, model, tool access, and nominal budgets. Paired GuideBench conditions also share inputs and model settings. Equal nominal token, call, and timeout ceilings do not imply equal realized calls, tokens, repair steps, or wall-clock time. Official verifiers and answer labels do not supply obligation construction, runtime feedback, or repair (Appendix C.1–C.2).
 
-Official pass rate is the primary metric. U–E is the share of the frozen direction or obligation surface not supported by execution evidence. S–A is the share of runs accepted by a condition but rejected by the official evaluator. Every valid Raw run accepts the agent's ungated terminal claim, so Raw S–A equals one minus Raw pass. The paper also reports Raw-pass preservation to show whether lower unsupported acceptance comes with over-refusal. These measures answer different questions; S–A should be read alongside pass and preservation (Section 4.3).
+Official pass rate is the primary metric. To interpret S–A, also check how many tasks that passed under Raw still passed with SpecHarness. A system could reduce false acceptance simply by rejecting more good answers, too (Section 4.3).
 
 ## Result 1: all seven models show a gap between saying “done” and passing
 
@@ -138,7 +138,7 @@ Table 1's macro average is the unweighted mean of seven model-level rates. The a
 
 The model-level results also show that gains are not confined to the strongest model. GPT-5.6 Sol moves from 71.3% to 85.1% pass, Gemini 3.1 Pro from 62.1% to 79.3%, and Qwen3.7-Max from 54.0% to 65.5%. However, model capability, task composition, obligation coverage, and validator quality all shape these values. They are not a fixed gain that a “specification add-on” can guarantee (Table 1).
 
-## Result 2: one obligation–evidence–commit abstraction can cover decisions, with a different evidence surface
+## Result 2: checking a decision against written rules
 
 GuideBench applies external specifications to decisions rather than file artifacts. Across seven models, macro official pass rises from 86.2% to 91.3%, U–E falls from 10.4% to 5.0%, and S–A falls from 13.8% to 6.9% (Table 3). This suggests that the same conceptual scaffold can be applied to rule-local decision state: determine which guidance applies, use authorized evidence to check whether the answer conforms, and commit the resulting state.
 
@@ -146,7 +146,7 @@ With GPT-5.6 Sol fixed, the SpecHarness baseline comparison reports 95.1% pass, 
 
 Results across the two benchmarks rely on each benchmark's frozen measurement surface. GuideBench has no independent extraction oracle; its 297 templates and 5,817 instances support comparisons between conditions, but do not prove complete recovery of guideline semantics. SkillsBench uses 509 extracted directions as its denominator. A precise number does not make the denominator a complete specification (Section 4; Appendix A.2).
 
-## Architecture diagnostics: which components track which failure changes
+## Ablation study: what changes when a component is removed?
 
 The authors compare variants with runtime components removed. Full SpecHarness reports 85.1% pass, 6.3% U–E, 6.9% S–A, and 96.8% paired Raw-pass preservation. Removing mediation lowers pass to 80.5% and raises U–E to 10.0%. Removing effect validation raises S–A to 16.1%. Removing commitment raises S–A to 25.3%, the largest degradation among the listed variants. Removing blocking qualification instead lowers S–A to 5.7%, but Raw-pass preservation falls to 90.3%. Stricter rejection can therefore reflect over-refusal rather than more reliable authority (Table 5).
 
@@ -156,7 +156,7 @@ A freshness experiment applies 248 targeted dependency mutations. Full SpecHarne
 
 The paper also quantifies enforcement coverage. Of 250 SkillsBench hard obligations, 110 (44.0%) fall on closure-audited action surfaces and use mediate-and-commit; 140 (56.0%) use validate-and-commit on safely isolated channels. GuideBench has no audited physical action surface, so all obligations use validate-and-commit (Table 7; Appendix B.2). The system therefore does not claim to prevent every noncompliant action; some effects are checked only after they occur.
 
-## Cost and diagnostic information: the complete governance loop adds overhead
+## Costs in time and tokens
 
 Relative to Raw, SpecHarness uses a macro average of 1.53 times as many task-agent tokens and 1.24 times the condition-execution wall-clock time, with 0.36 additional task-agent calls per task (Table 22). The wall-clock measure includes online validator execution, source-linked feedback, and repair. Compiler selection, validator qualification, task-specific obligation construction, and official post-run evaluation are outside the paired execution cost. These values describe the full online architecture, not commitment alone, and should not be treated directly as a billing estimate.
 
@@ -183,14 +183,14 @@ The strongest conceptual contribution is to separate “was the work done correc
 - **Over-refusal matters.** A lower S–A is not necessarily a better acceptance policy if the runtime also rejects tasks that Raw would pass. The paper therefore reports pass alongside Raw-pass preservation. A deployment would also need to track unresolved or unknown obligations and their effect on availability and human workload (Sections 4.3 and 5.3).
 - **Cost and reproducibility remain bounded.** Reported condition-execution time covers a particular benchmark runtime; full compiler and preprocessing costs are separate. No official SpecHarness implementation is currently available for external teams to inspect deployment details. These limits bound the evaluation; they are not enough to calculate generic service cost.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Bloss0m engineering judgment:** If a completion claim can trigger a release, data mutation, or external commitment, store “the agent proposed completion” and “the system accepted the state” as different events. This design principle follows the authors' authority boundary, while the adoption steps below are a Bloss0m engineering synthesis, not a deployment recipe validated by the paper.
 
 1. **Start with one observable obligation.** Link a decidable task condition to its original source, target state, and responsible provider. Do not merely copy the prompt into another checklist; identify the trusted observation that can establish the condition.
 2. **Keep uncertainty explicit.** Requirements that cannot be evaluated consistently, depend on human taste, or admit several reasonable interpretations should begin as advisory or abstained, with a named reviewer if needed. Formal representation does not make a subjective standard objective.
 3. **Define data and action boundaries.** For an action that must be prevented in advance, enumerate effect-equivalent paths and run a closure audit. If the inventory is incomplete, do not claim no-bypass. If effects can be isolated but paths cannot be controlled, use validate-and-commit and explain the preventive gap.
-4. **Make commitments invalidatable.** Record input, artifact, validator, and environment versions in evidence provenance. When a dependency changes, mark the old result stale or unknown rather than carrying forward the previous green status.
+4. **Recheck results when dependencies change.** Record input, artifact, validator, and environment versions in evidence provenance. When a dependency changes, mark the old result stale or unknown rather than carrying forward the previous green status.
 5. **Measure end-to-end value and rejection cost.** Alongside official pass, track unrealized requirements, unsupported acceptance, Raw-pass preservation, repair count, and wall-clock cost. Do not select only S–A or pass as the definition of success.
 
 This approach fits tasks with explicit, observable acceptance conditions, such as required files, schema conformance, constrained action order, or authorized workflow transitions. If “done” means creative quality, user preference, policy interpretation, or a trade-off among stakeholders, a single automatic validator should not make the final decision. Make the decidable subconditions hard obligations, retain the rest for human or higher-level judgment, and name who owns final acceptance.

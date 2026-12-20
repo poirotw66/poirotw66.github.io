@@ -1,29 +1,29 @@
 ---
 title: "BloomRender User Manual: From Text-to-Image to ID Photos, Portraits, Travel Photos, and Virtual Try-Ons"
-description: "BloomRender is an AI photo studio powered by Google Gemini. This article details the complete workflow and recommended learning path for text-to-image generation, AI ID photos, editor fine-tuning, portraits, travel photos, and virtual try-ons."
+description: "Follow the screenshots to create images from text, edit portraits, lay out ID photos, make travel scenes, and try on outfits in BloomRender."
 pubDate: 2025-03-10
 updatedDate: 2026-10-23
 tldr:
   - "BloomRender is an AI photo studio powered by Google Gemini"
-  - "This article details the complete workflow and recommended learning path for text-to-image generation, AI ID photos, editor fine-tuning, portraits, travel photos, and virtual…"
+  - "Start with a text prompt, then try ID layouts, portraits, travel scenes, or virtual outfits. Use the editor for finishing touches."
 audience:
-  - "Engineers and product teams interested in AI Engineering, implementation patterns, and technical trade-offs."
-  - "Readers who want actionable notes rather than marketing summaries."
+  - "Anyone making a résumé photo, profile picture, or virtual try-on"
+  - "First-time BloomRender users who prefer a visual guide"
 category: "Creator Tools"
 tags: ["Gemini","AI Image Generation","Multimodal","Creator Tools"]
 
 image: "/blog/02-bloom-render/title_image.webp"
 showToc: true
 ---
-BloomRender is a professional AI-driven photo editing and generation studio that uses the **Google Gemini API** to provide retouching, filters, ID photos, portraits, travel photos, themed photography, couple/group photos, and AI virtual try-ons. The following explains the operational workflows by functional modules, supplemented with screenshots from the project; all images are from the [BloomRender Project](/en/projects/bloom-render/).
+If you have a scene in mind, start with **Generate Image**. If you already have a photo, go straight to **Portrait** for a headshot or **Try On** to see how an outfit might look. BloomRender uses the **Google Gemini API** to generate and edit images. All screenshots come from the [BloomRender project](/en/projects/bloom-render/).
 
 > **Huahua in one sentence**
 >
-> Meow ~ Do you want beautiful photos or ID photos? Leave it to Gemini’s magic and you can take awesome photos without leaving home!
+> Meow! Need a new headshot? Try “waist-up portrait, white background, natural light” and see what you’d like to change.
 >
 > **Huahua's engineering note**
 >
-> When implementing multi-modal AI applications, please ensure that prompts are structured and adjust API parameters according to different image generation scenarios to achieve the best image generation quality.
+> Change one setting at a time. Keep the composition and aspect ratio fixed, vary the lighting in the prompt, and compare the shadows on the face.
 
 ## 1. Text-to-Image: From Text Descriptions to Concept Art
 
@@ -39,45 +39,45 @@ BloomRender is a professional AI-driven photo editing and generation studio that
   - **Aspect Ratio**: 1:1, 4:3, 3:4, 16:9, 9:16
   - **Image Count**: Generate 1 to 4 images at a time.
 
-If you need precise control over character features, clothing, and scenes, you can refer to the **JSON structured prompt examples** (gender, age, hairstyle, clothing, lighting, composition, etc.) in the project's user manual. The complete JSON will not be detailed here.
+For more control over hair, clothing, lighting, and composition, adapt the **JSON prompt examples** in the manual.
 
-**Recommendation**: Start with a looser description to generate a set of concept images, confirm the style, and then use the ID photo tool or editor for refining.
+**Tip** — Try a few images with a short prompt. Once you like the style, open your favorite in the editor.
 
 ### 1.2 Browsing the Generated Results
 
 ![Text-to-visual generation sample grid](/blog/02-bloom-render/title_image.webp)
 
 - Once generation is complete, the interface will display a set of thumbnail cards:
-  - Each image can be **Downloaded** (download single PNG) or **Edit This** (send this image to the main editor for detailed retouching).
+  - Choose **Download** to save a PNG or **Edit This** to open the image in the editor.
   - If multiple images are generated at once, a **Download All as ZIP** option will appear at the top, allowing you to batch download all results.
-- If you want to try different styles: Click **"Generate New Images"** to clear the current results, re-enter prompts, and generate again.
+- Save any images you want to keep before choosing **Generate New Images**. This clears the results so you can try another prompt.
 
-## 2. AI ID Photo: From Messy Selfies to Formal ID Photos
+## 2. ID Photos: Practice Framing and Layout with a Selfie
 
-This section demonstrates how to turn a "messy background, poorly composed selfie" into a **clean, standard-compliant ID photo**.
+This example uses a selfie with a busy background to demonstrate framing and background color. Before submitting a photo, check whether the issuing authority accepts AI-generated or edited images.
 
 ### 2.1 Prepare an Everyday Photo
 
-- A solo everyday photo (can be a selfie or lifestyle photo):
+Choose a photo of one person with their face clearly visible. Here’s the prompt for our example.
 
 ![Solo everyday portrait prompt fields](/projects/bloom-render/idphoto_0_messy_prompt.webp)
 
-- A casual solo photo can also be used as input:
+Here’s the original photo, before any changes to the background.
 
 ![Casual solo portrait sample](/projects/bloom-render/idphoto_1_messy_image.webp)
 
-### 2.2 Fill Out the Spec Form
+### 2.2 Choose a Photo Type and Size
 
 ![Corrected ID portrait settings and descriptions](/projects/bloom-render/idphoto_3_gidp_messy_prompt.webp)
 
-Configure in the **IdPhotoForm**:
+Complete these fields in the ID photo form.
 
 1. **ID Type**: Select the actual ID specification you want to use (e.g., Taiwan ID, US Visa, resume photo).
 2. **Retouch Level**: Choose "Natural" or "Moderate Beautification" to avoid over-editing.
 3. **Output Specification**: Select the officially recommended size (e.g., 2×2 inch, 35×45 mm).
 4. **Clothing**: You can choose to automatically apply a suit/shirt or upload your own clothing reference photo.
 
-There will be hint texts next to the form explaining which fields are most relevant to official specifications.
+The tips beside the form explain which fields affect the photo specifications.
 
 ### 2.3 ID Photo Field Menu
 
@@ -85,23 +85,23 @@ There will be hint texts next to the form explaining which fields are most relev
 
 Use the field menu to specify: ID type, retouch level, background color (standard colors like white, blue, red, etc.), and clothing options (auto suit, custom photo, etc.).
 
-### 2.4 Solo Everyday Photo Generation Results
+### 2.4 Check the Framing and Background
 
-![Solo everyday shot converted into a compliant portrait](/projects/bloom-render/idphoto_4_gidp_image.webp)
+![Portrait with a plain background](/projects/bloom-render/idphoto_4_gidp_image.webp)
 
-After submitting the settings, the system will generate a portrait with **correct composition and clean background**: The background matches the selected color (mostly white or solid color), the person is centered, and the face size and position are close to official specifications. This image can serve as the base for subsequent cropping and layout.
+Check that the person is centered and the background matches your selection. Compare the size and position of the face with the requirements before cropping or arranging the photos.
 
 ### 2.5 Complete ID Photo Layout Output
 
 ![ID portrait layout for the solo everyday shot](/projects/bloom-render/idphoto_5_idp.webp)
 
-On the final result page of the ID Photo, you can see: Multiple ID photos laid out according to specifications (ready to print directly), as well as the settings used this time (type, size, retouch level, clothing, etc.). Download methods: Single download (download button below each image), or batch download using "Download All" / ZIP.
+The results page shows the print layout alongside the photo type, size, retouching level, and clothing settings. Download a single image with the button beneath it or choose **Download All** for the set.
 
-The output format can also be fine-tuned or cropped through the editor, see the [Editor Steps](#3-editor-fine-tuning-final-touches) below.
+To adjust the crop, follow the [editing instructions](#3-editor-fine-tuning-final-touches).
 
 ## 3. Editor Fine-Tuning: Final Touches
 
-When you already have a satisfactory ID Photo or general photo, you can still enter the main editor for final tweaks.
+Open the editor when you like the composition and want to change just a few details.
 
 ### 3.1 Entering Fine-Tuning Commands in the Editor
 
@@ -109,25 +109,25 @@ When you already have a satisfactory ID Photo or general photo, you can still en
 
 In the main editor, you can:
 
-- **Retouch**: Select a certain area on the image, letting the model focus on that region for modifications, such as entering "This person's solo photo".
+- **Retouch** — Select an area and describe the change, such as “Smooth the wrinkles in the collar.”
 - **Adjust**: Enter more precise commands in the adjustment panel, such as:
   - "Soften skin tone, retain facial details"
-  - "Slightly brighten eyes and smile, no excessive skin smoothing"
+  - “Brighten the area around the eyes slightly and keep the natural skin texture.”
 - Or use the brush/hotspot to process only specific areas.
 
 ### 3.2 Viewing the Fine-Tuned Results
 
 ![Results after retouching](/projects/bloom-render/edit_2_image.webp)
 
-The editor will show the differences before and after retouching (you can use the "Compare Original" function). It is recommended to check: whether the facial details are natural and not overly smoothed; whether the background edges are clean, without ghosting or jaggedness.
+Use **Compare Original** to switch between versions. Zoom in to check skin texture, then look for halos or jagged edges around the hair and shoulders.
 
 ### 3.3 Sending ID Photos to the Editor for Detailed Adjustments {#photo-editor}
 
 ![Fine-tuning formal ID portraits in the editor](/projects/bloom-render/idphoto_6_edit.webp)
 
-After importing the ID Photo completed in the previous section into the editor, you can: slightly adjust the brightness and contrast to make it clearer when printing, remove collar wrinkles or small blemishes, and keep the facial features and face shape unchanged to avoid violating review guidelines.
+Import the photo from the previous section. Check the print preview to see whether the brightness or contrast needs adjusting.
 
-**Tip**: The editing of ID photos should focus on being "clear and natural," avoiding significant changes to contours or skin tone.
+**Tip** — Check the issuing authority’s editing rules first. Leave facial features, face shape, and skin tone unchanged.
 
 ## 4. AI Portraits: Resumes and Personal Branding Photos
 
@@ -135,19 +135,19 @@ After importing the ID Photo completed in the previous section into the editor, 
 
 ![Portrait requirements and prompts](/projects/bloom-render/portrait_1_prompt.webp)
 
-In the **Portrait** tab, you can: specify the purpose (resume, personal brand, social media avatar, etc.), choose the output specification (size and ratio), and optionally enter a brief supplementary description (e.g., "natural light, smile, not excessively smoothed"). It is recommended to describe it using the three elements of "purpose + atmosphere + lighting", avoiding overly long narrative text.
+In **Portrait**, choose the intended use, size, and aspect ratio. Add a short description of the mood and lighting, such as “Résumé portrait, slight smile, natural window light, visible skin texture.”
 
 ### 4.2 Checking Half-Body Previews
 
 ![Half-body composition and lighting preview](/projects/bloom-render/portrait_2_half.webp)
 
-After uploading a photo, the system will display a half-body or near-half-body preview. Confirm if the face is centered and if the proportions are suitable for a resume or LinkedIn; if the composition is not ideal, you can re-upload or use the editor to crop.
+In the preview, check whether the face is centered and the framing works for your résumé or LinkedIn profile. Try a different photo or adjust the crop in the editor.
 
 ### 4.3 Complete Portrait Results
 
 ![Complete portrait results](/projects/bloom-render/portrait_3_full.webp)
 
-Once completed, you can see the full portrait: natural lighting, clean background, suitable for direct placement in resumes or personal websites. Below, it provides options to **Download** (save as PNG), **Generate Again** (try another set of expressions or poses under similar settings), or **Send to Editor** (further fine-tune skin tone, contrast, or background).
+Choose **Download** to save a PNG, **Generate Again** to try another pose or expression, or **Send to Editor** to adjust skin tone, contrast, or the background.
 
 ## 5. AI Travel Photos: World and Taiwan Scenes
 
@@ -167,7 +167,7 @@ You can first decide on the subject's style (e.g., backpacker, urban traveler, c
 
 ![World/Taiwan map and scene selection](/projects/bloom-render/travel_1_map.webp)
 
-In the Travel tab: click on specific locations (cities, attractions) on the World map or Taiwan map; the **TravelForm** on the right allows you to set the weather (sunny, cloudy, dusk, night scene), time (day/dusk/night), clothing, pose, and composition (e.g., half-body, wide shot, person-to-scene ratio).
+On the **Travel** tab, select a city or landmark on the world or Taiwan map. Use the form on the right to choose the weather, time of day, outfit, and pose. Decide whether to frame the subject from the waist up or include more scenery.
 
 ![More detailed travel condition settings](/projects/bloom-render/travel_2_setting.webp)
 
@@ -175,45 +175,45 @@ The form allows further fine-tuning of the atmosphere (relaxed, romantic, advent
 
 ![Group/Couple scene settings](/projects/bloom-render/travel_4_group_set.webp)
 
-For group or couple travel photos, you can specify the number of people and their relationships (couple, friends, family), as well as whether you need a side-by-side photo, selfie perspective, or taken-by-others perspective.
+For group shots, choose the number of people and how they’re related. You can ask for a side-by-side pose, a selfie, or a photo taken by someone else.
 
 ### 5.3 Producing Solo, Couple, and Group Travel Photos
 
 ![Solo travel portrait results](/projects/bloom-render/travel_3_man.webp)
 
-Solo travel photos focus on the proportion between the person and the background, the recognizability of the attraction, and whether the overall color and lighting match the selected weather/time.
+In solo shots, check that the landmark is still recognizable and that the light and colors match the weather and time of day.
 
 ![Couple or small group travel portrait results](/projects/bloom-render/travel_5_cuple_img.webp)
 
-Couple or small group travel photos emphasize the sense of interaction between people (holding hands, making eye contact, looking at the scenery together) and present a romantic or lively atmosphere according to the settings. It also supports single download, batch download, regenerate, and sending to the editor.
+For a group shot, look at how people interact. Do their hands meet naturally? Are they looking at each other? Download individual images or the whole set, try again, or open a photo in the editor.
 
-## 6. AI Virtual Try-On: Character + Clothing Combinations
+## 6. Virtual Try-On: Compare Outfits Using Your Photo
 
-### 6.1 Uploading Characters and Multiple Outfits
+### 6.1 Upload a Photo and Choose Outfits
 
 ![Uploading character references and multiple pieces of clothing](/projects/bloom-render/tryon_1_set.webp)
 
-In the Try On tab: upload a clear full-body or half-body character photo on the left; upload multiple clothing images (tops, jackets, dresses, etc.) on the right. The interface will prompt the minimum/maximum number of pieces that can be uploaded and recommended size ratios. Tip: Keep the background of the character photo simple and lighting even; try to take clothing photos front-facing and flattened for the model to easily recognize.
+In **Try On**, upload a well-lit photo of yourself against a plain background on the left. Use a full-length or waist-up shot. On the right, add photos of the clothes laid flat and shot from the front. The form shows upload limits and suggested aspect ratios.
 
-### 6.2 Browsing Try-On Results and Exporting
+### 6.2 Compare and Download Outfits
 
 ![List of try-on result cards](/projects/bloom-render/tryon_2_img.webp)
 
-Once generation is complete, the Try On page will display different clothing combinations in a card list. Each card represents a set of try-on results and may include clothing names or style tags, a download button, and an import to editor button. It is recommended to quickly browse all cards first, pick a few that best match the actual outfit feel, and then send the results requiring detailed tweaks to the editor for background or lighting fine-tuning.
+Each card shows one outfit. Compare the styles and pick your favorites. Send those images to the editor if you want to change the lighting or background.
 
-### 6.3 Female Demonstration: From Solo Photo to Multiple Styles
+### 6.3 Example: One Photo, Several Outfits
 
-#### Uploading Characters and Clothing
+#### Upload Your Photo and the Clothes
 
 ![Female character and clothing examples](/projects/bloom-render/tryon_3_girl.webp)
 
-In the example: **YOUR PHOTO** is a solo photo (e.g., lying on a rug), serving as the try-on base; **CLOTHING PHOTOS** allows multiple pieces of clothing to be uploaded (the interface shows something like `1/5`). Below, **OUTPUT QUANTITY** allows you to choose the number of try-on results to output at once (1 to 4 images).
+Add your picture under **YOUR PHOTO** and the outfits under **CLOTHING PHOTOS**. The counter `1/5` means you’ve added one of five possible photos. Set **OUTPUT QUANTITY** to generate 1 to 4 images at a time.
 
 #### Producing Multiple Try-On Results
 
 ![Female try-on results (multiple styles)](/projects/bloom-render/tryon_4_girl_img.webp)
 
-After generation, the screen will show an **AI Try-On** title and multiple style cards. At the top, there are **Download All** and **Try Again** buttons; each card is labeled **STYLE 1, STYLE 2…** and paired with corresponding clothing and scenes. You can download them individually below the card. Recommended workflow: Use a small amount of clothing to test first. After confirming that the blending of character and clothing is natural, batch upload more clothing and increase the output quantity.
+Start with one or two garments. Check how the fabric sits on the body before adding more. Download a single image under its **STYLE** card, choose **Download All** for the set, or select **Try Again** for another round.
 
 ## 7. Recommended Learning Path
 

@@ -5,11 +5,11 @@ pubDate: 2025-03-01
 updatedDate: 2026-10-23
 tldr:
   - "BloomRender — Let your ideas bloom"
-  - "An AI-driven professional photo editing and generation studio, powered by Google Gemini API, offering retouching, filters, ID photos, professional portraits, travel photos,…"
+  - "Edit photos, generate portraits and travel scenes, or try new outfits with the Google Gemini API."
   - "One-stop AI retouching across ID, portrait, travel, and virtual try-on scenes"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: flagship
 featuredOrder: 1
 subtitle: "Let your ideas bloom. · Gemini API · React 19 · Multilingual"
@@ -24,11 +24,11 @@ image: "/projects/bloom-render/travel_5_cuple_img.webp"
 
 ## Context
 
-Individuals and small teams need to quickly produce ID photos, professional portraits, travel photos, or thematic photoshoots, but the traditional workflow requires outdoor shooting, retouching, and switching between multiple tools. The context calls for a **single portal** to complete uploading, editing, and various AI generation scenarios, while supporting multiple languages and various output specifications.
+Making a headshot can involve replacing the background, fixing the lighting, and cropping the result. Switching tools means saving and uploading the same photo repeatedly. BloomRender puts these steps in one browser window and also creates images from text.
 
 ## Challenge
 
-- Needs for ID photos, professional portraits, travel photos, and virtual try-on are scattered across different tools or services, resulting in ununified operations.
+- ID photos, portraits, travel scenes, and virtual try-ons each need different settings. Switching between tools means learning a different interface for each task.
 - Must balance retouching (local editing, filters, cropping) and generation (text-to-image, multiple scenarios), requiring an integrated interface and workflow.
 - Needs to support multiple languages (English, Traditional Chinese) and various output aspect ratios (1:1, 4:3, 16:9, etc.) to meet different purposes.
 

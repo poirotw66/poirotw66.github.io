@@ -9,8 +9,8 @@ tldr:
   - "公開成功路徑、失敗原因、可玩 Demo 與原始碼"
   - "統一遊戲選單 · 單一開發服務 · GitHub Pages"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: lab
 subtitle: "One-shot／Few-shot Game Lab · 22 款遊戲規格 · TypeScript"
 repoUrl: "https://github.com/poirotw66/Clubhouse-Games"
@@ -23,15 +23,15 @@ image: "https://raw.githubusercontent.com/poirotw66/Clubhouse-Games/main/title-i
 ---
 
 
-本專案收錄多款 **Clubhouse Games（世界遊戲大全）** 的規格與網頁版實作。我們將各類別的經典遊戲規格化並實作為獨立網頁，透過一個統一的「遊戲總覽選單」進行入口整合，讓使用者能在瀏覽器中直接體驗多款小遊戲。
+這個專案整理了 **Clubhouse Games（世界遊戲大全）** 中多款遊戲的規則，並將其中一部分做成獨立網頁。從「遊戲總覽選單」選好遊戲，就能直接在瀏覽器裡玩。
 
-專案包含從紙牌、棋盤到益智與運動等共計 20 餘款遊戲的規格說明，並已實作包含二十一點、黑白棋、接龍等經典作品。
+目前已整理 20 多款紙牌、棋盤、益智和運動遊戲的規格，其中二十一點、黑白棋和接龍等遊戲已經可以玩了。
 
 ---
 
 ## 0. 下一階段：One-shot／Few-shot 遊戲開發中心
 
-Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI 遊戲開發實驗中心**：測試模型能否透過一次或少量指令，把遊戲規格轉成真正可以操作、測試與發布的作品。
+接下來，我們會公開 **AI 遊戲開發實驗** 的過程和結果。想測試的問題是：只下一次或幾次指令，模型能不能依照規格做出可以操作、測試和發布的遊戲？
 
 每次實驗預計記錄：
 
@@ -46,7 +46,7 @@ Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI �
 
 ## 1. 遊戲一覽與分類結構
 
-為了利於管理，遊戲被劃分為多個類別，其原始碼與規格文件也依此結構擺放：
+遊戲分成六類，原始碼和規格文件也按這六類存放。
 
 - **01 紙牌 (4款)**：二十一點、連環新接龍（FreeCell）、克朗代克接龍、最後一張牌
 - **02 棋盤 (3款)**：黑白棋、西洋跳棋、四子棋
@@ -61,7 +61,7 @@ Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI �
 
 ## 2. 系統架構與總覽選單
 
-本專案的核心架構是透過單一的 `index.html` 站台首頁作為「總覽選單」，所有的遊戲實作則獨立置於 `Games/` 目錄之下。
+首頁 `index.html` 列出遊戲選單，每款遊戲在 `Games/` 下各有一個資料夾。
 
 ![遊戲主控台](https://raw.githubusercontent.com/poirotw66/Clubhouse-Games/main/title-image.jpg)
 
@@ -73,7 +73,7 @@ Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI �
 
 ## 3. 已實作遊戲範例
 
-目前已完成建置並整合進系統的遊戲範例包含：
+以下幾款遊戲已經可以從選單開啟。
 
 - **二十一點** (`Games/Blackjack-main/`)
 - **連環新接龍 (FreeCell)** (`Games/FreeCell/`)
@@ -97,7 +97,7 @@ Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI �
    ```bash
    cd Games/Blackjack-main && npm install && cd ../..
    ```
-3. **建置指定的遊戲**（將子遊戲編譯產出準備就緒）：
+3. **建置指定的遊戲**（以二十一點為例）：
    ```bash
    npm run build:game Blackjack-main
    ```
@@ -111,7 +111,7 @@ Clubhouse Games 接下來不只收錄遊戲，而會成為一個公開的 **AI �
 
 ## 5. 部署到 GitHub Pages
 
-專案支援將選單與所有建置完成的子遊戲打包並發佈至 GitHub Pages。相關的建置流程、CI 腳本與本地 `build:pages` 任務皆記錄於 `docs/DEPLOYMENT.md` 中，確保自動化部署的一致性與便利性。
+選單和已建置的遊戲可以一起部署到 GitHub Pages。建置步驟、CI 腳本與本機的 `build:pages` 指令都記在 `docs/DEPLOYMENT.md`。
 
 ## 延伸閱讀
 

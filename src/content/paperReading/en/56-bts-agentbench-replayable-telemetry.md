@@ -1,6 +1,6 @@
 ---
 title: "BTS-AgentBench: Compiling Read-Only Telemetry into Replayable Agent Episodes"
-description: "A deep read of Jeong-Yoon Kim's BTS-AgentBench (arXiv:2608.27334 v1): a deterministic path from building telemetry to read-only tools, executable tasks, bounded interaction contracts, and evidence-grounded evaluation—strong on replay consistency, bounded beyond production safety or arbitrary-domain portability."
+description: "How Jeong-Yoon Kim turns building telemetry into repeatable tests of an agent’s ability to look up readings, clarify timestamps, and cite the source."
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
@@ -40,10 +40,10 @@ series:
 
 - **Problem:** Buildings accumulate years of sensor and equipment telemetry, but a raw history is not an executable multi-turn task for an Agent. Hand-authoring each task makes it difficult to preserve a site's vocabulary, source-derived answers, split identity, and evidence links at the same time.
 - **Core insight:** Treat benchmark construction as a replayable compiler. First place metadata and histories behind read-only tools; then build a static executable task with fixed golds; finally wrap that computation in a typed, bounded interaction contract. Clarification, goal revision, nearest-timestamp policy, quality decisions, and evidence follow-ups can change the surface, but the source computation and its gold must be re-executed together.
-- **Strongest evidence:** Two independent raw-to-episode builds match all 11 logical tool-store exports and regenerate the BTS 356/87/89 train/dev/test release row by row; all 532 released episodes pass coded contract preflight. This supports construction consistency, not operator realism or production deployment (paper Table 7 and Appendix A.3).
-- **Main boundary:** BTS-AgentBench is a read-only, offline, bounded building-telemetry benchmark. Its zero controller success is a construction-exclusion condition, not an independent hardness estimate; XAI4HEAT's 41/41 result shows execution on a second telemetry corpus, not portability to arbitrary event logs or physical control.
+- **Key evidence:** Two independent raw-to-episode builds match all 11 logical tool-store exports and regenerate the BTS 356/87/89 train/dev/test release row by row; all 532 released episodes pass coded contract preflight. This supports construction consistency, not operator realism or production deployment (paper Table 7 and Appendix A.3).
+- **Main limitation:** BTS-AgentBench is a read-only, offline, bounded building-telemetry benchmark. Its zero controller success is a construction-exclusion condition, not an independent hardness estimate; XAI4HEAT's 41/41 result shows execution on a second telemetry corpus, not portability to arbitrary event logs or physical control.
 
-Core engineering takeaway: **the durable idea is to make the source of an answer, the interaction obligations, and the replayable scorer one executable contract. That is useful for building and auditing a constrained read-only telemetry benchmark. Once the question becomes device writes, authorization, or real-site safety, this paper does not provide enough evidence.**
+**Getting the number right is only part of the task.** Suppose an operator asks for a pressure reading at 07:03 and the nearest observation comes 23.64 seconds later. Did the agent explain the time difference and identify the sensor? Both checks can be written into the scoring rules and repeated on the same record.
 
 > **Huahua's engineering note**
 >
@@ -62,9 +62,9 @@ The reader question is: **how can an already collected, site-specific telemetry 
 
 The paper calls the source task $r$ and the episode $r^{\star}$: the latter changes the Agent-facing interface while preserving the source computation and target. The star does not guarantee that the episode is more realistic; it marks an interface transformation whose source semantics should remain visible. Each episode combines a deterministic user simulator, read-only tools, an Agent trace, and a programmatic evaluator. Success requires the telemetry target and the interaction obligations, with no mutable final database state (Section 3.1).
 
-## Why the prior approach is insufficient / Why the obvious alternatives are insufficient
+## Why raw telemetry needs preparation
 
-### Rich telemetry is not an executable task
+### What makes a sensor reading usable in a test?
 
 BTS contains long time series and standardized Brick metadata, but “the data exists” does not mean there is a queryable, answerable, scoreable episode. An Agent answering a point lookup, daily mean, window comparison, or quality decision needs stable stream binding, tool arguments, a timestamp policy, acceptable answer forms, and evidence naming the contributing stream.
 
@@ -78,7 +78,7 @@ Those candidate counts describe the search space induced by the tool store and t
 
 ## Core intuition: compile the contract before the Agent interacts
 
-The easiest misreading is to treat the paper as a templating tool for synthetic dialogue. A better mental model is:
+The diagram follows a reading from the original record to a conversation that software can score.
 
 ```text
 BTS metadata + raw histories
@@ -117,7 +117,7 @@ The arXiv v1 source contains a single raster figure endpoint (Figure 1). To clar
 
 *Figure 1, located in the paper's Section 2 “Building telemetry data and metadata” and reused as the pipeline overview in Section 3: notice how source telemetry on the left becomes read-only tools and contract stages, then reaches the nearest-lookup episode and evidence-backed answer on the right. See the [original Figure 1 anchor](https://arxiv.org/html/2608.27334v1#S2.F1) and [original image endpoint](https://arxiv.org/html/2608.27334v1/figure1.png). The arXiv HTML page marks the paper CC BY 4.0; the local PNG is converted to WebP with attribution retained, and the evidence is not redrawn.*
 
-## Walk one released row through the method
+## A pressure reading from the test set
 
 This is not a new toy benchmark. It is the repository's worked row, `test_timestamp_value_lookup_00051`, used to explain the data flow rather than to add a statistical sample. The complete [construction walkthrough](https://github.com/kjy7567/BTS-AgentBench/blob/ecc80721f3da941cda611bab041a054cfa8d79e6/CONSTRUCTION_WALKTHROUGH.md) and [replay trace](https://github.com/kjy7567/BTS-AgentBench/blob/ecc80721f3da941cda611bab041a054cfa8d79e6/examples/REPLAY_TRACE.md) retain its lineage.
 
@@ -200,7 +200,7 @@ The BTS test split has 89 rows across nine families. Three frontier LLMs are inv
 
 The controls are not only the three models. The construction-time controller audits whether a hand-written shortcut can complete the contract. The deterministic scorer decomposes each model trace into final, evidence, phase, task, and protocol. `accomplished` means `task_ok AND protocol_ok`: an initially correct telemetry value can still fail because clarification, goal revision, quality commitment, or evidence follow-up is missing.
 
-### Table 5: family results are not a model leaderboard
+### Table 5. Which tasks caused the most trouble?
 
 | Family | Rows | GPT-5.5 | Gemini 3.1 Pro | Claude Opus 4.7 |
 | --- | ---: | ---: | ---: | ---: |
@@ -217,7 +217,7 @@ The controls are not only the three models. The construction-time controller aud
 
 **What does this experiment test?** Under the fixed release and simulator, can an Agent complete both the source query and every interaction obligation? **What is held constant?** Rows, tools, simulator, one-tool-per-turn behavior, stopping protocol, and scorer; model route, prompt profile, and model output vary. **What changes?** Direct lookup and aggregation cells are often 90–100%, while pairwise comparison, ranking, and point disambiguation are lower. **What might explain it?** The latter families demand carried state, comparison/ranking fields, and evidence closure rather than one value copied from a tool result. **What does it not establish?** Each model has one retained provider execution per row, so repeated-call variance is unmeasured; provider-compatible configurations are not a perfectly homogeneous head-to-head leaderboard. These qualifications follow Section 6.3, Section 7.1, and Table 5.
 
-### Table 6: why the final score is not enough
+### Table 6. Why a correct value can still lose points
 
 | Model | Final | Evidence | Phase | Task | Protocol |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -241,7 +241,7 @@ After that mapping, the authors reuse the tool-store construction, five applicab
 
 **What does this experiment test?** Can a corpus-specific adapter make the same downstream construction/evaluation topology execute on a second continuous telemetry schema? **What is held constant?** Shared tools, phases, scorer, and held-out-site protocol; the adapter, source identifiers, domain wording, values, and supported family subset change. **What is observed?** 204 rows can be constructed, and all 41 held-out GPT-5.5 traces complete. **What is a reasonable explanation?** The shared contract topology can be reused across the two evaluated telemetry corpora. **What does it not establish?** Arbitrary event logs, incident narratives, manufacturing state transitions, and write-side tools cannot be assumed to work by swapping in a mapping.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 ### Paper directly supports
 
@@ -292,7 +292,7 @@ The following records the independently checked endpoint state and repository ar
 
 The smallest useful reproduction is to obtain the three exact BTS archive filenames, verify the SHA-256 values in `DATA_SOURCES.md`, install Python 3.11.11 and the pinned dependencies, run `make replay RAW_DIR=/absolute/path/to/BTS_RAW_ARCHIVES`, and compare the 11 logical exports, fixed selection identities, static/episode split hashes, and controller audit. Without the raw archives, one can still run package verification, inspect release rows, and rescore retained traces when a compatible tool store is available; that path must not be called a complete source-to-release reproduction.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### When it is worth adopting
 
@@ -313,10 +313,10 @@ Do not treat it as a converter for arbitrary data types. An incident event log, 
 ## Three things to remember
 
 1. **Technical idea:** BTS-AgentBench compiles read-only telemetry into a static executable task, then adds bounded interaction through a typed contract; changing the surface should not silently change the source computation.
-2. **Strongest evidence:** Two independent raw-to-episode builds match 11 logical exports and the 356/87/89 release, with zero contract-preflight findings. That supports construction replay, not production safety.
+2. **Key evidence:** Two independent raw-to-episode builds match 11 logical exports and the 356/87/89 release, with zero contract-preflight findings. That supports construction replay, not production safety.
 3. **Adoption boundary:** Results from two continuous telemetry corpora do not cover arbitrary logs, write-side control, or physical sites; the model numbers come from fixed 89-row, one-call traces and retain uncertainty.
 
-## Next reading
+## What to read next
 
 To connect benchmark construction with trace observability, read [Parsing the Stream: Long-Horizon Agents Need Auditable Live State](/en/paper-reading/43-parsing-the-stream-live-trace/), which examines typed trace state shared by worker and observer; then read [Real-Time Detection and Repair of LLM Agent Failures](/en/paper-reading/14-agent-trajectory-sentinel/) for a different runtime failure-detection path. For operational tool use and task evaluation, compare [ContextWeave: A Real-World Workflow Benchmark for Long-Running Agents](/en/paper-reading/09-contextweave-workflow-benchmark/). These links are conceptual continuations, not evidence that different scopes form one benchmark.
 

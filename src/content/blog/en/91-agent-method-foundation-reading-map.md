@@ -23,7 +23,7 @@ showToc: true
 ---
 **Bookmark this page.** The [paper-reading hub](/en/paper-reading/) already has three reading paths. If you have just finished the ReAct family, this page shows how the classic papers connect and which note to open next.
 
-This is not a new paper note, and it does not replace the six Paper Essence questions in each linked article. It only answers how the nodes connect, which control point changed, and which link to open next.
+Follow the arrows to see which step each method changes, then pick a paper that addresses your question.
 
 > **Huahua in one sentence**
 >
@@ -39,7 +39,7 @@ This is not a new paper note, and it does not replace the six Paper Essence ques
 2. From ReAct the control point splits: **how tools are learned** (Toolformer), **how experience is written across trials** (Reflexion), **how success is scored on real repos** (SWE-bench), **how a finite context window is paged** (MemGPT).
 3. **Gorilla** and **Indirect Prompt Injection** extend the tool and retrieval sequence: after catalog-scale retrieve-and-call, retrieved or tool-returned text shares the instruction channel with the user prompt. **Generative Agents** adds the multi-agent memory branch.
 4. The hub [agent-systems path](/en/paper-reading/#reading-paths) follows the same order as this page: read the core methods first, then open 2025–26 work when its question matters. SWE-Bench ProMax's 41.2% and later Letta product metrics do not belong in 2023/2024 tables.
-5. Sharing a family name is not the same contract: few-shot ReAct ≠ Argus runtime; Toolformer’s single API insert ≠ MidTool mid-training; SWE-bench 1.96% is a protocol, not a model-ability ceiling.
+5. Compare the questions each paper asks. ReAct studies how to alternate reasoning and action, while Argus examines the runtime. Toolformer studies where to insert API calls, while MidTool explores how to teach tool use during mid-training.
 
 CoT and WebGPT both have notes on this site; this page only links them into one reading sequence.
 
@@ -64,10 +64,10 @@ flowchart TB
 
 ## How to walk the map
 
-### Path A · Fastest: ReAct, then one child
+### Path A · Fastest: ReAct and one follow-up paper
 
-1. [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/): lock the thought–action–observation contract first.
-2. Pick **one** child for the place you are actually stuck: tools → [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/); across-trial memory → [Reflexion](/en/paper-reading/27-reflexion-verbal-reinforcement/); real-issue evaluation → [SWE-bench](/en/paper-reading/26-swe-bench-github-issue-evaluation/); context paging → [MemGPT](/en/paper-reading/28-memgpt-context-as-memory-paging/).
+1. [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/): see how a model decides what to do after observing the result of its previous action.
+2. Pick **one** follow-up paper based on your question: tools → [Toolformer](/en/paper-reading/25-toolformer-self-supervised-api-calls/); across-trial memory → [Reflexion](/en/paper-reading/27-reflexion-verbal-reinforcement/); real-issue evaluation → [SWE-bench](/en/paper-reading/26-swe-bench-github-issue-evaluation/); context paging → [MemGPT](/en/paper-reading/28-memgpt-context-as-memory-paging/).
 3. Stop. Read later work only when you need the question it addresses.
 
 ### Path B · Full classic sequence: CoT → WebGPT → ReAct → … → Generative Agents
@@ -92,18 +92,18 @@ Stop after those ten. Open 2025–26 work such as OSReward or Argus only when yo
 | Long-horizon runtime, authority, and rollback | [Argus](/en/paper-reading/10-argus-agentic-runtime/) | A ReAct loop is not a deployable control plane |
 | The system searched but answered before reading evidence | [Before Reasoning Can Fail](/en/paper-reading/15-before-reasoning-fails/) | ReAct can search; it does not guarantee read-before-final |
 
-## Node table: control point, one sentence, do-not-misread
+## What each method changes and how to interpret its results
 
 | Node | Control point changed | One sentence | Link | Do not misread |
 | --- | --- | --- | --- | --- |
 | CoT | Whether the prompt writes intermediate reasoning | Reason without touching an environment | [Already on this site](/en/paper-reading/29-chain-of-thought-prompting/) | A frozen prompt, not an agent that acts |
 | WebGPT | Whether browser actions are used to answer | Act with little explicit verbal reasoning | [Already on this site](/en/paper-reading/30-webgpt-browser-assisted-qa/) | Browsing commands are not ReAct thoughts |
-| ReAct | Whether the next move is a sentence to oneself or a touch of the world | Add thought to the action space and interleave with observation | [Already on this site](/en/paper-reading/24-react-interleaved-reasoning-acting/) | A few-shot loop is not an agent runtime |
+| ReAct | Whether to reason further or take action | Add thought to the action space and interleave with observation | [Already on this site](/en/paper-reading/24-react-interleaved-reasoning-acting/) | A few-shot loop is not an agent runtime |
 | Toolformer | Whether a training string should insert one API call | Filter self-supervised tool use with future-token loss | [Already on this site](/en/paper-reading/25-toolformer-self-supervised-api-calls/) | Next-token API ≠ MidTool mid-training |
 | Gorilla | How to retrieve and call over a huge API catalog | APIBench + RAT put document retrieval into finetuning and cut hallucination | [Already on this site](/en/paper-reading/35-gorilla-llm-connected-with-massive-apis/) | Core tool-use method; catalog retrieve+call does not establish MCP product behavior and is not MidTool |
 | Indirect Prompt Injection | Whether retrieved or tool-returned text shares the instruction channel with the user prompt | Untrusted data enters the prompt via retrieval or tool returns; attackers can control the model indirectly | [Already on this site](/en/paper-reading/42-indirect-prompt-injection/) | 2023 threat-model evidence, not a Guard product SLA |
 | Reflexion | Where verbal experience is written after failure | Freeze weights; write verbal feedback into a short buffer; start the next trial | [Already on this site](/en/paper-reading/27-reflexion-verbal-reinforcement/) | Extra retries are not parameter learning |
-| SWE-bench | What counts as coding success | A real GitHub issue plus passing tests is resolve | [Already on this site](/en/paper-reading/26-swe-bench-github-issue-evaluation/) | 1.96% is a protocol, not a ceiling |
+| SWE-bench | What counts as coding success | A fix must pass the tests for a real GitHub issue | [Already on this site](/en/paper-reading/26-swe-bench-github-issue-evaluation/) | 1.96% was the reported result under the original test conditions |
 | MemGPT | Who decides what pages in and out of a finite context | Treat the prompt as RAM and external memory as disk; page with functions | [Already on this site](/en/paper-reading/28-memgpt-context-as-memory-paging/) | Extra node, not in the original sketch; not enterprise ACL memory, and not Letta product metrics |
 | Generative Agents | How memory supports planning among many agents in a sandbox | Observations to memory stream, periodic reflection, retrieval-conditioned planning; 25 agents in Smallville | [Already on this site](/en/paper-reading/36-generative-agents-interactive-simulacra/) | Not MemGPT single-agent paging, and not production runtime |
 | MidTool | When tool affordances are taught | Move grounding and execution earlier into mid-training | [Already on this site](/en/paper-reading/23-midtool-agentic-tool-use/) | A later method, not Toolformer's loss filter |
@@ -117,7 +117,7 @@ Stop after those ten. Open 2025–26 work such as OSReward or Argus only when yo
 ## What this page is not
 
 - **It does not replace the six Paper Essence questions.** Each linked note still has to carry: the problem, why the prior approach was insufficient, the core idea, how one input moves through the method, which evidence supports the headline, and where the claim stops. This page only orients.
-- **It does not rewrite the spine.** The 2026 CoT and WebGPT notes are now linked in the table and nodes. This page still only orients.
+- **For the origins of ReAct**, follow the links to CoT and WebGPT in the table.
 - **The hub agent-systems path now matches this map.** Read the core methods first (CoT → … → Generative Agents), then open 2025–26 work as needed. This remains an orientation guide, not a fourth path type.
 - **It does not back-fill later numbers into classics.** Evidence, author claims, and Bloss0m judgment stay in the individual notes.
 

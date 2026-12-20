@@ -1,6 +1,6 @@
 ---
-title: "Mushroom Girl & Her Floral Daily Life"
-description: "The nature-loving flower girl is here! This sticker set is full of adorable puns like 'Shroom Morning' and 'Shroom Night,' plus super vivid meltdown expressions. Let this healing girl keep your chats fun, adding charm and energy to every conversation!"
+title: "Mushroom Girl in the Garden"
+description: "Mushroom Girl loves flowers and terrible puns. Say ‘Shroom Morning’ or ‘Shroom Night,’ or send one of her dramatic meltdowns when words fail you."
 lineStoreUrl: "https://store.line.me/stickershop/product/33075022/zh-Hant"
 image: "preview.webp"
 spriteImages:

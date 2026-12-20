@@ -1,10 +1,10 @@
 ---
-title: "Agentic Configuration Management: Treating Agent Systems as Governed Configuration, Not Just One Execution"
+title: "Agentic Configuration Management: Which Versions Were Running When an Agent Failed?"
 description: "A deep reading of how ACM uses a framework-independent Configuration Graph, immutable revisions, dependency-aware impact propagation, and runtime provenance to govern heterogeneous agent configurations across LangGraph, CrewAI, and the OpenAI Agents SDK."
 pubDate: 2026-08-12
 updatedDate: 2026-08-24
 tldr:
-  - "ACM is not another agent orchestration framework; it adds a framework-independent configuration-governance layer above execution frameworks."
+  - "ACM lets teams apply one set of configuration rules across agent frameworks. Each framework still runs its own agents."
   - "It represents agents, prompts, models, tools, workflows, and policies as typed, independently versioned Agentic Configuration Items, with an immutable Release Baseline for reconstructing a complete governed configuration."
   - "Across 27 governance scenarios and 9 impact cases, LangGraph, CrewAI, and the OpenAI Agents SDK feed the same governance kernel; a global model change reaches 5 ACIs in the controlled graph and converges in 3 fixed-point iterations."
   - "The paper supports semantic-projection and deterministic-governance feasibility in controlled cases, not production incident reduction, universal interoperability, or regulatory compliance."
@@ -41,8 +41,8 @@ series:
 
 - **Problem:** an agent system's behavior is determined not only by code, but also by prompts, models, tools, skills, workflows, policies, frameworks, and runtime state. Existing frameworks and AgentOps tools each manage part of this surface, but do not easily pin down the complete configuration that produced an execution.
 - **Core insight:** ACM normalizes heterogeneous artifacts into typed, independently versioned Agentic Configuration Items (ACIs), managed through four connected Configuration, Evolution, Assurance, and Runtime Graphs. Execution frameworks project into this representation; the governance kernel operates on the common form.
-- **Strongest evidence:** 27 controlled governance scenarios across LangGraph, CrewAI, and the OpenAI Agents SDK, plus 9 quantitative impact cases. Within the evaluated scope, all three frameworks produce equivalent governance outcomes, and repeated impact sets and metrics are stable (Sections 7.2–7.6; Tables 8, 10, and 12).
-- **Main boundary:** this is conformance and feasibility evidence for a reference model and prototype. Distributed execution, learning, long-term memory, native MCP/A2A protocols, and large-scale industrial validation are outside the current scope (Tables 13–14; Sections 8.4 and 9).
+- **Key evidence:** 27 controlled governance scenarios across LangGraph, CrewAI, and the OpenAI Agents SDK, plus 9 quantitative impact cases. Within the evaluated scope, all three frameworks produce equivalent governance outcomes, and repeated impact sets and metrics are stable (Sections 7.2–7.6; Tables 8, 10, and 12).
+- **Main limitation:** this is conformance and feasibility evidence for a reference model and prototype. Distributed execution, learning, long-term memory, native MCP/A2A protocols, and large-scale industrial validation are outside the current scope (Tables 13–14; Sections 8.4 and 9).
 
 ## Why do agents need configuration management like software does?
 
@@ -77,7 +77,7 @@ This separation keeps framework-specific differences at the projection stage. Ta
 
 *Figure 3, the paper's Section 4 reference model: the Four-Graph Organization places agent, workflow, configuration, and execution relationships inside a framework-independent governance boundary. See the [original Figure 3 anchor](https://arxiv.org/html/2608.11166v1#S4.F3) and [arXiv HTML figure endpoint](https://arxiv.org/html/2608.11166v1/figures/ACM_reference_model.png). The arXiv source states a perpetual non-exclusive license; this article preserves attribution and follows the [arXiv reuse terms](https://info.arxiv.org/help/license/index.html).*
 
-## Walk one example through the method
+## A worked example
 
 The following is an **explanatory example** rewritten from ACM's model and impact experiment, not a new production experiment.
 
@@ -87,7 +87,7 @@ The following is an **explanatory example** rewritten from ACM's model and impac
 4. **Output:** the governance report lists affected prompts, agents, workflows, or release baselines and links runtime entities back to their governing revisions. The team can decide what must be revalidated and which baseline cannot be promoted directly.
 5. **Likely failure point:** if CrewAI's dynamic flow topology is not exposed through native introspection, the adapter may need metadata or runtime evidence. ACM can record extraction status and unresolved/approximated semantics, but cannot recover unobserved framework semantics by inference.
 
-The point is not that ACM decides whether one model is better than another. It turns the **blast radius of a change and the resulting verification boundary** into traceable, replayable, repeatable governance output.
+ACM tells the team what to retest after switching to m2. Those tests will tell them whether m2 writes better reports.
 
 ## ACM's four graphs and the configuration boundary
 
@@ -121,7 +121,7 @@ $$\iota^{(k+1)}=\widehat{\mathrm{Prop}}_{G_C,\Pi}(\iota^{(k)})$$
 - $\Pi$ is the propagation policy associated with the relationships.
 - $\widehat{\mathrm{Prop}}$ produces the next valuation from current impact and incoming dependencies.
 
-If the operator is monotone, the valuation cannot move backward during propagation. Because the impact domain is finite, the sequence stabilizes after a finite number of iterations:
+In this model, each round retains existing impact labels and can add new ones. With only finitely many possible impact states, the sequence eventually stabilizes.
 
 $$\iota^{*}=\widehat{\mathrm{Prop}}_{G_C,\Pi}(\iota^{*})$$
 
@@ -155,7 +155,7 @@ Table 12 reports identical metrics across the three frameworks in the controlled
 
 Read these numbers precisely: **reduction means protocol-defined residual configuration-inspection scope, not human time, operational cost, or engineer productivity.** The evidence supports a smaller set of elements to re-check in the controlled cases; it does not justify saying that change-review cost fell by 84.6%.
 
-### Framework slice: extraction capability is itself part of the result
+### What can each framework expose directly?
 
 The paper treats the three frameworks as complementary introspection regimes, not competing products. LangGraph's execution graph can be introspected directly; part of CrewAI's flow topology is resolved at execution time and needs metadata/semantic reconstruction; and the OpenAI Agents SDK's handoff topology can be reconstructed directly from agent definitions (Section 6.3; Section 7.4).
 
@@ -178,7 +178,7 @@ Three failure modes deserve attention:
 2. **Model-scope omission:** the current model deliberately omits distributed execution, multi-agent planning, learning/adaptation, self-modifying execution, long-term memory, native MCP/A2A protocols, and collective negotiation (Table 13).
 3. **Evaluation overreach:** the 27 scenarios are normative cases authored by the proposing team. The formal proofs cover monotonicity, convergence, termination, and least-fixed-point properties of the specified propagation semantics—not machine-verified correctness of the complete governance model (Sections 9.1–9.4).
 
-The weakest inference would be: “the model converges on three controlled frameworks, therefore production governance is solved.” The evidence does not support that step.
+
 
 ## Artifacts and reproducibility
 
@@ -192,7 +192,7 @@ However, three claims must remain separate:
 
 The smallest reproduction path is to clone the pinned HEAD, create a Python 3.11–3.13 virtual environment, install the core plus `pytest`/`pyyaml`, run `PYTHONPATH=. python -m pytest tests/ -q`, and then run `run_evaluation.py --repeat 10`. Cross-framework projection additionally requires the relevant optional framework dependencies and an explicit record of extraction status, missing/approximated constructs, and report version.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Good fit:** you run multiple agent frameworks, prompts/tools/models evolve independently, releases must be auditable, runtime traces need to point back to exact configuration, or one shared dependency change can cross several workflow layers. Start with ACM's smallest boundary: ACI identity plus content digest, immutable baseline, typed dependency graph, projection status, and runtime provenance, then connect it to existing CI, evaluation, and observability pipelines.
 
@@ -210,7 +210,7 @@ Before deployment, three gates are recommended:
 2. **Evidence:** three frameworks, 27 governance scenarios, and 9 impact cases produce consistent governance outcomes in the controlled scope; global-change impact and fixed-point metrics repeat, but inspection-scope reduction is not labor cost.
 3. **Boundary:** this is a checkable reference model and partial artifact, not a production safety guarantee, universal standard, complete formal verification, or regulatory proof.
 
-## Next reading
+## What to read next
 
 To connect ACM's configuration governance to runtime safety, read [AgentS4D: The Task Finished—Is the Runtime Safe?](/en/paper-reading/12-agents4d-runtime-risks/), which separates carriers, lifecycle, and unsafe-complete behavior. To examine trajectory detection and repair during execution, read [Real-Time Detection and Repair of LLM Agent Failures](/en/paper-reading/14-agent-trajectory-sentinel/). For platform governance context, compare [Enterprise Agentic AI Governance](/en/blog/39-enterprise-agentic-ai-governance/) and [Enterprise AI Agent Security](/en/blog/43-enterprise-ai-agent-security/).
 

@@ -1,14 +1,17 @@
 ---
-title: "LangChain 解剖 Agent Harness：從模型能力到可交付的工作引擎"
-description: "深讀 LangChain 長文：Harness 的正式定義、由期望行為反推的元件鏈（檔案、Bash、沙箱、記憶、Context Rot、Ralph Loop），以及模型–Harness 共訓與 Terminal Bench 的啟示。"
+title: "LangChain 拆解 Agent Harness：模型怎麼讀檔、執行程式和檢查結果？"
+description: "從一個修復程式錯誤的任務，看 Agent 為何需要檔案系統、Bash、沙箱、記憶和測試，也比較不同 Harness 對評測成績的影響。"
+
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "深讀 LangChain 長文：Harness 的正式定義、由期望行為反推的元件鏈（檔案、Bash、沙箱、記憶、Context Rot、Ralph Loop），以及模型–Harness 共訓與 Terminal Bench 的啟示"
+  - "先列出 Agent 要完成哪些動作，再決定要提供什麼工具、權限和回饋。"
+  - "同一個模型搭配不同 Harness，評測成績也會變。選工具時要一起測。"
+
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","Multi-Agent","LangChain"]
 cluster: "ai-agent"
@@ -17,149 +20,76 @@ clusterOrder: 12
 image: "/blog/15-langchain-agent-harness-anatomy/title_image.webp"
 showToc: true
 ---
-**Agent = Model + Harness。** 若你不是模型，你就是 Harness——LangChain 的 Vivek Trivedy 用這句話開場，但重點不在標語，而在**推導方法**：從「我們希望 Agent 能做什麼」往回推，每一項能力對應 Harness 裡的一塊工程。
+請模型「修好登入頁的錯誤」。它或許能寫出一段修正程式，但要真的改好，還得找到檔案、重現問題、執行測試，最後開啟瀏覽器試一次。誰來提供這些能力？
 
-本文對照 [Birgitta Böckeler 的控制迴路](/blog/14-martin-fowler-harness-engineering-review/)（guides／sensors）與 [OpenAI repo 治理](/blog/11-harness-engineering/)（規模與架構），補上**框架與產品視角**的元件地圖。建議先讀 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/)。
+LangChain 的 Vivek Trivedy 用 **Agent = Model + Harness** 來解釋。依他的定義，模型以外的程式、設定和執行邏輯都算 Harness。這比 [Birgitta Böckeler 討論的外層控制](/blog/14-martin-fowler-harness-engineering-review/)範圍更廣，也涵蓋 [OpenAI 的專案管理方式](/blog/11-harness-engineering/)。如果第一次接觸這個主題，可以先看 [系列導覽](/blog/13-harness-engineering-reading-map/)。
 
 > **花花的一句話**
 >
-> 喵！如果不給模型配備各種工具，它就只是一個會說話的大腦。加上沙箱、記憶和指令執行，才能變成真正會工作的小幫手！
+> 喵～你叫我修門，總得先給我鑰匙，修好還要讓我試著開一次吧？
 >
 > **花花的工程提醒**
 >
-> 裸模型並非 Agent，必須由期望行為反推所需 Harness 元件（如沙箱環境、Bash 執行、記憶機制與 Context 管理）。透過產品化這些 primitive，才能將模型能力轉化為可交付的工作引擎。
+> 先列出任務需要哪些動作。每個動作都要有工具能執行、有權限限制，還得讓 Agent 看得到結果。
 
-## Harness 的邊界：什麼算、什麼不算
+## Harness 包含哪些東西？
 
-**Harness** = 模型之外的一切：程式碼、設定、執行邏輯。
-**裸模型不是 Agent**；加上狀態、工具執行、回饋迴路、可強制約束，才成為工作引擎。
+聊天介面就是簡單的例子。每當你再問一個問題，程式把之前的訊息一起送給模型，它才知道你上一句在問什麼。程式開發 Agent 還需要更多配合。
 
-具體可包括（原文列舉）：
+| 想讓 Agent 做的事 | Harness 要提供什麼 |
+| --- | --- |
+| 記得上次改了什麼 | 對話紀錄、進度檔、Git 歷史 |
+| 修改程式並執行測試 | 檔案工具、Bash 和可執行程式的環境 |
+| 查詢新版 API | 網頁搜尋或能查文件的 MCP 工具 |
+| 把工作交給另一個 Agent | 任務分派、模型選擇和交接規則 |
 
-- System prompts
-- Tools、Skills、MCP 及其描述
-- 內建基礎設施（檔案系統、沙箱、瀏覽器）
-- 編排邏輯（子 Agent、handoff、模型路由）
-- Hooks／Middleware（compaction、continuation、lint）
+系統提示詞、Skills、工具說明，以及負責壓縮對話、接續任務或執行檢查的 hooks 和中介軟體，也都在這個範圍內。
 
-邊界可以爭論，但 Trivedy 選這個切法的原因很實用：**逼我們圍繞模型智慧設計系統**，而不是把 Agent 當成「會聊天的 API」。
+## 檔案和 Git：下一輪怎麼接手？
 
-## 起點：模型原生做不了的事
+修登入頁時，Agent 先讀規格、找程式碼。測試報告太長，可以把全文存成檔案，只把失敗的部分留在對話裡。換個工作階段，或另一個人接手時，大家都能讀到同一份報告。
 
-模型（多數情況）輸入文字／多模態，輸出文字。開箱即用**不能**：
+Git 另外記錄每次修改。發現問題時，可以查是哪一版改壞的、比較前後差異，必要時回復到先前版本。
 
-| 缺口 | 為何需要 Harness |
-|------|------------------|
-| 跨互動持久狀態 | 否則每次對話失憶 |
-| 執行程式 | 否則無法改世界 |
-| 即時知識 | 否則停在訓練截止日 |
-| 準備執行環境 | 否則無法安裝依賴、跑測試 |
+## Bash：遇到沒有現成工具的工作怎麼辦？
 
-**聊天 UI** 是最早的 Harness：while 迴圈把歷史訊息 append 進 context——你已經用過，只是沒叫它 Harness。
+假設要從一萬行日誌裡找出登入失敗的請求。只要環境允許，模型就能寫一段腳本、用 Bash 執行，讀完結果再決定下一步。這種交替判斷和行動的做法稱為 ReAct。瀏覽器和資料庫仍可配專用工具。
 
-LangChain 的推導模板：
+按 [Böckeler 的分類](/blog/14-martin-fowler-harness-engineering-review/)，如果腳本或測試工具能明確判定是否出錯，並把結果交回 Agent，就能充當感測器。
 
-> **想要的行為（或想修的壞行為）→ 為此設計的 Harness**
+## 沙箱：程式在哪裡跑？
 
-這與 Böckeler 的 steering loop 一致：看見問題 → 改 guide 或 sensor（在 LangChain 語境裡常是加 tool、hook、Skill、腳本）。
+正式操作前，先決定允許哪些指令、能不能連網，以及在哪裡安裝相依套件。沙箱可以按需建立，工作結束後再移除。若測試要用 Node 或 Playwright，就得預先準備好，或提供受控的安裝方式。
 
-## 檔案系統：最基礎的 primitive
+接著讓 Agent 啟動應用程式、執行測試、讀日誌和截圖，再依結果修正。[Anthropic 的長任務實驗](/blog/10-effective-harnesses-for-long-running-agents/)也採用類似做法，先確認開發伺服器能跑，再用 Puppeteer MCP 操作瀏覽器。
 
-**期望行為**：Agent 能碰真實資料、把塞不進 context 的內容卸載、跨 session 延續工作。
+## 記憶與搜尋：怎麼取得訓練後的新資訊？
 
-**Harness 設計**：提供檔案系統抽象與 fs 操作工具。世界本來就用檔案幹活，模型也在海量「如何用檔案」的 token 上訓練過，因此這幾乎是自然解。
+專案慣例可以寫進 `AGENTS.md`，下次啟動時再讀取。遇到新版 API，則能用網頁搜尋或 Context7 等 MCP 工具查文件。[OpenAI 的案例](/blog/11-harness-engineering/)把團隊知識放進專案，讓 Agent 隨時能查到，無須重新訓練模型。
 
-解鎖的能力：
+## 對話越長，越容易漏掉重要資訊
 
-1. **工作區**：讀程式、文件、規格。
-2. **增量與卸載**：中間結果寫檔，不必全塞進 context。
-3. **協作表面**：人與多 Agent 透過共享檔案協調（Agent Teams 類架構依賴此點）。
+上下文裡塞滿舊訊息和工具輸出後，模型可能漏看重要條件。這種現象常稱為 **Context Rot**。可以從三個地方減少干擾。
 
-**Git** 在檔案系統上再加版本：追蹤、回滾、分支。後文的 plan 檔、Ralph Loop、長程任務都假設「真相在 repo 裡」。
+| 做法 | 如何處理 |
+| --- | --- |
+| 壓縮（Compaction） | 接近上下文上限時，把舊對話整理成摘要。 |
+| 工具輸出另存檔案 | 對話只保留開頭與結尾，需要細節時再讀全文。 |
+| 按需載入 Skills | 先提供簡短說明，選定要用的工具後再讀完整操作方式。 |
 
-## Bash + 程式碼：通用工具，而非無限預置工具
+## 任務還沒完成，Agent 卻要停下來怎麼辦？
 
-**期望行為**：自主解題，不必人類為每種動作預寫工具。
+長任務可能累積數百萬個 token 的中間結果。如果模型沒把目標拆清楚，下一輪很容易看到半成品就以為工作結束。原文介紹了幾種能搭配使用的做法。
 
-**Harness 設計**：ReAct 迴圈 + **Bash／程式執行**。模型可當場寫腳本、呼叫 CLI——比固定工具集更接近「給它一台電腦」。
+1. **檔案與 Git**。保存工作計畫、修改紀錄和測試結果。
+2. **Ralph Loop**。模型準備結束時，由 hook 檢查是否達到完成條件。若還沒完成，就在新的上下文載入原始目標，從檔案恢復進度，再接著做。
+3. **規劃與驗證**。把工作拆成小步驟，每做完一步就跑測試，把錯誤交回模型，或請模型檢查結果。
 
-Harness 仍可提供專用工具（瀏覽器、DB），但**預設解題路徑**已是 code execution：模型可**動態發明工具**，而非被工具列表鎖死。
-
-與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 對照：Bash 輸出 + 測試 runner 是 **computational sensors** 的載體。
-
-## 沙箱與環境：在哪裡跑、看見什麼
-
-**期望行為**：安全執行、可觀察結果、能裝依賴。
-
-**Harness 設計**：
-
-- **沙箱**：隔離執行、按需建立／銷毀、allow-list 指令、網路隔離（企業常要）。
-- **預設工具鏈**：語言 runtime、套件、git、測試 CLI、瀏覽器——**模型不會自己裝好 Node 或 Playwright**，這全是 Harness 責任。
-
-**自驗迴路**：瀏覽器、log、截圖、測試 runner → Agent 寫 app → 跑測試 → 看 log → 修。
-「在哪跑、能用什么、如何驗證」都是 Harness 級設計決策，不是 prompt 能替代的。
-
-這與 [Anthropic 長任務文 10](/blog/10-effective-harnesses-for-long-running-agents/) 強調 Puppeteer MCP、先跑通 dev server 再 E2E 是同一條「行為可見」路線。
-
-## 記憶與搜尋：權重之外的知识
-
-**期望行為**：記住見過的、存取訓練後的新知識。
-
-**Harness 設計**：
-
-| 機制 | 做法 |
-|------|------|
-| 跨 session 記憶 | AGENTS.md 等標準；Agent 編輯 → 下次啟動注入 context（簡化版 continual learning） |
-| 知識截止 | Web Search、MCP（如 Context7）查新版本 API、即時資料 |
-
-無法在執行時改權重時，**context 注入**是唯一正規管道——這也是為什麼 [OpenAI 11](/blog/11-harness-engineering/) 把知識做成 repo 工件。
-
-## Context Rot：Harness 即 context 配送系統
-
-**期望行為**：工作變長時，推理品質不要崩。
-
-**Context Rot**：context 越滿，推理與任務完成度越差。Harness 必須管理這 scarce resource。
-
-| Primitive | 解決什麼 |
-|-----------|----------|
-| **Compaction** | 視窗將滿時摘要／卸載；否則 API 直接爆錯——Harness **必須**有策略，不能丟給使用者 |
-| **Tool output offloading** | 巨大 tool 輸出：保留頭尾 token 進 context，全文落檔，需要時再讀 |
-| **Skills（漸進揭露）** | 避免啟動時塞滿所有 MCP／工具說明；模型沒選擇「一開始就載入」，是 Harness 保護模型 |
-
-這與 [blog 10](/blog/10-effective-harnesses-for-long-running-agents/) 的 compaction 討論互補：Anthropic 說 compaction  alone 不夠；LangChain 說 compaction 是 Harness 必備之一，還要搭配檔案、plan、git。
-
-## 長程自治：primitive 如何疊加
-
-**期望行為**：複雜工作、長時間、正確、自主。
-
-現有模型的痛點（原文）：
-
-- **過早停止**（early stopping）
-- **分解能力差**
-- **跨多個 context window 不連貫**
-
-**複合解法**（缺一不可）：
-
-1. **檔案 + Git**
-   長任務可產生百萬 token 級中間產物；檔案持久化進度；git 讓新 Agent 快速讀歷史；多 Agent 共用「工作帳本」。
-
-2. **Ralph Loop（Harness 模式）**
-   - Hook **攔截**模型「想結束」的嘗試。
-   - 在**乾淨 context** 重注入原始目標。
-   - 從檔案讀上一輪狀態，強迫繼續直到達成 completion goal。
-   沒有檔案系統就無法「新一輪讀舊狀態」。
-
-3. **Planning + 自驗**
-   - 目標分解寫進 plan 檔（filesystem）。
-   - Prompt 提醒如何用 plan。
-   - 每步完成後：跑測試 suite（hook 餵錯誤）或 prompt 自評。
-   驗證把解法錨定在測試，形成自我改進信號。
-
-這裡能看到 [blog 10](/blog/10-effective-harnesses-for-long-running-agents/) 的 initializer／coding agent、feature list 與 LangChain 產品 primitive 的**概念對齊**：都是把「交接與完成定義」外部化。
+[Anthropic 的交接方式](/blog/10-effective-harnesses-for-long-running-agents/)也把功能清單和驗收標準存成檔案。如此一來，即使舊對話已經壓縮，下一輪還是找得到原本的要求。
 
 ## 模型訓練與 Harness 共演化
 
-Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
+Claude Code、Codex 等在模型後訓練階段就可能納入工具使用方式：
 
 ```
 有用 primitive → 進 Harness → 下一代模型更擅長在該 Harness 內行動
@@ -169,10 +99,10 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 
 **Terminal Bench 2.0 啟示**（原文強調）：
 
-- 同一 **Opus 4.6**，在 Claude Code  harness 分數遠低於其他 harness。
+- 同一 **Opus 4.6**，在 Claude Code 的 Harness 分數遠低於其他 harness。
 - LangChain 先前文章：只改 harness，編碼 Agent 從 Top 30 → **Top 5**。
 
-**實務結論**：選模型要看「在你的任務、你的 harness 上」的表現，不是只看 leaderboard。投資 harness 的 ROI 可能大於換模型。
+**實務結論**：選模型要看「在你的任務、你的 harness 上」的表現，不是只看 leaderboard。改善 Harness 有時比換模型更划算。
 
 ## Harness 會變少嗎？為什麼仍要學 Harness Engineering
 
@@ -195,24 +125,20 @@ Claude Code、Codex 等常 **post-train 時把 Harness 一併納入**：
 | 定義 Harness | 模型外一切 | outer harness | 知識地圖+邊界+觀測 | initializer+coding |
 | 狀態 | 檔案、git、AGENTS.md | — | docs/、AGENTS.md | progress、feature list |
 | 驗證 | 沙箱內測試、瀏覽器 | sensors | E2E、UI、指標 | Puppeteer E2E |
-| 長程 | Ralph、compaction | 生命週期鋪感測器 | GC 漂移 | 漸進特徵 |
+| 長程 | Ralph、compaction | 分階段檢查 | 定期清理 | 逐項完成功能 |
 
 ## 啟示與建議：從元件清單到實作順序
 
 若你要自建或評估一個 Coding Agent 產品，可依賴程度排序檢查：
 
-1. **檔案 + git** 是否一等公民？
+1. **檔案 + git** 是否能直接讀寫檔案並查閱版本紀錄？
 2. **Bash／code exec** 是否預設可用且安全（沙箱）？
 3. **Compaction + tool offload** 是否在長任務預設開啟？
 4. **AGENTS.md／記憶檔** 是否有明確生命週期？
 5. **Plan + 測試 hook** 是否定義「完成」？
 6. 是否誤以為 **更長 system prompt** 可取代以上任一項？
 
-團隊討論時，用 LangChain 的詞彙（filesystem、Ralph、Skills）對 Böckeler 的詞彙（guide、sensor），可以避免「我們已經有 linter 了」其實只覆蓋了 sensor 的一小角。
-
-## 小結
-
-LangChain 這篇文章的價值是把 Harness **零件化與推導鏈寫清楚**：每一項能力都回答「模型原生缺什麼 → Harness 補什麼」。實作時仍要回到 Böckeler：**哪些是 computational、哪些是 inferential**，以及 **behaviour harness** 是否只靠 AI 測試在撐。
+最後再試一次開頭的登入問題。Agent 能不能找到檔案、重現錯誤、修正程式，再用瀏覽器確認能登入？只要有一步卡住，就從那一步查起。
 
 原文出處：
 [Vivek Trivedy：The Anatomy of an Agent Harness（LangChain）](https://blog.langchain.com/the-anatomy-of-an-agent-harness/)

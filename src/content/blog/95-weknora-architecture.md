@@ -23,7 +23,7 @@ wideHeader: true
 guideVersion: "2026.09"
 image: "/blog/95-weknora-architecture/title_image.webp"
 ---
-如果把企業 AI 想成一間知識工廠，最難的通常不是把 LLM 接上聊天窗，而是讓文件進得來、證據找得到、工具叫得動，還要知道每次回答為什麼這樣走。**WeKnora** 值得拆解的地方，正是它沒有把自己停在一個 RAG demo：官方定位是開源的 LLM knowledge platform，往上支援 RAG、自治推理 Agent、可維護 Wiki 與 MCP，往下則把解析、切塊、索引、佇列、權限與觀測做成一個可以自架的系統。
+一份公司政策上傳後，多久能被搜尋到？員工提問時，系統能不能找到最新版本，引用正確段落，並確認員工有權閱讀？**WeKnora** 值得拆解的地方，正是它沒有把自己停在一個 RAG demo：官方定位是開源的 LLM knowledge platform，往上支援 RAG、自治推理 Agent、可維護 Wiki 與 MCP，往下則把解析、切塊、索引、佇列、權限與觀測做成一個可以自架的系統。
 
 本文以 Tencent/WeKnora 官方 repository、官方架構文件與 `v0.8.0` changelog 為基準，整理截至 **2026-09-08** 可核對的架構。這不是對原始碼每一行的 code review；我會先說明官方明確寫出的事實，再標出從元件邊界推導出的工程判斷。若你要先補 RAG 的基本詞彙，可搭配閱讀 [Enterprise RAG 完整指南](/blog/65-enterprise-rag-guide/)；若要先建立 Agent 控制面語言，則看 [AI Agent 完整指南](/blog/64-ai-agent-guide/)。
 
@@ -37,7 +37,7 @@ image: "/blog/95-weknora-architecture/title_image.webp"
 
 先把官方架構濃縮成一張表。這裡的「核心」指標準 Docker Compose 預設會啟動的路徑；知識圖譜、獨立向量庫、聯網搜尋、物件儲存與 Langfuse 是可選能力，不應一開始就當成所有部署都必須存在。
 
-| 層 | 官方元件 | 在系統裡負責什麼 | 不能偷換成什麼 |
+| 層 | 官方元件 | 在系統裡負責什麼 | 常見誤解 |
 | --- | --- | --- | --- |
 | 入口 | Vue3 Web、CLI／Go SDK、MCP client、IM／Embed | 把使用者、整合程式與訊息渠道送進平台 | 不是每個 client 都直接碰資料庫 |
 | 核心控制面 | Go `app`、Gin REST、SSE、Agent engine、Asynq worker | 驗證、路由、聊天、工作排程與模型／工具協調 | 不是單一 prompt 包辦全部決策 |
@@ -46,7 +46,7 @@ image: "/blog/95-weknora-architecture/title_image.webp"
 | 執行層 | ReAct Agent、MCP、Web Search、sandbox Skills、memory | 在證據與政策邊界內採取多步行動 | 不是把每一個 API 都給模型自由呼叫 |
 | 控制與觀測 | JWT／API key／OIDC、RBAC、audit、Redis、OpenTelemetry／Langfuse | 管理身分、任務、流式回應、限制與回放 | 不是事後看最終答案才算可觀測 |
 
-這個切法揭示一個重要設計：**WeKnora 同時有一條資料面（knowledge data plane）與一條行動面（agent action plane），但兩者共享 Go app 的控制面。** 文件解析和 Agent 執行不必是同一種工作負載，卻可以共用租戶、權限、模型設定與追蹤語境。
+**文件解析和 Agent 的工具呼叫是兩種不同的工作，都由 Go app 協調。** 因此兩者可以沿用同一套租戶資訊、存取權限、模型設定和追蹤紀錄。
 
 ## 一、核心拓樸：三個進程，一個控制面
 
@@ -58,7 +58,7 @@ Vue3 前端由 NGINX 提供靜態檔案，並把 `/api` 反向代理到 `app`。
 
 ### `app`：真正的主控制面
 
-Go `app` 在預設架構中承擔 REST API、RAG 檢索、Agent engine、異步 task worker，以及 IM／Embed 渠道接入。這不是「只有 API 的薄殼」：驗證、RBAC、知識服務、聊天 pipeline、SSE stream manager、MCP／sandbox 與任務協調都在這個邊界內。
+Go `app` 在預設架構中承擔 REST API、RAG 檢索、Agent engine、非同步背景任務，以及 IM／Embed 渠道接入。這不是「只有 API 的薄殼」：驗證、RBAC、知識服務、聊天 pipeline、SSE stream manager、MCP／sandbox 與任務協調都在這個邊界內。
 
 把它稱為 Go monolith 不等於負面評價。對自架平台而言，一個有清楚 internal package 邊界的核心服務，可以避免早期把每個領域拆成需要獨立部署、版本與觀測的微服務；真正關鍵是能不能把 handler、service、repository、agent、mcp、sandbox、stream 與 middleware 分開測試和替換。
 
@@ -80,7 +80,7 @@ Python docreader 以 gRPC 提供解析服務，官方架構頁列出 PDF、DOCX�
 
 ## 二、文件入庫：從 `202` 到可引用證據
 
-WeKnora 最值得看的不是「支援多少格式」，而是它把上傳視為一筆有生命週期的知識工作，而不是一次同步函式呼叫。官方架構文件提供了一條相當具體的 upload flow：
+上傳檔案後，WeKnora 先回傳工作識別碼，再於背景解析文件、建立索引。官方架構文件把這段流程分成以下步驟。
 
 1. **入口驗證。** 瀏覽器對 `/api/v1/knowledge-bases/:id/knowledge/file` 發出請求；請求先經 Request ID、Auth、API key gate 與 RBAC，確認呼叫者可操作該 Knowledge Base。
 2. **先寫入 pending。** `KnowledgeService` 建立 knowledge row，把檔案落到本地或物件儲存，狀態標為 `parse_status=pending`。
@@ -97,7 +97,7 @@ WeKnora 最值得看的不是「支援多少格式」，而是它把上傳視為
 | --- | --- | --- | --- |
 | 身分／Knowledge Base 權限 | 上傳被拒絕或跨租戶看不到 | auth、RBAC 與 resource ownership trace | 不要把 ACL 關掉重試 |
 | 解析器 | `pending` 長時間不動、缺頁面或圖片 | docreader gRPC log、格式與檔案大小 | 不要先調大 LLM context |
-| 任務佇列 | API 回 202 但 worker 沒消費 | Asynq queue、重試次數、worker health | 不要重複上傳同一份文件 |
+| 任務佇列 | API 回傳 202，但背景程序遲遲沒有處理任務 | Asynq queue、重試次數、worker health | 不要重複上傳同一份文件 |
 | 索引 | 解析完成但搜尋不到 | chunk、embedding、BM25／vector index | 不要先換更大的生成模型 |
 | 富化 | 基本檢索可用但 Wiki／graph 欠資料 | enrichment 子任務與 pending count | 不要把未完成欄位當成完整知識 |
 
@@ -127,9 +127,9 @@ WeKnora 最值得看的不是「支援多少格式」，而是它把上傳視為
 
 「Agent」不是一個更大的聊天按鈕，而是允許系統跨越更多狀態與副作用。它的好處是能處理動態問題；代價是每一步都可能改變延遲、成本、權限與可重現性。這就是為什麼 [Agentic AI 平台契約](/blog/93-agentic-ai-platform-contract/) 要把 Evidence、Policy、Judge、Trace 一起看，而不是只報一個答案正確率。
 
-## 四、Agent、MCP、Skill 與 memory：行動面怎麼被關住
+## 四、如何限制 Agent 能使用的工具和記憶
 
-WeKnora 的 Agent 能力不是單一框架抽象，而是數個可分辨的邊界。
+從決定下一步到實際呼叫工具，WeKnora 把工作分給幾個不同的元件。
 
 ### ReAct 是 orchestration，不是權限系統
 
@@ -157,7 +157,7 @@ Repository 內有 Python `mcp-server/`，把 WeKnora API 暴露給 Claude 等 MC
 
 同一版 changelog 加入 cross-session long-term memory，包含 profile、preference、fact、task、interest 等類型，支援自動擷取、使用者確認與 `search_memory`。這讓 Agent 能跨 session 保留偏好與任務狀態，但也引入新問題：資料是否過期、誰可以刪除、不同 workspace 是否隔離、memory injection 如何被追蹤、刪除後快取與索引是否同步。
 
-記憶體要被當成另一種資料來源來治理，而不是默默拼進 prompt。它需要 owner、scope、timestamp、confidence、retention 與 provenance；否則「個人化」很快會變成無法解釋的舊資訊污染。
+長期記憶也要按資料來源管理。每筆記憶都要記錄擁有者、適用範圍、時間、可信度、保存期限和出處，否則模型沿用過期的偏好時，很難查出原因。
 
 ## 五、控制面：企業採用真正會卡在哪裡
 
@@ -199,7 +199,7 @@ WeKnora 的企業特性不是把 RBAC 當成一個 settings checkbox。官方 RE
 
 除了標準 Docker Compose，官方架構文件也列出幾種部署形態：
 
-- **Lite**：SQLite + sqlite-vec，不配置 Redis 時由 process-internal `SyncTaskExecutor` 退化執行，前端資源可由 Go 內嵌提供。適合個人或小型單機，但不要把它誤當成多副本佇列方案。
+- **Lite**：SQLite + sqlite-vec，未設定 Redis 時，改由程序內的 `SyncTaskExecutor` 同步執行任務，前端資源可由 Go 內嵌提供。適合個人或小型單機，但不要把它誤當成多副本佇列方案。
 - **Desktop**：`cmd/desktop` 以 Wails v2 打包，適合把平台當作本地工具交付。
 - **Kubernetes**：`helm/` Chart 可讓 app、docreader、Redis、資料庫與可選元件接上既有平台治理。
 - **裸機／macOS**：`deploy/` systemd 單元與 Homebrew Formula 支援不經完整 Compose 的安裝路徑。
@@ -255,7 +255,7 @@ ParadeDB 同時承擔 BM25 與 pgvector，能讓小型部署先少維護一個�
 2. **解析**：抽樣文件的標題、表格、圖片、OCR、頁碼與程式碼，能否回指原始位置？
 3. **索引**：你的 query 是否同時需要精確字串與語意相似？BM25、vector、rerank 的 offline baseline 是多少？
 4. **權限**：ACL 在 ingest、index、cache、memory、SSE 與引用頁面是否一致？
-5. **Agent**：哪些工具是 read-only，哪些會 mutation？每個 tool 的 OAuth scope、參數驗證與人工 gate 在哪裡？
+5. **Agent**：哪些工具只能讀取資料，哪些會修改資料？每個 tool 的 OAuth scope、參數驗證與人工 gate 在哪裡？
 6. **Sandbox**：Docker socket、網路、DNS、CPU／記憶體、TTL、檔案與 artifact retention 是否有明確上限？
 7. **評測**：是否有涵蓋無答案、過期版本、跨租戶、工具失敗、重試與 prompt injection 的 frozen set？
 8. **觀測**：能否從一個 request ID 回放 query、候選證據、rerank、tool、policy、model、queue wait、成本與最終答案？

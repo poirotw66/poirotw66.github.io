@@ -46,10 +46,10 @@ series:
 
 - **Problem:** Long documents may exceed an embedding model's usable input length. Splitting them changes the granularity of searchable content and can also increase vector count, indexing time, query work, and memory. A limitation of prior approaches is that chunking comparisons often focus on retrieval scores without reporting system costs alongside them.
 - **Core insight:** The authors place eight chunking strategies in one multi-objective evaluation across two corpora, three embedding models, and multiple corpus sizes. They measure retrieval effectiveness alongside indexing and serving costs.
-- **Strongest evidence:** The significant-win matrices in [Figure 1](https://arxiv.org/html/2608.16586v1#S3.F1) change between NDCG@10 and Recall@100; the scores in [Table 2](https://arxiv.org/html/2608.16586v1#S4) also shift with model, data, and scale; and [Figure 2](https://arxiv.org/html/2608.16586v1#S4.F2) shows that similar retrieval quality can come with different throughput and memory.
-- **Main boundary:** This is a dense-retrieval evaluation, not a test of generated answers or a complete RAG system. Some expensive methods were not run at the largest corpus sizes, and runtime results describe a specific implementation and hardware setup.
+- **Key evidence:** The significant-win matrices in [Figure 1](https://arxiv.org/html/2608.16586v1#S3.F1) change between NDCG@10 and Recall@100; the scores in [Table 2](https://arxiv.org/html/2608.16586v1#S4) also shift with model, data, and scale; and [Figure 2](https://arxiv.org/html/2608.16586v1#S4.F2) shows that similar retrieval quality can come with different throughput and memory.
+- **Main limitation:** This is a dense-retrieval evaluation, not a test of generated answers or a complete RAG system. Some expensive methods were not run at the largest corpus sizes, and runtime results describe a specific implementation and hardware setup.
 
-**Reading verdict:** The paper does not prove that simple chunking is always best. It finds that expensive methods rarely beat simple ones consistently. Choose a strategy according to the service stage, target metric, and indexing budget; use the results to design a local comparison rather than as a production ranking.
+Expensive methods rarely won consistently. To choose a starting point for your own tests, look at what happens to the retrieved documents next.
 
 > **Huahua's engineering note**
 >
@@ -84,7 +84,7 @@ For Token, Sentence, Late, both Enriched methods, and Contextual, the experiment
 
 ## Walk one query through the evaluation
 
-“How do I reset two-factor authentication in this manual?” is a **Bloss0m explanatory example** to make the protocol concrete; it is not a query reported as tested by the authors.
+Suppose a reader searches for “How do I reset two-factor authentication?” This example illustrates the evaluation process using the manual above. The authors did not report testing this specific query.
 
 1. **Input:** Fix a document set, queries, and relevance judgments. Each chunking strategy sees the same input so their retrieval scores can be compared.
 2. **Create search units:** The eight chunkers split or enrich the documents in different ways. Token uses fixed windows; Enriched (Title) adds document titles; Summary and Contextual first generate summaries or chunk context; Semantic uses sentence-vector similarity to select boundaries.
@@ -96,7 +96,7 @@ For Token, Sentence, Late, both Enriched methods, and Contextual, the experiment
 
 Each comparison is defined by dataset, corpus size, embedding model, and chunking method. The corpora are CoRE and KILT with Natural Questions queries and relevance judgments. The paper evaluates chunking on CoRE up to 1M documents; the authors note that this already produces about 5M embeddings, depending on the method. KILT ranges from 10K through 100K and 1M to about 6M documents. The three embedding models, each under one billion parameters, are Qwen-0.6B, EmbeddingGemma-300M, and Snowflake-L V2.
 
-The retrieval side asks two different questions. **NDCG@10** measures the ordering quality of the first ten results. **Recall@100** measures how many relevant documents are covered by the larger first-stage candidate set. When a reranker follows retrieval, Recall@100 helps show whether the right documents reach that candidate pool; when search results are displayed directly, top-rank ordering may be closer to what users see. The metrics describe different stages. Neither is a substitute for the other or a direct measure of final RAG answer quality.
+NDCG@10 rewards placing relevant documents near the top of the first ten results. Recall@100 measures the fraction of all relevant documents that make the first hundred. Imagine the manual moves from 50th place to first. NDCG@10 could improve substantially, while Recall@100 stays the same if the same relevant documents remain in the top hundred.
 
 On the cost side, the authors measure documents indexed per second, query throughput, and peak memory during index construction. They do not combine quality and cost into one weighted score. Teams must make that choice using their own latency targets, update cadence, memory limits, and generation costs. For statistical comparisons, the authors use query-level scores, 10,000 Fisher randomization permutations within each fixed setting, and Bonferroni correction across the 28 pairwise comparisons among eight methods.
 
@@ -149,16 +149,16 @@ Figure 2 is one runtime slice, not a universal cost curve for eight methods or a
 
 *Figure 3 (Results §4; summary derived from Table 2, original anchor [S4.T2](https://arxiv.org/html/2608.16586v1#S4.T2)): Visualizes Recall@100 across models and scales. Strategy scores cluster within 1–2 percentage points, with simple Token matching or outperforming complex generative summaries in several settings, demonstrating that expensive chunking lacks a consistent recall advantage. Reused and formatted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Paper result:** In the tested settings, expensive methods rarely deliver consistent gains over simple chunking. Different methods can achieve similar retrieval scores while using different indexing throughput, query throughput, and memory. The authors describe Token as a strong baseline for many large-scale retrieval settings, Sentence as an alternative when sentence boundaries matter, and Enriched (Title) as a low-cost candidate when useful titles exist. Enriched (Summary) performs well in some NDCG@10 comparisons, but the authors recommend comparing it with the cheaper Title version. Semantic, Contextual, Late, and Summary-only are better treated as candidates for specific requirements than as default upgrades.
 
-**Bloss0m engineering synthesis:** Compare chunkers as design points rather than rank them on a single “complexity” ladder. A small local benchmark can follow this sequence:
+Here is how I would compare chunking methods on a small sample of my own documents.
 
 1. **Choose the service stage and objective.** Say whether the index supports direct top-ten ranking, candidate recall before a reranker, or another task. Select the primary metric accordingly and keep any secondary metric needed to reveal trade-offs.
 2. **Hold data and queries fixed, then compare inexpensive baselines.** Start with Token, Sentence, and Enriched (Title), then add one expensive method with a specific hypothesis. If testing multiple embedding models, report them separately so averages do not hide interactions.
 3. **Record quality and cost together.** Track NDCG or Recall, indexing throughput, query latency or throughput, peak memory, vector count, generated tokens, and rebuild cadence. Figure 2 covers one small setting; the target workload needs its own measurements.
-4. **Require incremental value to pay for incremental cost.** Promote an expensive method to a default only when its gain remains stable across reruns and fits update, latency, and resource budgets. If several objectives are collapsed into one score, derive the weights from product needs rather than letting the paper choose them implicitly.
+4. Repeat the test. Switch to a more expensive default only if the improvement holds up across runs and the method meets your update, latency, and resource limits.
 
 This sequence is a Bloss0m engineering synthesis, not a formal algorithm or utility function proposed by the authors. For a service with a hard latency SLA, throughput may be a constraint rather than a score that can be traded against quality. For a frequently updated corpus, rebuild time may matter more than one-time index speed. Those conditions have to be measured in the actual pipeline.
 
@@ -177,7 +177,7 @@ The measurements in this article are the authors' reported results, not an indep
 ## Three things to remember
 
 1. **Technical idea:** Chunking changes searchable units, vector count, and system cost; it is more than a text-preprocessing choice.
-2. **Strongest evidence:** Figure 1 shows that NDCG@10 and Recall@100 produce different method rankings; Table 2 and Figure 2 show how data settings and cost dimensions affect the choice.
+2. **Key evidence:** Figure 1 shows that NDCG@10 and Recall@100 produce different method rankings; Table 2 and Figure 2 show how data settings and cost dimensions affect the choice.
 3. **Adoption boundary:** Simple methods are reasonable starting points. Expensive methods should earn their place on the target data, metric, and indexing budget.
 
 ## Further reading and primary sources

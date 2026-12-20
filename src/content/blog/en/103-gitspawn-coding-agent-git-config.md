@@ -91,7 +91,7 @@ That is why “I did not approve a dangerous command” is not an exclusion cond
 >
 > An approval prompt protects only the execution points it can observe; if startup, Git, or a downstream helper sits outside that control plane, a waiting prompt does not mean no side effect has happened.
 
-## Read the patch matrix as a time slice
+## Patch status as of September 1, 2026
 
 The following is the eight-finding, seven-agent status recorded by the CSA note and Manifold disclosure as of September 1, 2026. It is a disclosure snapshot, not a live version list for September 15; deployments still need current release notes, security advisories, and build verification.
 
@@ -152,7 +152,7 @@ An enterprise agent policy should define repository content, `.git` metadata, ag
 
 ## The architecture judgment
 
-GitSpawn adds a frequently missing pre-layer to the agent security boundary: the **bootstrap trust boundary**. Before workspace trust or model approval, the platform has already decided whether to read repository metadata, launch Git, load skills, parse hooks, or create downstream processes. The responsibility at this layer is not whether a model can refuse a prompt. It is whether the platform performs provenance checks, isolation, and deterministic policy checks first.
+GitSpawn highlights an often overlooked part of agent security, **trust during startup**. Before workspace trust or model approval, the platform has already decided whether to read repository metadata, launch Git, load skills, parse hooks, or create downstream processes. The responsibility at this layer is not whether a model can refuse a prompt. It is whether the platform performs provenance checks, isolation, and deterministic policy checks first.
 
 That division matches the [Enterprise Agentic AI governance control plane](/en/blog/39-enterprise-agentic-ai-governance/): the model may propose a plan, but identity, tool scope, policy, audit, and shutdown paths must be enforced by deterministic components outside the model. It also extends the provenance lesson in [Claude Managed Agents' runtime control plane](/en/blog/88-claude-managed-agents-control-plane/): repository-supplied skills and other file inputs need pinning, review, traceability, and revocation. For the broader architecture, the [AI Agent guide](/en/blog/64-ai-agent-guide/) provides the execution-envelope, tool-permission, and recovery vocabulary; Git bootstrap belongs at that envelope's entrance.
 
@@ -171,7 +171,7 @@ Before allowing a coding agent to touch an external repository, confirm that:
 5. The patch matrix has an owner, pinned versions, regression tests, and disable/rollback procedures; “patched” means only that the specified path and version were verified.
 6. Incident response can reconstruct the event from the process tree, config origin, and network logs, and rotate potentially exposed credentials when needed.
 
-If the team cannot answer these six questions, the immediate issue is not whether to ban every AI coding agent. It is that the control plane cannot yet see the seconds before the agent starts working. GitSpawn turns that blind spot into a concrete, testable, and architecturally repairable requirement.
+If any of these checks remain unresolved, look at the first few seconds of startup. What does the agent do, and which safeguards are already active?
 
 ## Sources and evidence boundary
 

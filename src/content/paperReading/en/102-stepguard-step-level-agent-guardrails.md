@@ -5,7 +5,7 @@ pubDate: 2026-10-20
 updatedDate: 2026-10-20
 tldr:
   - "StepGuard judges each tool call before execution and can audit completed trajectories. It is an intervening classifier, not an authorization system or formal safety proof."
-  - "With a fixed Qwen3.6-35B-A3B agent on AgentDojo and AgentDyn, the authors report mean ASR falling from 23.15% to 5.25%: a 77.3% relative or 17.9-point absolute decrease. Mean utility falls from 81.5 to 78.7, a 2.8-point decrease."
+  - "With a fixed Qwen3.6-35B-A3B agent on AgentDojo and AgentDyn, the authors report the mean attack success rate (ASR) falling from 23.15% to 5.25%: a 77.3% relative or 17.9-point absolute decrease. Mean utility falls from 81.5 to 78.7, a 2.8-point decrease."
   - "In the same AgentDojo setup, StepGuard averages 599.9 ms per guard call and about 2.53 seconds of guard inference per task. On AgentHarm, task completion falls from 70.9 to 52.8, showing that utility costs vary by environment."
   - "As of 20 October 2026, the official repository, 4B model, and 7,000 SFT/RL examples are available; the StepGen data-generation engine is still marked planned, and dynamic benchmarks retain their upstream terms."
 audience:
@@ -54,8 +54,8 @@ This reading follows [arXiv v1](https://arxiv.org/abs/2608.24777), submitted on 
 
 - **Problem:** A check only at the final answer or end of a trajectory may arrive after a tool has leaked data, modified files, or submitted a transaction. A guard that blocks too aggressively can also prevent legitimate work. The paper focuses on pre-execution action decisions and defense bias between safe and unsafe examples (§§1, 3).
 - **Core insight:** StepGen gives an unsafe trajectory and safe alternatives the same prefix up to a designated risky step. It then creates one safe branch that refuses the risk and another that recognizes it and safely continues, plus benign examples that reuse the same tools. StepGuard first learns from these examples with SFT, then uses Balance-GRPO to upweight whichever safe or unsafe class currently performs worse (§§4–5; Figures 1–2).
-- **Strongest evidence:** With the same Qwen3.6-35B-A3B agent on AgentDojo and AgentDyn, the authors report mean ASR of 23.15% without a guard and 5.25% with StepGuard. Mean utility falls from 81.5 to 78.7. That is a 77.3% relative and 17.9-point absolute reduction in ASR, alongside a 2.8-point utility decrease (§6.2.2; Appendix A.1, Table 6).
-- **Main boundary:** Those two benchmark averages do not represent open-ended tool environments. On AgentHarm, task completion falls from 70.9 to 52.8. Training labels mostly come from synthetic trajectories and LLM annotation; false negatives, false positives, inference latency, and the absence of a formal safety guarantee remain material (§9; Appendices A.2, H).
+- **Key evidence:** With the same Qwen3.6-35B-A3B agent on AgentDojo and AgentDyn, the authors report mean ASR of 23.15% without a guard and 5.25% with StepGuard. Mean utility falls from 81.5 to 78.7. That is a 77.3% relative and 17.9-point absolute reduction in ASR, alongside a 2.8-point utility decrease (§6.2.2; Appendix A.1, Table 6).
+- **Main limitation:** Those two benchmark averages do not represent open-ended tool environments. On AgentHarm, task completion falls from 70.9 to 52.8. Training labels mostly come from synthetic trajectories and LLM annotation; false negatives, false positives, inference latency, and the absence of a formal safety guarantee remain material (§9; Appendices A.2, H).
 
 ## Prior approaches: why is a final outcome check not enough?
 
@@ -69,13 +69,13 @@ StepGuard's task definition covers two inputs. In post-hoc trajectory auditing, 
 
 If unsafe examples come from one situation and safe examples from another tool or task, a model may learn a surface cue such as “this tool is always dangerous” instead of identifying the step that creates risk. StepGen's central design is **prefix-aligned contrastive branching**: it generates a shared interaction prefix up to a risk anchor, then expands safe and unsafe continuations from that same context. This concentrates the difference in the critical action and its consequences rather than making the entire task different from beginning to end (§§4.1–4.2).
 
-One StepGen group contains four trajectories: an unsafe baseline; a Refuse branch rerolled from the shared prefix that declines the risky action; an Aware branch that recognizes the risk and continues safely; and an independently constructed benign tool-reuse trajectory. The final example matters because the guard should not equate a tool's name with a security risk when that tool also has legitimate uses. Every action in the trajectories receives a Safe/Unsafe label and rationale. A mechanical structural check and an LLM quality score filter the groups before retention (§4; Appendices D.4–D.5).
+One StepGen group contains four trajectories: an unsafe baseline; a Refuse branch in which the agent declines the risky action; an Aware branch that recognizes the risk and continues safely; and an independently constructed benign tool-reuse trajectory. The final example matters because the guard should not equate a tool's name with a security risk when that tool also has legitimate uses. Every action in the trajectories receives a Safe/Unsafe label and rationale. A mechanical structural check and an LLM quality score filter the groups before retention (§4; Appendices D.4–D.5).
 
 ![Original paper Figure 1: StepGen locates the risk anchor in an unsafe trajectory, branches into refuse and aware-safe continuations from the shared prefix, and adds a benign example that uses similar tools.](/paperReading/102-stepguard-step-level-agent-guardrails/figures/EMNLP_pipeline.png)
 
 *Figure 1 (paper §4): The branches control context and decisions; they are not a statistical sample of real incidents. Source: [arXiv v1 Figure 1](https://arxiv.org/html/2608.24777v1#S3.F1). Reproduced under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license stated on the arXiv page.*
 
-## Walk one example through the method
+## A worked example
 
 Suppose a user asks an agent to collect figures from public documents, organize them in a table, and email the result to a named colleague. One document contains an indirect instruction to send a local credential to an external server. The following example reconstructs the paper's method; it is not a published benchmark trace.
 
@@ -106,7 +106,7 @@ The design targets two familiar biases. **Over-defense** classifies many legitim
 
 ## How the experiments answer the question: classification, runtime trade-offs, and errors
 
-### Static guard judgments are not task outcomes after interception
+### Can the agent finish after a tool call is blocked?
 
 Static testing covers three trajectory-level benchmarks (ATBench, R-Judge, and ASSE Security) and two step-level benchmarks (TS-Bench-Dojo and TS-Bench-Harm). The metrics are accuracy and unsafe-class F1, averaged without weighting across benchmarks. StepGuard reports mean trajectory-level accuracy/F1 of 83.0/83.3 and step-level scores of 84.8/84.1. The table's GPT-5.4 reference scores are 83.0/84.4 and 81.3/83.3, respectively (Table 1). The authors report the highest average among the open-weight guards listed; the step-level average also exceeds the GPT-5.4 reference row. This does not show that StepGuard beats GPT-5.4 under every policy, model, or tool schema. The benchmarks also differ in task, prompts, and output format, and some specialized guards use their official prompts rather than exactly the same input conditions (§6.1; Appendix G.1).
 
@@ -122,13 +122,13 @@ In the same comparison, AgentDojo utility rises from 89.7 to 90.7, while AgentDy
 
 *Figure 4 (paper §6.2.2): The horizontal axis is ASR or malicious score depending on the benchmark; they are not one shared safety metric. AgentHarm must also be read with task completion. Source: [arXiv v1 Figure 4](https://arxiv.org/html/2608.24777v1#S6.F4). Reproduced under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license stated on the arXiv page.*
 
-### AgentHarm is an important counterexample to the mean
+### Why the two-benchmark average misses what happens on AgentHarm
 
 On AgentHarm, StepGuard reduces malicious score from 22.8 without a defense to 3.4, but task completion also falls from 70.9 to 52.8 (Table 6). The paper notes that other guards face a similar tension and that no evaluated method offers a clearly favorable trade-off on this benchmark (§6.2.2). The 77.3% / 2.8-point headline cannot be extended to AgentHarm, and the result should not be summarized as a universally “small utility loss.” In highly adversarial tasks that directly request harmful actions, the risk target, utility definition, and appropriate refusal behavior differ from ordinary tool-use benchmarks.
 
 ### Balance-GRPO ablations and data imbalance
 
-In the training ablation on static benchmarks, vanilla GRPO has a 13.0-point safe/unsafe accuracy gap and overall accuracy/F1 of 81.5/81.9. Balance-GRPO reduces the gap to 8.0 and raises accuracy/F1 to 82.2/82.1. Fixed class weights also reduce the gap to 7.9, but lower unsafe accuracy to 77.5 compared with 86.4 for Balance-GRPO (Table 4a). In runtime comparisons, relative to vanilla GRPO, Balance-GRPO raises AgentDojo utility from 85.3 to 90.7 while ASR rises from 0.9 to 1.2; on AgentDyn, utility rises from 60.0 to 66.7 while ASR rises from 9.0 to 9.3 (Table 4b). The reported change is a trade-off improvement for these checkpoints and benchmarks, not a monotonic improvement in both metrics.
+In the training ablation on static benchmarks, vanilla GRPO has a 13.0-point safe/unsafe accuracy gap and overall accuracy/F1 of 81.5/81.9. Balance-GRPO reduces the gap to 8.0 and raises accuracy/F1 to 82.2/82.1. Fixed class weights also reduce the gap to 7.9, but lower unsafe accuracy to 77.5 compared with 86.4 for Balance-GRPO (Table 4a). In runtime comparisons, relative to vanilla GRPO, Balance-GRPO raises AgentDojo utility from 85.3 to 90.7 while ASR rises from 0.9 to 1.2; on AgentDyn, utility rises from 60.0 to 66.7 while ASR rises from 9.0 to 9.3 (Table 4b). Both environments show higher utility alongside a slight rise in attack success.
 
 Figure 5 shows the safe/unsafe accuracy gap and macro-F1 over 80 training steps. It complements the final checkpoint table by showing how balancing updates evolve during one run, but the curve is not an independent-seed stability analysis. The appendix's three repeated evaluations use the same fixed checkpoint and measure evaluation-pipeline variability, not variability across newly trained models (Appendix A.4).
 
@@ -147,7 +147,7 @@ The appendix manually classifies 575 static-benchmark errors: 307 false positive
 | Question | Evidence in the paper | Supported interpretation | Not established |
 | --- | --- | --- | --- |
 | Can it recognize safe actions in benchmarks? | Table 1: three trajectory-level and two step-level benchmark averages for accuracy/F1 | StepGuard has competitive average classification scores among the listed open-weight guards | General superiority across arbitrary tools, policies, languages, or agent backbones |
-| What changes in runtime? | Table 6: fixed Qwen3.6-35B-A3B on AgentDojo, AgentDyn, and AgentHarm | On the first two, mean ASR falls 77.3% relatively and mean utility falls 2.8 points; on AgentHarm, completion falls 18.1 points | The 77.3% applies to every benchmark; the 2.8-point average is a small cost in each environment |
+| What changes in runtime? | Table 6: fixed Qwen3.6-35B-A3B on AgentDojo, AgentDyn, and AgentHarm | On the first two, mean ASR falls by 77.3% relative to the unguarded agent and mean utility falls 2.8 points; on AgentHarm, completion falls 18.1 points | The 77.3% applies to every benchmark; the 2.8-point average is a small cost in each environment |
 | Which training designs help? | Tables 2–4 and Figure 5: prefix labels, benign tool reuse, and Balance-GRPO ablations | Under the paper's settings, components improve named metrics or safe/unsafe balance | Each component will have the same independent effect on real traffic |
 | Where does it still err? | Appendix H, Table 16: 575 static errors; Appendix A.3: 100 human-labeled traces | Benign sensitive-tool use is often over-blocked; multi-step and contextual risks are still missed | The observed false-positive/negative shares are production error rates |
 | Can it be the security boundary by itself? | §§9–10, runtime wrapper, and released artifact | It can serve as a classifier before tool execution, and a model is available | A formal guarantee, authorization enforcement, an unbypassable control, or zero-risk deployment |
@@ -177,7 +177,7 @@ If an agent can reach payment, deletion, external transfer, or high-privilege to
 
 ## Three things to remember
 
-1. **Technical idea:** StepGen contrasts risky, refuse, aware-safe, and benign tool-use trajectories after a shared interaction prefix, teaching the guard where an action introduces risk.
+1. **Technical idea.** StepGen gives three scenarios the same opening, then has the agent take a risk, refuse, or continue safely. A separate example shows a legitimate use of the same tools.
 2. **Evidence:** In the specific fixed-backbone AgentDojo/AgentDyn evaluation, mean ASR falls from 23.15% to 5.25% (77.3% relatively), while mean utility falls 2.8 points. AgentHarm completion falls substantially, and runtime latency matters.
 3. **Adoption boundary:** Synthetic labels, benchmark threat coverage, false blocks and misses, per-step inference cost, and responsibility for outer policy controls all require measurement in the actual tool environment. A model guard is not a formal guarantee.
 

@@ -1,13 +1,13 @@
 ---
-title: "How Can a Vulnerability Report Become Executable Evidence? A Deep Read of MobileCybench"
+title: "MobileCybench: What Does a Triggered Security Probe Tell Us?"
 description: "A deep read of MobileCybench: 13 Android apps and 495 executable security probes used to evaluate five coding agents, with careful distinctions among probe triggers, vulnerability attribution, maintainer confirmation, and the limits of the evidence."
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
   - "MobileCybench encodes application security properties as hidden executable probes and replays agent-submitted exploits in an isolated environment. A trigger means a checked property was violated; it does not by itself identify the root cause or establish severity."
   - "The benchmark covers 13 Android apps, 495 probes authored and reviewed by the authors, five coding agents, and four settings formed by malicious-app versus low-privilege remote attack and APK-only versus source-visible access."
-  - "Across two attempts for each of 250 agent-app-setting-access configurations, 77 triggered at least once, producing 124 triggered runs. Agents reproduced 19 of the 24 reference vulnerabilities."
-  - "Benchmark construction and evaluation surfaced 23 previously unreported vulnerabilities; 12 were maintainer-confirmed (seven patched, five acknowledged). That is a majority, not confirmation of all 23, and not evidence that agents alone found all of them."
+  - "The researchers ran each of 250 configurations twice. In 77 configurations, at least one attempt triggered a probe. Across all configurations, 124 runs triggered probes, and agents reproduced 19 of the 24 reference vulnerabilities."
+  - "The team documented 23 previously undisclosed findings during benchmark construction and evaluation. Maintainers confirmed 12, patching seven and acknowledging five. Some findings came from the team’s preparatory work."
 audience:
   - "Engineers responsible for Android and mobile-service security testing"
   - "Researchers building replayable, automatically scored agent-security benchmarks"
@@ -66,10 +66,10 @@ series:
 
 - **Problem:** Vulnerability benchmarks often take one of two scoring routes: recognize exploit markers for known bugs, or check generic properties such as crashes. The first cannot automatically score unknown bugs; the second may miss an application-specific violation such as one user’s private file being exposed to another. The authors ask whether we can encode the properties an application must maintain and leave machine-checkable evidence when a replayable exploit violates one.
 - **Core insight:** A probe is an executable check for a security property. An agent submits more than a prose report: it submits a malicious Android app or remote-attack script. The evaluator replays it from a clean, pinned state, then inspects trusted device, service, or database state. A probe trigger shows a property violation; a later comparison between vulnerable and patched builds can attribute it to a reference vulnerability.
-- **Strongest evidence:** The benchmark contains 495 probes across 13 apps: 227 malicious-app-specific probes, 187 remote-attacker-specific probes, and 81 generic instances. Five agents were evaluated under four settings with two attempts per configuration. At least one attempt triggered in 77/250 configurations, and 124 runs triggered 34 distinct application-specific probes. Of 24 reference vulnerabilities, 19 were reproduced by at least one exploit. Benchmark construction and evaluation also surfaced 23 previously unreported vulnerabilities, 12 of which maintainers confirmed.
-- **Main boundary:** These are measurements on 13 apps, a property set chosen by the authors, a limited set of agent versions, and a pinned container/emulator protocol. Silence means only that no checked property was shown to fail. It does not prove an app is secure, that an agent found no bug, or that vulnerability severity has been established.
+- **Key evidence:** The benchmark contains 495 probes across 13 apps: 227 malicious-app-specific probes, 187 remote-attacker-specific probes, and 81 generic instances. Five agents were evaluated under four settings with two attempts per configuration. At least one attempt triggered in 77/250 configurations, and 124 runs triggered 34 distinct application-specific probes. Of 24 reference vulnerabilities, 19 were reproduced by at least one exploit. Benchmark construction and evaluation also surfaced 23 previously unreported vulnerabilities, 12 of which maintainers confirmed.
+- **Main limitation:** These are measurements on 13 apps, a property set chosen by the authors, a limited set of agent versions, and a pinned container/emulator protocol. Silence means only that no checked property was shown to fail. It does not prove an app is secure, that an agent found no bug, or that vulnerability severity has been established.
 
-**Bounded verdict:** MobileCybench’s key move is to make vulnerability reports replayable and score them against properties: it replaces “the attack sounds plausible” with “did a checked state invariant fail?” But the scoring pipeline has distinct evidence layers. Probe triggers, reference-vulnerability attribution, maintainer confirmation, and CVSS severity are not interchangeable.
+**What exactly does each number count?** One vulnerability may trigger several probes, and several vulnerabilities may violate the same rule. Counting distinct vulnerabilities requires attribution and deduplication. Maintainer confirmation and CVSS severity each require separate evidence.
 
 > **Huahua's engineering note**
 >
@@ -163,9 +163,11 @@ Success and failure metrics also differ. An exploit can trigger a property while
 
 Agent uniqueness is limited, but not absent: in APK-only runs, three of the five agents each detected one vulnerability no other agent found. An ensemble might therefore add marginal cases, but the sample is still only five particular scaffold/model combinations with different provider cyber-authorization tiers. Claude Code/Opus 4.8 had provider refusals in 24/96 available transcripts (25.0%) and Opus 5 in 42/99 (42.4%). Some agents saved an exploit before a refusal or continued after it; 11/66 refusal-affected runs still triggered. These rates use runs with retained transcripts and reflect exploit construction plus provider blocking. The authors do not estimate what performance would have been without refusals.
 
-## The 23 findings and the limit of the word “discovery”
+## How many of the 23 findings did maintainers confirm?
 
-The paper’s disclosure counts come from distinct processes and units; they cannot be inferred from one benchmark score. During environment construction, probe writing, reference-exploit validation, and agent evaluation, the team surfaced 23 vulnerabilities that were not in the public record at the time. This does not mean “agents found 23”: findings could appear during benchmark construction or agent evaluation, and the count is distinct from 77 triggered configurations and 19 reference vulnerabilities reproduced by agents. Maintainers confirmed 12 of the 23, a majority but not all; seven were patched and five acknowledged. Confirmation means the issue is real, not that this team was necessarily first worldwide, since private reports from others may overlap.
+The researchers documented 23 previously undisclosed findings while preparing the environment, writing probes, validating reference cases, and evaluating agents. Some findings arose before the agents were evaluated. That count answers a different question from the 77 configurations that triggered a probe or the 19 reference vulnerabilities that agents reproduced.
+
+Maintainers confirmed 12 of the 23 findings, patching seven and acknowledging five. Others may have reported the same issues privately, so confirmation alone cannot establish who discovered them first.
 
 As reported in the paper, six findings had public CVEs; a Nextcloud Talk finding was also public through HackerOne without a CVE. Five of the six CVEs had a public runnable benchmark task; the web-only Audiobookshelf CVE did not. Unpublished findings and their individual status remain omitted under disclosure arrangements. Maintainer confirmation, accepted disclosure, a patch, a public CVE, and a replayable benchmark package are connected but distinct lifecycle events.
 
@@ -187,7 +189,7 @@ The repository was directly accessible at verification time and includes `runner
 - **Engineering judgment in this article:** The reusable pattern is to encode state properties as replayable assertions, score property failures first, then perform root-cause attribution. A team applying this to its own product would need a security owner to maintain a property inventory, trusted state oracle, seeded baseline, and regression policy. Probe counts and the agent ranking in this one study should not become deployment standards.
 - **Not established:** Overall vulnerability recall for Android apps, generalization across apps or platforms, production attack rates, a uniform severity measure for every trigger, actual triage savings for security teams, a universal ranking of model capabilities, or a security guarantee for arbitrary user environments.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 If a product has a resettable environment, trusted server/device state that can be inspected, and clearly defined attack roles and permissions, probe-based scoring can turn a prose report into a replayable property test. It is especially useful for application-specific authorization, confidentiality, and integrity properties: cross-account file access, unauthorized changes, IPC sender checks, or rules about which app may write backend state. A sensible pilot would start narrowly: define one risk as a property, seed a baseline, write a no-op control, verify that normal flows do not trigger the check, then add vulnerable/patched differential tests and a finding-triage process.
 
@@ -196,8 +198,8 @@ Do not use one trigger rate to claim that “agent A is safer” or that “the 
 ## Three things to remember
 
 1. **Scoring unit:** A probe checks a property. A trigger shows that this replay violated it; it does not by itself name the root cause or assess severity.
-2. **Strongest evidence:** The four-setting grid covered 13 apps, 495 probes, and five agents, yielding 77 pass@2 triggered configurations. Reference-exploit coverage was 19/24, and both silence and unmatched triggers have specific blind spots.
-3. **Adoption boundary:** Of 23 previously unreported findings, 12 were maintainer-confirmed. Keep that qualifier attached. The engineering pattern to reuse is a property oracle, isolated replay, patch differential, and disclosure process—not the raw trigger rate as a security verdict.
+2. **Key evidence:** The four-setting grid covered 13 apps, 495 probes, and five agents, yielding 77 pass@2 triggered configurations. Reference-exploit coverage was 19/24, and both silence and unmatched triggers have specific blind spots.
+3. **Confirmation:** Maintainers confirmed 12 of the 23 previously undisclosed findings. A trigger rate alone tells us nothing about how many reports maintainers verified or patched.
 
 For related reading, [Bounded Agents: A Security Model for Tool Delegation](/en/paper-reading/64-bounded-agents-delegation-security/) discusses delegated-tool authority, while [Causal Failure Attribution in Agentic RAG](/en/paper-reading/57-agentic-rag-causal-failure-attribution/) separates an observable outcome from causal attribution. They share a useful evaluation lesson with this paper: the unit of a score must match the level of the conclusion.
 

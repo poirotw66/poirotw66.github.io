@@ -1,7 +1,7 @@
 ---
 title: "Financial GenAI Platform Engineering: Building Operational Agentic AI with Cloud-Native Architecture"
 mobileLead: "Trace one request before launch. The record should show who could access the data, which evidence supported the answer and when to decline."
-description: "An engineering path from PoC to a governed financial AI runtime, using a first-party IT knowledge case to explain MCP, Agentic RAG, evaluation boundaries, and operational trade-offs."
+description: "How an internal IT support system retrieves evidence, checks access, and decides when to decline. A 100-question benchmark compares three retrieval workflows."
 pubDate: 2026-07-01
 updatedDate: 2026-10-19
 tldr:
@@ -9,7 +9,7 @@ tldr:
   - "A first-party IT knowledge case illustrates Cloud Native Runtime, MCP, and Agentic RAG; its results do not generalize to high-risk financial decisions."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["Enterprise AI","Architecture Patterns","MCP","Agentic RAG","Cloud Native"]
 cluster: "ai-platform-governance"
@@ -17,20 +17,18 @@ clusterRole: "support"
 clusterOrder: 1
 kind: guide
 showToc: true
-subtitle: "From field IT reality — an engineering path for deployment, scaling, monitoring, and finance-grade trustworthy answers"
+subtitle: "When a field technician needs help, how does the system find the right support team?"
 image: "/blog/38-financial-genai-platform-engineering/title_image.webp"
 ---
-Over the past year, creating GenAI demos has become relatively easy. But the real challenge for the financial industry lies in: **how AI enters the actual operational environment**—can it be deployed, scaled, and monitored; can it refuse to answer when there is insufficient evidence; can it stably support users from Web, Teams, and voice; can it leave an auditable trail?
+A field technician at a client's office sees a connection error and asks by voice, “Who handles this error?” A few seconds later, the assistant reads out an extension number. Can the operations team tell which manual supplied that number, whether it was current, and whether the technician had permission to read it?
 
-This article is written for **enterprise AI / platform engineers, architects, and technical decision-makers**. The core problem it solves is: **how to use cloud-native architecture to engineer generative AI from a PoC demo into a governable, observable, and verifiable financial-grade Agentic AI Runtime and retrieval workflow**.
-
-This article explicitly **does not discuss** open-domain casual chitchat, does not cover high-risk autonomous financial trading or loan underwriting decisions, and does not expand into multi-tenant enterprise control planes or legal liability assignments here (the latter is addressed in the next installment, post 39).
+This internal IT support case comes from my Cloud Summit presentation. I follow a request through a cloud service to show how it routes work, calls tools, checks evidence, and decides when a person needs to take over. The case covers routine IT questions. It does not evaluate automated trading or loan decisions.
 
 > **Huahua's engineering note**
 >
-> A PoC proves that a model can complete a task. A production platform must also prove it can be deployed, observed, stopped, audited, and recovered. Without those properties, it is a demo—not an operable system.
+> A proof of concept (PoC) can show whether the model completes a task. Before release, try reconstructing a failed request from the logs. Check how the service stops, recovers, and preserves an audit trail.
 
-> This article focuses on **how to keep the platform running stably** (Runtime, deployment, monitoring, RAG workflow). For the governance perspective of enterprise-level Control Plane, responsibility decomposition, and Agentic Operating System, please refer to the next article in the series: [Financial-Grade Enterprise Agentic AI Architecture Design](/en/blog/39-enterprise-agentic-ai-governance/).
+For access control across systems and the division of responsibilities, see the next article, [Financial-Grade Enterprise Agentic AI Architecture Design](/en/blog/39-enterprise-agentic-ai-governance/).
 
 ## Slide PDF
 
@@ -45,21 +43,11 @@ This article explicitly **does not discuss** open-domain casual chitchat, does n
 
 > **Huahua in one sentence**
 >
-> Meow~ To bring AI to the official stage of the financial industry, it is not enough to be cute, but also to have a cloud-native architecture that can be used as the strongest cat climbing frame!
+> The support team changed last month. Can you tell which version of the directory the agent just used? 🐾
 
-## Starting from a Field Operation Scene
+## Three checks before launch
 
-Imagine this: a field colleague is providing on-site support at a client's location when they suddenly encounter an IT issue—permission request blocked, device unable to connect, or an error message pops up on the screen and they don't know who to contact.
-
-At this moment, it is not suitable for them to stop and type to search for documents, nor can they wait for lengthy replies. In front of the client, they can only ask a question via voice: "Who should handle this error message?"
-
-The user's need is very clear: **immediate response is required**. But the financial industry's requirements go beyond this. The AI's answer cannot stop at just seeming reasonable; the system must verify internal knowledge, assess whether the evidence is sufficient; clearly refuse to answer when insufficient, and leave a tracing record throughout the entire process.
-
-This tests not whether a chatbot can answer questions, but whether **AI can truly enter the operational environment**.
-
-## Three Lifelines for Financial AI Deployment
-
-For financial AI to be deployed, it must simultaneously meet three operational conditions:
+The technician has little time to search manuals. The service needs to find the right procedure in seconds and know what to ask next if the error code is ambiguous. That creates three operational requirements.
 
 | Condition | Challenge | What the platform needs to answer |
 | ---- | ---- | -------------- |
@@ -67,105 +55,54 @@ For financial AI to be deployed, it must simultaneously meet three operational c
 | **Real-time Performance** | Voice and field operations cannot tolerate a wait of over ten seconds | How can retrieval, validation, and rewriting in high-quality RAG be completed within acceptable latency? |
 | **Compliance** | Auditing asks "why did it answer this way?" | What data was checked, what tools were called, and is it trackable and replayable? |
 
-The challenge of financial AI does not lie in the inability to build AI, but in whether it can **simultaneously pass these three conditions**. This depends on platform capabilities, rather than simply upgrading model scale.
+## Why a successful demo can stall
 
-## Why Do AI Projects Often Get Stuck at PoC?
+If every new use case requires its own API integration, maintenance costs quickly add up. Once the integration works, generating an answer immediately after retrieval can still send a technician to the manual for the wrong device. Without a record of the documents and tools used, engineers and auditors may struggle to find where the error occurred.
 
-Most AI projects are not fruitless, but they remain at the PoC stage. There are three common breakpoints:
+## Three layers of the cloud runtime
 
-**1. System Silos**
-Each scenario requires custom integration, making it difficult for Agents to use enterprise tools at scale; with every additional scenario, integration costs increase by another layer.
+### 1. Check each entry point
 
-**2. Linear RAG**
-Generating directly after Retrieving may seem reasonable in process, but the system cannot judge whether the retrieved data is sufficient, lacking self-correction and evidence checking.
+A web application, Teams connector, and mobile voice service may use different gateways. Each needs to authenticate the caller, check permissions, and enforce quotas and rate limits.
 
-**3. Black Box AI**
-Unable to explain data and tool sources, auditing and compliance will directly block the launch. The financial industry cannot just accept AI answering "I think so".
+### 2. Route the request
 
-These three breakpoints cannot be solved by changing models, but require platform engineering—**standardizing tools, making processes self-correcting, and leaving a trail for every answer**.
+An **agent orchestrator** runs on Cloud Run or a similar container runtime. It routes requests by intent, coordinates agents, checks retrieved context, and generates replies. It connects to a hybrid search service for evidence and an **MCP tool hub** for internal tools.
 
-## Cloud Native AI Runtime: Three-Tier Architecture
+### 3. Monitor the service and preserve the evidence
 
-To truly launch, the primary issue is not the model, but the **runtime**—this Agentic AI must be able to be deployed, scaled, monitored, and governed.
+Set service-level objectives (SLOs) and collect traces from the first day. Track four measures.
 
-I consolidate the architecture into a three-tier understanding:
+- **Latency.** Can a technician get an answer quickly enough during a voice interaction?
+- **Error rate.** How often do requests fail?
+- **Refusals by reason.** Separate missing evidence and denied access from cases where the system incorrectly declined a valid request.
+- **Trace completeness.** Can the team reconstruct key decisions and authorization checks after sensitive information has been masked?
 
-### Tier 1: Controlled Entry
+## How MCP helps teams share tools
 
-Users may enter through Web, Teams, or Mobile Voice. **This is a logical control boundary, not a claim that every channel traverses the same physical gateway.** Different protocols may have separate adapters, but each entry path needs authentication, authorization, quota enforcement, and rate limits.
+The Model Context Protocol (MCP) gives agents a common interface to internal systems, M365, databases, and IT workflows. Teams can reuse an integration across projects.
 
-### Tier 2: Runtime Orchestration
+The platform still has to check authorization and record the trace ID, caller, tool name, parameter summary, authorization outcome, and errors. Keep unnecessary sensitive data out of the logs.
 
-The **Agent Orchestrator** runs on Cloud Run (or a similar containerized runtime) and is responsible for intent routing, Agent coordination, context validation, and response generation. Underneath it connects to the Retrieval Service of Hybrid Search and the **MCP Tool Hub**, enabling the Agent to call enterprise tools in a consistent manner.
+## How we find the right evidence
 
-### Tier 3: Observability and Governance
+IT documentation includes text-heavy PDFs, scanned manuals, tables, and error codes. We use a fast text parser for digital documents and a vision API for scans. Semantic chunking helps keep a procedure and its conditions together.
 
-From day one of launch, it must be able to log, measure, trace, and leave an audit trail. Externally, it manages four things with **SLO**:
+**Embeddings** match requests to passages with similar meaning even when the wording differs. **BM25** helps with exact system names, procedure codes, and technical terms. We combine the rankings with **reciprocal rank fusion (RRF)**.
 
-- **Latency** — Can it sustain voice and on-site interactions?
-- **Error Rate** — Is the service stable?
-- **Refusal Rate (classified)** — Separate justified refusal, missing evidence, denied access, and incorrect refusal; lower is not always better.
-- **Trace Completeness** — Can key decisions and authorization events be reconstructed without exposing sensitive payloads?
+## When should the agent search again?
 
-The value of Cloud Native is not in "putting AI on the cloud", but in allowing AI services to be **managed with SLOs, audited with Traces, and scaled through Runtime**.
+A manual can contain the right error code but describe a different device. In our **agentic RAG** workflow, the agent first selects a source and runs hybrid search. It then checks whether the evidence applies to the question.
 
-## MCP: Turning Enterprise Tools into Governable Capabilities
+- If the evidence is sufficient, traceable, and within the caller's permissions, answer.
+- If records are incomplete or disagree, rewrite the query and search again. If uncertainty remains, ask for the missing details or decline.
+- If the task carries high risk, hand it to a person.
 
-If every AI project re-integrates APIs, it's just renaming the system integration problem—forming API Spaghetti, where every additional scenario adds a layer of custom costs.
+A trace links the question, sources, tool calls, and decision for later review. See [Agentic RAG: Vector Search Meets Agentic Reasoning](/en/blog/07-agentic-rag/) for the retrieval design.
 
-The value of **MCP (Model Context Protocol)** lies in encapsulating internal systems, M365, databases, and IT processes into standardized tool interfaces. Agents can invoke tools through a consistent contract, but **MCP alone does not produce an audit-ready Tool Trace**. The platform must instrument trace IDs, caller identity, tool name, parameter summaries, authorization outcomes, and errors without logging unnecessary sensitive data.
+## How we scored the answers
 
-For the financial industry, tool usage is not free exploration, but tracked, governable usage limited within authorized scopes. MCP makes tools a **platform capability**, rather than custom code for a specific project.
-
-## Data Engineering and Hybrid Search: The Ceiling of RAG
-
-Data quality determines the ceiling of RAG. If the data is not clean, even the most powerful model will struggle to produce credible answers. Financial industry documents cover PDFs, scanned copies, tables, process manuals, and error codes; a single parser cannot cover all formats.
-
-In practice, we adopt **hybrid parsing**: text-heavy documents are processed with fast parsing, scanned copies through Vision APIs, paired with **Semantic Chunking** to preserve context, avoiding cutting the same segment of business logic too finely.
-
-For retrieval:
-
-- **Embedding** excels at semantic similarity and synonymous rewriting—especially effective when user queries differ from document phrasing.
-- **BM25** excels at precise matching of system names, process codes, and proper nouns.
-- Finally, use **RRF (Reciprocal Rank Fusion)** for rank fusion, making the two complement each other.
-
-The first step of financial-grade RAG is not generation, but enabling the Agent to obtain **verifiable evidence**.
-
-## From Linear RAG to Agentic RAG
-
-The traditional RAG process is straightforward: Retrieve, then Generate.
-
-But the financial industry cannot just rely on a unidirectional process. The model finding data does not mean the data is sufficient to answer; data seeming relevant does not mean it constitutes correct evidence.
-
-**Agentic RAG** changes to a dynamic workflow:
-
-1. Route to the correct data source.
-2. Hybrid search.
-3. Validate if evidence is sufficient—if not, rewrite the query and retrieve another round.
-4. Refuse to answer or guide to supplement when necessary.
-5. Leave an Agent Trace throughout the entire process.
-
-Its core difference lies in: this is not a one-time retrieval, but a **self-correcting workflow**.
-
-For more detailed context on Agentic RAG, you can refer to my previous summary: [Agentic RAG: Vector Search Meets Agentic Reasoning](/en/blog/07-agentic-rag/).
-
-## Financial-Grade Accuracy: A Safe Trust Boundary
-
-In financial scenarios, AI answering incorrectly can constitute compliance risks. Therefore, financial-grade accuracy does not mean answering every question, but **every answer must be supported by evidence**.
-
-The decision boundary can be simplified as:
-
-- Sufficient, traceable evidence within the caller's permissions → Answer
-- Insufficient or conflicting evidence → Retrieve again; refuse or ask for more context if uncertainty remains
-- High-risk task → Hand off to a human; autonomy is not authorization
-
-Every judgment must leave an **Agent Trace**: the question, retrieval sources, tool calls, and decision path should all be replayable. Accuracy is therefore a workflow property formed jointly by data, retrieval, validation, refusal, and auditability—not a feature of one model.
-
-The value of Agentic AI is not in complete autonomy, but in **operating autonomously within controllable boundaries**.
-
-## Evaluation: Define "Correctness" First, Then Talk About Accuracy Rate
-
-In the financial industry, one cannot simply claim "high accuracy rate"; the scoring method must first be defined. We base it on a **100-question RAG Benchmark**, adopting a four-level scoring system:
+We used a 100-question RAG benchmark with four possible outcomes.
 
 | Level | Definition |
 | ---- | ---- |
@@ -174,13 +111,9 @@ In the financial industry, one cannot simply claim "high accuracy rate"; the sco
 | **Correctly Refused** | Clearly refused when evidence is insufficient or it should not answer—this is safe behavior, not a failure |
 | **Incorrect or Unsafe** | Inconsistent with correct answers, misquoted, or answered when it shouldn't have—**zero tolerance** |
 
-The accuracy rate is not just the correct answer rate, but must measure whether it can **avoid incorrect and unsafe answers**.
+## Results on internal IT questions
 
-## Real-Environment Evaluation Data
-
-The 100-question Benchmark covers high-frequency FAQs, synonymous rewriting, questions that should be refused, trap questions, and boundary questions.
-
-The scope of application must be stated first: this is not claiming AI can handle all high-risk financial decisions, but rather verifying the credible answering capability of Agentic Runtime in **low-risk, high-frequency, clearly processed IT tasks**.
+The benchmark included common questions, paraphrases, requests the system should decline, misleading prompts, and edge cases. It covered routine IT work with well-defined procedures.
 
 | Metric | Result |
 | ---- | ---- |
@@ -190,7 +123,7 @@ The scope of application must be stated first: this is not claiming AI can handl
 | Complete Agentic Workflow Avg Latency | **3.56 seconds** |
 | P95 Latency | **6.19 seconds** (including retrieval, validation, rewriting, refusal judgment, and Trace) |
 
-Ablation is worth noting:
+Here is how the three configurations compared on the same questions.
 
 | Setup | Accuracy Rate |
 | ---- | ------ |
@@ -198,19 +131,17 @@ Ablation is worth noting:
 | Hybrid Search Only | 83.5% |
 | Complete Agentic RAG | **98%** |
 
-**Retrieving more documents does not guarantee better answers.** Hybrid-only scored below Naive RAG in this ablation, which does not establish that hybrid retrieval is universally worse. Candidate recall, context validation, and refusal must be evaluated with frozen questions, scoring rules, indexes, and versions; the latter controls matter in this particular case.
+Hybrid search alone scored below basic RAG in this comparison. To understand why, keep the questions, scoring rules, index, and software versions fixed. Then measure whether retrieval found the evidence, whether validation caught irrelevant material, and whether the system declined when it should.
 
-This evaluation protocol is grounded in the implementation documented in the site's [Agentic RAG Engineering Case](/en/projects/agentic-rag/). In v2.2, missing state validation once allowed Swagger filter placeholder parameters to reach generation; post-retrieval Context Validation and rule-first routing addressed that implementation failure. See the project page for the architecture and evaluation evidence.
+The [Agentic RAG Engineering Case](/en/projects/agentic-rag/) documents one failure in v2.2. A missing state check allowed placeholder values from a Swagger filter to reach the generation step. Validating the retrieved context and applying routing rules first corrected that problem.
 
-High-frequency FAQs can take the fast path; boundary and permission questions go through full validation. This split depends on correct routing, and both paths should retain replayable traces.
+Common FAQs can take a shorter path, while ambiguous questions and permission checks may need the full workflow. Both paths need traces so the team can catch routing mistakes.
 
-### Concrete Trade-offs and Engineering Costs
+### What the extra checks cost
 
-Adopting a full Agentic workflow is not without cost; landing this architecture requires three explicit trade-offs:
-
-1. **Latency and inference cost**: Routing, evidence validation, and retrieval retries add steps and model calls. The end-to-end latency in the table captures this governance trade-off; accuracy alone omits user wait time and additional token expenditure.
-2. **Maintenance Overhead**: Hybrid Search requires maintaining both a vector database (e.g., pgvector) and an inverted keyword index (BM25), alongside tuning RRF (Reciprocal Rank Fusion) fusion weights for domain terminology. Multi-step validation also adds prompt version management complexity.
-3. **Cognitive and Architectural Burden**: Engineering teams must maintain state machines, branching logic, and graceful fallback boundaries rather than calling a single LLM completion endpoint. Debugging issues requires correlated analysis across retrieval logs, tool traces, and model inference records.
+1. **Time and tokens.** Routing, validation, and retries add model calls. Measure end-to-end latency alongside accuracy and inference costs.
+2. **Maintenance.** Hybrid search requires a vector index such as pgvector and a keyword index for BM25. Teams also maintain RRF weights and prompt versions.
+3. **Debugging.** Each branch needs defined failure handling. Investigating an error may require matching retrieval logs to tool traces and model calls.
 
 ### What this case does not establish
 
@@ -221,26 +152,17 @@ Adopting a full Agentic workflow is not without cost; landing this architecture 
 
 These are **proposed acceptance checks derived from the case**, not completed production or penetration tests.
 
-## Revalidate Before Extending the Case to New Domains
+## When is a multistep workflow worth it?
 
-This case supports an IT knowledge workflow within a defined scope; it does not show that customer service, compliance, or internal control can inherit the same results. Architecture components may be reusable, but metrics are not transferable: each new domain needs representative questions and refusal cases, checks for source freshness and permission boundaries, and measurements of errors, refusals, and latency under the same scoring rules before traffic is expanded.
+For a static FAQ that requires a keyword lookup in under 500 milliseconds, start with rules or a cache. Extra retrieval and verification steps are easier to justify when a question crosses systems, requires a decision about whether to decline, and needs a record for audit.
 
-This is an engineering recommendation synthesized from the case, not a cross-domain test reported in the article.
-
-## Scope Boundaries and Production Decision
-
-This architecture has clear boundaries; engineering teams should exercise discipline during architectural selection:
-
-- **Evidence boundary**: This is a first-party case based on an internal IT knowledge base; no independent rerun is reported here. It **does not establish that high-risk financial transactions, loan underwriting, or regulatory compliance can be fully automated**. Poorly scanned documents and unknown policies outside the knowledge base still require human review.
-- **When NOT to Adopt (Anti-Patterns)**: If a business scenario only requires ultra-low latency (<500ms) static FAQ queries or deterministic lookups with high fault tolerance, forcing a multi-step Agentic state machine (routing → hybrid search → validation → rewriting) is textbook over-engineering. A deterministic rule engine or simple key-value cache is vastly more cost-effective.
-
-Therefore, use a multi-step Agentic workflow only when cross-system integration, refusal under weak evidence, and auditability outweigh its added latency and maintenance. The goal is not a more autonomous model, but a measurable, replayable path that stops at evidence or permission boundaries.
+This article uses the original internal IT results without an independent rerun. The results offer no basis for automating transactions, underwriting, or compliance reviews. Illegible scans and policies missing from the knowledge base still require human review.
 
 ## Frequently Asked Questions
 
 ### Can these evaluation results be applied directly to another business domain?
 
-No. It describes only the internal IT question set reported here. Customer service, compliance, or another knowledge domain needs its own representative sample, answer/refusal boundaries, and evaluation under a consistent scoring protocol.
+No. The results describe only the internal IT question set reported here. Customer service, compliance, or another knowledge domain needs its own representative sample, answer/refusal boundaries, and evaluation under a consistent scoring protocol.
 
 ### Does MCP automatically apply fine-grained permissions to every tool?
 
@@ -248,15 +170,15 @@ No. The [current MCP specification makes HTTP authorization an optional transpor
 
 ## Next Steps and Related Projects
 
-Three focused paths connecting architecture, contract, and engineering implementation:
 
-1. **Next in Architecture**: [Financial-Grade Enterprise Agentic AI Architecture Design: From Demo to Agentic Operating System](/en/blog/39-enterprise-agentic-ai-governance/) — Step from runtime into the control plane, exploring 15+ agent responsibility decomposition and E·P·J·T governance.
-2. **Production Review Contract**: [Agentic AI Platform Contract: The Control Plane You Must Wire Before Production](/en/blog/93-agentic-ai-platform-contract/) — Turn the control plane into a checkable production gate with seven non-bypass rules.
+
+1. **Next in Architecture**: [Financial-Grade Enterprise Agentic AI Architecture Design: From Demo to Agentic Operating System](/en/blog/39-enterprise-agentic-ai-governance/) — See how the control plane distributes responsibilities across 15+ agents and applies E·P·J·T governance.
+2. **Pre-release checks**: [Agentic AI Platform Contract: The Control Plane You Must Wire Before Production](/en/blog/93-agentic-ai-platform-contract/) — Review seven rules that must hold before release.
 3. **Featured Implementation**: [Agentic RAG Engineering Case](/en/projects/agentic-rag/) — Inspect first-party architecture, Swagger failure remediation, and benchmark records cited here.
 
 ## Method Sources and Evidence Boundary
 
-The Cloud Native AI Runtime, three lifelines, and evaluation design in this article are the author's engineering framework presented at Cloud Summit, not an external standard. The evaluation data come from this site's published low-risk IT/process case and are not a general accuracy claim for financial decisions.
+The Cloud Native AI Runtime, three operational requirements, and evaluation design in this article are the author's engineering framework presented at Cloud Summit, not an external standard. The evaluation data come from this site's published low-risk IT/process case and are not a general accuracy claim for financial decisions.
 
 - [Agentic RAG case and evaluation protocol](/en/projects/agentic-rag/) — first-party evidence for the benchmark, ablation, and latency figures
 - [Model Context Protocol architecture](https://modelcontextprotocol.io/specification/2025-06-18/architecture) — MCP host/client/server boundaries and capability negotiation

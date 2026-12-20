@@ -4,12 +4,12 @@ description: "Speculative decoding 如何讓小模型先打草稿、目標模型
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "Speculative Decoding 改的控制點是：用便宜的 M_q 先猜 γ 個 token，再讓 M_p 一次平行算出 γ+1 步分佈，以 speculative sampling（rejection sampling）決定接受幾個草稿；輸出分佈與只用 M_p 相同，不是蒸餾、不是量化。"
+  - "小模型先寫幾個 token，大模型一次檢查整段。碰到第一個不接受的 token，就按修正後的機率重新抽樣。這樣可以保留大模型原本的輸出分布。"
   - "Algorithm 1 + Theorem 3.8：接受率 α 與草稿長度 γ 決定每輪目標模型呼叫產出幾個 token。Table 2：T5-XXL 11B + T5-small 77M，WMT EnDe 3.4X（temp=0）／2.6X（temp=1）；CNN/DM 3.1X／2.3X；batch=1、單顆 TPU-v4、對 T5X baseline。"
-  - "這是推論演算法，不是新架構、不是對齊、不是權重量化。需要可用的 draft model 與額外並行算力；記憶體頻寬常是瓶頸時才有意義。vLLM tokens/s、GPTQ perplexity、Medusa/EAGLE 數字不屬本 PDF。"
+  - "推測解碼需要合適的草稿模型和閒置的運算資源。系統如果大部分時間都花在等記憶體傳輸，就有機會利用這段時間多做一些計算。"
 audience:
-  - "讀完 InstructGPT 後，要把「訓練對齊」與「無損推論加速」控制點分開的 ML 實作者。"
-  - "需要判斷 T5-era 2X–3X 牆鐘能否外推到 2026 serving stack SLA 的技術負責人。"
+  - "想了解如何在不改變輸出分布的前提下加快推論的開發者。"
+  - "想評估 T5 實驗中 2 到 3 倍的加速效果，能否在自己的服務上重現的技術主管。"
 tags: ["Paper Reading", "Speculative Decoding", "Inference", "Transformer", "NLP", "Deep Learning"]
 image: "/paperReading/41-speculative-decoding/title_image.webp"
 field: "NLP"
@@ -43,16 +43,16 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題**：大型自迴歸 Transformer 解碼 $K$ 個 token 需要 $K$ 次 **序列** 前向；每步常受 **記憶體頻寬** 限制而非純算力飽和，額外並行資源閒置（Section 1）。
+- **問題**：大型自迴歸 Transformer 要產生 $K$ 個 token，通常就得依序執行 $K$ 次前向運算。每一步都可能花不少時間等記憶體傳輸，這時處理器還有餘力做其他運算（Section 1）。
 - **核心洞見**：**Speculative Decoding**——小模型 $M_q$ 先自迴歸產生 $\gamma$ 個草稿 token，目標模型 $M_p$ **一次平行** 計算 prefix 到各草稿位置的分佈 $p_1,\ldots,p_{\gamma+1}$，再用 **speculative sampling**（接受／拒絕判定 + 殘差分佈修正）決定接受幾個草稿：首次拒絕時從殘差分佈補一個修正 token，全接受時則從目標下一步分佈多抽一個 token。控制點是 **無損平行驗證** 對 **逐步單模型解碼**；輸出分佈與只用 $M_p$ **完全相同**（Algorithm 1、Appendix A.1）。
-- **最強證據**：T5-XXL **11B** 作 $M_p$，現成 T5-small **77M** 作 $M_q$，對 T5X baseline、**batch=1**、**單顆 TPU-v4**（Table 2）：WMT EnDe **3.4X**（temp=0，$\gamma=7$，$\alpha=0.75$）／**2.6X**（temp=1，$\alpha=0.62$）；CNN/DM **3.1X**／**2.3X**。摘要與 Section 4 亦報告相對 T5X 的 **2X–3X** 區間。
-- **主要邊界**：需要 **符合任務的 draft model**，硬體也必須能在一輪目標模型計算中平行驗證多個草稿位置；總 **算術操作數可能上升**（Section 3.4、6）。這是 **2023 Google T5X 實作契約**，不是 vLLM／TensorRT-LLM 產品 SLA、不是 GPTQ bitwidth、不是 Medusa/EAGLE 額外 head。InstructGPT 85±3% 勝率、Transformer WMT BLEU、YOLO mAP **不屬本 PDF**。
+- **關鍵證據**：T5-XXL **11B** 作 $M_p$，現成 T5-small **77M** 作 $M_q$，對 T5X baseline、**batch=1**、**單顆 TPU-v4**（Table 2）：WMT EnDe **3.4X**（temp=0，$\gamma=7$，$\alpha=0.75$）／**2.6X**（temp=1，$\alpha=0.62$）；CNN/DM **3.1X**／**2.3X**。摘要與 Section 4 亦報告相對 T5X 的 **2X–3X** 區間。
+- **主要限制**：需要 **符合任務的 draft model**，硬體也必須能在一輪目標模型計算中平行驗證多個草稿位置；總 **算術操作數可能上升**（Section 3.4、6）。論文在 Google 的 T5X 上測試，其他推論框架和硬體還得另測。
 
-核心工程結論：**Speculative Decoding 最值得保留的貢獻，是在不改變目標分佈的前提下，用草稿模型降低實際解碼時間。Table 2 的 3.4X 只適用於論文設定，不能當成 2026 任意 LLM serving 堆疊的效能保證。**
+**推測解碼能保留目標模型的輸出分布，卻不保證每次都會加速。** 小模型寫草稿也要時間。如果大模型經常在第一個 token 就不接受，反而會比直接解碼更慢。
 
 > **花花的一句話**
 >
-> 小模型先猜、大模型一次驗——猜對就多吐幾個 token，猜錯就用殘差修正共同維持目標分佈；但 Table 2 的 3.4X 是 T5X + TPU-v4 的實驗，不是 vLLM 儀表板上的 tokens/s。
+> 假如小模型連寫三個 token，大模型一次就全接受，還能順手多產生一個。這一輪只等大模型算一次，就得到四個 token。
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -64,11 +64,11 @@ series:
 
 當你已有一個訓練好的大型自迴歸模型 $M_p$，解碼延遲是產品瓶頸時，該繼續 **逐步用 $M_p$ 取樣**，還是用 **較小 $M_q$ 打草稿再讓 $M_p$ 平行驗證**？Leviathan et al. 選後者，並用 **分佈等價證明** 與 **T5-XXL 牆鐘表** 同時報告取捨。
 
-比較精確的讀法不是「這是不是 2026 最快的 LLM 推論」。真正的問題是：**rejection sampling 如何保證無損、$\alpha$ 與 $\gamma$ 如何換算成每輪產出幾個 token、Table 2 支持什麼硬體契約、以及哪些後來 serving／量化／draft-head 數字不能寫回這篇。**
+**為什麼讓小模型先猜，最後仍能保留大模型的輸出分布？** 先看抽樣規則，再把接受率 $\alpha$、草稿長度 $\gamma$ 和草稿成本放進公式，算算每輪平均能產生幾個 token、實際能省多少時間。
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Figure 1 無條件生成示意（綠=接受草稿、紅=拒絕、藍=修正）；Algorithm 1；Equation (1) 期望產出 token 數；Theorem 3.5 $\beta=1-D_{LK}(p,q)$、Corollary 3.6 $\alpha=E(\min(p,q))$；Theorem 3.8 牆鐘加速公式；Table 1 理論 speed/ops；Table 2 T5-XXL 實測；Table 3 多任務 $\alpha$；Figure 5 encoder-decoder trace。 |
 | **作者主張** | 大模型解碼可透過 speculative execution 加速且 **不改輸出分佈**；記憶體頻寬瓶頸下額外並行划算；現成小 Transformer 作 $M_q$ 即可 2X–3X；n-gram 等 negligible-cost draft 仍有非零 $\alpha$。 |
@@ -77,7 +77,7 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 與 Section 5 把脈絡寫清楚。**標準自迴歸解碼** 每產生一個 token 就呼叫一次 $M_p$，$K$ token 需要 $K$ 次序列前向——即使每步 FLOPs 不大，**權重與 KV cache 的記憶體讀取** 常主導延遲。
+標準自迴歸解碼每產生一個 token，就要呼叫一次 $M_p$。產生 $K$ 個 token 得依序呼叫 $K$ 次。即使每一步的運算量不大，反覆讀取權重與 KV 快取也可能佔去大部分時間（Sections 1、5）。
 
 常見加速路線與本篇差異：
 
@@ -100,13 +100,13 @@ Section 1 與 Section 5 把脈絡寫清楚。**標準自迴歸解碼** 每產生
 
 **Speculative Decoding**：便宜得多的 $M_q$（例如 T5-small）先 **連猜** $\gamma$ 個 token $x_1,\ldots,x_\gamma$；接著把整段草稿交給 $M_p$，在 **一次可平行化的目標模型計算** 中取得各位置的分佈 $p_1,\ldots,p_{\gamma+1}$。再對每個 $x_i$ 做 rejection test：以機率 $\min(1, p_i(x_i)/q_i(x_i))$ 接受；第一個被拒的 $i$ 處，從調整分佈 $p'=\mathrm{norm}(\max(0,p-q))$ 再抽一個修正 token。**拒絕條件下的 $p'$ 本身不等於 $p$；接受與拒絕兩條路徑合起來，才得到 $p$ 的邊際分佈**（Appendix A.1）。全接受則再從 $p_{\gamma+1}$ 抽一個額外 token。
 
-對照三種容易混在一起的下一步：
+要比較這三種做法，先看最後由誰決定輸出。
 
 - **只用 $M_p$ 逐步解碼（baseline）**：分佈正確，牆鐘 = $K$ 次序列 $M_p$。
 - **Speculative Decoding（本篇）**：分佈仍正確（Appendix A.1），牆鐘取決於每輪 **接受幾個草稿**。
 - **蒸餾成小模型單獨部署**：可能更快，但 **不再是 $M_p$ 的分佈**；與本篇問題定義不同。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下用簡化 **T5 英→德翻譯** 走 **Algorithm 1 一輪**（Bloss0m 教學例，非 Table 2 列號）。
 
@@ -159,11 +159,11 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 
 *Figure 2，論文 Section 3.1：$E(\#\ \text{tokens})$ vs $\alpha$（Equation 1）。原圖見 [arXiv PDF Figure 2](https://arxiv.org/pdf/2211.17192v2#page=3)。擷取與授權說明同 Figure 1。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Table 2：T5-XXL 牆鐘（Section 4.1）
 
-**問題**：相對 **T5X baseline**，現成小 T5 作 $M_q$ 能否 **2X–3X** 加速且輸出相同？**控制**：$M_p$=T5-XXL **11B**；任務 WMT EnDe 與 CNN/DM 摘要；**batch=1**；**單顆 TPU-v4**；既有 checkpoint；argmax（temp=0）與標準取樣（temp=1）。**觀察**：T5-small（77M）整體最佳——EnDe **3.4X**（$\gamma=7,\alpha=0.75$）／**2.6X**（$\gamma=7,\alpha=0.62$）；CNNDM **3.1X**（$\gamma=5,\alpha=0.65$）／**2.3X**（$\gamma=5,\alpha=0.53$）。T5-large $\alpha$ 更高但 $c$ 更大，speedup 反而較低（兩個任務、兩種溫度合計 **1.4X–2.2X**）。**邊界**：**Google 內部 T5X 實作**；不是開源 vLLM 預設；LaMDA 137B 僅報 $\alpha$（Table 3），非 Table 2 牆鐘。
+**問題**：相對 **T5X baseline**，現成小 T5 作 $M_q$ 能否在維持輸出分布的前提下，讓速度提高到原來的 **2–3 倍**？**控制**：$M_p$=T5-XXL **11B**；任務 WMT EnDe 與 CNN/DM 摘要；**batch=1**；**單顆 TPU-v4**；既有 checkpoint；argmax（temp=0）與標準取樣（temp=1）。**觀察**：T5-small（77M）整體最佳——EnDe **3.4X**（$\gamma=7,\alpha=0.75$）／**2.6X**（$\gamma=7,\alpha=0.62$）；CNNDM **3.1X**（$\gamma=5,\alpha=0.65$）／**2.3X**（$\gamma=5,\alpha=0.53$）。T5-large $\alpha$ 更高但 $c$ 更大，speedup 反而較低（兩個任務、兩種溫度合計 **1.4X–2.2X**）。**邊界**：**Google 內部 T5X 實作**；不是開源 vLLM 預設；LaMDA 137B 僅報 $\alpha$（Table 3），非 Table 2 牆鐘。
 
 ![Speculative Decoding 論文 Table 2：T5-XXL 11B 實測加速（節錄）。](/paperReading/41-speculative-decoding/paper/table-2-t5-xxl-speedups.webp)
 
@@ -175,7 +175,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 
 ### Figure 5：encoder-decoder trace（Section 3.5）
 
-**問題**：$\gamma$ 如何改寫 **牆鐘結構**？**觀察**：相對標準解碼（整段紫色 $M_p$），$\gamma=3$／$7$ 以多段藍色 $M_q$ 換較少的紫色 $M_p$ 區塊。**邊界**：示意圖，不是 benchmark 表。
+**問題**：草稿長度 $\gamma$ 如何影響兩個模型各自花的時間？**觀察**：相對標準解碼（整段紫色 $M_p$），$\gamma=3$／$7$ 以多段藍色 $M_q$ 換較少的紫色 $M_p$ 區塊。**邊界**：示意圖，不是 benchmark 表。
 
 ![Speculative Decoding 論文 Figure 5：encoder-decoder 堆疊的簡化 trace（$\gamma=3$ vs $7$ vs baseline）。](/paperReading/41-speculative-decoding/paper/figure-5-trace-diagram.webp)
 
@@ -192,7 +192,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 - **取樣溫度**（Table 2）：**temp=0（argmax）** 的 $\alpha$ 與 speedup **高於** temp=1——分佈越尖銳，草稿越易與 $M_p$ 一致。
 - **Negligible-cost draft**（Section 3.6）：EnDe bigram $M_q$ 仍有 $\alpha \approx 0.2$，理論 **1.25X**（$\gamma=3$）——低但 **非零**。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 1. **算力前提**：硬體需能在一輪 $M_p$ 計算中 **平行驗證 $\gamma+1$ 個位置**；若系統已受算力而非記憶體頻寬限制，額外工作可能無法換得牆鐘加速（Section 6）。
 2. **總操作數**：低 $\alpha$ 時 **浪費** $M_p$ 平行計算與 $M_q$ 草稿（Theorem 3.11）。
@@ -201,7 +201,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 5. **不要混入後續結果**：vLLM、TensorRT-LLM、GPTQ、Medusa、EAGLE、FlashAttention 的 benchmark **不屬於本 PDF**。
 6. **與對齊／CV 分開**：InstructGPT 勝率、WMT BLEU（Transformer）、YOLO mAP **不能** 寫進 Table 2。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 **何時借用本篇？** 當 **(a)** 你必須保留 $M_p$ 的 **確切取樣分佈**，**(b)** 解碼受 **記憶體頻寬** 限制而算力有餘，**(c)** 有 **同族小 checkpoint** 可作 $M_q$，且延遲是產品指標（呼應 [YOLO](/paper-reading/38-yolo-you-only-look-once/) 把成本放上表）。
 
@@ -215,7 +215,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 
 > **花花的判斷**
 >
-> 從 YOLO 帶走「延遲是一等指標」；從 InstructGPT 帶走「架構與後續程序要分開看」；從 Speculative Decoding 多帶一條——**無損來自 speculative sampling 的接受／拒絕與殘差修正，T5X 2X–3X 是 2023 實驗結果，不是 2026 serving 產品保固書。**
+> 「無損」指的是每個可能的輸出仍有相同的機率出現。**即使機率完全相同，兩次隨機抽樣也可能寫出不同的句子。**
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
@@ -225,9 +225,9 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 - **程式**：論文使用 T5X 實作（Section 4.1），但未在原文提供獨立實驗套件的下載連結。公開 [T5X](https://github.com/google-research/t5x) 是模型訓練與推論框架，不能據此推定可直接重現 Table 2 的全部設定。
 - **模型**：[T5X 官方模型目錄](https://github.com/google-research/t5x/blob/main/docs/models.md) 提供 T5 v1.1 checkpoint 位置；預訓練 checkpoint 不等於論文全部下游任務微調 checkpoint，T5-XXL 11B 仍需相應資源。
 
-最小有用 reproduction：在 **小 GPT/T5** 上實作 Algorithm 1 一輪，量測 **接受長度 $n$ 的分佈** 與 **單步 $M_p$ 平行 forward 是否可行**——驗證機制，不是復現 3.4X。
+先用小型 GPT 或 T5 實作 Algorithm 1。多跑幾輪，記錄每輪連續接受的草稿長度 $n$，再測目標模型能否一次驗證多個位置。這樣能檢查演算法的運作方式，還不能算重現了 3.4 倍的加速。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：$M_q$ 打草稿、$M_p$ 平行驗證、**speculative sampling** 保證 **與 $M_p$ 相同分佈**；控制點是 **無損推論加速**，不是新架構。
 2. **證據**：Table 2——T5-XXL + T5-small，EnDe **3.4X/2.6X**、CNNDM **3.1X/2.3X**；Figure 2 與 Theorem 3.8 解釋 $\alpha,\gamma,c$ 權衡。
@@ -235,7 +235,7 @@ Section 3.3 討論草稿成本很小的情況，但 $c$ 必須依模型與實作
 
 ## 延伸閱讀
 
-若尚未讀過對齊節點，回到 [Transformer](/paper-reading/39-attention-is-all-you-need/) 與 [InstructGPT](/paper-reading/40-instructgpt-human-feedback/)。讀法見 [三遍掃描法](/blog/08-efficient-paper-reading-three-pass/)。若要對照 **把延遲寫進證據表** 的 CV 類比，讀 [YOLO](/paper-reading/38-yolo-you-only-look-once/)。GPTQ、FlashAttention、vLLM、Medusa、EAGLE 葉子刻意不展開。
+若尚未讀過對齊節點，回到 [Transformer](/paper-reading/39-attention-is-all-you-need/) 與 [InstructGPT](/paper-reading/40-instructgpt-human-feedback/)。讀法見 [三遍掃描法](/blog/08-efficient-paper-reading-three-pass/)。若要對照 **把延遲寫進證據表** 的 CV 類比，讀 [YOLO](/paper-reading/38-yolo-you-only-look-once/)。
 
 ## Primary sources
 

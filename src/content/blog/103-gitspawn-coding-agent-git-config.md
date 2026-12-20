@@ -91,9 +91,9 @@ CSA note 將這條路徑描述為 Agent 的正常啟動或 context-gathering 行
 >
 > Approval prompt 只能保護它看得到的執行點；只要背景初始化、Git 子程序或 downstream helper 在控制面之外，UI 顯示「等待你核准」並不等於尚未發生副作用。
 
-## Patch matrix 要讀成時間切片
+## 修補狀態只反映當時的版本
 
-以下是 CSA note 與 Manifold disclosure 所記錄、以 2026 年 9 月 1 日為基準的八項 finding／七個 Agent 狀態。它是公開 disclosure 的 snapshot，不是 2026 年 9 月 15 日的即時版本清單；部署前仍須以各產品的最新 release note、security advisory 與實際 build 驗證。
+下表整理 CSA 和 Manifold 公開的八項發現，涵蓋七款 Agent。表中狀態截至 2026 年 9 月 1 日，並未更新到 9 月 15 日。部署前，請依最新版本說明和安全公告核對實際安裝的版本。
 
 | Agent | 路徑或 finding | 2026-09-01 狀態 | 證據與備註 |
 | --- | --- | --- | --- |
@@ -122,9 +122,9 @@ Goose 的 advisory 提供了最完整的單一案例：受影響版本是 `<1.44
 
 這條邊界同樣適用於 incident response：若在真實工作站發現可疑 config，不要直接用 Agent「幫忙檢查」該目錄；先隔離副本、保存證據，再在無 credential 的分析環境處理。若已有不預期的 helper 執行，應依組織流程旋轉可能暴露的 token、檢查 child-process 與 network telemetry，而不是只刪除那一行設定。
 
-## 企業控制：把 repository intake 當成 security gate
+## 企業如何在開啟外來專案前把關
 
-GitSpawn 最有價值的工程後果，是要求企業把「開啟 repository 之前」納入 Agent control plane，而不是只在模型收到 prompt 之後加 guardrail。可以用五層控制落地。
+如果等到模型收到提示詞才開始檢查，可能已經太遲。企業可以從以下五個方面著手，在 Agent 開啟專案前就做好防護。
 
 ### 1. 來源與檔案交付
 
@@ -138,15 +138,15 @@ GitSpawn 最有價值的工程後果，是要求企業把「開啟 repository �
 - 以短效、最小 scope 的 credential 執行；對網路採 default-deny 與目的地 allowlist，讓即使有意外 code execution，讀取與外傳路徑也受到限制。
 - 將 sandbox 邊界延伸到 Agent 啟動的 Git 與所有 descendant process，並在測試中確認 background context gathering 與 review command 也走同一個隔離層。
 
-### 3. Vendor security contract
+### 3. 向供應商確認安全措施
 
 在採購或升級 coding agent 時，不只問「有沒有 workspace trust」。還應要求供應商說明：啟動前執行哪些 subprocess、Git config 是否被清洗、哪些 config keys 被覆寫、child process 是否 sandboxed、失敗時會怎麼處理，以及如何通知與驗證修補。安全測試要涵蓋沒有 prompt、沒有 model call、沒有 tool approval 的路徑；否則容易只測到最顯眼的 shell guardrail。
 
 ### 4. 觀測、版本與回應
 
-集中記錄 Agent parent process、Git binary、working directory、config origin、child-process lineage、network egress 與 version。把公開 advisory 的版本矩陣當成輸入，而不是永久 allowlist；新版本上線前重跑 startup、review、nested repo 與 archive 測試。若發現可疑 helper 已執行，依 incident playbook 旋轉 token、檢查同一使用者可達的 repository 與 endpoint，並保留足以重建時間序的紀錄。
+集中記錄 Agent parent process、Git binary、working directory、config origin、child-process lineage、network egress 與 version。把公開 advisory 的版本矩陣當成輸入，而不是永久 allowlist；新版本上線前重跑 startup、review、nested repo 與 archive 測試。若發現可疑 helper 已執行，依事件應變手冊更換權杖、檢查同一使用者可達的 repository 與 endpoint，並保留足以重建時間序的紀錄。
 
-### 5. 把 metadata provenance 寫進治理政策
+### 5. 在政策中明訂如何查核中繼資料來源
 
 企業的 Agent policy 應明確定義：repository content、`.git` metadata、Agent skills、MCP server descriptor 和 plugin config 都是不同類型的 untrusted input；它們不能因為「看起來是設定」就跳過 provenance、review、pinning、sandbox 與 rollback。這個分層也延續 [企業 AI Agent 安全架構](/blog/43-enterprise-ai-agent-security/) 的原則：模型、工具、資料、執行環境與供應鏈需要分別建 threat model，而不是依賴單一 gateway。
 
@@ -169,9 +169,9 @@ GitSpawn 讓 Agent 的安全邊界多了一個常被忽略的前置層：**boots
 3. repository-local config 已被檢查或在不可信狀態下被隔離，且不只針對 `core.fsmonitor` 做單點假設。
 4. Git 及其 descendant process 沒有不必要的 host home、SSH agent、長效 token、cloud metadata 或廣泛 network egress。
 5. patch matrix 有 owner、版本 pin、回歸測試與停用／回滾流程；「patched」只代表指定版本與指定路徑已驗證。
-6. incident response 能從 process tree、config origin 與 network log 重建發生了什麼，並在必要時旋轉可能暴露的 credential。
+6. incident response 能從 process tree、config origin 與 network log 重建發生了什麼，並在必要時更換可能外洩的憑證。
 
-如果這六項仍答不出來，問題不在於要不要立刻禁止所有 AI coding agent，而在於目前的 control plane 還看不見 Agent 開始工作前的那幾秒。GitSpawn 將這個盲點變成一個具體、可測試、也可以透過架構修補的工程要求。
+如果這六項還有哪一項無法確認，先查清楚 Agent 啟動後的頭幾秒發生了什麼，再檢查現有的防護是否涵蓋這段時間。
 
 ## 來源與證據邊界
 

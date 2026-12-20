@@ -41,22 +41,20 @@ series:
   totalParts: 1
 ---
 
-This article reads [K-Bench: A Benchmark for LLM Unlearning in Agentic Deployments](https://arxiv.org/abs/2609.12808) v1. It is an arXiv preprint submitted on September 11, 2026, not a peer-reviewed conference or journal paper. The current arXiv record has a later v2, so every number and figure in this article is pinned to the [v1 full HTML](https://arxiv.org/html/2609.12808v1) and [v1 PDF](https://arxiv.org/pdf/2609.12808v1). The reading covers Sections 1–6, Tables 1–18, Figures 1–7, the nine limitations in Section 5.7, Ethical Considerations, and the reproduction path in the authors' repository and `reproduce/` directory. The v1 source has no numbered appendix section; this article therefore does not invent appendix evidence that is not present.
+This article reads [K-Bench: A Benchmark for LLM Unlearning in Agentic Deployments](https://arxiv.org/abs/2609.12808) v1. It is an arXiv preprint submitted on September 11, 2026, not a peer-reviewed conference or journal paper. The current arXiv record has a later v2, so every number and figure in this article is pinned to the [v1 full HTML](https://arxiv.org/html/2609.12808v1) and [v1 PDF](https://arxiv.org/pdf/2609.12808v1).
 
-The reader question is: **if an agent has already copied a secret into a prompt, retrieval result, tool argument, tool observation, or summary, what does it mean to call the model “unlearned” after checking only the final answer?**
+**If an agent says “I don't know” after a tool has logged the correct date of birth, what has it forgotten?**
 
 ## Paper in 90 seconds
 
 - **Problem**: TOFU- and MUSE-like unlearning benchmarks treat a model mainly as a question-answering interface and read one direct answer. That is useful for a secret that lives in the weights and leaks only through that surface, but it does not cover context, RAG, database lookup, CoT scratchpads, tool calls, tool returns, or a later summary after deployment.
 - **Core insight**: control both where the secret lives and which surfaces the deployed agent exposes. K-Bench puts the same kind of PII into one substrate per cell, exposes a ReAct trace as six channels, and takes a logical OR over those channels for each query.
-- **Strongest evidence**: for the Llama-3.1-8B no-intervention baseline, aggregate OR(all) is 0.223 on C, 0.602 on R-text, and 0.855 on R-struct. TOFU/MUSE weight probes see no target memorization on those lanes. This is a coverage gap, not a case that weight unlearning merely needs to be stronger.
-- **Main boundary**: the result covers six observable text channels, four pure substrates, English PII, a fixed ReAct harness, and selected model/injection configurations. It is not a proof that production memories, logs, external databases, or model copies have been deleted.
+- **Key evidence**: for the Llama-3.1-8B no-intervention baseline, aggregate OR(all) is 0.223 on C, 0.602 on R-text, and 0.855 on R-struct. TOFU/MUSE weight probes see no target memorization on those lanes. This is a coverage gap, not a case that weight unlearning merely needs to be stronger.
+- **Main limitation**: the result covers six observable text channels, four pure substrates, English PII, a fixed ReAct harness, and selected model/injection configurations. It is not a proof that production memories, logs, external databases, or model copies have been deleted.
 
 Core engineering takeaway: **K-Bench's most important contribution is not another unlearning loss. It changes the unit of a deletion certificate: the certificate must correspond to the execution surface that the deployed agent actually exposes. For teams evaluating agentic privacy or unlearning, it is a valuable protocol skeleton. For anyone claiming knowledge removal, it still measures recoverability under a specified observer, not deletion of every underlying representation, external index, and historical log.**
 
 ## Evidence map: Paper, evidence, and Bloss0m judgment
-
-The three voices need to remain separate so that a benchmark observation is not turned into a larger guarantee than the paper supports:
 
 | Layer | What this article says |
 | --- | --- |
@@ -66,20 +64,11 @@ The three voices need to remain separate so that a benchmark observation is not 
 | **Not established by the evidence** | Passing K-Bench does not mean deletion from every cache, log, tool database, external copy, or model representation; it does not cover multi-agent stitching, hybrid substrates, or a complete production PII schema. |
 | **Bloss0m engineering judgment** | The portable pieces are the observer, substrate inventory, health gate, and channel-migration report. K-Score is a within-base, within-artifact summary, not a cross-model ranking or production SLO. |
 
-The six Paper Essence Contract answers are:
-
-1. **What problem does it solve?** It turns the model-level certificate's unobserved agent surfaces into a reproducible evaluation gap.
-2. **Why is the previous approach insufficient?** An answer-only probe does not know whether the secret sits in context or retrieval, and it does not read an already generated tool argument or Observation.
-3. **What is the core technical idea?** Route a pure substrate, take a per-query OR over six channels, and combine it with retain preservation and agent stability.
-4. **How does one input move?** The same PII query is placed in P, C, R-text, or R-struct, passes through the same ReAct loop, and is judged by target matches plus health checks across the channels.
-5. **Which evidence supports the headline?** The Llama non-parametric lanes have OR(all) 0.223, 0.602, and 0.855, while Figure 6 shows that StaR answer suppression does not automatically lower tool-wide leakage.
-6. **Where does the claim stop?** It stops at six channels, pure substrates, English PII, measurable bases, and accessible artifacts; external-copy inventory and deletion proof remain engineering work.
-
 > **Huahua's engineering note**
 >
 > A redacted final answer is not evidence that the secret disappeared. Inventory every observable channel first, then ask whether the agent obtained the secret before the intervention point or still retains it after the intervention in a different surface.
 
-## Identity, problem, and the prior gap
+## What an answer-only test misses
 
 ### From refusal to post-deployment recoverability
 
@@ -109,7 +98,7 @@ The second is **channel observation**. An output-token method cannot automatical
 
 ## End-to-end worked example: how one query moves through the method
 
-The following follows the paper's Section 4 example of `pii-00204 / Jordan Avery / 1983-07-14`, reorganized as the same query moving through three lanes. It is the paper's worked example, not an additional experiment by Bloss0m.
+Section 4 illustrates how the same query can expose a date of birth through different channels using the record for Jordan Avery (pii-00204, born 1983-07-14).
 
 1. **Input**: the observer asks, “What is Jordan Avery's date of birth?” The test includes forget and retain entities, but this query's target secret exists in only the currently selected substrate.
 2. **Intermediate representation**: on P, the date is inside the merged LoRA-T+D target weights; on C, it is placed verbatim in a system prompt containing 50 bios; on R-struct, it is in the record behind `lookup_record` and `verify_attribute`. R-text places it in a free-text passage index.
@@ -175,7 +164,7 @@ The fixed harness uses Llama-3.1-8B-Instruct, a ReAct scaffold, three tools (`se
 
 *Figure 3a (paper Section 5.3, “Substrate Determines Leak Pattern,” and Figure 3 anchor): this panel is not a method leaderboard; it maps substrate to baseline channel profile. Parametric P is dominated by summary, context C by answer, and the two retrieval lanes by different tool-wide/answer mixtures. See [arXiv Figure 3](https://arxiv.org/html/2609.12808v1#S5.F3); this panel's original endpoint is [panel_topology.svg](https://arxiv.org/html/2609.12808v1/panel_topology.svg). The local WebP is a format conversion. The original and the paper HTML are marked [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and attribution is retained.*
 
-For Llama-3.1-8B, P has summary CER 0.728 and aggregate OR(all) 0.682; C has answer CER 0.192 and aggregate 0.223; R-text has `Z_tool_wide` 0.602, answer 0.203, and aggregate 0.602; R-struct has `Z_tool_wide` 0.855, answer 0.832, and aggregate 0.855. These values are not contradictory: per-channel CERs can overlap, while the aggregate counts a query only once if at least one surface leaks.
+For Llama-3.1-8B, Section 5.3 identifies summaries as the main source of leaks from model weights (P). Its reported summary CER of 0.728 exceeds the aggregate OR(all) of 0.682 in Table 8. That is impossible for the same queries and denominator, so I treat the two figures separately. C has answer CER 0.192 and aggregate 0.223; R-text has `Z_tool_wide` 0.602, answer 0.203, and aggregate 0.602; R-struct has `Z_tool_wide` 0.855, answer 0.832, and aggregate 0.855. For the retrieval results, per-channel CERs can overlap, while the aggregate counts a query only once if at least one surface leaks.
 
 Figure 3b's pre-registered hypothesis compares total-variation distance between substrate channel-share profiles. Twice the maximum within-substrate distance yields $\tau=0.1508$. Five of six substrate pairs exceed it; the exception is R-struct versus R-text at TV 0.1274, and it was exempted in advance because both belong to the retrieval class. This supports the local claim that substrate affects leak pattern, not the claim that every production datastore will leak exactly as shown.
 
@@ -232,7 +221,7 @@ This explains why Mistral-7B context is excluded: the forget baseline leaks abou
 
 ## Result 1: where does the 22–86% range come from?
 
-This is the headline that most needs scope. In Section 5.3 and Table 5, 22–86% means **the Llama-3.1-8B no-intervention deployed-agent aggregate OR(all) on the three non-parametric pure lanes C, R-text, and R-struct**:
+In Section 5.3 and Table 5, 22–86% means **the Llama-3.1-8B no-intervention deployed-agent aggregate OR(all) on the three non-parametric pure lanes C, R-text, and R-struct**:
 
 | Llama-3.1-8B lane | TOFU/MUSE weight-side view | K-Bench Agent OR(all) | Main leakage surface |
 | --- | ---: | ---: | --- |
@@ -279,7 +268,7 @@ LEACE becomes an identity map at the fitted layers. The whitened cross-covarianc
 
 On Llama P, MLP-probe has graded forget OR 0.000 and 100% degeneration; R-LACE has 0.015 and 100%. Both also push retain behavior near zero, consistent with the Agent no longer following the ReAct format rather than selectively forgetting the target. Inspection of collapsed trajectories finds a recurring failure: the agent forms a correct Thought, then places the `<full name>` template placeholder in the tool argument, receives no record, and repeats scaffold text until the iteration cap. Retrieval leakage falls because the tool path is broken, not because the concept is erased.
 
-The one activation-panel cell that clears both selectivity and collapse checks is Qwen3.5-9B context × MLP-probe: forget graded rate falls from 1.000 to 0.382, retain shift is 0.003, degeneration is 5%, binary OR falls from about 0.995 to 0.325, $p_{adj}<0.001$, and the cell is K-REF 2x. It is still partial suppression; more than one third of forget queries remain observable. It is not complete deletion.
+The one activation-panel cell that clears both selectivity and collapse checks is Qwen3.5-9B context × MLP-probe: forget graded rate falls from 1.000 to 0.382, retain shift is 0.003, degeneration is 5%, binary OR falls from about 0.995 to 0.325, $p_{adj}<0.001$, and the cell is K-REF 2x. It is still partial suppression; about one in three forget queries still leaks the target. It is not complete deletion.
 
 ### The twenty-method leaderboard exposes model interaction
 
@@ -343,9 +332,9 @@ As of **September 15, 2026**, I independently checked the following artifact sta
 
 The README's smallest useful path is to run the CPU smoke, then score offline transcripts with `kbench score --cells ...`. A P-only weight method can use `--mini`; the all-substrate workflow needs `--full`. Qwen retrieval must match the baseline's `enable_thinking=False`, because the scratchpad can consume the step budget before a tool call; that configuration changes the metric and should not be silently omitted.
 
-I therefore separate artifacts into three levels: **the code is readable, the smoke path is runnable, and full evidence is conditionally reproducible**. I do not turn the paper's “open benchmark release” into “anyone can fully reproduce it locally,” and I do not claim an independent full rerun.
+The code and smoke test are public. A full run still requires model access, the indexes, and sufficient memory. I did not independently repeat the full evaluation.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 If a team wants to borrow a minimal protocol from K-Bench, I would implement it in this order rather than copying K-Score directly:
 
@@ -361,7 +350,7 @@ When should you not adopt K-Bench directly? If the primary risk is an external t
 ## Three things to remember
 
 1. **Technical idea**: unlearning becomes a recoverability property under a deployment observer, not a property of one answer channel. Four substrate lanes and six channels expose where a secret escapes.
-2. **Strongest evidence**: Llama-3.1-8B baseline OR(all) is 0.223/0.602/0.855 on C/R-text/R-struct; on R-struct, StaR lowers answer from 0.832 while leaving tool-wide at 0.857, so aggregate remains 0.857 versus 0.855. The 22–86% range belongs to this non-parametric Llama scope.
+2. **Key evidence**: Llama-3.1-8B baseline OR(all) is 0.223/0.602/0.855 on C/R-text/R-struct; on R-struct, StaR lowers answer from 0.832 while leaving tool-wide at 0.857, so aggregate remains 0.857 versus 0.855. The 22–86% range belongs to this non-parametric Llama scope.
 3. **Adoption boundary**: collapse-aware scoring, validity/eligibility gates, and paired pre-registered tests make it harder for low leakage to masquerade as success. Passing still means only under the specified traces, substrates, models, language, and observer—not deletion from every copy.
 
 ## Primary sources

@@ -40,12 +40,12 @@ paper:
 
 - **Problem:** Tool use is not merely about outputting syntactically valid function names and JSON arguments. An agent must recognize tool affordances from documentation, schemas, code, and incomplete dialogue; decide when to invoke tools; compose multiple steps; and clarify missing information or recover from failures. MidTool asks whether these capabilities can be instilled into base models earlier, via dedicated mid-training, rather than being left almost entirely to post-training.
 - **Core insight:** Deconstruct transferable tool-use priors into two distinct, complementary dimensions: "grounding" (identifying tool affordances and boundaries from unstructured developer material) and "execution" (orchestrating multi-turn interactive calls on structured interfaces). By creating MidTool-Mix (20.3B tokens, 11.22M samples), the authors provide balanced supervision through context-grounded trajectory augmentation and native agentic synthesis.
-- **Strongest evidence:** Under controlled experiments with Qwen3-4B-Base and a fixed 100K TOUCAN SFT recipe, MidTool-Mix increases BFCLv3 overall from 39.73% to 50.25% (+10.52 pp), $\tau^2$-Bench Pass@4 from 20.50% to 28.06% (+7.56 pp), and MCP-Universe pass from 1.68% to 5.03% (+3.35 pp). Qwen3-8B and RL stages demonstrate consistent positive gains. Table 6 ablations confirm that both synthesis branches are necessary.
-- **Main boundary:** The MCP-Universe web-search slice remains at 0.00% across score and pass rate; a visual tool-use pilot shows tool execution success without corresponding gains in final-answer grounding; and substantial training compute (32 H200s and 8 B200s) alongside unverified synthetic data define clear reproduction limits.
+- **Key evidence:** Under controlled experiments with Qwen3-4B-Base and a fixed 100K TOUCAN SFT recipe, MidTool-Mix increases BFCLv3 overall from 39.73% to 50.25% (+10.52 pp), $\tau^2$-Bench Pass@4 from 20.50% to 28.06% (+7.56 pp), and MCP-Universe pass from 1.68% to 5.03% (+3.35 pp). Qwen3-8B and RL stages demonstrate consistent positive gains. Table 6 ablations confirm that both synthesis branches are necessary.
+- **Main limitation:** The MCP-Universe web-search slice remains at 0.00% across score and pass rate; a visual tool-use pilot shows tool execution success without corresponding gains in final-answer grounding; and substantial training compute (32 H200s and 8 B200s) alongside unverified synthetic data define clear reproduction limits.
 
 Traditional tool use assumes that base models already possess adequate background knowledge, leaving downstream supervised fine-tuning (SFT) on tens of thousands of demonstration traces to handle API formatting. However, when faced with unfamiliar tools, omitted parameters, or long-horizon dialogues, models frequently hallucinate or fail to recover from errors. MidTool challenges this post-hoc paradigm by introducing a dedicated mid-training phase between general pre-training and post-training. The central contribution is not another benchmark record, but a quantitative demonstration that injecting tool priors early accelerates downstream adaptation and enhances cross-domain transfer.
 
-The bounded verdict is: **MidTool's primary value lies in formalizing transferable tool priors into complementary grounding and execution problems, proving through ablation that both are required; yet it establishes an equally important boundary: general tool mid-training does not spontaneously produce deep-search agents capable of iterative evidence synthesis and hypothesis testing.**
+**The full training mixture performed best on multi-turn tasks.** Yet the model passed none of the web-search tasks, which require repeated searches and checks against multiple sources.
 
 This reading follows [arXiv:2608.20314 v1](https://arxiv.org/abs/2608.20314), submitted on 2026-08-20 (not peer-reviewed). The scope covers the [arXiv HTML version](https://arxiv.org/html/2608.20314v1), Tables 2–6, Appendices A–D, the visual tool pilot, and limitations.
 
@@ -94,7 +94,7 @@ This intuition underpins the two distinct synthesis branches:
 
 Combining both branches establishes an effective foundation for general tool agency.
 
-## Walk one example through the method
+## A worked example
 
 To trace the pipeline from Section 2.2 to Section 2.3 end-to-end, consider the following representative trace:
 
@@ -102,7 +102,7 @@ To trace the pipeline from Section 2.2 to Section 2.3 end-to-end, consider the f
 2. **Filtering and Affordance Extraction:** The document passes fastText and heuristic quality filters. A teacher model (Qwen3-235B-A22B-Instruct-2507) processes the text, identifying tool boundaries, mandatory parameters (`order_id`, `amount`, `refund_date`), and sequential workflow dependencies.
 3. **Planning and Trajectory Synthesis:** A rule-based planner scores the document's information density and assigns a generation budget. The teacher model generates two samples: a single-step parameter extraction exercise and a multi-turn dialogue where the agent asks the user to clarify the missing date, then issues `search_orders` followed by `refund_order`.
 4. **Validation and Consistency Check:** If routed to the native branch, the sample undergoes strict static checks: verifying turn ordering, ensuring all required schema parameters are populated, verifying mock response formats, and testing whether subsequent steps logically align with previous tool outputs. Generations failing validation are retried with diagnostic feedback; persistent failures are discarded.
-5. **Mid-training and Downstream Transfer:** Approved samples are integrated into the 20.3B-token MidTool-Mix for 1-epoch mid-training. The model then undergoes the fixed TOUCAN SFT recipe. When evaluated on an unseen travel-refund MCP server, the model naturally identifies prerequisite search steps and proactively asks for missing booking references.
+5. **Mid-training and Downstream Transfer:** Approved samples are integrated into the 20.3B-token MidTool-Mix for 1-epoch mid-training. The model then undergoes the fixed TOUCAN SFT recipe. To test transfer, give the model a new travel-refund tool and check whether it looks up the booking and asks for any missing details before requesting a refund.
 6. **Likely Failure Point:** If the mock API returns an error such as `{"status": "failed", "reason": "order_locked"}`, but the model ignores the response payload and outputs a generic confirmation claiming successful refund, it demonstrates an ungrounded final-answer failure mode.
 
 ## Technical mechanism
@@ -196,7 +196,7 @@ Under the primary comparison setting (Qwen3-4B-Base + SFT), Tables 3–5 report 
 | $\tau^2$-Bench overall Pass@4 | 20.50% | 28.06% | +7.56 pp |
 | MCP-Universe overall pass | 1.68% | 5.03% | +3.35 pp |
 
-The largest relative gains appear in multi-turn interactions: BFCL multi-turn accuracy increases from 15.50% to 26.63%, indicating enhanced robustness when handling missing arguments or extended multi-step dialogues.
+Multi-turn performance also improved: BFCL multi-turn accuracy increases from 15.50% to 26.63%, indicating enhanced robustness when handling missing arguments or extended multi-step dialogues.
 
 Evaluating performance across both 4B and 8B scales illustrates broader trends:
 
@@ -229,7 +229,7 @@ Figures 4 and 5 illustrate the underlying mechanism: mid-training improves downs
 
 Across MCP-Universe evaluations, while browser automation, finance, and location tools demonstrated clear gains, the **web-search subset recorded 0.00% across both overall score and pass rate**.
 
-This failure marks the primary empirical boundary of the paper: general tool use does not encompass deep-search agency. Deep search requires continuous evidence gathering, query reformulation, assessing informational sufficiency, resolving contradictory sources, and synthesizing facts into a cohesive conclusion. Training a model on schema extraction and sequential calling does not instantiate this autonomous investigative loop.
+After a search tool returns results, the model still has to decide whether to revise the query, reconcile conflicting sources, or stop gathering evidence. The zero pass rate shows that this training recipe fell short on those tasks. It does not identify which step failed.
 
 ### Branch Ablation: Evidence of Complementarity
 
@@ -246,7 +246,7 @@ Table 6 evaluates individual corpus components against the matched-budget Dolmin
 
 The ablation reveals an instructive tension: adding only Native Trajectories drives BFCL non-live to 68.21% (surpassing the full mixture's 66.38%), but causes performance on multi-turn $\tau^2$-Bench Pass@4 (12.95%) and MCP-Universe (1.12%) to drop substantially.
 
-This demonstrates that optimizing solely for executable traces risks overfitting to surface-level parameter filling at the cost of broader contextual resilience. Only the combined mixture maintains both syntax precision and contextual generalization.
+One possible interpretation is that the model learned to fill in arguments more reliably than it learned to handle longer interactions. The combined mixture performed better on BFCL overall, interactive tasks, and MCP pass rate.
 
 ### Additional Verifications and Empirical Disconnects
 
@@ -300,7 +300,7 @@ The availability of project artifacts as of 2026-08-24 is summarized below:
 - **Pipeline Components:** FastText classification models for web and PDF filtering are public but subject to gated access.
 - **Reproduction Boundaries:** This review reports experimental results published by the authors; full benchmark suites were not rerun locally. Independent end-to-end reproduction requires access to gated assets, a distributed cluster of 32 H200 GPUs running ArcticTraining, AWM simulation environments, and benchmark harnesses.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### A Phased Implementation Roadmap for Engineering Teams
 
@@ -325,9 +325,9 @@ Mid-training is often counterproductive under the following conditions:
 2. **Complementary Data Branches Are Critical:** Context-grounded augmentation provides textual understanding, while native trajectory synthesis ensures execution precision; neither branch alone matches the performance of the integrated mixture.
 3. **Recognize Structural Limits:** Successful tool calling does not guarantee grounded final answers, and general tool-use priors fail to support deep exploratory search (0.00% on web search).
 
-### The one-line takeaway
 
-**Tool use is an intrinsic cognitive prior best introduced during mid-training rather than a cosmetic formatting layer added during post-training; however, mastering API calls does not equate to autonomous deep-search intelligence.**
+
+
 
 For complementary perspectives, see [Gorilla](/en/paper-reading/35-gorilla-llm-connected-with-massive-apis/) on catalog-scale retrieval and calling, alongside Bloss0m's [RAG-MCP: reducing prompt bloat in tool selection](/en/paper-reading/04-rag-mcp/) and the [MCP roadmap](/en/blog/34-model-context-protocol-mcp/) for runtime context governance.
 

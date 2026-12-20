@@ -1,6 +1,6 @@
 ---
 title: "Text2Podcast"
-description: "Automatically generate professional podcast audio from text content. Uses AI to convert text into a two-speaker dialogue script, combined with Google Cloud TTS for natural voice synthesis. Supports multiple length modes and real-time progress tracking."
+description: "Turn an article into a conversation between two speakers. Choose the episode length, edit the script, and track progress as Google Cloud TTS generates the audio."
 pubDate: 2025-02-20
 updatedDate: 2026-12-12
 tldr:
@@ -9,8 +9,8 @@ tldr:
   - "Supports multiple length modes and real-time progress tracking"
   - "OpenAI · Google TTS · Dual Speakers · FastAPI · React"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: main
 subtitle: "OpenAI · Google TTS · Dual Speakers · FastAPI · React"
 repoUrl: "https://github.com/poirotw66/Text2Podcast"
@@ -24,7 +24,7 @@ image: "/projects/text2podcast/01-update.webp"
 
 ## Overview
 
-**Text2Podcast** is a full-stack podcast generation application that automatically creates professional podcast audio from text content. It uses AI to convert text into a natural and fluent two-speaker dialogue script. After optimization, it synthesizes the script using Google Cloud TTS (Gemini 2.5 Flash) and outputs a merged MP3 file and a transcript (PDF). It is ideal for quickly transforming articles, speeches, or notes into listenable programs.
+Paste an article, speech, or notes into **Text2Podcast**. AI drafts a conversation for two speakers. Edit their lines and preview the voices before Google Cloud TTS (Gemini 2.5 Flash) generates the episode. Download the recording as an MP3 and the transcript as a PDF.
 
 ## Key Features
 
@@ -35,7 +35,7 @@ image: "/projects/text2podcast/01-update.webp"
 
 ## System Interface and Workflow
 
-The following screenshots correspond to each step of the operational workflow.
+These screenshots show the four steps from pasting text to downloading an episode.
 
 ### Step 1: Upload Content
 
@@ -80,9 +80,9 @@ Suitable for quickly converting long articles, speeches, notes, or scripts into 
 
 Use a fictional pilot with 120 invitations, 30 replies and 24 people willing to return. The host asks “Will eighty percent come back?” The guest explains that the figure measures intent among respondents. Play audio alone and ask a listener for the denominator. If they say all invitees, rewrite the host line as “Of the thirty respondents, how many would return?”
 
-Correct 24 to 21. Editing only the guest’s number leaves the host saying eighty percent. Mark both dependent turns and compare speaker identity, pauses and the transition into the next segment. If the turns last 12 and 18 seconds, one retry produces 30 seconds of audio. That estimates work. Billing depends on the voice provider’s pricing unit.
+Go back to the original exchange and change 24 to 21. That’s seventy percent of the 30 respondents, but the host still says eighty percent. Record both lines again and listen for changes in voice, timing, and the transition into the next segment. If the turns last 12 and 18 seconds, one retry produces 30 seconds of audio. That estimates work. Billing depends on the voice provider’s pricing unit.
 
-For a segmented retry design I would retain script revision, voice and duration per turn. Allow one local retry before reviewing the written number. This is an acceptance proposal. The same material in [PPT2Preview](/en/projects/ppt2preview/) also needs visual synchronization.
+For a segmented retry design I would retain script revision, voice and duration per turn. Allow one local retry before reviewing the written number. That’s how I plan to test this feature. The same material in [PPT2Preview](/en/projects/ppt2preview/) also needs visual synchronization.
 
 ## Related reading
 

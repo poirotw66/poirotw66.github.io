@@ -3,13 +3,13 @@ title: "LangChain OpenWiki 實作指南：安裝、Claims、增量更新與排�
 description: "以 OpenWiki 0.7.3 與一次中斷續跑實例，說明 Coding Agent 整合、CLI 金鑰設定、Claims、增量更新、CI 審查與排錯方法。"
 pubDate: 2026-07-09
 updatedDate: 2026-12-02
-revisionSummary: "新增 OpenWiki 0.7.3 三步入門，從安裝、初始化與提問，到回程式碼和測試核對答案。"
+revisionSummary: "新增 OpenWiki 0.7.3 三步入門，示範如何安裝、初始化 Wiki、提出問題，再用原始碼和測試核對答案。"
 revisionAnchors:
   - 三步完成第一次查詢與驗證
 tldr:
-  - "OpenWiki 讓程式庫知識變成可搜尋、可追溯來源、可增量維護的 Markdown Wiki。"
+  - "OpenWiki 把散落在程式碼中的專案知識整理成 Markdown Wiki，方便搜尋、追溯來源和逐步更新。"
   - "先選 Coding Agent 整合或獨立 CLI；本機金鑰與 CI secrets 要分開設定。"
-  - "實際 17 頁更新案例說明如何暫停、續跑與檢查成果；完成狀態與來源追溯仍不能取代內容驗證。"
+  - "我用一次 17 頁的更新示範如何暫停、續跑和檢查結果。就算所有頁面都寫好了，仍要回到原始碼確認內容。"
 audience:
   - "使用 Coding Agent、需要理解多服務專案與維護文件的工程師。"
   - "評估 Claims、CI 審查、維護成本與來源邊界的技術負責人。"
@@ -23,13 +23,13 @@ showToc: true
 image: "/blog/63-langchain-openwiki/title_image.webp"
 ---
 
-在一次多服務專案的文件更新中，我讓 OpenWiki 規劃了 17 頁。執行途中先暫停，再更換模型續跑；最後程序成功結束，文件與來源紀錄也留在 Git 裡。這時真正值得問的不是「它能不能寫文件」，而是：**下一次修改程式時，這些文件能幫我找到什麼？我又該相信到哪裡？**
+有一次更新多服務專案的文件，OpenWiki 列出 17 頁要處理。我在第 3 頁完成後暫停，換了模型再接著跑。最後程式順利結束，Git 裡也留下了文件和來源紀錄。接下來我想知道的是，**下次改程式時，這些文件能幫我找到什麼？哪些說法還得自己核對？**
 
 [LangChain OpenWiki](https://github.com/langchain-ai/openwiki) 把專案知識整理成互相連結的 Markdown，並追蹤支撐文件敘述的來源。它適合放在理解程式碼與實際驗證之間：先協助找到入口，再回原始碼與測試確認。本文以 **2026-11-04 核對的 OpenWiki 0.7.3** 為操作基準，結合實際更新觀察，走過安裝、使用、增量維護與故障處理；不同版本請重新核對指令。
 
 > **花花的一句話**
 >
-> OpenWiki 是可以追問來源的專案導覽。讀到答案之後，還要知道去哪個檔案驗證它。
+> 我會請 OpenWiki 每次回答都附上檔案路徑和函式名稱，這樣就能直接回到程式碼裡核對。
 
 ## 三步完成第一次查詢與驗證
 
@@ -53,13 +53,13 @@ image: "/blog/63-langchain-openwiki/title_image.webp"
 
 當問題橫跨好幾個目錄，Wiki 才容易顯出價值。例如「登入失敗」可能牽涉前端、BFF、session store 與外部身分服務；直接搜尋錯誤字串，不一定能看見整條路徑。
 
-我會把日常工作分成四種提問。以下是**建議的任務描述，不是實測準確率結果**：
+日常工作中，我常把問題分成以下四類。表格列出可以試用的問法和預期結果。
 
 | 工作 | 可以直接交給 Coding Agent 的要求 | 需要拿到的結果 |
 | --- | --- | --- |
 | 理解架構 | 「先查 Wiki，說明登入請求經過哪些服務，列出來源檔案。」 | 呼叫方向、主要入口與來源 |
 | 排查故障 | 「先找文件上描述的 timeout 與 retry，再核對現在的程式和測試。」 | 文件說法與目前實作的差異 |
-| 準備修改 | 「這個 API 要換欄位，找出消費端與應補的契約測試。」 | 候選影響範圍與待確認項目 |
+| 準備修改 | 「這個 API 要換欄位，找出哪些程式會讀取它，還要補哪些契約測試。」 | 可能受影響的範圍與待確認項目 |
 | 審查 PR | 「用 Wiki 理解設計，再檢查 diff 是否涵蓋所有錯誤與降級路徑。」 | 具體漏接點及可重現的證據 |
 
 把交付物講清楚，比只說「用 OpenWiki 分析」更有用。我通常會再加一句：**「請區分文件敘述、目前程式碼能證明的事，以及仍需實測的部分。」** Wiki 的用途是縮短找路的過程；它不會替你執行線上狀態查核。
@@ -104,7 +104,7 @@ openwiki -p "Explain the login flow and cite the relevant source files."
 openwiki code --update --print
 ```
 
-本機設定預設存放於 **`~/.openwiki/.env`**。如果使用 OpenAI API key，以下是設定形狀；`YOUR_MODEL_ID` 與金鑰都要換成自己可用的值，這段不能原樣當成有效憑證：
+本機設定預設存放在 **`~/.openwiki/.env`**。若使用 OpenAI API 金鑰，可以參考以下範例。請把 `YOUR_MODEL_ID` 和 `YOUR_API_KEY` 分別換成你的帳號能用的模型 ID 和金鑰。
 
 ```dotenv
 OPENWIKI_PROVIDER=openai
@@ -130,7 +130,7 @@ OpenWiki 不只產生文章，也維護來源依據與更新進度。依 [Claims
 
 不過，來源追溯仍有兩個邊界。第一，引用的程式可能只涵蓋正常分支，未涵蓋例外或降級路徑。第二，原始碼的預設值不等於目前部署的實際設定。`verified` 代表 OpenWiki 完成其文件與 Claims 檢查，不等於整個產品通過驗收或線上行為已獲證實。
 
-[Claims preflight](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/claims/brains/code/preflight.ts) 還區分兩種待處理狀態：來源存在但版本改變是 `stale`，無法解析來源是 `unresolved`。兩者都代表需要重查，不代表自動刪除 Claim 或整頁。[來源解析器](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/claims/evidence/repository/resolver.ts) 也會嘗試辨識未改變內容的行範圍移動，所以單純搬動程式碼不必然等於語意變動。反過來說，若原先就把 timeout 誤寫成重試次數，即使來源雜湊完全相同，錯誤仍可能留著。**來源新鮮度與語義正確性，要分開驗收。**
+[Claims preflight](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/claims/brains/code/preflight.ts) 還區分兩種待處理狀態：來源存在但版本改變是 `stale`，無法解析來源是 `unresolved`。兩者都代表需要重查，不代表自動刪除 Claim 或整頁。[來源解析器](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/claims/evidence/repository/resolver.ts) 也會嘗試辨識未改變內容的行範圍移動，所以單純搬動程式碼不必然等於語意變動。反過來說，若原先就把 timeout 誤寫成重試次數，即使來源雜湊完全相同，錯誤仍可能留著。**來源是不是最新版、文件有沒有把程式的行為說對，是兩件要分開查的事。**
 
 這也是為什麼 `AGENTS.md` 應保留共通規則，而非塞進整座知識庫。OpenWiki 只維護自己的標記區段；細節讓 Agent 有問題時再找。若想進一步理解文件來源與驗證事件，可以接著讀 [OKF 0.2 與可驗證計算](/blog/80-open-knowledge-format-v02-upgrade/)。
 
@@ -148,27 +148,27 @@ flowchart TB
     D --> E["Finalize the repository wiki"]
 ```
 
-用一個**示意情境**理解：Backend 將 `POST /orders` 回應的 `status` 改為 `state`。需要重新檢視的可能不只有 API 說明，還有前端串接、錯誤處理與資料流文件。OpenWiki 協助辨識要重檢的知識，模型負責研究與改寫；人與測試仍要確認消費端是否相容。
+假設後端把 `POST /orders` 回傳的 `status` 欄位改成 `state`。除了 API 說明，前端串接、錯誤處理和資料流文件也可能需要更新。OpenWiki 協助找出要重查的頁面，模型查閱相關程式後改寫文件。至於原本讀取 `status` 的程式還能不能正常運作，仍得靠人工審查和測試確認。
 
-逐頁完成也是重要的保存邊界：Markdown、Claims 與 manifest 等狀態持久化後，這一頁才算完成。最後還要做整批收尾。因此，看見某個 Markdown 已經有新內容，不能直接判定整次更新成功。
+一頁的 Markdown、Claims 和頁面清單都存好，OpenWiki 才把這頁標成完成。所有頁面都處理完之後，還有整批更新的收尾檢查。看到某個 Markdown 檔已經改了，先別急著判定整次更新成功。
 
 ### 最後收尾，仍可能發現來源已經改了
 
 例如更新從 commit B 開始，API 頁完成後，另一位開發者又提交 C 修改消費端。API 頁保存成功，不代表整份 Wiki 已涵蓋 C。[`finishRepositoryRun`](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/generation/repository-run.ts) 在收尾時仍檢查來源漂移：內部回傳可以同時含有 `status: "complete"` 與 `sourceChanged: true`，而 `.last-update.json` 記為 `interrupted`，留待下一輪對齊。這是實作中的狀態分工，不是本文實測所有漂移情境下的 CLI 退出碼。
 
-沒有在這輪重寫的頁面，也會保留既有來源 checkpoint，不會全部蓋成最新 HEAD。因此排錯時應同時記錄目標 commit、逐頁覆蓋基準與最後更新狀態；不能只看生成時間、exit code，或 `.run.json` 是否消失。下節實例的 `complete` 紀錄，只支持那次實際觀察到的結果。
+這一輪沒重寫的頁面會保留上一次核對的來源版本，不會一律改成最新的 HEAD。排錯時，我會一起記下這次更新的目標 commit、各頁最後核對的版本和整批更新的狀態。只看生成時間、結束代碼或 `.run.json` 是否消失，無法確認每一頁涵蓋了哪些變更。
 
 ## 實際更新觀察：17 頁、暫停，以及剩餘 14 頁
 
 2026-11-04，我在一個多服務專案使用 OpenWiki 0.7.3 做增量更新。第一次執行規劃 17 頁，暫停後保存的狀態顯示 3 頁完成；更換為 `gpt-6.1-terra` 續跑後，重新規劃了剩餘 14 頁。最終程序以 exit code 0 結束，`.last-update.json` 記錄 `status: complete`，`.run.json` 已清除。
 
-我另外檢查了 JSON 能否解析、文件內的本機連結是否存在，以及 Git diff 是否有空白格式問題。這些檢查通過，能支持「產物完成且結構可用」；**它們沒有逐句證明文件正確，也沒有證明更換模型提升了速度或品質**。這次沒有做同任務、同條件的模型比較或 token 成本統計。
+我另外確認了 JSON 能正常解析、文件中的本機連結都找得到目標，Git diff 也沒有空白格式問題。這些檢查能確認檔案結構可用，**每句話是否正確，仍要回到程式碼核對。** 我沒有在相同條件下比較兩個模型，也沒有統計 token 成本，所以無法判斷換模型後速度或品質是否提升。
 
 這個過程帶來三個操作上的判斷：
 
 - **暫停不必立刻重建**：持續保留同一個 checkout 與執行狀態，再執行 update，才有續跑的基礎。
 - **重新規劃不一定代表成果消失**：若來源指紋變動，續跑可以重建計畫。要同時查看保留頁面、manifest 與剩餘佇列，不能只憑進度數字推斷。
-- **換模型後查實際紀錄**：設定值、這次工作的模型紀錄，以及既有頁面由誰產生，是不同層次；不要因為換了設定就認為舊頁面都已重寫。
+- **換模型後，檢查這次實際用的是哪一個**。比對設定檔和本次執行紀錄，再看舊頁面由哪個模型產生。更換設定不會讓已完成的頁面自動重寫。
 
 這是單一專案的更新經驗，不是效能 benchmark。官方的 [續跑與收尾程式](https://github.com/langchain-ai/openwiki/blob/v0.7.3/src/generation/repository-run.ts) 也說明了為何來源變動會影響計畫，以及何時才可完成整批工作。
 
@@ -229,9 +229,9 @@ OPENWIKI_PAGE_CONCURRENCY=2 openwiki code --update --print
 
 ## 怎麼控制文件範圍與來源風險？
 
-設定 `openwiki/INSTRUCTIONS.md`，可以把文件的目的寫清楚：預期讀者、主要服務、哪些歷史路徑要標示為退役，以及哪些問題需要回到部署環境驗證。它是使用者撰寫的 brief，與 OpenWiki 管理的頁面不同。
+你可以在 `openwiki/INSTRUCTIONS.md` 寫下文件要給誰讀、哪些服務最重要、哪些舊路徑已停用，以及哪些問題必須到部署環境才能確認。這份說明由你維護，其他 Wiki 頁面則由 OpenWiki 管理。
 
-我會把生成頁面視為可重建的衍生知識，避免它變成另一份需要猜版本的規格書；但人工 brief、審查決定與版本證據不能因此丟棄。跨 repository 的問題也要明列每個儲存庫的來源版本，workspace 搜尋得到相關文件，不等於已通過跨庫契約驗證。
+生成的頁面可以重建，團隊寫下的要求、審查決定和版本紀錄則要另外保存。若問題涉及多個儲存庫，記得列出各自的來源版本。即使在同一個工作區搜得到兩邊的文件，仍要檢查它們的介面約定是否一致。
 
 對不應讀取的路徑，使用 `.openwikiignore`。以下只是示意，必須依實際目錄調整：
 
@@ -283,10 +283,10 @@ git diff -- openwiki/ AGENTS.md CLAUDE.md
 
 - 是否找到正確入口與全部必要的消費端，以及哪些是錯誤候選。
 - 回答的來源是否存在，是否遺漏 fallback、權限或部署差異。
-- 任務成功率、耗時、token 與推論費用；另外計算建立、更新及人工修正文檔的成本。
+- 任務成功率、耗時、token 用量與推論費用。建立、更新和人工修正文件的成本另計。
 - 修改程式後，相關 Wiki 敘述與來源是否更新，未受影響內容是否保持穩定。
 
-這是建議的評估方法，不是本文已完成的比較實驗。若結果只證明「比較快找到檔案」，就把價值寫在找路；不要擴大成「已消除幻覺」。最適合開始的下一步，是拿一個真實問題，要求 Agent **先給來源，再提出修改，最後交付驗證證據**。
+以上是我建議的比較方式，這次更新還沒做過這組實驗。如果結果只顯示 Agent 找檔案更快，就報告省了多少時間。要判斷它是否更少答錯，還得檢查答案本身。可以先拿一個真實問題試試，請 Agent **列出來源、提出修改，再附上驗證結果**。
 
 ## 延伸閱讀與版本來源
 

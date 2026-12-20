@@ -1,6 +1,6 @@
 ---
 title: "MCP Spec Update: Stateless Core, Tasks, and Apps"
-description: "What changed in the MCP 2026-07-28 spec versus earlier versions: stateless core, Tasks, Apps, and whether to migrate. The date belongs in the body, not the title."
+description: "How stateless requests, Tasks, and Apps change remote MCP deployments, and what to test before migrating clients and servers."
 pubDate: 2026-07-02
 updatedDate: 2026-10-19
 tldr:
@@ -20,9 +20,9 @@ showToc: true
 image: "/blog/34-model-context-protocol-mcp/title_image.webp"
 ---
 
-The Model Context Protocol released a new specification on July 28, 2026. This is more than a few additional methods. It changes the deployment assumptions for remote MCP: the core protocol no longer requires the `initialize`/`initialized` handshake or `Mcp-Session-Id`. Requests carry their protocol version, client identity, and capabilities, allowing ordinary load balancing across server instances.
+The July 28, 2026 update to the Model Context Protocol (MCP) changes how remote servers handle successive requests. In this version, the core protocol no longer requires the `initialize`/`initialized` handshake or `Mcp-Session-Id`. Requests carry their protocol version, client identity, and capabilities, allowing ordinary load balancing across server instances.
 
-The official [2026-07-28 release note](https://blog.modelcontextprotocol.io/posts/2026-07-28/) also places long-running work and interactive interfaces in an extension ecosystem. MCP now fits horizontally scaled web infrastructure more naturally, but the release is a breaking migration. Existing clients, servers, SDKs, and hosts do not gain support simultaneously.
+The official [2026-07-28 release note](https://blog.modelcontextprotocol.io/posts/2026-07-28/) also describes extensions for long-running jobs and interactive interfaces. Before migrating, check which features your clients, servers, SDKs, and hosts actually support. Older versions may be incompatible.
 
 > **Huahua in one sentence**
 >
@@ -57,13 +57,13 @@ The 2026-07-28 update changes the protocol, not just server deployment. Clients 
 | Tool retry | Repeat a high-impact invocation | Duplicate writes, payment, or publication |
 | Mixed versions | Test legacy handshake and new requests separately | Assuming SDK support implies host support |
 
-These are **proposed regression tests**, not tests claimed to have been run for this article. Side-effecting tools still need application-level idempotency and transaction boundaries; stateless MCP does not supply them.
+I recommend these regression tests but did not run them for this article. Side-effecting tools still need application-level idempotency and transaction boundaries; stateless MCP does not supply them.
 
 ### Two changes a gateway team can easily miss
 
 The official release also adds Multi Round-Trip Requests (MRTR), which carry `input_required` and `inputResponses` when a tool needs additional input mid-call, and `Mcp-Method` / `Mcp-Name` HTTP headers for routing. Both affect gateway, WAF, authorization, and audit contracts. If your platform relied on open streams or JSON-body inspection for routing, add these behaviors to the migration inventory.
 
-## 2. Tasks move asynchronous work beyond one connection
+## 3. Tasks move asynchronous work beyond one connection
 
 Tasks live in the `io.modelcontextprotocol/tasks` extension. For a compatible request, a server can return a task handle; the client can retrieve status or results through `tasks/get` and cancel through `tasks/cancel`, while the draft extension also defines `tasks/update`. The key separation is between the lifetime of a job and the timeout of one HTTP request.
 
@@ -77,7 +77,7 @@ Tasks are a contract, not a complete job system. A production server still owns:
 
 For compilation, large queries, and long-running agent work, MCP describes how parties refer to the job. Queues, schedulers, and policy remain implementation responsibilities.
 
-## 3. MCP Apps add interactive tool results
+## 4. MCP Apps add interactive tool results
 
 [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) is an official extension. A tool can declare a `ui://` resource and a compatible host can render a chart, form, dashboard, or multi-step workflow in a sandboxed iframe. A standard bridge carries tool data and subsequent interactions between the View and host.
 
@@ -91,9 +91,9 @@ Host support varies, so a server should not assume every client renders an App. 
 
 Apps make sense for genuinely interactive results, not as compulsory packaging around every text tool.
 
-## 4. Authorization and deprecations
+## 5. Authorization and deprecations
 
-The release moves toward Client ID Metadata Documents (CIMD), deprecates Dynamic Client Registration, and binds credentials to the issuer that minted them. Roots, Sampling, Logging, and legacy HTTP+SSE also enter a deprecation window; the release notes describe at least a twelve-month offramp.
+The release moves toward Client ID Metadata Documents (CIMD), deprecates Dynamic Client Registration, and binds credentials to the issuer that minted them. Roots, Sampling, Logging, and legacy HTTP+SSE also enter a deprecation window; the release notes describe at least twelve months for migration.
 
 That is not a mandate to remove every legacy capability immediately. Inventory first:
 
@@ -103,19 +103,19 @@ That is not a mandate to remove every legacy capability immediately. Inventory f
 4. Host support for Tasks and Apps—not merely SDK compilation.
 5. Authorization-server support for client metadata and issuer binding.
 
-## 5. A staged enterprise migration
+## 6. A staged enterprise migration
 
 | Stage | Main action | Acceptance evidence |
 | --- | --- | --- |
 | Inventory | Record client, server, SDK, transport, and extensions | Complete dependency map |
 | Dual testing | Run legacy and 2026-07-28 contract tests | Success, error, and timeout behavior per tool |
 | State extraction | Turn implicit sessions into tasks or business state | Any instance can process a later request |
-| Security review | Test identity, authorization, quota, and audit | Cross-tenant and privilege-negative tests |
+| Security review | Test identity, authorization, quota, and audit | Confirm that unauthorized and cross-tenant requests fail |
 | Progressive rollout | Upgrade and roll back by client or tenant | Error rate, latency, task-completion metrics |
 
 Local stdio servers may receive little benefit from stateless remote transport. Multi-tenant, multi-region, autoscaled MCP platforms have a much stronger architectural reason to migrate.
 
-## 6. Problems MCP does not solve
+## 7. Problems MCP does not solve
 
 MCP standardizes capability discovery, invocation, resources, and extensions. It does not prove that:
 
@@ -125,7 +125,7 @@ MCP standardizes capability discovery, invocation, resources, and extensions. It
 - retries are idempotent;
 - results are true, complete, or compliant with data policy.
 
-Before connecting MCP to an agent, establish a control plane using the [enterprise AI agent security guide](/en/blog/43-enterprise-ai-agent-security/) and evaluate tool choice and outcomes using the [AI Agent guide](/en/blog/64-ai-agent-guide/). For the responsibility boundary between Skills and MCP, read [four extension mechanisms for agentic development](/en/blog/29-agent-era-skills-subagents-commands-hooks/).
+Before connecting MCP to an agent, establish a control plane using the [enterprise AI agent security guide](/en/blog/43-enterprise-ai-agent-security/) and evaluate tool choice and outcomes using the [AI Agent guide](/en/blog/64-ai-agent-guide/). To compare skills with MCP, read [four extension mechanisms for agentic development](/en/blog/29-agent-era-skills-subagents-commands-hooks/).
 
 ## Primary sources
 

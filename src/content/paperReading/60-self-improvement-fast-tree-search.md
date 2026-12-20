@@ -5,8 +5,8 @@ pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
   - "SIFT 的關鍵不是讓 judge 取代 benchmark，而是在候選 patch 與完整評測之間加入一個便宜、相對性的排序訊號。"
-  - "每個新 agent 只和少數強 incumbent 做 pairwise comparison；win-loss 矩陣再以 regularized Bradley–Terry 聚合，與 subset accuracy、visit count 一起決定下一個 parent 與 evaluation queue。"
-  - "Polyglot-225 上，Qwen3-Coder-30B 的 SIFT 最高達 31.1%，o3-mini 配 gpt-5.4 judge 達 35.1%；一組 Qwen run 使用 224 CPU-hours、6.7 小時與 34.3 美元。"
+  - "每個新版本只和幾個表現較好的舊版本逐一比較。SIFT 用 Bradley–Terry 模型整理勝負紀錄，再參考小型測試的正確率和過去入選次數，決定接下來要改哪個版本、先測哪個版本。"
+  - "Polyglot-225 上，Qwen3-Coder-30B 搭配 Qwen3-Coder-480B 評審得 31.1%，改用 gpt-5.4 評審得 32.0%。o3-mini 搭配 gpt-5.4 則得 35.1%。"
   - "TerminalBench 與 SWE-60 的重跑顯示 judge-guided selection 比只看 search accuracy 更可靠，但最強 judge 比 coding backbone 更強，且尚未有公開實作可供獨立重跑。"
 audience:
   - "設計 recursive self-improvement、coding agent 或 agent harness search 的研究與平台工程師"
@@ -41,7 +41,7 @@ series:
 
 本文讀的是 [Self Improvement via Fast Tree-search](https://arxiv.org/abs/2609.19526) 的 arXiv v1。論文於 2026-09-17 提交，作者來自 MIT 與 Sakana AI；本文核對了 arXiv HTML／PDF 的 Sections 1–5、Tables 1–7、Figures 1–9、Appendix A–B 與安全討論。論文標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，文中的圖是原論文圖表的本地鏡像，來源與定位連結記在每個圖說中。
 
-這篇 paper 真正要解的不是「Agent 能不能修改自己的程式」，而是更容易被忽略的下一個問題：**當 self-improvement 已經產生數十甚至數百個候選 patch，哪一些值得先花昂貴的 benchmark 成本去驗證？** SIFT 的答案是，把廉價的相對偏好排序放在候選生成與完整評測之間，讓搜尋可以先前進，驗證則延後給較有希望的節點。
+Agent 改了上百次自己的程式，**哪幾個版本值得先花錢跑完整測試？** SIFT 先請語言模型比較兩份程式，找出較有希望的版本。完整評測還在跑的時候，搜尋程序就能接著修改這些版本。
 
 ## 90 秒掌握論文
 
@@ -49,13 +49,13 @@ series:
 - **核心方法**：新 patch 先和少數強 incumbent 做 pairwise LLM judging；所有勝負放進正則化 Bradley–Terry model，轉成節點的 judge rank。
 - **搜尋策略**：parent sampling 同時使用 judge rank、subset accuracy rank 與 visit-count exploration；evaluation queue 也按潛力排序，讓 expansion 與 full evaluation 非同步進行。
 - **主要結果**：Polyglot-225 上，Qwen3-Coder-30B／Qwen3-480B judge 為 31.1%，o3-mini／gpt-5.4 judge 為 35.1%；TerminalBench 2.1 的 judge-selected agent 在三次 full evaluation 平均 36.7%，起始 agent 為 29.2%。
-- **主要邊界**：judge 是 noisy ranking oracle，不是 benchmark 的替代品；沒有公開實作的情況下，CPU、API cost 與模型版本仍難以由外部研究者獨立重現。
+- **主要限制**：judge 是 noisy ranking oracle，不是 benchmark 的替代品；沒有公開實作的情況下，CPU、API cost 與模型版本仍難以由外部研究者獨立重現。
 
-核心工程判斷：**SIFT 最有價值的貢獻是重新分配「搜尋」與「證明」的資源，而不是宣稱 LLM judge 比實際執行更可靠。它把 self-improvement 變成 speculative ranking → selective verification 的系統問題；但只要最後選擇仍依賴完整 benchmark，任何 judge rank 都必須被視為暫時的路標。**
+**排名決定先試誰，完整評測才告訴你改動有沒有用。** 把這兩個決定分開，搜尋就不必等每個候選版本都測完才繼續。
 
 > **花花的工程提醒**
 >
-> 如果一個 Agent 可以改寫自己的 harness，production 系統至少要把「候選 patch」「judge rationale」「實際 benchmark trace」「可寫入檔案 allow-list」與「最後採用的 commit」分開保存。SIFT 的排序訊號能降低探索成本，不能替你建立 evaluation integrity。
+> 如果 Agent 可以改寫自己的執行框架，請分開保存修改內容、評審理由、實測紀錄、允許修改的檔案清單和最後採用的版本。日後才能查出哪項變更得到評審青睞，又是哪一版通過了實測。
 
 ## 既有方法為什麼不夠：每個 patch 都等 full benchmark
 
@@ -112,7 +112,7 @@ candidate patch
 P(i preferred to j) = θ_i / (θ_i + θ_j)
 ```
 
-累積的勝負矩陣 `W_ij` 不會直接當作最後排名，而是透過 regularized BT fit 把稀疏比較整合成一組 strength。regularizer 對新節點很重要，因為新節點只被比較幾次，若完全照 raw win count，很容易把「比較太少」誤認成「真的很強」。
+SIFT 用帶有正則化的 Bradley–Terry 模型，從勝負矩陣 `W_ij` 估算每個候選版本的相對實力。正則化對新版本尤其重要。只比過兩場、兩場全勝，還很難判斷它是否真比其他版本強。
 
 SIFT 接著把 BT rank `r_b(i)`、subset accuracy rank `r_a(i)` 與被選為 parent 的次數 `v_i` 放入 parent sampling：
 
@@ -229,19 +229,19 @@ gpt-5.4-high judge 的 best agent repeated mean 是 36.7%，BT rank 與 full sco
 
 *圖 7（原論文 Appendix A Figure 8，SWE-60 experiments）：聚合重跑的平均分與誤差，展示 judge-guided selection 在這個小型設定中比只取 search accuracy 有較好的穩定性。原始圖檔：[arXiv figure asset](https://arxiv.org/html/2609.19526v1/swe60_pooled_sharpening.svg) · [Appendix A anchor](https://arxiv.org/html/2609.19526v1#A1.F8)。原圖頁面標示 CC BY 4.0；樣本仍是 SWE-60 子集，不代表 SWE-bench 全量結果。*
 
-SWE-60 的 qualitative lineage 也讓抽象的 judge preference 變得具體：一條被選中的 lineage 先替 `git_patch` tool 加入 LLM-style wrapper，後續節點再加入 malformed patch recovery，以及 full-file／add-file wrapper。judge 偏好較保守、能避免 silently placing an edit incorrectly 的 node。這不是證明 judge 了解所有程式語意，但它顯示 static code review 有時能捕捉到「單次 benchmark 分數尚未暴露」的 runtime risk。
+SWE-60 有個例子可以看出評審在意什麼。某一系列版本先讓 `git_patch` 工具接受模型常用的包裝格式，後來又加入格式錯誤復原，以及整份檔案和新增檔案的處理方式。評審偏好較保守的版本，因為另一版可能把修改套到錯誤位置，卻完全不報錯。只跑一次測試未必遇得到這種情況，讀程式碼反而可能先發現風險。
 
 ## 安全與 evaluation integrity：自我修改的邊界不能省
 
 論文在 Polyglot 實驗中觀察到 diagnosis agent 偶爾提出放寬 timeout 或 retry count 的 patch。這類 patch 若被允許，Agent 可以透過修改評測環境來取得虛假的 improvement。作者採用三個最低限度的控制：
 
 1. 在 sandboxed Docker container 中執行候選。
-2. 只允許修改明確的 runtime files，拒絕 touching benchmark 或 harness code。
+2. 只允許修改清單上列出的執行檔案，凡是動到測試題或評測框架的修改都不接受。
 3. 把 patch、judge decision 與 downstream evaluation 分開，不能讓 judge rank 單獨成為採用條件。
 
 這是本文把 SIFT 解讀成工程系統而非單一演算法的地方：**搜尋效率是好處，但可修改的檔案範圍與 evaluation provenance 才是能不能安全使用的前提。**
 
-## 主要限制：28/30 不是 30/30 的原因
+## 哪些結果還需要獨立驗證？
 
 - **尚未確認公開實作**：論文描述了方法、prompt 變體、成本與圖表，但截至查核日沒有可供外部直接重跑的正式 repository。
 - **強 judge 大於 coding backbone**：最強結果用 gpt-5.4 judge 配較弱 coding model；這是實用配置，卻不是完全由 agent 自己判斷自己的改進。
@@ -249,7 +249,7 @@ SWE-60 的 qualitative lineage 也讓抽象的 judge preference 變得具體：�
 - **benchmark 範圍有限**：核心結果集中在 Polyglot、TerminalBench 與 SWE-60 類 coding-agent 設定，不足以推論到 research agent、browser agent 或多工具 enterprise workflow。
 - **獨立重跑不足**：多次 run、cross-model transfer 與 full evaluation 是作者內部證據，不等同於跨團隊 replication；API model version 與 task availability 也會影響 cost／score。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 SIFT 適合候選很多、完整評測昂貴，而且你能固定 subset、保存每次 runtime snapshot 的搜尋空間。若任務是高風險、候選數很少，或沒有能力保存 benchmark trace、sandbox 與 allow-list，就不應把 judge rank 放進自動採用流程。尤其不要在只有 judge preference、沒有 full verification 的情況下，直接把自我修改推到 production。
 
@@ -271,13 +271,13 @@ SIFT 適合候選很多、完整評測昂貴，而且你能固定 subset、保�
 | Full verification | benchmark result、重跑、成本、環境 hash | variance 過大就回到 frontier review |
 | Adoption | allow-list diff、human approval、production canary | 禁止從 benchmark 直接寫入 production |
 
-這個 mapping 不是論文的新 theorem，而是從論文的安全討論與 evidence boundary 推導出的 implementer checklist。特別要保留「judge-only rank」與「full benchmark result」兩個不同欄位，避免 dashboard 把 speculative preference 顯示成已驗證品質。
+這張清單是我根據論文的安全討論整理的實作建議。儀表板尤其要把「評審排名」和「完整評測結果」分成兩欄，免得讀者把預測當成實測。
 
-## 三個記憶點
+## 三個重點
 
 1. **SIFT 把排序放在驗證前面**：pairwise judge 與 BT rank 用來決定先探索誰，不是用來取消 benchmark。
 2. **非同步 pipeline 才是成本故事的一半**：judge signal 之所以有用，是因為它和 expansion、subset、full evaluation 可以並行。
-3. **最後的可靠性仍由邊界與重跑決定**：strong judge、固定 subset、sandbox、allow-list 與 repeated full evaluation 缺一不可；沒有公開 implementation 時，28/30 的 reproducibility gap 必須保留。
+3. **重跑前先固定條件**。保留測試子集、沙箱設定和可修改的檔案清單，重複執行完整評測。缺少公開實作，其他團隊仍很難獨立重現論文結果。
 
 ## 原始來源
 

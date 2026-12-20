@@ -1,10 +1,10 @@
 ---
 title: "Benchling 如何用 AgentCore、STS 與 DNS Firewall 隔離多租戶程式執行"
-description: "拆解 Benchling 在獨立 AWS 帳戶執行 AI 產生程式碼的分層設計：每工作臨時憑證、S3 endpoint policy、DNS allow-list 與持續外洩測試。"
+description: "拆解 Benchling 在獨立 AWS 帳戶執行 AI 產生程式碼的分層設計：為每項工作核發臨時憑證，搭配 S3 端點政策、DNS 允許清單與持續的資料外洩測試。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "Benchling 把不可信程式執行放進獨立 AWS 帳戶，再以每工作 STS 臨時憑證縮小到單一租戶資料範圍。"
+  - "Benchling 在獨立的 AWS 帳戶中執行不受信任的程式碼，並透過 STS 為每項工作核發臨時憑證，讓它只能存取單一租戶的資料。"
   - "DNS Firewall、S3 VPC endpoint policy、路由、NACL 與 security group 分別限制不同通道，整體效果來自多層控制。"
   - "AWS 與 Benchling 報告的流量和零事件數字是客戶案例數據；公開文章沒有提供可重跑的 Benchling 範例。"
 audience:
@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/117-benchling-agentcore-multitenant-code-execution/title_image.webp"
 ---
 
-多租戶產品讓 AI Agent 執行使用者產生的程式碼時，安全問題不只在容器能否互相隔離，也包括程式碼能否碰到別的租戶資料，或透過網路把結果送出去。Benchling 與 AWS 在 2026 年 9 月 21 日公開的案例，將 AgentCore Code Interpreter 放在獨立的「不可信程式」帳戶，再組合每工作臨時憑證、S3 VPC endpoint policy、DNS Firewall 和網路層限制。這是一種可供架構檢視的防禦縱深模式，不是單靠一個 DNS 規則即可證明任何外洩途徑都不存在。
+多租戶產品讓 AI Agent 執行使用者產生的程式碼時，安全問題不只在容器能否互相隔離，也包括程式碼能否碰到別的租戶資料，或透過網路把結果送出去。Benchling 與 AWS 在 2026 年 9 月 21 日公開的案例，將 AgentCore Code Interpreter 放在獨立的「不可信程式」帳戶，再搭配各項工作專用的臨時憑證、S3 VPC endpoint policy、DNS Firewall 和網路層限制。這些防護措施各有分工。單靠一條 DNS 規則，無法確認所有資料外洩途徑都已封鎖。
 
 > **花花的一句話**
 >
@@ -30,21 +30,21 @@ image: "/blog/117-benchling-agentcore-multitenant-code-execution/title_image.web
 
 AWS Machine Learning Blog 文章由 Benchling Application Security Engineer Jeremy Stashewsky、AWS Solutions Architect Meghana Sreenivas 與 AWS Senior Solutions Architect Anil Gurrala 共同撰寫，發布日期是 2026 年 9 月 21 日。文中把需求描述為讓 Agent 產生的科學程式碼在數千個生命科學租戶之間執行，同時避免租戶互相看見資料、限制未授權網路連線，並且不為每個租戶建立一個 IAM role。
 
-以下架構細節、驗證方式和營運數字都來自這篇 AWS／Benchling 客戶案例。AWS 的 [AgentCore Code Interpreter 文件](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/code-interpreter-tool.html)與[在 VPC 中設定 AgentCore Runtime 和工具](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html)可用來核對產品和 VPC 設定能力；[Route 53 Resolver DNS Firewall 規則動作](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-rule-actions.html)、[VPC endpoint policy 文件](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)和 [STS AssumeRole API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)則說明相關 AWS 控制的語意。這些獨立 AWS 文件能證明服務機制，不會獨立驗證 Benchling 的部署或測試結果。
+以下架構細節、驗證方式和營運數字都來自這篇 AWS／Benchling 客戶案例。AWS 的 [AgentCore Code Interpreter 文件](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/code-interpreter-tool.html)與[在 VPC 中設定 AgentCore Runtime 和工具](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html)可用來核對產品和 VPC 設定能力；[Route 53 Resolver DNS Firewall 規則動作](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-rule-actions.html)、[VPC endpoint policy 文件](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)和 [STS AssumeRole API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)則說明相關 AWS 控制的語意。這些文件說明了 AWS 服務的運作方式，無法獨立驗證 Benchling 的部署或測試結果。
 
-公開文章沒有附上 Benchling 可直接執行的 repository、完整 policy、部署模板或 CI 測試套件；本文也沒有找到可核實的公開 runnable sample。若要重現，工程團隊仍須依自己的資料模型、帳戶結構和威脅模型建置並測試。
+公開文章沒有附上 Benchling 可直接執行的 repository、完整 policy、部署模板或 CI 測試套件；我也沒找到能直接執行的公開範例。若要重現，工程團隊仍須依自己的資料模型、帳戶結構和威脅模型建置並測試。
 
 ## 從工作派送到資料回傳的路徑
 
 依案例文章描述，資料路徑可以拆成五步：
 
 1. **Production Account 決定工作範圍。** Benchling 的正式環境選出工作需要的租戶資料，不把主要客戶資料庫或 production credentials 直接交給不可信程式。
-2. **以 STS 建立每工作臨時權限。** 派送時產生並注入該次工作所需的短期憑證，session policy 將 S3 存取限制在授權 bucket 內的租戶路徑前綴。AWS 說明 `AssumeRole` 的 session policy 會與角色 identity policy 取交集，因此它用來再縮限既有權限，不會擴大角色權限。
+2. **透過 STS 為每項工作核發臨時憑證。** 派送時產生並注入該次工作所需的短期憑證，session policy 將 S3 存取限制在授權 bucket 內的租戶路徑前綴。AWS 說明 `AssumeRole` 的 session policy 會與角色 identity policy 取交集，因此它用來再縮限既有權限，不會擴大角色權限。
 3. **在另一個 AWS 帳戶啟動 Code Interpreter。** AgentCore Code Interpreter（ACCI）位於專供不可信執行的 Untrusted Code Account。該帳戶另有 ACCI 執行角色，與 production 帳戶角色分開；每次工作在隔離、短生命週期的執行環境中處理。
 4. **資料只走核准的 S3 endpoint。** VPC 中區域內 S3 存取走 Gateway endpoint，跨區 S3 存取走 Interface endpoint。Endpoint policy 列出允許的 bucket，再與 IAM 和 S3 資源政策共同限制請求。AWS 特別指出，endpoint policy 是額外的存取邊界，不能取代 IAM 或 bucket policy。
 5. **結果沿核准路徑返回呼叫端。** 工作可讀取其租戶範圍內的必要資料並回傳結果；它沒有通往任意公開網路的預設路由。這是案例所描述的控制目標，並不代表其他帳戶端、憑證外洩或應用層傳輸風險因此自動消失。
 
-分離帳戶的價值是把不可信執行環境從主要 production 資源隔開；每工作憑證負責「身分有權做什麼」，endpoint policy 再限制「經這個網路出口能到哪些 S3 bucket」。若只有廣泛角色權限，即使容器彼此隔離，遭入侵的工作仍可能有跨租戶讀取的憑證路徑；若只有 endpoint policy，也不能因此略過 IAM 和 bucket policy 的正確設定。
+分離帳戶的價值是把不可信執行環境從主要 production 資源隔開；個別工作的憑證決定「身分有權做什麼」，endpoint policy 再限制「經這個網路出口能到哪些 S3 bucket」。若只有廣泛角色權限，即使容器彼此隔離，遭入侵的工作仍可能有跨租戶讀取的憑證路徑；若只有 endpoint policy，也不能因此略過 IAM 和 bucket policy 的正確設定。
 
 ## DNS、路由與封包層的分工
 
@@ -59,7 +59,7 @@ AWS Machine Learning Blog 文章由 Benchling Application Security Engineer Jere
 - ACCI 專用 security group 只開必要的 outbound TCP 443，且沒有預設的 fallback 規則。
 - Prefix-list routing 將可達路徑限制到 VPC endpoints；沒有 IGW 或 NAT 的預設外網路徑。
 - NACL 限制允許的連線埠為 443 與 ephemeral return ports。
-- VPC endpoint policy 限制透過該出口可使用的 S3 buckets，並與每工作 STS 權限疊加。
+- VPC endpoint policy 限制透過該出口可使用的 S3 buckets，再搭配各項工作專用的 STS 權限。
 
 由此可見，「DNS 解析拒絕」只是鏈條中的一環。即使應用程式繞過名稱解析嘗試直接連 IP，仍需要路由、NACL、安全群組和 endpoint 邊界共同阻擋；反過來，任一條規則若過度開放，也會改變實際防護範圍。實際部署應盤點每個可能出口，而不能把 DNS Firewall 的 NODATA 回覆當成全網路封鎖的同義詞。
 
@@ -77,7 +77,7 @@ AWS／Benchling 表示，這套架構自 2026 年 4 月初部署後，每天處�
 
 > **花花的工程提醒**
 >
-> 把一組測試加入 CI 不是永久安全保證；測試必須真的穿過正式相同的 DNS、路由、NACL、security group、endpoint policy 和臨時憑證路徑，否則只是在驗證測試環境本身。
+> 把一組測試加入 CI 不是永久安全保證；測試必須使用與正式環境相同的 DNS、路由、NACL、安全群組、端點政策與臨時憑證流程，否則只是在驗證測試環境本身。
 
 ## 導入時可以先檢查什麼
 

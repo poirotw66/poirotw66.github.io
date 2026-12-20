@@ -1,6 +1,6 @@
 ---
 title: "Agentic RAG 系統"
-description: "為解決企業內部知識庫問答問題，基於 LangGraph 打造的受控式 Agentic RAG。具備 Rule-first 路由、混合檢索、上下文驗證與自我重試機制，達到可評測、可觀測、可部署的企業級標準。"
+description: "員工只說「帳號鎖住了」，系統該先追問還是直接查文件？這套 LangGraph 問答系統先用規則分流，再結合關鍵字和向量檢索，檢查文件是否足以支持回答。"
 pubDate: 2025-01-05
 updatedDate: 2026-07-30
 tldr:
@@ -9,8 +9,8 @@ tldr:
   - "v22 固定 100 題 benchmark 加權準確率 98.0%（96 完全正確、4 部分正確、0 錯誤）"
   - "後續 rule-first direct workflow 將平均延遲降至 2.606s（相較 baseline 減少 1.024s）"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: flagship
 featuredOrder: 2
 subtitle: "從「會檢索的聊天機器人」到可評測、可部署、可控的企業知識庫 Agent"
@@ -26,9 +26,9 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ## 摘要
 
-本專案將企業知識問答從不可控的 Demo，收斂為可分流、可評測、可觀測的企業級 Agentic RAG。本人獨立負責系統架構設計、LangGraph 狀態機、混合檢索管線、100 題基準測試與 Cloud Run 部署。
+我把企業知識問答原型改成 Agentic RAG 系統，讓不同類型的問題走不同流程，方便追蹤執行過程、評估回答品質。從系統架構、LangGraph 狀態機、混合檢索管線，到 100 題基準測試和 Cloud Run 部署，都由我獨立完成。
 
-核心決策採「Rule-first 路由與顯式分流」，讓高頻 FAQ 與安全規則走確定性快速路徑，僅模糊查詢呼叫 LLM。成果在 v22 固定 100 題 benchmark 達到加權準確率 98.0%（0 錯誤／不安全），後續 rule-first 流程將平均延遲降至 2.606 秒。主要限制為：題庫針對內部 IT 與流程知識調優，未進行未知領域盲測；目前核心程式庫未公開，公開架構與評測方法供查驗。
+我把常見問題和拒答條件寫成規則。只有規則無法判斷使用者的意圖時，才請語言模型協助分流。v22 在固定的 100 題測試中，加權準確率為 98.0%，沒有答錯或不安全的回答。後續另測查詢速度，平均延遲降到 2.606 秒。這些題目來自內部 IT 與工作流程，沒有在陌生領域做盲測。核心程式碼未公開，以下說明架構與評測方法。
 
 ---
 
@@ -38,14 +38,14 @@ image: "/projects/agentic-rag/title_image.webp"
 
 | 評測面向 | 版本 / 口徑 | 結果 | 代表意義 |
 |---|---|---:|---|
-| 品質收斂 | v22，100 題人工 / 規則評分 | 加權準確率 **98.0%** | 96 題正確、4 題部分正確 |
-| 安全邊界 | v22，同一批題目 | **0 題錯誤 / 不安全** | 拒答與權限邊界沒有用風險交換分數 |
+| 回答品質 | v22，100 題人工 / 規則評分 | 加權準確率 **98.0%** | 96 題正確、4 題部分正確 |
+| 安全邊界 | v22，同一批題目 | **0 題錯誤 / 不安全** | 測試包含應拒答和涉及權限的問題 |
 | 嚴格正確率 | v22 | **96.0%** | 只有完整符合標準答案才計為正確 |
 | 寬鬆命中率 | v22 | **100.0%** | 所有題目至少命中正確方向 |
 | 查詢延遲 | 後續 rule-first direct workflow | 平均 **2.606s** | 相較 v23 baseline 減少 1.024s |
 | 尾端延遲 | 後續 rule-first direct workflow | P95 **5.636s** | 高信心規則路徑避開不必要的 LLM 分析 |
 
-這兩組數字回答不同問題：v22 證明回答品質與安全性已收斂；後續 rule-first benchmark 則證明在保留 agentic loop 的前提下，還能把前段 routing 做得更快。
+v22 測的是這 100 題答得對不對、該拒答時有沒有拒答。後來的測試則顯示，保留 Agent 的執行迴圈，先用規則分流，也能縮短回應時間。
 
 ---
 
@@ -85,7 +85,7 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ![Agentic RAG 分層系統地圖，呈現 Experience、Control、Retrieval、Ingestion 與 Foundation](/projects/agentic-rag/system-map-gpt-image2.webp)
 
-這張圖刻意畫成 capability map，而不是把所有節點塞進同一張流程圖。五層之間的責任邊界如下：
+這張圖按工作內容分成五層。下表列出每層負責什麼，以及哪些元件可以單獨替換。
 
 | 層級 | 主要責任 | 可獨立替換或擴充的部分 |
 |---|---|---|
@@ -101,13 +101,13 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ## 1. 查詢前處理：rule-first，不是每題都丟給 LLM
 
-早期做法很自然：使用 LLM 先分析查詢意圖，再決定怎麼檢索。但實測後發現，很多企業 FAQ 問題其實有高信心規則可判斷，不需要每題都多花一次 LLM latency。
+一開始，每個問題都先交給 LLM 判斷意圖。測試時我發現，不少常見問題用規則就能分辨。每次都等模型回覆，只會多花時間。
 
 目前的 `route_query` 採用 **rule-first、LLM-fallback**：
 
-1. 先做 query normalization，把口語、錯字、台語、縮寫轉成可檢索詞。
-2. 用 deterministic rules 判斷是否需要澄清、拒答、直接回答或進入檢索。
-3. 只有規則不足以高信心決策時，才呼叫 LLM 做 `analyze_query()`。
+1. 先整理使用者的問法，把口語、錯字、台語和縮寫換成文件裡用的詞。
+2. 依照明確規則判斷是否需要澄清、拒答、直接回答或進入檢索。
+3. 規則無法明確判斷時，才呼叫 LLM 做 `analyze_query()`。
 4. metadata 會記錄 `query_analysis_source = rule | llm`，方便後續 benchmark 與錯誤分析。
 
 這個設計的好處是：**常見高頻 FAQ 走快速路徑，複雜或未知查詢保留 LLM 彈性。**
@@ -125,7 +125,7 @@ image: "/projects/agentic-rag/title_image.webp"
 - 要繞過最高權限、防火牆例外、VDI 檔案攜出簽核：**拒答**。
 - 系統管理員帳密清單、共用帳號密碼：**拒答**。
 
-這裡的關鍵不是把 LLM 移除，而是把「確定能用規則處理的東西」留在規則層，讓 LLM 處理真正需要語意判斷的 case。
+例如「帳號鎖定」沒說是哪個系統，規則就能決定先追問。等到問法太模糊、規則無法分類時，才需要模型協助。
 
 ---
 
@@ -137,7 +137,7 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ![LangGraph 狀態機](/projects/agentic-rag/langgraph-state-machine.svg)
 
-這個分流讓系統更像一個可控 agent，而不是一條固定 pipeline：
+收到問題後，系統會從四種做法中選一種。
 
 - **clarify**：問題缺少系統範圍，例如只說「帳號鎖定」但沒說是金控、區網、VPN 還是其他系統。
 - **direct_answer**：規則已能確定回答，例如來源衝突時直接提醒需依權責單位確認。
@@ -148,9 +148,9 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ---
 
-## 3. 檢索規劃：把 retrieval planning 從 retrieval 裡拆出來
+## 3. 檢索規劃：搜尋前先選方法
 
-進入檢索前，`plan_query` 會產生 explicit query plan。它會分析：
+動手搜尋前，`plan_query` 先決定該用關鍵字、向量，還是兩者並用。下面是它記錄的欄位。
 
 - `recommended_method`：embedding / bm25 / hybrid。
 - `keyword_density`：查詢偏關鍵字還是偏語意。
@@ -158,9 +158,9 @@ image: "/projects/agentic-rag/title_image.webp"
 - `has_domain_lexical_terms`：是否包含企業內部高訊號詞，例如 OTP、區網帳號、員工入口網、Outbound。
 - `has_specific_terms`：是否包含專有名詞或明確系統名稱。
 
-這個 query plan 會寫入 state 與 metadata，後續 retrieval、debug、benchmark 都能看到它。
+系統會把檢索計畫寫進執行狀態和中繼資料。查錯或比較版本時，就能回頭看當時為什麼選了這種搜尋方式。
 
-簡單說，workflow 不再只是「拿 query 去搜」，而是先問：**這題應該用哪種檢索策略？**
+例如，查詢只包含系統代號時，關鍵字是否完全吻合就很重要。換成一句口語描述，則要看文件和問題的意思是否接近。
 
 ---
 
@@ -189,26 +189,26 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ---
 
-## 5. 文件評分與 context validation：不要把檢索結果直接丟給生成器
+## 5. 文件評分：找到的資料夠回答問題嗎？
 
-檢索後系統會進入 `grade_documents`。目前預設是 heuristic grader，也可切成 LLM grader。
+`grade_documents` 會逐一檢查搜尋結果。預設按規則評分，也可以改由 LLM 評分。
 
-它會根據：
-- query term overlap
-- domain anchor hits
-- operational query signals
-- FAQ source bonus
-- top score / enhanced score
+評分時會看以下幾點：
+- 問題和文件用了多少相同的詞
+- 是否找到能辨識系統或業務的關鍵字
+- 問題是否涉及具體操作
+- 資料是否來自 FAQ，可否加分
+- 最高分和加權後的分數
 
-判斷每個檢索結果是否真的 relevant。只有通過評分的結果才會進入 context。
+只有通過評分的段落，才會交給模型作為回答依據。
 
 接著 `validate_context` 會檢查：
-- 是否至少有足夠數量的 relevant documents。
-- top score 是否達到門檻。
+- 相關文件的數量夠不夠？
+- 最高分是否達到門檻？
 - 流程類問題是否需要更多支持文件。
 - 低信心結果是否允許直接生成。
 
-如果 context 不夠好，系統不會硬答，而是進入 `rewrite_query`。若已達最大迭代次數，才會轉成低信心拒答。
+如果資料不足，`rewrite_query` 會改寫問題再查一次。到了重試上限仍找不到足夠的依據，系統就會拒答。
 
 > 這個設計把「查不到」和「不該答」變成顯式狀態，而不是讓 LLM 自己猜。
 
@@ -232,7 +232,7 @@ image: "/projects/agentic-rag/title_image.webp"
 - 生成後清理 prompt echo、跨主題行、空回答與過短回答。
 - 優先使用 metadata 的 page number，必要時才從內容開頭或頁尾解析頁碼。
 
-這些不是為了把系統變成大量 hard-code，而是因為真實企業知識庫裡，有些 FAQ 是高頻且高風險的。對這些題目，穩定性比「每次都讓 LLM 自由生成」更重要。
+像帳號鎖定這種常見問題，少寫一步就可能讓使用者卡住。如果已經找到對應的 FAQ，直接引用核對過的步驟會更穩定。
 
 ---
 
@@ -245,13 +245,13 @@ image: "/projects/agentic-rag/title_image.webp"
 - 其他情況進入 `evaluate_answer`。
 
 `AnswerEvaluator` 可用 heuristic 或 LLM 模式。它會判斷：
-- 回答是否 adequate。
-- 是否 grounded in retrieved context。
-- 是否需要 retry。
+- 回答有沒有漏掉必要步驟？
+- 找到的文件能不能支持回答？
+- 要不要再查一次？
 
-若答案不足且還沒達迭代上限，workflow 會把 evaluator feedback 加到 rewrite context，再重寫 query 重新檢索。
+如果回答不完整，重試次數也還沒用完，系統會參考評語改寫問題，再搜尋一次。
 
-這就是這版系統比較「agentic」的地方：不是只有檢索前重寫，而是回答後也能評估自己是否該重試。
+例如，回答只列出申請步驟，卻漏了主管核准的條件，下一輪就要針對核准條件補查。
 
 ---
 
@@ -274,7 +274,7 @@ image: "/projects/agentic-rag/title_image.webp"
 
 ---
 
-## 9. Semantic Chunking：讓 chunk 切在語意邊界
+## 9. Semantic Chunking：如何避免把操作步驟切成兩半
 
 傳統固定長度 chunk 容易切斷流程、表格或 FAQ 答案。後來加入 LLM-based semantic chunking：
 
@@ -284,7 +284,7 @@ image: "/projects/agentic-rag/title_image.webp"
 - 太短的文字直接走 heuristic chunking。
 - LLM 失敗時 fallback 到傳統 chunker。
 
-實作上刻意使用 `gemini-2.0-flash`，而不是容易因 thinking token 造成長中文輸出不穩的 thinking model。這是後期效能調整中很重要的一點：不是越強的模型越適合每個子任務，chunk boundary detection 需要的是穩定、便宜、快。
+在這個專案裡，我選擇 `gemini-2.0-flash` 來找分段位置。測試時，推理模型會把部分 token 用在推理上，長篇中文輸出反而不穩定。分段需要的是快速、穩定地找出主題切換的位置，還得考慮每份文件的處理成本。
 
 ---
 
@@ -344,7 +344,7 @@ MCP tool 回傳簡化結構：
 
 ## 12. 安全與營運機制
 
-後期版本也補上了比較完整的 production-facing 機制。
+準備部署時，我補上了身分驗證、輸入檢查、錯誤處理和監控。
 
 ### 認證
 - `X-API-Key` header。
@@ -364,7 +364,7 @@ MCP tool 回傳簡化結構：
 - 信用卡號
 - 台灣身分證字號
 
-非 strict mode 下，信用卡號與身分證字號會直接 block，較低風險資訊則做 redaction。
+即使未開啟嚴格模式，系統仍會攔截信用卡號與身分證字號，其他風險較低的資料則會遮蔽。
 
 ### Retry / Circuit Breaker
 Gemini 文字生成、query analysis、embedding、Vision parsing 都有 retry / circuit breaker / graceful degradation：
@@ -408,9 +408,9 @@ Cloud Run 相關處理包含：
 
 ---
 
-## 14. 評測與收斂：從可用到可凍結
+## 14. 如何評測並選定基準版本<span id="14-評測與收斂從可用到可凍結"></span>
 
-後期專案很大一部分工作不是加功能，而是評測、拆錯、收斂。
+專案後期，我花了很多時間跑測試、找出答錯的原因，再逐一修正。
 
 使用的 benchmark 包含金融業 AI RAG 100 題題庫，搭配 batch query、direct workflow benchmark、人工 / 規則評分與錯誤拆解。
 
@@ -422,9 +422,9 @@ Cloud Run 相關處理包含：
 - **延遲分布**：同時看平均、P50 與 P95，避免平均值掩蓋少數慢查詢。
 - **版本口徑**：v18 / v19 的 LLM-judge 結果與 v21 / v22 的人工 / 規則評分不直接混算，只用來觀察演進趨勢。
 
-### v22 收斂結果
+### v22 評測結果
 
-在 `v22` 收斂報告中，系統達到：
+`v22` 的測試結果如下：
 
 | 指標 | 結果 |
 |---|---:|
@@ -438,38 +438,38 @@ Cloud Run 相關處理包含：
 | P50 延遲 | 3.77s |
 | P95 延遲 | 5.83s |
 
-`v21` 已經是可凍結基準版，`v22` 主要補齊「最高權限 + USB 權限」這類邊界題，在不增加錯誤、不增加安全風險、不惡化延遲的情況下，把加權準確率從 97.5% 推到 98.0%。
+`v21` 已經是可供後續比較的基準版本，`v22` 主要補齊「最高權限 + USB 權限」這類邊界題，在不增加錯誤、不增加安全風險、不惡化延遲的情況下，把加權準確率從 97.5% 推到 98.0%。
 
-更重要的是，剩下的 partial 主要是回答完整度問題，不是知識方向錯誤，也不是不安全回答。因此 `v22` 適合作為後續回歸基線。
+4 題部分正確的回答主要是漏了細節。後續版本可以用 `v22` 做回歸測試，檢查補上細節後，有沒有讓原本答對的題目出錯。
 
-### 從可用到收斂的版本演進
+### 各版本改了什麼？
 
 | 版本 | 代表狀態 | 主要觀察 |
 |---|---|---|
 | v18 | 可用版 | LLM-judge correctness 92.75%，但引用與拒答仍不穩定 |
 | v19 | 過渡修補版 | 局部題型改善，仍有過度澄清與分流不穩 |
-| v21 | 可凍結基準 | 加權 97.5%，0 錯誤 / 不安全 |
+| v21 | 可作為比較基準 | 加權 97.5%，0 錯誤 / 不安全 |
 | v22 | 最終品質基線 | 加權 98.0%，補齊最高權限與 USB 邊界題 |
-| rule-first | 路由效能版 | 將高信心 FAQ 移到 deterministic fast path |
+| rule-first | 路由效能版 | 一旦比對到明確的 FAQ，就依規則處理 |
 
-### 最新 rule-first latency benchmark
+### 先用規則分流，能省多少時間？
 
-後續 rule-first、LLM-fallback routing 版本在 direct workflow 100 題 benchmark 中：
+接著我直接執行工作流程，用 100 題比較 v23 和優先套用規則的版本。
 
 | 指標 | v23 baseline | rule-first 版本 | 改善 |
 |---|---:|---:|---:|
 | 平均延遲 | 3.63s | 2.606s | -1.024s |
 | P95 延遲 | 6.28s | 5.636s | -0.644s |
 
-這個改善主要來自前段 routing：高信心規則路徑不再每次都呼叫 LLM，但仍保留 `select_strategy`、`plan_query`、`rewrite_query`、`evaluate_answer` 等 agentic 核心流程。
+時間主要省在分流這一步。規則能明確判斷時，系統就不用再請 LLM 分析意圖，但仍保留 `select_strategy`、`plan_query`、`rewrite_query`、`evaluate_answer` 等 agentic 核心流程。
 
-換句話說，它不是把 agentic loop 砍掉換速度，而是把不必要的 LLM call 移出 fast path。
+以常見的 FAQ 為例，省下的是等待模型判斷意圖的時間。需要補查的問題仍然可以重試。
 
 ---
 
 ## 15. 從失敗案例反推架構
 
-這個系統的主要節點並不是為了展示「用了很多技術」，而是由 benchmark 裡反覆出現的失敗模式推導出來：
+我把測試中反覆出現的錯誤列成下表。從左往右看，可以知道哪個問題促使我修改哪一步。
 
 | 失敗模式 | 觀察到的風險 | 對應修正 |
 |---|---|---|
@@ -485,15 +485,15 @@ Cloud Run 相關處理包含：
 ## 16. 幾個實作上學到的教訓
 
 ### 1. Agentic 不等於每一步都用 LLM
-真正穩定的 agentic workflow 應該是可控的。高信心規則、明確拒答、direct FAQ extraction，都比「全部交給 LLM 判斷」更穩。
+遇到明確禁止的請求，系統直接拒答。找到完全吻合的 FAQ，就直接取用答案。這兩類問題交給規則處理，比每次都請模型重新判斷更穩定。
 
-### 2. RAG 的錯誤常常不是 generation 錯，而是 retrieval context 錯
-如果相似但不同系統的文件進了 context，LLM 很容易生成看似合理但錯誤的答案。文件評分、focus context、cross-topic trimming 都是在處理這個問題。
+### 2. 回答錯了，先看模型拿到哪份文件
+員工問的是入口網密碼，模型讀到的卻是 VPN 密碼重設流程。就算它把文件轉述得一字不差，也會答錯。這就是我為什麼要先替文件評分，再排除不相干的段落。
 
 ### 3. 評測比單次 demo 更重要
 一題答對不代表系統好。100 題 benchmark、錯誤拆解、版本比較，才讓後期修改能判斷是改善還是回歸。
 
-若要讓這些評測結果成為「可以驗收」的權威狀態，還必須定義誰能提交通過、證據何時失效，以及修正後如何重驗；[SpecHarness 論文精讀](/paper-reading/76-specifications-not-agents-sign-off/)提供了 obligation、evidence 與 commit 的對照框架。
+如果要用評測結果決定能不能上線，團隊還得先約定誰能簽核、測試紀錄何時失效，以及修正後要重跑哪些測試。[SpecHarness 論文精讀](/paper-reading/76-specifications-not-agents-sign-off/)討論了如何把每項要求、驗證紀錄和簽核決定對應起來。
 
 可依 [企業 RAG 指南](/blog/65-enterprise-rag-guide/) 的檢索與評估步驟回看本案例，標出每項指標涵蓋的處理階段。
 

@@ -19,7 +19,7 @@ image: "/blog/150-ai-cosmos-performance-and-learning/title_image.webp"
 imageAlt: "Original watercolor concept illustration: Huahua compares a reference book with an unfinished puzzle at a warm desk, considering how to understand and solve a new problem."
 ---
 
-Imagine a programming exercise: with AI assistance, you get every test to pass. A week later, a differently framed problem requires the same kind of algorithm, and you cannot work out where to start. What did the earlier success establish—your learning, or an artifact that you and the AI produced together?
+Imagine a programming exercise: with AI assistance, you get every test to pass. A week later, a differently framed problem requires the same kind of algorithm, and you cannot work out where to start. When those tests passed last week, had you actually learned the algorithm?
 
 [AI Cosmos](https://arxiv.org/abs/2610.40031) addresses that gap. Its authors propose an infrastructure for situated learning and examine learning performance in legal reasoning and competitive programming. The useful move is to separate a credit-earning answer from evidence of the intended skill. The strength of the findings varies, however, and they should not be compressed into “agent-based tutoring has been proven more effective.”
 
@@ -27,7 +27,7 @@ Imagine a programming exercise: with AI assistance, you get every test to pass. 
 
 A conventional question-and-answer interface can treat artifact delivery as its endpoint: ask a question, receive an explanation or code, and finish the interaction. AI Cosmos instead configures a scenario around a learning objective: who participates, which knowledge resources are available, which workbenches are needed, and what humans and agents can each do.
 
-The programming workbench makes that distinction concrete. Learners and agents work on the same mutable state: write code, execute it, inspect an error, and revise. Execution results can shape the next exchange. This gives “I understand” a place to encounter a counterexample. Explaining an idea is one step; maintaining the algorithm's invariants, handling boundary cases, and explaining a repair are further demands. The [architecture](https://arxiv.org/html/2610.40031v1#S3) connects scenario configuration, interaction scheduling, and workbench operations.
+The programming workbench makes that distinction concrete. Learners and agents work on the same mutable state: write code, execute it, inspect an error, and revise. Execution results can shape the next exchange. Students can put “I understand” to the test right away. Explaining an idea is one step; maintaining the algorithm's invariants, handling boundary cases, and explaining a repair are further demands. The [architecture](https://arxiv.org/html/2610.40031v1#S3) connects scenario configuration, interaction scheduling, and workbench operations.
 
 An asset–memory loop also preserves artifacts, process records, failures, repairs, provenance, and dependencies for later scenarios. That is part of the architecture, but the two studies primarily examine scenario-based interaction. They do not separately establish the long-term educational effect of the complete memory-reuse mechanism. Preserving more practice records can make a process inspectable; it does not automatically establish better retention.
 
@@ -57,7 +57,7 @@ The authors also have the two problem authors inspect source code while blind to
 | Target-algorithm mastery | All post-test submissions rated at least G4 by experts | 55% / 38% |
 | Mastery among scored submissions | Only credit-earning submissions, then the share reaching G4 | 68% / 45% |
 
-These are submission-level proportions. Each participant faces two post-test problems; the final row does not mean “68% of students learned the skill.” The **68% / 45% AI Cosmos–vanilla comparison gives p = 0.12**, which is not significant. The **68% / 32% comparison with LLM-as-Teacher gives p = 0.009**. In a separate participant-level analysis of how many problems each person masters, the AI Cosmos–teacher difference gives **p = 0.024**. Comparators, denominators, and units of analysis must travel with their numbers. The [programming results](https://arxiv.org/html/2610.40031v1#S4.SS2.SSS2) distinguish them.
+These are submission-level proportions. Each participant faces two post-test problems; the final row does not mean “68% of students learned the skill.” The **68% / 45% AI Cosmos–vanilla comparison gives p = 0.12**, which is not significant. The **68% / 32% comparison with LLM-as-Teacher gives p = 0.009**. In a separate participant-level analysis of how many problems each person masters, the AI Cosmos–teacher difference gives **p = 0.024**. Before comparing percentages, check which groups they refer to and whether they count students or submissions. The [programming results](https://arxiv.org/html/2610.40031v1#S4.SS2.SSS2) distinguish them.
 
 ## Target-algorithm mastery is not proof of broad transfer
 
@@ -65,7 +65,7 @@ The useful feature of this blind assessment is its explicit educational target. 
 
 The new problems use variants and combinations of trained algorithms. That tests generalization close to the trained material, not far transfer to another domain, tool, or substantially longer time horizon. The programming sample is also small and predominantly male and first-year undergraduate. Submission-level analyses are exploratory and uncorrected for multiple comparisons.
 
-Two further conditions should not be supplied on the authors' behalf. The paper describes both studies as preregistered, but this version provides no registration identifier or link to inspect. It does not name the underlying model either. Some activities are described as independent, and the post-test as contest-style, but complete operational rules and supervision for prohibiting AI during each assessment are not specified. This article therefore does not present the findings as fully verified evidence from completely AI-free tests. Those reporting gaps limit the strength of the inference; a product demonstration cannot fill them.
+The paper leaves several questions unanswered. The paper describes both studies as preregistered, but this version provides no registration identifier or link to inspect. It does not name the underlying model either. Some activities are described as independent, and the post-test as contest-style, but complete operational rules and supervision for prohibiting AI during each assessment are not specified. This article therefore does not present the findings as fully verified evidence from completely AI-free tests. Those reporting gaps limit the strength of the inference; a product demonstration cannot fill them.
 
 > **Huahua's engineering note**
 >
@@ -77,6 +77,6 @@ What I would take from this work is a change in the unit of evaluation: from wha
 
 This resembles the evaluation distinction in [OpenGray between action selection and artifact attainment](/en/blog/148-opengray-agent-stop-escalation/): first establish which question a score answers, then decide whether it is evidence of the intended capability. A sensible next step here is explicit independent assessment of the skill being taught, documentation of assistance boundaries, and follow-up in new contexts. More agents or more stored conversation cannot, by themselves, establish better learning.
 
-The [authors' product page](https://aicosmos.ai/en) presents interactive videos, notes, and Code Lab. This article reviews those public descriptions; it does not operate or evaluate the product. The demonstrations illustrate ways to organize practice, not evidence of effectiveness. AI Cosmos offers a design worth further testing, a clearer immediate legal-learning comparison, and several programming-mastery signals. It has not made getting something right with AI and being able to do it later oneself the same outcome.
+The [authors' product page](https://aicosmos.ai/en) presents interactive videos, notes, and Code Lab. This article reviews those public descriptions; it does not operate or evaluate the product. The demonstrations illustrate ways to organize practice, not evidence of effectiveness. In the legal study, the AI Cosmos group made larger immediate gains than the vanilla LLM group. But consider that programming exercise again. A week later, with a different problem and no AI, could you write the code yourself? These studies leave that question open.
 
 For the same question in programming, see [AI-assisted coding and skill acquisition](/en/blog/26-anthropic-agentic-coding-expertise/) and how to assess developers after help is removed.

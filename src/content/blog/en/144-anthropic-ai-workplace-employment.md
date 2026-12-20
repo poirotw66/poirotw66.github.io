@@ -29,7 +29,7 @@ The report is useful because it documents hiring, tasks, and supervision inside 
 >
 > As agents do more, human attention can become the bottleneck. Whether newcomers still get a foothold depends on whether employers preserve work through which people can learn and take responsibility.
 
-## The hiring mix changed before technical employment disappeared
+## Technical hiring grew even as the share of junior hires fell
 
 Within Anthropic's technical departments, junior-level employees fell from 21% of staff in early 2025 to 14% during the period reported. Junior hires fell more sharply, from 27% to 9% of new technical hires. These are different denominators: the first is the composition of the existing technical workforce; the second is the composition of new technical hires. Neither says that junior headcount fell by the same percentage.
 
@@ -43,19 +43,19 @@ Using agent-session telemetry, Anthropic reports that total autonomous and inter
 
 Human attention appears elsewhere as a constraint. Anthropic estimates that about 80% of wall-clock time in multi-turn interactive sessions is spent waiting for human input. As agent runtime grows, many tasks still pause at handoffs. The report also converts output tokens into words, assuming 0.75 words per token and a reading speed of 250 words per minute. On that basis, even nontechnical functions could need more than half a workweek to read all interactive-agent output. This is an estimate of reading volume, not evidence that employees read every word or that every output needs the same level of review.
 
-The work itself is shifting too. Anthropic describes writing specifications for multi-agent runs, having one agent review another, and monitoring workflows as "meta-work." Its estimated share of an average employee's interactive sessions rose from about 10% in fall 2025 to 22% in spring 2026. The share comes from automated classification of about 2,000 one-line session summaries, so it approximates work content rather than directly measuring employee hours. In an April open-ended employee survey, 27% of responses described productivity gains from Claude tools and 20% described a shift from doing work to managing Claudes. Those are reported experiences, not company-wide productivity measurements.
+The work itself is shifting too. Anthropic describes writing specifications for multi-agent runs, having one agent review another, and monitoring workflows as "meta-work." Its estimated share of an average employee's interactive sessions rose from about 10% in fall 2025 to 22% in spring 2026. The share comes from automated classification of about 2,000 one-line session summaries, so it approximates work content rather than directly measuring employee hours. In an April open-ended employee survey, 27% of responses described productivity gains from Claude tools and 20% described a shift from doing the work themselves to supervising Claude. Those are reported experiences, not company-wide productivity measurements.
 
 > **Huahua's engineering note**
 >
-> Agent runtime, output volume, and completed work have different denominators. Adoption reviews should track waiting, human triage, review, rework, and quality together to show where the bottleneck moved.
+> Track how long agents run, how much they produce, and how many tasks they complete separately. Adoption reviews should track waiting, human triage, review, rework, and quality together to show where the bottleneck moved.
 
-## The output evidence still reflects selection into adoption
+## Could engineers who chose agents already have been writing more code?
 
 Anthropic followed 192 engineers who adopted coding agents and compared them with 74 engineers who did not adopt during the study period. The authors used employee and calendar-month fixed effects to track code additions before and after adoption, and report that additions rose after adoption. But adoption was not random: employees preparing for a major project may be more likely to start using agents. Early adopters of fully autonomous agents were already on steeper output trajectories. The design is more informative than a simple comparison of users with nonusers, but it cannot show that tools caused every observed change.
 
 Quality was assessed through a limited set of observable proxies. Comparing agent-written and human-written code by the same employee, month, and coding directory, the report found no difference in measures such as subsequent deletion or reversion. That does not establish equal code quality across the board. Readability, maintenance burden, latent bugs, architectural judgment, and long-term business impact are not captured fully by these proxies. The report itself cautions that adding more code does not necessarily mean better code or more business value.
 
-Cross-functional output measures need the same care. The report tracks more contracts processed by lawyers, more invoices handled in accounts payable, and more customers closed by sales representatives. These measures rose as agents spread, but revenue growth, changes in workload, and employees' choices about when to adopt tools could also affect them. They are signals from work Anthropic can measure internally, not independently verified causal effects.
+Cross-functional output measures need the same care. The report tracks more contracts processed by lawyers, more invoices handled in accounts payable, and more deals closed by sales representatives. These measures rose as agents spread, but revenue growth, changes in workload, and employees' choices about when to adopt tools could also affect them. They are signals from work Anthropic can measure internally, not independently verified causal effects.
 
 ## Work was also redistributed
 

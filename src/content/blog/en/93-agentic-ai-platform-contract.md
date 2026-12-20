@@ -1,14 +1,14 @@
 ---
 title: "Agentic AI Platform Contract: The Control Plane You Must Wire Before Production"
 mobileLead: "Put platform capabilities, project responsibilities and release criteria on one page so teams can agree on the evidence each must provide."
-description: "A copyable Agentic platform contract: what the platform provides, what projects must wire (E·P·J·T), seven non-bypass rules, and where the IT 100-question evidence stops."
+description: "A reusable contract explains what the platform provides, how projects integrate E·P·J·T, and which seven rules every team must follow. A 100-question IT test illustrates what the results can establish."
 pubDate: 2026-08-27
 updatedDate: 2026-10-16
 tldr:
-  - "A platform contract is not a legal document; it is the interface projects use for the control plane—offers, obligations, prohibitions, and production gates on one page"
-  - "Four capabilities must all be wired: Evidence, Policy, Judge, Trace; missing any one still means demo"
-  - "Walk the published IT case through an E·P·J·T production review—not a hypothetical path"
-  - "Public numbers only support runtime credibility on low-risk IT/process tasks—not that wealth advice or credit decisions can be fully automated"
+  - "The platform contract is a one-page technical guide to platform services, team responsibilities, prohibited actions, and release criteria"
+  - "Teams must integrate Evidence, Policy, Judge, and Trace before moving beyond a demo"
+  - "A published IT case shows how to check each part of E·P·J·T during a release review"
+  - "The published results cover low-risk IT and process tasks. They cannot establish whether financial advice or credit decisions can be fully automated"
 audience:
   - "Platform and application teams shipping Agents / RAG"
   - "Architecture decision-makers who need a PoC gate, not another governance lecture"
@@ -19,16 +19,15 @@ clusterRole: "support"
 clusterOrder: 2
 kind: guide
 showToc: true
-subtitle: "After runtime runs and the control plane is explained — can this project actually go to production?"
+subtitle: "The demo went well. What evidence do reviewers need before launch?"
 image: "/blog/93-agentic-ai-platform-contract/title_image.webp"
 ---
 If you have read the [platform engineering chapter](/en/blog/38-financial-genai-platform-engineering/) and the [governance chapter](/en/blog/39-enterprise-agentic-ai-governance/), one page is still missing: **when another team walks in with a PoC, what does the platform actually look at?**
 
-This article is written for **platform engineering teams, application owners, and architecture reviewers preparing to deploy Agents / RAG into real production environments**. The core problem it solves is: **how to distill abstract governance concepts into a checkable, actionable "production contract" (E·P·J·T and seven non-bypass rules) that eliminates the uncertainty of "great demo, but too risky to deploy"**.
+Platform engineers, application owners, and architecture reviewers can use the **one-page checklist** below to verify four controls, check seven release rules, and identify missing evidence.
 
-This article explicitly **does not explore** enterprise legal contract clauses, does not offer external regulatory compliance warranties, does not provide off-the-shelf multi-cloud control plane SaaS products, and does not discuss unconstrained, open-domain conversational models.
+This technical review template is for projects preparing to serve real users. Legal and regulatory reviews remain separate.
 
-038 answers how the runtime runs stably. 039 answers how the control plane governs, reuses, and audits. This article does not retell the six modules. It delivers a copyable **platform contract**: what is provided, what must be wired, what must not be bypassed, and where the numbers stop.
 
 > **Huahua in one sentence**
 >
@@ -47,13 +46,12 @@ Accuracy is a property of the whole workflow, not a model feature. A larger mode
 
 ## Why a "Contract", Not Another Architecture Essay
 
-Picture this scene—not the wealth manager asking about a fund.
+Consider a low-risk IT support assistant.
 
-Another team finishes a RAG demo and asks: "Can we go to production?" The answers sound reasonable; a manager nods. If the platform only hands them 039's module diagram, they will say "we already wired an LLM and search." You cannot stop them.
+A team demonstrates its RAG assistant and asks to launch. The answers sound reasonable, and the manager agrees. But what happens if someone says, “My account is locked”? Does the assistant ask which account, or does it give instructions for the wrong system?
 
-PoC stalls at three breakpoints 038 already named: system silos, linear RAG, black-box AI. The contract's job is to turn those breakpoints into **checklist conditions for a production review**.
+The platform engineering article identifies three problems that often stall a PoC. This checklist tests for isolated systems, retrieval without evidence checks, and decisions that reviewers cannot reconstruct.
 
-So this document's reader is not "someone who wants to understand an Agentic OS," but "someone who must decide this sprint whether an Agent enters a real environment."
 
 > **Huahua's engineering note**
 >
@@ -70,7 +68,7 @@ So this document's reader is not "someone who wants to understand an Agentic OS,
 | Evaluation and regression: frozen question bank, four-level scoring, Judge aligned to human standards | A few live questions as acceptance |
 | Trace: intent, path, evidence, tools, policy, score, latency, and refusal reason replayable | Storage of final answers only |
 
-Scenes can change: IT support, ops knowledge, wealth-manager evidence assembly. What changes is task decomposition—not a brand-new bot. What actually reuses is the four capabilities in the next section, same as 039; the contract only makes them a must-wire interface.
+IT support, operations, and financial advisers gathering evidence all need different workflows. They can reuse the same four platform controls described below.
 
 ## Projects Must Wire: E·P·J·T
 
@@ -80,7 +78,7 @@ Any Agent going to production must wire all four to the platform. Retrieval alon
 
 **P — Policy.** Role permissions, PII filtering, refusal, and human escalation take effect before retrieval and generation. All three boundaries must be explicit: evidence, policy, human. In high-risk scenes (compliance, credit, internal control, complaints, sales suitability), AI may assemble evidence; it must not be the final decision-maker. Questions that should be refused must not enter retrieval; questions that need clarification must not force a search.
 
-**J — Judge.** Pass frozen-bank regression before production. The Judge must align with human standards. Model swaps, routing changes, retrieval changes, and prompt edits all regress against the same bank. No regression means the change is not finished.
+**J — Judge.** Calibrate the evaluator against human judgments. Before release, run regression tests against a fixed question set. Repeat the tests after any change to the model, routing, retrieval, or prompt.
 
 **T — Trace.** Every answer must leave at least intent, path, cited evidence, tool calls, policy judgment, quality score, latency, and refusal or escalation reason. When audit asks "why this answer," the system can replay—not reconstruct a story afterward.
 
@@ -113,10 +111,10 @@ These seven rules are non-waivable deployment boundaries. Any violation blocks p
 
 ### Concrete Trade-offs and Engineering Costs of Enforcing the Contract
 
-Strictly enforcing this platform contract serves as an indispensable barrier for production readiness, but engineering and product organizations must absorb three explicit trade-offs:
+Allow time and resources for three costs.
 
-1. **Friction and Rejection Rate Cost**: Rigorously enforcing the seven non-bypass rules (especially prohibiting linear RAG, forbidding direct unmanaged API calls bypassing MCP, and blocking unauthenticated internal retrieval) means a substantial proportion of superficially fluent PoCs will be blocked at review. Organizations must navigate initial friction and perceived project delays.
-2. **Evaluation Set and Regression Overhead**: Application teams must invest days or weeks to construct and maintain frozen 100+ item benchmark banks and calibrate Judge evaluators. Every prompt revision or model bump necessitates a full regression run, incurring costs vastly exceeding informal manual spot-checks.
+1. **Rework and coordination.** Even a convincing demo can fail review if the system skips evidence checks or grants unauthorized access to internal documents. Agree on these requirements early to avoid delays.
+2. **Evaluation and regression tests.** Teams must build and maintain a representative set of at least 100 questions, calibrate the Judge against human ratings, and rerun tests after every model or prompt change.
 3. **Inference Latency and Compute Expenditure**: In this specific IT case, one rule-first path averaged roughly 2.6 seconds while another full-flow measurement reported P95 6.19 seconds. These are observations under particular configurations, **not** proof that E·P·J·T makes subsecond response impossible. Each workload needs its own latency and cost measurements.
 
 ## How One PoC Walks Through the Contract
@@ -135,7 +133,7 @@ Review does not count how many of ten live questions were correct, and does not 
 >
 > Ten live questions are demo acceptance. A frozen 100-question regression is contract acceptance. They are not interchangeable.
 
-### 3. How the Four Gates Pass
+### 3. Checking the Four Controls
 
 #### E — Evidence
 
@@ -174,9 +172,9 @@ Mapped to the seven prohibitions, this PoC would not enter production review if 
 
 ### 5. What This PoC Proves—and Does Not
 
-It proves **runtime credibility on low-risk, high-frequency, well-defined IT tasks**—with E·P·J·T intact, accuracy can move from 87% to 98% with 0 incorrect or unsafe answers.
+On these **100 low-risk IT questions**, the full workflow reached 98% weighted accuracy, compared with 87% for Naive RAG. No answer from the full workflow was rated incorrect or unsafe.
 
-It does **not** prove suitability, credit, KYC, or compliance can be fully automated. Those scenes still need human boundaries; pasting 98% into a high-risk launch report itself violates the contract.
+Suitability, credit, KYC, and compliance decisions still require human review. Using the IT score to justify automation in those settings would violate the contract.
 
 ## Production Gate: The Public Evaluation Protocol
 
@@ -197,7 +195,7 @@ A later rule-first path in the case moved high-confidence FAQs out of LLM analys
 
 After operational launch, SLOs must at least cover quality, performance, governance, cost, plus Trace completeness. Missing a class means not operational.
 
-## How Scenes Enter the Platform
+## Applying the Contract to Other Use Cases
 
 | Stage | Allowed | Not yet allowed |
 | --- | --- | --- |
@@ -209,7 +207,7 @@ Production applications submit: a responsibility map (per-step inputs/outputs/fa
 
 ## Fields Others Must Fill to Copy This Contract
 
-A public article cannot name each company's people or systems. If you hang this contract on your own platform, these fields must have Owners—blank is not allowed:
+Before adopting the contract, assign an owner to each item below.
 
 - Platform Owner and backup
 - Who may authorize controlled exceptions **outside** the seven non-bypass rules, plus expiry, compensating controls, and audit evidence (the seven rules cannot be waived)
@@ -219,40 +217,35 @@ A public article cannot name each company's people or systems. If you hang this 
 - Named human roles for high-risk scenes
 - Question-bank custody location and change rules (who may edit questions; which version must be re-frozen after edits)
 
-These fields are conditions for executing the contract, not optional appendix.
 
 ## Known Limitations and When NOT to Adopt
 
 This contract has explicit boundaries of applicability; it should not be applied indiscriminately:
 
 - **Known Limitations**: The 98% weighted accuracy, 96% strict accuracy, and 0 unsafe thresholds published here are grounded exclusively in low-risk, high-frequency, well-defined internal IT question banks. **These metrics must never serve as an automatic passport to deploy high-risk wealth management, credit approval, or compliance workflows.** High-risk domains require specialized question banks and mandated human-in-the-loop sign-off chains in their contracts.
-- **When NOT to Adopt (Anti-Patterns)**: For internal hackathons, preliminary research algorithmic spikes, or one-off data analysis scripts, enforcing a full platform contract, a 100-item frozen regression set, and calibrated Judge evaluations is a classic bureaucratic anti-pattern. The contract is designed specifically for production-bound systems serving real users in controlled environments.
+- **When a lighter review is enough.** Internal hackathons, early algorithm research, and one-off analysis scripts rarely need a full contract, a fixed 100-question test set, or a calibrated Judge. Use the complete review when preparing a service for real users.
 
-## Close
+## Final Launch Checks
 
 Remember three things.
 
-Technical idea: the platform contract is the control plane's user interface; E·P·J·T must all be wired.
+Verify that all four controls work together and that reviewers can trace each decision.
 
-Hardest evidence: the same workflow on 100 IT/process tasks hit weighted 98% with 0 incorrect or unsafe; strip validation and refusal and accuracy falls back to 87% or 83.5%.
+On the 100 IT questions, the full workflow scored 98% weighted accuracy. Naive RAG scored 87%, and hybrid retrieval alone scored 83.5%.
 
-Adoption boundary: this contract can stop a "demo that answers"; it cannot authorize fully automated high-risk financial decisions. Zero unsafe is not complete safety.
+No answer in the test set was rated unsafe. That result alone cannot justify automating high-risk financial decisions.
 
 | Layer | 038 Runtime | 039 Control Plane | This contract |
 | --- | --- | --- | --- |
 | Core question | How to run stably | How to govern, reuse, audit | Can this PoC go to production |
 | Deliverable | Operational AI Capability | Agentic Operating System | One page of checkable interface |
 
-- Fast is an experience problem.
-- Accurate is a trust problem.
-- Refusable, traceable, and auditable is the financial AI production problem.
-- **Checkable** is the problem of how the platform speaks clearly to other teams.
 
 ## FAQ
 
 ### How is this different from 039?
 
-039 explains what the control plane is and why responsibilities are split. This piece collapses the same thing into an interface project teams must obey. Read 039 to agree on architecture; read this to decide whether this week's gate passes.
+The governance article explains how the platform divides responsibilities. This article turns that division into a checklist reviewers can use to assess a release.
 
 ### Why are the evaluation numbers still those 100 questions?
 

@@ -1,15 +1,14 @@
 ---
 title: "Financial-Grade Enterprise Agentic AI Architecture Design: From Demo to Agentic Operating System"
 mobileLead: "Map one advisor task first. Identify who authorizes each step, where a person must confirm it and how to trace every tool call afterward."
-description: "AI Summit Recap: Enterprise AI Control Plane, 15+ Agents responsibility breakdown, 4-stage runtime workflow for wealth managers, 3-layer security boundaries, LLM-as-a-Judge quality governance, and E·P·J·T reusable capability foundation."
+description: "A fund suitability question illustrates how an enterprise AI control plane coordinates evidence, permissions, evaluation, and audit records."
 pubDate: 2026-07-02
 updatedDate: 2026-08-29
 tldr:
-  - "AI Summit Recap: Enterprise AI Control Plane, 15+ Agents responsibility breakdown, 4-stage runtime workflow for wealth managers, 3-layer security boundaries, LLM-as-a-Judge…"
-  - "After the platform runs — governance, responsibility breakdown, auditability, and a reusable Agentic Operating System"
+  - "The platform helps advisors check documents and summarize restrictions for human review. The reported 98% weighted accuracy comes from 100 internal IT questions, not investment decisions."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["Enterprise AI","Architecture Patterns","MCP","AI Safety","Governance"]
 cluster: "ai-platform-governance"
@@ -17,24 +16,20 @@ clusterRole: "pillar"
 clusterOrder: 0
 kind: guide
 showToc: true
-subtitle: "After the platform runs — governance, responsibility breakdown, auditability, and a reusable Agentic Operating System"
+subtitle: "Tracing an advisor’s question through evidence checks, authorization, evaluation, and audit"
 image: "/blog/39-enterprise-agentic-ai-governance/title_image.webp"
 ---
-If you have read [Financial AI Engineering Platform Engineering](/en/blog/38-financial-genai-platform-engineering/), that article discussed **how Agentic AI operates stably**—Cloud Native Runtime, deployment, scaling, monitoring, and the trusted RAG workflow verified at the IT portal.
+“This client has an RR3 risk profile. Can we recommend this high-yield bond fund?”
 
-This article is written for **platform architects, technical leads, and risk governance stakeholders facing cross-department AI deployment and enterprise control mechanisms**. The core problem it solves is: **how to move beyond point chatbots to establish an Enterprise Control Plane (Agentic Operating System) that unifies identity, tools, policies, evaluation, and audit trails**.
+Imagine a financial advisor asking an assistant that question during a client meeting. Which edition of the fund documents applies? What client records may the advisor access? Which facts can the assistant report immediately, and which decisions need human review?
 
-This article explicitly **does not repeat** container runtime networking or vector index tuning from post 38, does not offer legal compliance warranties, and does not discuss fully autonomous unsupervised systems.
+The [Platform Engineering Chapter](/en/blog/38-financial-genai-platform-engineering/) covers deployment and monitoring for internal IT support. Here I draw on my AI Summit presentation to explore how teams govern tool use, evidence, and responses. **The advisor's question illustrates the proposed architecture. The evaluation results come from internal IT support.**
 
-My core viewpoint is: **The next phase of AI in the financial industry lies not in model competition, but in operating system competition.**
-
-The **Agentic Operating System** here refers to a **Control Plane** where the enterprise manages how AI verifies evidence, calls tools, is bound by policies, undergoes quality evaluation, and leaves audit trails—it is not a traditional OS, nor does it intend to replace existing IT systems.
+I use **Agentic Operating System** to describe a shared control plane. It gives teams a common way to check identity, enforce policies, evaluate responses, and preserve audit records. Existing IT systems continue to handle their own business operations.
 
 > **Huahua in one sentence**
 >
-> Enterprise Agentic AI is not about adding more agents. It is about a control plane that governs identity, tools, policy, evaluation, and audit evidence consistently.
-
-> Recommended reading order for the series: first read the [Platform Engineering Chapter](/en/blog/38-financial-genai-platform-engineering/) (Runtime and Operations), then read this chapter (Governance and OS-ification).
+> Once you find the fund documents, check which version applies and who has the authority to decide. 🐾
 
 ## Slides PDF
 
@@ -47,68 +42,24 @@ The **Agentic Operating System** here refers to a **Control Plane** where the en
   data-height="800px"
 ></div>
 
-> **Huahua in one sentence**
+> **Huahua's engineering note**
 >
-> Meow! The future of financial AI is not about who is smarter, but who has a well-behaved and efficient Agent operating system, and everyone works together to divide the work!
+> Keep the code that runs a tool separate from the rules that authorize it. A quality score can flag an error, but it cannot authorize an action.
 
-## Wealth Manager Site: This Is Not a Chatbot Test Question
+## What belongs in the control plane?
 
-Please imagine a scenario closer to the actual financial business site.
+The runtime uses a state machine to track progress and decide whether to continue, retry, stop, or hand work to a person. Six modules define the rules and record what happens at each step.
 
-The wealth manager is at the client site, and the client has just finished discussing risk tolerance. The wealth manager further confirms: "This client is RR3, can we recommend this high-yield bond fund?"
+| Module | Question it answers |
+|---|---|
+| Agent registry | What does each agent do, and how can we test or replace it? |
+| Tool registry | Who can call a tool, and which details must we log? |
+| Knowledge layer | Which records may the caller read, cite, and verify? |
+| Policy engine | When should the system mask personal data, decline, or request human review? |
+| Evaluation | Does an answer meet the criteria? Did a release introduce a regression? |
+| Trace store | Can we reconstruct a decision later? |
 
-This is not a chatbot test question. AI should not give investment advice directly, but should check the product risk rating, suitability rules, and internal regulations; if information is insufficient, it should ask follow-up questions or refuse to answer; if it involves sales suitability, it should escalate for human review.
-
-AI's answers cannot just stop at looking reasonable, they must be **trusted**.
-
-At the IT portal, we have already verified that the platform can run; what we are going to talk about today is **how the same set of governance capabilities can enter the wealth manager, compliance, and internal control sites**.
-
-> Being trusted is not about relying on larger models, but on governance capabilities that are verifiable, able to refuse answers, and trackable.
-
-## From PoC to Production: Asking One Level Up
-
-The [Platform Engineering Chapter](/en/blog/38-financial-genai-platform-engineering/) has already discussed from an operations perspective: PoC only needs to make people believe the system "can answer"; formal production must simultaneously satisfy real users, enterprise workflows, permissions, and audits. Common breakpoints are system silos, linear RAG, and black-box AI.
-
-This chapter will no longer reiterate how the runtime is built, but will ask one level up:
-
-**After the platform can run, how does the enterprise govern this set of capabilities into a reusable, auditable hub across scenarios?**
-
-The answer lies in the design of the **architecture control plane**.
-
-## Enterprise Agentic AI Control Plane
-
-Enterprise-grade Agentic AI is not just about writing good prompts and connecting a few functions. For financial-grade AI to truly go into production, it needs a governable control plane—bringing reasoning, tools, knowledge, policies, evaluation, and trails all under the same governance scope.
-
-In the middle is the **runtime**: it uses state machines to manage workflows, paired with conditional branching, retries, and failure handling, to keep reasoning controllable and prevent unbounded divergence.
-
-The outer six modules can be understood in three groups:
-
-### Group 1: Roles and Tools
-
-| Module | Responsibility |
-| ---- | ---- |
-| **Agent Registry** | Defines each agent's responsibility—what to do, can be replaced, can be tested |
-| **Tool Registry** | Uses permission and trail requirements to regulate how enterprise tools are called |
-
-### Group 2: Evidence and Policies
-
-| Module | Responsibility |
-| ---- | ---- |
-| **Knowledge Layer** | Provides reliable, citable evidence within permissions |
-| **Policy Engine** | Gatekeeps role permissions, PII filtering, answer refusals, and human review |
-
-### Group 3: Quality and Trails
-
-| Module | Responsibility |
-| ---- | ---- |
-| **Evaluation** | Quality scoring and regression testing |
-| **Trace Store** | Every answer can be replayed and audited |
-
-Summarized in one sentence: **runtime, combined with tools, knowledge, policies, evaluation, and trails—all are indispensable.** Missing one piece might still allow for a demo, but makes it very difficult to become a formally deployed financial-grade system.
-
-## From Point Assistants to Reusable Enterprise Patterns
-
-The same control plane can map to different scenarios:
+The same modules support different tasks. What changes is which checks each task requires.
 
 | Scenario | Task Breakdown Pattern |
 | ---- | ------------ |
@@ -116,108 +67,41 @@ The same control plane can map to different scenarios:
 | **Deep Research** | Deconstruct query → Search → Verify if evidence is sufficient → Search again if insufficient → Answer only at the end |
 | **Wealth Manager Support** | Check product terms and suitability rules → Policy gatekeeping → Refuse answer or escalate to human → Full trail tracking |
 
-Though the surface functions differ, underneath they all involve breaking down problems into nodes, tools, and governance boundaries.
+## Why do the slides show 15 or more agents?
 
-What is truly worth reusing is not any single chatbot, but the **task breakdown method from "problem to architecture, and then to product"**. What the financial industry needs is to precipitate these practices into capabilities the enterprise can repeatedly apply.
+The slides divide a request into 15 or more responsibilities with separate inputs, outputs, and failure conditions. A team can implement several as steps within one program. Each step can be tested independently without deploying a separate microservice.
 
-## 15+ Agents: Governing the Responsibility Map, Not Agent Quantity
+Suppose the system treats the advisor's question as a request for a fund description and simply summarizes the prospectus. Check the intent classifier first. If the classification was right but the terms are outdated, inspect routing and retrieval. If the documents were current but the system bypassed human review, examine the policy rules and execution trace. Recording each step makes it possible to locate the failure.
 
-More than fifteen Agents doesn't mean fifteen microservices, nor is it just to make the architecture diagram look good. We break down a single AI request into over a dozen **independently checkable responsibilities**—for each item, we can clearly state: what the input is, what the output is, and what constitutes failure.
+## Following the advisor's request
 
-### Why Not Cram Everything Into One Large Model?
+### 1. Identify the question
 
-If everything is crammed into one large model—understanding the problem, finding documents, calling systems, determining if it can answer, keeping records—it's all mixed together. Once it answers incorrectly, you can only say "the model is inaccurate," and **there is no way to fix it**.
+In this design, Realtime GPT handles speech, interprets the request, and plans the next steps. The advisor is asking about suitability for a particular client. The system needs the client's risk profile, the product rating, and the applicable internal rules.
 
-Once broken apart, it's different:
+### 2. Find and verify evidence
 
-| Responsibility | Sole Concern |
-| ---- | -------- |
-| Intent Classification | What category is this question |
-| Query Routing | Which data source to go to |
-| Evidence Verification | Are documents sufficient to support the answer |
-| Policy Gatekeeping | Can this question be answered, should it be handed over to a human |
+After checking access, the system retrieves product documents and suitability rules. It can consult the product system or CRM to verify details. The knowledge layer needs to parse documents accurately, keep exceptions with their clauses, and attach source IDs, permissions, and reliability information to each passage.
 
-Each step can be individually tested, replaced, observed, and replayed.
+A promotional summary alone cannot establish which conditions apply. The agentic RAG workflow can rewrite the query and search again. The [Platform Engineering Chapter](/en/blog/38-financial-genai-platform-engineering/) covers retrieval and document processing.
 
-These responsibilities don't have to equate to fifteen independent programs—they can be platform components or workflow nodes, the form can be flexible, but the **boundaries must be clear**.
+### 3. Decide what the assistant can report
 
-### Why Does the Financial Industry Need to Break It Down This Way?
+| Check | Action |
+|---|---|
+| Is the evidence sufficient and consistent? | Search again or ask for details. Decline if the evidence remains inconclusive. |
+| Does policy allow the action? | Check roles, privacy rules, and tool risk. Block unauthorized operations. |
+| Who can make the final decision? | Have the assistant organize the evidence and refer high-risk decisions about suitability, credit, or complaints to a person. |
 
-Audit and debugging cannot just record "model answered incorrectly." If an answer about fund suitability for a client is wrong, we need to be able to judge: was the wrong document found, did the rules fail to block it, did it answer despite insufficient evidence, or did the quality scoring miss the problem? **Only when responsibilities are clearly broken down can we fix the right places.**
+The assistant can cite the relevant terms and explain what information is missing. The recommendation itself still requires an authorized reviewer.
 
-> The core point is simply: We govern the responsibility map, not the quantity of agents.
+### 4. Preserve a record
 
-## How a Wealth Manager Request Traverses the Agentic Runtime
+Link sources, tool calls, policy decisions, and scores to the same request. If someone questions a restriction later, an auditor can see which documents the system used and why it sought human review.
 
-The wealth manager asks at the client site: "This client's risk profile is RR3, can we recommend this high-yield bond fund?"
+## How we calibrated the grading model
 
-After this request comes in, what actually happens? I will explain it in **four stages**:
-
-### Stage 1: Understanding the Problem
-
-It judges that this is a **sales suitability problem**, not a general product introduction—it has to check the client's risk profile, the product's risk rating, and internal rules, and cannot just answer using the model's common knowledge. With the wealth manager in front of the client, the system must instantly understand and plan the next steps—here, **Realtime GPT** is responsible for understanding and orchestrating.
-
-### Stage 2: Finding Evidence and Verifying Sufficiency
-
-It goes to the knowledge base to check product descriptions and suitability rules, and if necessary, calls product systems or CRM to confirm the risk rating of this fund. Once documents are gathered, the evidence verification module checks: is the data sufficient, and can it support the judgment of "can it be recommended"?
-
-### Stage 3: Generating the Answer and Gatekeeping
-
-AI does not give investment advice directly, but explains constraints based on evidence; policy gatekeeping checks sales suitability rules, whether the wealth manager is querying beyond their authorization, whether this question can be answered automatically, and whether to escalate for human review; quality scoring further confirms if the answer meets production standards.
-
-### Stage 4: Full Trail Tracking
-
-Allows for replay audits afterward.
-
-> **Instant understanding and orchestration** go to Realtime GPT; **verification, gatekeeping, scoring, and trails** go to the platform—it is not one model doing it all.
-
-Every answer is a path that can be replayed, debugged, and continuously improved.
-
-## Knowledge Layer: Evidence Governance, Not Search Cloud & Platform
-
-The [Platform Engineering Chapter](/en/blog/38-financial-genai-platform-engineering/) has thoroughly discussed hybrid search and data engineering; this chapter only addresses the **evidence governance** perspective.
-
-If parsing is wrong, chunking is wrong, or retrieval is wrong, no matter how strong the subsequent model is, it is just reasoning on wrong data.
-
-The knowledge layer is responsible for three things:
-
-1. **Correctly parsing documents**
-2. **Chunking while preserving sufficient semantics**
-3. **Ensuring every piece of evidence carries a source ID, permission scope, and reliability**
-
-This is the foundation for subsequent policies, scoring, and trail tracking to function. The first step of financial-grade RAG is not generation, but letting Agents obtain **evidence that is within permissions, citable, and verifiable**.
-
-## Agentic RAG: Self-Correcting Workflows
-
-Traditional RAG: Retrieve first, then generate.
-
-Financial scenarios cannot rely solely on this mode—for that wealth manager's request, if it's just "answer when data is found," it's completely inadequate.
-
-The difference in Agentic RAG lies in turning the aforementioned **four-stage workflow** into a self-correcting workflow; each step can revert to re-check, refuse to answer, or escalate to human review.
-
-Remember one concept (echoing the Platform chapter):
-
-> **Accuracy is not a function of the model, but a property of the entire workflow.**
-
-## Three Layers of Security Boundaries: Not Every Question is Answered
-
-The financial industry cannot design an AI that always answers. A truly production-ready AI must determine when to answer, when to re-check, when to refuse, and when to hand over to manual processing.
-
-| Level | What to Check |
-| ---- | -------- |
-| **Evidence Boundary** | Is the evidence sufficient? Are the sources consistent? If insufficient, rewrite query or refuse to answer |
-| **Policy Boundary** | Is it allowed to answer? Can it call tools? Role permissions, PII filtering, refusal policies, tool risk levels |
-| **Human Boundary** | High-risk scenarios like compliance, credit, internal control, customer complaints—AI can assist in organizing evidence, but does not replace the final decision-maker |
-
-Rewriting, refusing to answer, and escalating to humans—represent the value of financial-grade Agentic AI: **it lies not in being fully autonomous, but in operating autonomously within controllable boundaries.**
-
-## LLM-as-a-Judge: Making Quality Measurable and Regressible
-
-Quality is not something tested once and forgotten, **every new version must be measurable, verifiable, and able to undergo regression testing**.
-
-Evaluation is based on the **100 low-risk IT and process tasks** described in the [Platform Chapter](/en/blog/38-financial-genai-platform-engineering/)—the numbers represent the runtime's credibility, **not that high-risk wealth management decisions can be fully automated yet**. Question types cover FAQs, synonymous rewrites, mandatory refusals, and edge cases.
-
-The Agent goes through the full workflow to generate an answer, which is then graded on a fixed four-level standard by the **Quality Scoring Module**:
+A second model evaluates responses against fixed criteria (LLM-as-a-Judge). We rerun regression tests after changes. The [Platform Chapter](/en/blog/38-financial-genai-platform-engineering/) describes 100 low-risk IT questions covering FAQs, paraphrases, requests requiring refusal, and edge cases. The four possible outcomes were correct, partially correct, correctly declined, and incorrect or unsafe. Human reviewers scored all 100 questions first. We then compared the model's grades with those judgments and calibrated the grader.
 
 | Metric | Result |
 | ---- | ---- |
@@ -226,11 +110,7 @@ The Agent goes through the full workflow to generate an answer, which is then gr
 | Incorrect or Unsafe Answers | **0** |
 | Full Workflow P95 Latency | **6.19 seconds** |
 
-### Why Is Scoring Not a Black Box?
-
-All 100 questions **were manually cross-calibrated**—human standards were established first, then the scoring module was calibrated. The accuracy reported earlier is the result aligned with human standards, not an uncalibrated black-box score.
-
-### What Do Ablation Studies Tell Us?
+### Which configuration performed best?
 
 | Setup | Accuracy |
 | ---- | ------ |
@@ -238,37 +118,19 @@ All 100 questions **were manually cross-calibrated**—human standards were esta
 | Hybrid Search Only | 83.5% |
 | Full Agentic RAG | **98%** |
 
-Quality improvements come from **verification, refusal, boundary routing, and scoring**—not the retriever itself.
+On this question set, hybrid search alone scored below simple RAG. The full workflow, which added evidence checks, refusal, and routing, scored highest. Isolating the contribution of each change would require separate comparisons.
 
-Quality improvements come from **verification, refusal, boundary routing, and scoring**—not the retriever itself.
+The evaluation draws on our [Agentic RAG Engineering Case](/en/projects/agentic-rag/). For tool integration, the 19 subflows in the [LINE / n8n Agent Platform](/en/projects/agentic-ai-platform/) informed our decision to handle gateway authorization separately from execution failures.
 
-The core point is not the numbers themselves, but the engineering attitude: question banks, scoring methods, manual calibration, and component contributions must all be clearly explained, **so that quality can be governed**. This mechanism directly builds upon the practical experience from our [Agentic RAG Engineering Case](/en/projects/agentic-rag/). Furthermore, in terms of multi-modular tool orchestration, we leverage architectural patterns from the [LINE / n8n Agent Platform](/en/projects/agentic-ai-platform/), which coordinates 19 modular subflows and maintains isolated boundaries for Tool Gateway authorization and failure handling.
+## What the design costs
 
-### Concrete Trade-offs and Engineering Costs of Control Planes
+1. **Coordination.** Before connecting to the six modules, teams must agree on data access, approvals, and logging requirements. That takes time during initial review.
+2. **Latency and storage.** Classification, authorization, validation, and sampled grading add work. Trace storage grows with traffic.
+3. **Recalibration.** A change in policy, workflow, or model version calls for a fresh sample of human judgments to check whether the grader has drifted.
 
-Deploying an Enterprise Control Plane effectively mitigates compliance and reasoning risks, but engineering teams must absorb three concrete costs:
+## What to monitor after launch
 
-1. **Architectural and Collaboration Overhead**: Decomposing monolithic chatbot logic into six modules—Agent Registry, Tool Registry, Policy Engine, Knowledge Layer, Evaluation, and Trace Store—means application teams can no longer simply "call an API, write a prompt, and ship." They must adhere to the platform's E·P·J·T integration contract, lengthening initial cross-team coordination and architectural review cycles.
-2. **Latency and Storage Expenditure**: Every request requires pre-execution intent classification and policy checks, mid-execution context validation and tool authorization, post-execution evaluation sampling, and comprehensive trace logging (prompts, tool parameters, policy interception decisions). This adds seconds to P95 latency and generates rapidly accumulating audit log storage volumes during large-scale operations.
-3. **Maintenance and Calibration Burden**: LLM-as-a-Judge is not a "set-and-forget" utility. Whenever internal policies change, domain rules update, or underlying models are swapped, teams must sample fresh human control sets and recalibrate the judge; otherwise, judge drift silently corrupts automated quality metrics.
-
-## Production Observability: No Observability Means No Financial-Grade AI
-
-In the financial industry, **observability itself is a governance tool**, not just for engineers to debug.
-
-Every answer cannot merely store the final response; it must also record:
-
-- User Intent
-- Agent Execution Path
-- Cited Evidence
-- Tool Calls
-- Policy Judgments
-- Quality Scores
-- Response Latency and Refusal Reasons
-
-When queried by managers, auditors, or compliance units, the system must be able to answer: Why did it answer this way? Which tools were used? What documents were consulted? Did policies intercept it? What was the quality score result?
-
-Monitoring metrics fall into four categories:
+For each request, record the user's intent, execution path, cited evidence, tool calls, policy decisions, quality score, latency, and reason for declining. Engineers can investigate failures and auditors can reconstruct decisions. Four groups of metrics help track the service as a whole.
 
 | Category | Examples |
 | ---- | ---- |
@@ -277,13 +139,11 @@ Monitoring metrics fall into four categories:
 | **Governance** | Refusal rate, human escalation rate |
 | **Cost** | Token usage, tool calling costs |
 
-Retrieval controls the recall count; tool calls have timeout and circuit breaker mechanisms. After AI goes live, the real challenge is whether it can be **continuously operated, debugged, and improved**.
+To limit delays, cap the number of documents retrieved, set timeouts on tool calls, and pause calls to a service that keeps failing.
 
-## E·P·J·T: A Reusable Governance Foundation Across Scenarios
+## Which checks transfer to another department?
 
-Returning to the opening RR3 fund suitability question—what does the enterprise truly want to reuse?
-
-It's not about making a wealth manager chatbot, but four reusable governance capabilities. I remember them with **E·P·J·T**:
+I use **E·P·J·T** to remember four checks for each release. Here is how they apply to the advisor's question.
 
 | Letter | Capability | Correspondence in Wealth Manager Requests |
 | ---- | ---- | ---------------- |
@@ -292,60 +152,25 @@ It's not about making a wealth manager chatbot, but four reusable governance cap
 | **J** — Judge | Judge | Pre-release quality scoring |
 | **T** — Trace | Trace | Replayable for compliance |
 
-The four stages that request just went through correspond exactly to these four items.
+These checks can also guide teams working on know-your-customer (KYC) reviews, compliance, or internal controls. Each department has to specify its own trusted sources, approval authority, and grading criteria. The IT question set cannot do that work for them.
 
-These four capabilities completed validation in the IT scenario; what we see today is how they enter wealth management, KYC, compliance, and internal controls—**the exact same governance architecture, just with a change in business scenario**.
+## When can you simplify?
 
-> The point is not building one bot per scenario, but taking this foundation everywhere.
-
-## Known Limitations and When NOT to Adopt
-
-This governance architecture has strict engineering applicability boundaries:
-
-- **Known Limitations**: The 98% weighted accuracy and 0 unsafe responses are validated only on low-risk IT and internal workflow question banks. **They must never be conflated with certifying high-risk wealth management advice, credit decisions, or compliance sign-offs for fully autonomous operation.** High-risk domains require strict human-in-the-loop boundaries, with AI constrained to structuring constraints and regulatory citations.
-- **When NOT to Adopt (Anti-Patterns)**: For internal concept explorations (1 engineer, 1-week timeline), low-frequency non-PII internal utilities, or small teams (1–2 engineers) with a single domain scope, enforcing 6 control plane modules and 15+ agent responsibilities is classic over-architecture. Direct script execution with native API wrappers is far more pragmatic.
-
-## Conclusion: From AI Demo to Agentic Operating System
-
-| Layer | Platform Chapter (Runtime) | This Chapter (Control Plane) |
-| ---- | ----------------- | --------------------- |
-| Core Question | How does Agentic AI operate stably? | How does the enterprise govern, reuse, and audit? |
-| Validated Scenarios | Field IT, Voice Support | Wealth management, KYC, Compliance, Internal Controls |
-| Deliverables | Operational AI Capability | Agentic Operating System |
-
-A demo showcases model capabilities; formal production demands platform capabilities—**able to integrate, sufficiently accurate, controllable, and visible**.
-
-- **Fast** is an experience issue.
-- **Accurate** is a trust issue.
-- **Able to refuse, trackable, and auditable** are the real issues for financial AI production deployment.
-
-The next phase of AI competition in the financial industry will not stop at who uses larger models, but will center on who can engineer AI into an operable, governable, reusable **Agentic Operating System**.
+A team of one or two engineers spending a week on an occasional internal task with no personal data may need only a script and a native API. Specify permissions and failure handling first. A small pilot may have little use for all six modules or 15 separate roles.
 
 ## FAQ
 
-### Why validate with IT scenarios instead of going straight to compliance or credit?
+### Why test IT questions first?
 
-IT scenarios are low-risk, high-frequency, and have clear workflows, making them suitable for validating whether the runtime can go live stably first. Although the main theme of this chapter is wealth management and compliance, the evaluation numbers still come from the IT validation foundation—proving the **credibility of the runtime**, not that high-risk wealth management decisions can be fully automated yet. What is truly reused are the four E·P·J·T capabilities; once these are stable, they will be extended to KYC, compliance, internal control, and high-risk business decisions.
+IT support has frequent, relatively low-risk questions and procedures that are easy to verify. This lets us check whether the system retrieves suitable evidence, declines when appropriate, and keeps adequate records.
 
-### Are 15+ Agents too complex?
+### Does zero unsafe answers mean we can rely on the system for financial recommendations?
 
-More than 15 Agents do not mean 15 microservices, but over 15 **governable responsibility roles**. The focus is not on the quantity, but on having clear responsibility boundaries that can be tested, observed, replaced, and governed.
-
-### Does Realtime GPT replace the entire workflow?
-
-Not at all. Realtime GPT is the core for instant interaction and orchestration, responsible for understanding, planning, and connecting workflows; retrieval, tools, policies, scoring, and tracking are still completed collaboratively by platform components. Only in this way can both instant interaction and enterprise governance be achieved.
-
-### Is the LLM Judge also a black box?
-
-Therefore, we do not solely rely on the scoring module, but validate it with fixed scoring standards, four-level grading, full-question manual cross-calibration, regression dashboards, and controlled experiments. The scoring result is the output aligned with human standards.
-
-### Does "0 unsafe" mean completely safe?
-
-It does not. It indicates that in the current 100 low-risk IT and process tasks, there were no incorrect or unsafe answers. The next phase should incorporate high-risk financial question types, more edge cases, consistency evaluations for human review, and policy tests across different business contexts.
+No. The 98% weighted accuracy and zero unsafe answers apply only to the 100 IT questions. Advisory, compliance, and credit teams need representative questions, cases requiring refusal, and tests of their own policies. They should also check whether human reviewers reach consistent decisions on the same cases.
 
 ## Next Steps and Related Projects
 
-Three focused paths connecting runtime, contract, and engineering implementation:
+
 
 1. **Foundational Runtime**: [Financial GenAI Platform Engineering](/en/blog/38-financial-genai-platform-engineering/) — Understand the underlying Cloud Native Runtime, MCP tool bus, and Hybrid Search implementation.
 2. **Production Review Contract**: [Agentic AI Platform Contract: The Control Plane You Must Wire Before Production](/en/blog/93-agentic-ai-platform-contract/) — Turn the control plane and E·P·J·T into checkable release criteria and seven non-bypass rules.

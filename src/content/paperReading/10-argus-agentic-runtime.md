@@ -5,9 +5,9 @@ pubDate: 2026-08-07
 updatedDate: 2026-08-09
 tldr:
   - "Argus 把長期 Agent 的核心問題定義成控制平面：如何保留意圖、修訂操作目標、驗證結果，並在失敗後回滾。"
-  - "它以 Manager、Planner、Engineer、Reviewer 四種角色管理 durable project state；記憶、技能、程序與 routing 只有通過 role-owned review 才能持久化。"
-  - "七個 GPT-5.5 arena 的報告結果包含 SWE-Bench Pro 約 78% 對 Direct Copilot 59%，但主要 runtime、prompt、trace 與 benchmark package 尚未公開。"
-  - "最值得移植的是 authority、provenance、verifier 與 rollback 邊界，不是直接照抄四個 agent prompt。"
+  - "Manager、Planner、Engineer 和 Reviewer 共用專案紀錄。記憶、技能、流程與工具選擇規則都要經過負責的角色審查，才能留給以後的任務使用。"
+  - "作者用 GPT-5.5 評測七類任務。在 SWE-Bench Pro 上，Argus 解決了約 78% 的問題，Direct Copilot 則為 59%。作者尚未公開執行環境、提示詞、執行紀錄與測試套件。"
+  - "借鏡 Argus 時，先想清楚誰有權修改目標、如何追查變更原因、怎麼驗證結果，以及出錯時能回到哪一步。"
 audience:
   - "正在設計 long-running agent、multi-agent orchestration 或可審計 harness 的 AI 工程師。"
   - "需要把任務分工、持久狀態與驗證閘門接到 enterprise AI platform 的技術負責人。"
@@ -75,7 +75,7 @@ series:
 在深入 Argus 的系統架構前，讀者需要釐清既有方法的根本瓶頸與長時程推理的系統背景：
 
 1. **長時程 Agent（Long-Horizon Agent）的失效特徵**：傳統 Agent 框架（如單一對話迴圈或無狀態的 ReAct 迴圈）在面對跨越數小時或數天的軟體修復、科學數據分析或論文撰寫時，最大的瓶頸往往不是工具呼叫能力的欠缺，而是上下文崩塌。隨著對話輪次增加，模型會遺忘使用者的初始核心意圖（Intent Drift），將未經測試的中間草稿誤判為最終結果，甚至將嘗試失敗的無效程式碼作為技能存入記憶庫，造成未來的持續污染。
-2. **既有方法為什麼不夠（Why previous approaches are insufficient）**：過去的多 Agent 協同通常採用自由對話或扁平化訊息廣播（Chat-based Multi-Agent）。這種傳統方法把「溝通記錄」等同於「系統狀態」，缺乏明確的職權劃分（Authority）、產出物出處（Provenance）、確定性驗證關卡（Verifiers）與可回復邊界（Rollback Boundaries）。一旦某個 Agent 提出錯誤假設且未被及時攔截，錯誤就會迅速擴散至整個團隊的對話記錄中，迫使後續輪次在充滿噪聲的歷史上苦苦掙扎。
+2. **既有方法為什麼不夠（Why previous approaches are insufficient）**：過去的多 Agent 協同通常採用自由對話或扁平化訊息廣播（Chat-based Multi-Agent）。這種傳統方法把「溝通記錄」等同於「系統狀態」，缺乏明確的職權劃分（Authority）、產出物出處（Provenance）、確定性驗證關卡（Verifiers）與可回復邊界（Rollback Boundaries）。一旦某個 Agent 提出錯誤假設且未被及時攔截，錯誤就會迅速擴散至整個團隊的對話記錄中，讓後續接手的 Agent 也把錯誤假設當成事實。
 3. **控制平面（Control Plane）與資料平面（Data Plane）的解耦**：在分散式系統中，控制平面負責協調、路由、權限管理與狀態機運作，資料平面負責執行具體工作。Argus 將此概念移植至 Agent 系統：模型對文字與工具的生成屬於資料平面，而意圖維護、任務契約約束、驗證判定與狀態持久化則必須由專門的 Runtime 控制平面嚴格掌管。
 
 ## 核心直覺
@@ -89,7 +89,7 @@ series:
 | **狀態本質** | 膨脹的上下文文字與聊天記錄 | 可序列化的持久專案狀態（Durable Project State） |
 | **意圖管理** | 原始意圖隨對話深入逐漸被局部目標淹沒 | 恆常意圖（Standing Intent）與操作合約（Contract）嚴格分離 |
 | **品質檢驗** | 執行者自我宣布「我已完成」或隨機評估 | 獨立 Reviewer 搭配任務原生確定性驗證器（Verifier） |
-| **失敗處置** | 在錯誤歷史之後繼續追加 prompt 祈求模型改正 | 保留失敗出處（Rejected Routes），並將產出物原子化回滾 |
+| **失敗處置** | 在原對話中要求模型再試一次 | 保留失敗出處（Rejected Routes），並將產出物原子化回滾 |
 | **演化機制** | 自由將對話摘要寫入向量記憶庫 | 僅有通過審查閘門的技能、程序與路由才能寫入持久狀態 |
 
 Argus 將使用者的終端需求轉化為不可被輕易篡改的「恆常意圖」（Standing Intent），並在每個工作週期（Session）內派生出具有明確邊界的操作目標（Objective）、環境約束（Constraints）與驗證標準（Verification Criteria）。這種設計確保了 Agent 即使歷經數百次工具呼叫與局部失敗，依然能受限於既定的安全與功能邊界內。
@@ -98,7 +98,7 @@ Argus 將使用者的終端需求轉化為不可被輕易篡改的「恆常意�
 >
 > 長期 Agent 的「自我演化」首先應該是可審計的狀態轉移（State Transition），而不是自由生成的提示詞。每一次新技能、記憶、工具路由或目標修訂，都要明確記錄誰批准、依據什麼證據、何時可以撤回。
 
-## 用一個例子走完整個方法
+## 用一個例子看懂完整流程
 
 為了具體理解 Argus 如何在實務中運作，我們以一個典型的軟體工程情境為例：「在龐大程式庫中修正一個 Regression 測試失敗，並同步更新 Release Notes 中的變更說明」。
 
@@ -109,13 +109,13 @@ Argus 將使用者的終端需求轉化為不可被輕易篡改的「恆常意�
 5. **潛在失敗點與回滾機制（Likely Failure Point & Rollback）**：
    - *失敗情境*：Engineer 的補丁雖讓 `test_kv_cache_eviction` 通過，卻引發了 `test_distributed_backend` 的死鎖，或者 Engineer 修改了 release notes 但填寫了錯誤的發布日期。
    - *傳統做法*：在聊天記錄中追加「你改錯了，再試一次」，模型常常越改越亂，甚至丟失最初的上下文。
-   - *Argus 運作*：Reviewer 判定驗證失敗（Reject），觸發狀態機的回滾機制。Runtime 立即將 workspace 程式碼還原至本次任務前的已驗證快照（Snapshot Rollback），同時將失敗原因、錯誤 patch 及死鎖 trace 作為「被拒絕路徑」（Rejected Route）完整記錄於專案事件日誌中。下一輪 Planner 接手時，已獲得明確的反例先驗，從而規劃替代路線，避免反覆踏入相同陷阱。
+   - *Argus 運作*：Reviewer 判定驗證失敗（Reject），觸發狀態機的回滾機制。Runtime 立即將 workspace 程式碼還原至本次任務前的已驗證快照（Snapshot Rollback），同時將失敗原因、錯誤 patch 及死鎖 trace 作為「被拒絕路徑」（Rejected Route）完整記錄於專案事件日誌中。下一輪 Planner 就能查看哪種改法會造成死鎖，改試其他方案。
 
 ## 技術機制
 
-Argus 的系統架構由「四角色協同運行時」與「審查閘門式的演化迴圈」兩大支柱所構成。
+Argus 把工作分給四個角色，再由審查結果決定哪些成果能留給下一輪使用。
 
-### 四個角色共享 durable project state，而非彼此聊天
+### 四個角色如何共用專案紀錄
 
 論文 **Figure 1** 展示了 Argus 的系統架構與評測範圍。不同於傳統將多個 Agent 放在同一個聊天室進行群聊的做法，Argus 的核心實體是圍繞著可序列化的「共享工作區狀態」（Shared Workspace State）展開的控制平面。
 
@@ -131,7 +131,7 @@ Argus 的系統架構由「四角色協同運行時」與「審查閘門式的�
 
 更關鍵的是底層的 **Durable Project State**，它包含了多個嚴格型別化的資料結構：知識庫（Knowledge）、事件日誌（Event Log）、產出工件（Artifacts）、待辦清單（Backlog）、資源預算（Budget）、監控程序（Daemon）以及持久記憶（Memory）。各角色之間的互動是透過對狀態機的讀寫與事件觸發完成，而不是不可審計的自然語言口語對話。
 
-### Recurrent role loop 與 review 閘門更新
+### 每輪任務結束後，哪些資料值得保留？
 
 論文 **Figure 2** 詳盡對比了一次性工作階段重置（Session Reset）與 Argus 的循環角色迴圈（Recurrent Role Loop）機制。
 
@@ -139,7 +139,7 @@ Argus 的系統架構由「四角色協同運行時」與「審查閘門式的�
 
 *圖 2｜Argus 的 recurrent role loop 與 review-gated state update。論文 Section 3。來源：[Li 等人，Argus Figure 2](https://arxiv.org/html/2608.05144v1#S3.F2)；依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-在傳統架構中，長任務往往只能採取兩種極端手段：要麼任由對話上下文無限拉長直至崩潰，要麼在每輪對話結束後粗暴地清空上下文（Session Reset），導致先前累積的環境探索、除錯經驗與失敗教訓徹底歸零。
+對話累積得太長，模型可能忽略關鍵資訊。每次工作結束就清空對話，又可能丟掉先前探索環境和除錯的經驗。
 
 Argus 在 Section 3 提出了 8 個連續階段構成的 Manager 週期控制流程：
 1. **任務合約制定（Contract Formulation）**：對齊意圖、邊界與驗證條件。
@@ -155,13 +155,13 @@ Argus 在 Section 3 提出了 8 個連續階段構成的 Manager 週期控制流
 $$C_t = \langle I_{\text{standing}}, O_t, K_t, V_t \rangle$$
 其中 $I_{\text{standing}}$ 為不可竄改的使用者恆常意圖，$O_t$ 為當前操作目標，$K_t$ 為約束條件，$V_t$ 為可計算的驗證準則。Engineer 產生候選工件 $A_t = \text{Engineer}(S_t, C_t)$，Reviewer 則給出判定：
 $$\mathcal{R}(A_t, V_t) \in \{\text{Accept}, \text{Revise}, \text{Reject}\}$$
-若判定為 $\text{Accept}$，狀態機進行狀態推進 $S_{t+1} = \mathcal{T}(S_t, A_t)$；若為 $\text{Reject}$，則調用回滾運算子 $\rho(S_t)$ 將工作區還原至上一個穩定狀態 $S_{\text{last\_valid}}$，並將失敗軌跡 $\Delta_{\text{rejected}}$ 寫入事件日誌。這種設計切斷了「失敗經驗直接污染短期上下文」的途徑，同時將「可證明的失敗教訓」轉化為系統的防禦性資產。
+若判定為 $\text{Accept}$，狀態機進行狀態推進 $S_{t+1} = \mathcal{T}(S_t, A_t)$；若為 $\text{Reject}$，則調用回滾運算子 $\rho(S_t)$ 將工作區還原至上一個穩定狀態 $S_{\text{last\_valid}}$，並將失敗軌跡 $\Delta_{\text{rejected}}$ 寫入事件日誌。這樣一來，下一輪可以查到先前失敗的原因，並從可用的版本繼續工作。
 
-## 實驗如何讀
+## 如何解讀實驗結果
 
 Argus 的實驗驗證跨越了多個維度。閱讀其實驗數據時，必須注意各項評測基準的控制條件、成本代價與證據邊界。
 
-### 評測不是單一 leaderboard：七個 arena 與各自的原生 verifier
+### 七類任務各有驗證方式
 
 Argus 在評測設計上拒絕將所有任務壓平為單一的綜合分數（Section 2、Section 5），而是建立了七個任務原生評測場域（Task-Native Arenas）：
 1. **SWE-Bench Pro**：軟體工程真實 issue 修復（基於 Docker 隔離環境與真實代碼庫測試套件）。
@@ -174,7 +174,7 @@ Argus 在評測設計上拒絕將所有任務壓平為單一的綜合分數（Se
 
 每個場域都具備各自不可替代的原生驗證器（如編譯器、PyTest 執行結果、CUDA profile 或形式化證明檢查器），因此這些實驗展示的是 Runtime 控制範式在異質任務上的適應廣度，而非跨領域的均一排行榜。
 
-### 731-task SWE-Bench Pro 與 wave-level 成熟度提升
+### SWE-Bench Pro 的 731 個任務，後期批次效率如何？
 
 在最具說服力的 731 個任務 SWE-Bench Pro 長軌跡對照實驗中（Section 5，後端均固定為 GPT-5.5），Argus 報告了顯著的性能提升：
 
@@ -184,12 +184,12 @@ Argus 在評測設計上拒絕將所有任務壓平為單一的綜合分數（Se
 
 從數據維度來看：
 - **解決率（Resolve Rate）**：Argus 達到約 **78%** 的解決率，顯著高於 Direct Copilot 基線的 **59%**。
-- **計算成本（Compute Overhead）**：Argus 的總體 Token 消耗量為 Direct Copilot 的 **1.41 倍**。這表明性能提升並非純粹靠「無腦砸入十倍算力」換取，而是在可接受的推理成本下引入了結構化控制。
-- **成熟波次效率（Longitudinal Efficiency）**：如圖 4 所示，隨著任務波次由早期（W1–6）推進至成熟期（W19–22），Argus 每項任務消耗的輸入 Token 下降了 **21%**，有效工作流執行時間（Active Workflow Time）縮短了 **15%**。
+- **計算成本（Compute Overhead）**：Argus 的總體 Token 消耗量為 Direct Copilot 的 **1.41 倍**。換句話說，解決率提高了約 19 個百分點，總 token 用量也多了約 41%。
+- **不同批次的效率（Longitudinal Efficiency）**：如圖 4 所示，隨著任務波次由早期（W1–6）推進至成熟期（W19–22），Argus 每項任務消耗的輸入 Token 下降了 **21%**，有效工作流執行時間（Active Workflow Time）縮短了 **15%**。
 
 **實驗限制與混雜因素**：讀者解讀成熟波次數據時必須保持謹慎。報告中指出，有兩個未完整執行的波次被排除在統計之外；同時，Copilot 基線並未記錄分波次的執行歷史，因此無法排除任務出現先易後難的排列偏差，或是操作團隊隨實驗深入而對提示詞調優與任務特性更加熟悉的人為干擾。
 
-### Reviewer 是額外成本，也是真實的 recovery boundary
+### 獨立審查多花多少成本？能救回多少任務？
 
 論文 **Figure 3** 深入剖析了 731 個 SWE-Bench Pro 任務中的審查路由（Review Routing）與挽救機制，這是全篇最具工程診斷價值的消融與成本分析。
 
@@ -201,19 +201,19 @@ Argus 在評測設計上拒絕將所有任務壓平為單一的綜合分數（Se
 - **466 個任務** 被路由至獨立的 Reviewer 進行審查。
 - **265 個任務** 由 Engineer 執行自我審查（Self-Review）。
 
-從成本代價來看，路由至獨立 Reviewer 的任務平均消耗了 **2.75 倍** 的解決輸入 Token，以及 **1.80 倍** 的工作流耗時。然而，這額外的算力開銷並非冗餘浪費：
+與自行審查的任務相比，交給獨立 Reviewer 的任務平均用了 **2.75 倍**的輸入 token，執行時間為 **1.80 倍**。這兩組任務的難度和風險也可能不同。
 - 在 466 個送審任務中，**388 個** 於第一輪即直接通過（Accept）。
 - **43 個** 任務被 Reviewer 攔截並要求修改（Revision Request）。
 - 在這 43 個被攔截的任務中，有 **34 個** 經過修正後成功通過了官方的驗證器。
 - 更重要的是，有 **22 個** 任務屬於嚴格審查迴圈的「直接挽救」（Strict Review-Loop Rescue）——若僅依賴 Engineer 的自我審查，這些任務本會被誤判為成功提交並最終在官方基準測試中失敗。
 
-這組數據為工程實踐確立了明確的決策基準：獨立審查者雖然會帶來將近三倍的 Token 成本，但在關鍵路徑與高價值任務上，它是防止幻覺提交與錯誤狀態擴散的真實防禦邊界。
+獨立審查確實找出了部分錯誤。至於哪些任務值得多花這筆成本，還得考慮出錯的代價和現有測試能攔下多少問題。
 
-### 紙本 production trace：高價值案例，但不等於基準測試
+### 六個論文撰寫專案的執行紀錄
 
-除了標準 Benchmark，報告還詳細記錄了六個端到端論文生產計畫（Paper Production Campaigns），共計 **640 個計畫小時、576 輪 Engineer 執行、286 次 Reviewer 修訂、89 次工作階段滾動以及 16 次階段回滾（Stage Rollbacks）**。
+除了標準 Benchmark，報告還詳細記錄了六個端到端論文生產計畫（Paper Production Campaigns），共計 **640 小時、576 輪 Engineer 執行、286 次 Reviewer 修訂、89 次工作階段切換以及 16 次階段回滾（Stage Rollbacks）**。
 
-在其中一個長達 **163.6 小時** 的軌跡中，系統進行了七次早期的「不可行決定」（Early No-Go Decisions），及時將原先試圖證明特定正向方法的主張轉型為系統性審計（Audit），並在後續階段完成了兩次嚴格的晚期回滾。
+其中一個專案歷時 **163.6 小時**。系統在早期先後排除了七個不可行的方向，將研究目標從證明某個方法有效改為系統性檢查該方法，後期又兩次退回先前階段。
 
 **如何看待這項證據**：這些長軌跡案例的價值在於真實展現了長時程探索所必需的容錯特質——敢於放棄死胡同、保存反例數據、動態縮小研究範圍。但讀者絕不能將這些由作者團隊自營運的案例直接等同於外部公開的學術同儕審查結果；它屬於具備高度啟發性的工程案例研究，而非無偏差的客觀標準評測。
 
@@ -246,7 +246,7 @@ Argus 在評測設計上拒絕將所有任務壓平為單一的綜合分數（Se
 ### 論文未證明
 
 依據審慎的技術檢驗，論文尚未充分證明的事項包括：
-1. **未證明單一角色的獨立貢獻**：實驗中未包含乾淨的角色消融研究（例如：僅保留 Reviewer 但去除 Manager，或僅保留持久記憶但去除獨立 Reviewer），因此無法確認 78% 的增益中各模組的確切貢獻比重。
+1. **未證明單一角色的獨立貢獻**：實驗中未包含乾淨的角色消融研究（例如：僅保留 Reviewer 但去除 Manager，或僅保留持久記憶但去除獨立 Reviewer），因此無法判斷解決率從 59% 升到 78% 的過程中，各模組分別貢獻了多少。
 2. **未證明模型層面的能力學習**：Agent 的模型權重在全程保持凍結，所謂的「進步」純粹發生在外部上下文與磁碟狀態中，不可將其等同於模型獲得了新的底層泛化能力。
 3. **未證明通用泛化性**：論文中的七個評測場域多數由作者團隊高度客製化運營，缺乏由第三方團隊在未見領域（Unseen Domains）上的盲測驗證。
 
@@ -256,7 +256,7 @@ Bloss0m 團隊對本篇研究進行的工程化架構提煉如下：
 1. **狀態轉移介面標準化**：Argus 最具價值的資產不是四個具體的人設提示詞，而是四條嚴格的控制平面介面：
    $$\text{Standing Intent} \xrightarrow{\text{Manager}} \text{Contract} \xrightarrow{\text{Planner/Engineer}} \text{Artifact} \xrightarrow{\text{Reviewer}} \text{Verified State} \xrightarrow{\text{Engine}} \text{Admission / Rollback}$$
 2. **動態風險審查路由**：將 Reviewer 視為動態安全閥，針對高外部副作用、不可逆或低測試覆蓋的任務分配獨立模型審查，其餘常規任務走輕量自我審查，以平衡 2.75 倍的 Token 成本。
-3. **防禦性失敗留存**：將「被拒絕的路徑」（Rejected Routes）提升至一等公民資料結構，避免 Agent 系統陷入無窮重試的狀態死迴圈。
+3. **記下試過哪些方法**：保留被否決的方案（Rejected Routes）和具體原因，讓 Agent 下次能避開同樣的錯誤。
 
 ## Artifact 與可重現性
 
@@ -266,7 +266,7 @@ Bloss0m 團隊對本篇研究進行的工程化架構提煉如下：
 - **下游工件的真實性**：論文提及的 [flash-linear-attention PR #1045](https://github.com/fla-org/flash-linear-attention/pull/1045) 確實是一個公開可查的真實開源貢獻，該 PR 成功優化了 RWKV6 的 Triton kernel 並被社群合併。這證明了該 Runtime 曾產出過高品質的工程工件，但單一下游代碼的存在**不等於**該 Agentic Runtime 本身具備可重現性。
 - **實驗數據性質**：本文所引用的所有 Benchmark 成果（包含 SWE-Bench Pro 的 78% 解決率與波次效率提升）均為作者報告結果（Author-Reported Results），尚未經過外部社群或獨立實驗室的完全複現驗證。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 基於對 Argus 技術機制的解構，Bloss0m 團隊針對企業級 Agent 平台的架構師提出以下工程判斷與選型指引：
 
@@ -278,7 +278,7 @@ Bloss0m 團隊對本篇研究進行的工程化架構提煉如下：
 
 ### 何時切勿使用（不適用條件）
 
-1. **缺乏可靠 Verifier 的主觀或開放式任務**：如果任務是「撰寫一篇吸引人的行銷文案」或「進行開放式哲學探討」， Reviewer 缺乏客觀判準，極易變成「另一個大模型在用自己的偏好挑刺」，白白浪費 2.75 倍的 Token，卻只換來更昂貴的虛假共識。
+1. **缺乏可靠 Verifier 的主觀或開放式任務**：如果任務是「撰寫一篇吸引人的行銷文案」，卻沒有說明目標讀者或評分標準，Reviewer 可能只會按自己的偏好改稿，多花了 token 也很難判斷品質是否提高。
 2. **短時程、低延遲要求的即時互動任務**：對於單輪或少數幾輪的問答、客服機器人或即時輔助工具，多角色的狀態機協調與驗證閘門會帶來嚴重的首字延遲（Time to First Token）與極度不經濟的算力開銷。
 3. **盲目照抄 Prompt 而非建立狀態機**：如果團隊僅是在現有的 LangChain 或 AutoGen 腳本中加入「你現在是 Manager」、「你現在是 Reviewer」的系統提示詞，卻沒有底層的快照回滾、事件日誌與狀態準入邏輯，這只會增加對話噪聲，完全無法獲得 Argus 所宣稱的長期穩定性。
 
@@ -289,7 +289,7 @@ Bloss0m 團隊對本篇研究進行的工程化架構提煉如下：
 - **第二階段（引入快照與回滾）**：為每一個工具呼叫或程式碼修改步驟建立沙箱快照。一旦回歸測試失敗，直接透過代碼版本控制（如 Git reset）進行實體回滾，並將失敗記錄寫入 Rejected Routes 列表。
 - **第三階段（建構風險審查分流）**：設定規則引擎，僅對涉及高危 API、不可逆資料庫操作或大範圍代碼提交的任務啟動獨立 Reviewer 審查，以最優化系統的 Token 投資回報率。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **技術核心**：長時程 Agent 的瓶頸不在於模型上下文長度，而在於控制平面；將系統抽象為基於權限、持久專案狀態、驗證準入與回滾機制的狀態機（Manager–Planner–Engineer–Reviewer），才是長期穩定的關鍵。
 2. **實證啟示**：SWE-Bench Pro 78% 的解決率背後伴隨著 1.41 倍的總體 Token 消耗，且獨立 Reviewer 需耗費 2.75 倍輸入 Token；審查機制能挽救高達 34 個任務，但必須在具備確定性 Verifier 的前提下才成立。

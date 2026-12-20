@@ -4,12 +4,12 @@ description: "Toolformer 如何用未來 token 損失篩選工具呼叫，讓語
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "Toolformer 把工具使用做成語言模型過濾器：少量 API 示範 → 在 CCNet 上採樣呼叫 → 只留下比「不呼叫／呼叫但沒結果」更能降低未來 token 損失的呼叫 → 再 finetune GPT-J 6.7B。"
+  - "Toolformer 先看少量 API 示範，再從 CCNet 文章中找出可能需要工具的地方。只有當工具回傳的結果能讓後文更好預測，才把這次呼叫寫進訓練資料，用來微調 GPT-J 6.7B。"
   - "LAMA（前五詞寬鬆）：SQuAD 33.8 vs GPT-J 17.8、Google-RE 11.5 vs 4.9、T-REx 53.5 vs 31.9，QA 工具用在約 98.1% 例子；數學（第一個數字）：ASDiv 40.4 vs 7.5、SVAMP 29.4 vs 5.2、MAWPS 44.0 vs 9.9，計算機用在 97.9%。"
   - "關掉 QA 工具、只靠 Wikipedia 搜尋時，WebQS 26.3 仍低於 GPT-3 29.0，NQ 17.7 vs 22.6，TriviaQA 48.8 vs 65.9。作者自己寫明：不能串工具、不能互動瀏覽搜尋結果、用詞敏感、評測最多一次呼叫、計算機樣本極少、也不計工具成本。"
 audience:
   - "正在把 function calling 或 tool-use 資料寫進訓練，而不是只在 prompt 裡示範 ReAct 迴圈的 AI 工程師。"
-  - "需要把 Toolformer、ReAct、MidTool 拆成「訓練過濾器／提示迴圈／mid-training 先驗」三層，而不是當成同一個 Agent 框架的技術負責人。"
+  - "想了解 Toolformer、ReAct 和 MidTool 分別如何讓模型學會使用工具的技術負責人。"
 tags: ["Paper Reading", "Agent Systems", "Tool Use", "Training"]
 image: "/paperReading/25-toolformer-self-supervised-api-calls/title_image.webp"
 field: "NLP"
@@ -44,14 +44,14 @@ series:
   totalParts: 1
 ---
 
-若要先看這篇在 ReAct 家族裡站在哪一節，見 [Agent 方法底座閱讀地圖](/blog/91-agent-method-foundation-reading-map/)。
+想了解這篇論文和 ReAct 有什麼關係，可以先看 [Agent 方法閱讀指南](/blog/91-agent-method-foundation-reading-map/)。
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
 - **問題**：語言模型在算術、事實查找、低資源語言與時間意識上明顯弱於更小的專用系統；當時的工具使用要嘛靠大量人工標註，要嘛綁在「已經知道該用哪個工具」的 task-specific few-shot。
 - **核心洞見**：把 API 呼叫插進 next-token 預測。少量人類示範只負責教格式；要不要留下這次呼叫，由「加上呼叫與結果後，未來 token 損失有沒有下降」決定。改動的控制點不是 thought–action 迴圈，而是**何時把一次 API 呼叫寫進語言模型的訓練字串**。
-- **最強證據**：同一套 GPT-J 6.7B、zero-shot。LAMA 的 SQuAD／Google-RE／T-REx 從 17.8／4.9／31.9 升到 33.8／11.5／53.5，並超過 OPT-66B 與 GPT-3-175B；數學 ASDiv／SVAMP／MAWPS 從 7.5／5.2／9.9 升到 40.4／29.4／44.0。QA 與計算機幾乎總是被選中（約 98.1%／97.9%）。
-- **主要邊界**：關掉 QA 工具後，Wikipedia 搜尋仍追不上 GPT-3。作者限制是不能串工具、不能互動翻搜尋結果、用詞敏感、評測最多一次 API 呼叫、計算機樣本極少、不計工具成本。這不是 production agent runtime。
+- **關鍵證據**：同一套 GPT-J 6.7B、zero-shot。LAMA 的 SQuAD／Google-RE／T-REx 從 17.8／4.9／31.9 升到 33.8／11.5／53.5，並超過 OPT-66B 與 GPT-3-175B；數學 ASDiv／SVAMP／MAWPS 從 7.5／5.2／9.9 升到 40.4／29.4／44.0。QA 與計算機幾乎總是被選中（約 98.1%／97.9%）。
+- **主要限制**：關掉 QA 工具後，Wikipedia 搜尋仍追不上 GPT-3。模型對措辭敏感，無法串接工具或翻閱多筆搜尋結果。可用的計算機訓練樣本也很少。評測每題最多呼叫一次 API，沒有計入工具成本。
 
 核心工程結論：**Toolformer 最值得保留的貢獻，是用語言模型損失篩選有用的 API 呼叫，形成自監督的工具訓練資料。它只處理 next-token 序列中的單次呼叫，不能直接視為今日的多步 Agent 迴圈。**
 
@@ -71,7 +71,7 @@ series:
 
 當語言模型算術不準、事實會幻覺時，應不應該先做一個會多步搜尋、改寫 query、串工具的 Agent？Toolformer 的回答比較窄：先問**下一個 token 需不需要一次 API 結果**。
 
-比較精確的讀法不是「Toolformer 是不是比 GPT-3 強」，因為 Table 5 在開放 QA 上並非如此。真正的問題是：**把工具使用從「人先示範這題該怎麼呼叫」改成「語言模型自己用未來損失過濾呼叫」之後，6.7B 模型能在哪些單次工具任務上追上更大的模型，又會在哪裡因為不能串接、不能翻搜尋結果、或評測只准一次呼叫而停住？**
+表 5 顯示，Toolformer 在開放式問答上仍落後 GPT-3。值得追問的是，**只靠一次工具呼叫，6.7B 模型在哪些任務上能追上更大的模型？遇到需要多查幾次或串接工具的問題時，又會卡在哪裡？**
 
 ## 證據地圖 / Evidence map
 
@@ -86,17 +86,17 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 把 2022 年的兩條線寫得很清楚。
+論文第 1 節回顧了當時兩種常見的做法。
 
-**大量人工標註的工具使用**：BlenderBot、LaMDA、WebGPT 這類工作能搜尋或瀏覽，但依賴昂貴的人類示範。作者還指出一個更刺的問題：人覺得有用的呼叫，未必是模型預測下一個 token 時真正需要的呼叫。
+**大量人工標註的工具使用**：BlenderBot、LaMDA、WebGPT 這類工作能搜尋或瀏覽，但依賴昂貴的人類示範。作者也提出一個疑問：人覺得有用的呼叫，未必是模型預測下一個 token 時真正需要的呼叫。
 
 **綁死任務的 few-shot 工具使用**：PAL、TALM，以及同時間的 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)（論文 Related Work 引為 Yao et al., 2022），通常預先知道這題該用計算機、搜尋或 Wikipedia 三動作，再在 prompt 裡示範怎麼用。這沒有回答「模型能不能自己決定何時用哪個工具」，也沒有把工具使用接回原本的語言模型訓練分布。
 
-因此，舊方法不夠的地方不是「模型不夠大」，而是**監督訊號被放錯位置**：要嘛監督來自人類，要嘛來自已經知道答案形態的 task prompt。Toolformer 改的正是這個控制點：示範只教 API 語法，留下與否由未來 token 損失決定。
+這兩種做法都需要人事先判斷何時該用哪種工具。Toolformer 讓人工示範負責教模型 API 的寫法，再用後文的預測損失決定哪些呼叫值得保留。
 
 ## 核心直覺 / Core intuition
 
-先不要看公式。想像你在補完一句話：「尼羅河大約長 _____ 公里。」你可以猜一個數字，也可以先問一本會查事實的書。Toolformer 的判斷很刻薄：只有當「書的答案」真的讓「6,853」比較容易接著寫出來時，這次查詢才准留下來。若你問的是「尼羅河流經哪些國家」，即使答案正確，對補完「長度」也沒幫助，這次呼叫就丟掉。
+想像你在補完原文的這句話：「尼羅河大約長 _____ 公里。」如果查詢結果能讓模型更容易填入原文中的「6,853」，這次查詢才值得留下。反過來，要是查到的是尼羅河流經哪些國家，資料即使正確，也未必能幫你填上長度。
 
 這與 ReAct 不同。ReAct 的下一步可以是 thought（只更新 context）或環境動作（換 observation），而且可以多步。Toolformer 的下一步仍是下一個 token；API 呼叫只是被插進這條 token 序列的特殊子字串。環境不是一個可瀏覽的 agent 世界，而是一次函數呼叫。
 
@@ -110,7 +110,7 @@ Section 1 把 2022 年的兩條線寫得很清楚。
 >
 > 論文評測刻意最多只准一次 API 呼叫，訓練資料裡的呼叫也是各自獨立採樣。若你的產品需要「先查日曆、再用日期去問 QA」，或「搜尋結果不好就改寫 query」，那已經走出這篇論文的方法，不要假裝 Table 3 已經覆蓋。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下把 Figure 2 的 Pittsburgh 示意，與 Table 10 的 Nile 過濾分數合在一起走完。Pittsburgh 是論文自己的方法圖；Nile 是 CCNet 上被留下來的真實風格例子。兩者都不是獨立實驗分數。
 
@@ -118,7 +118,7 @@ Section 1 把 2022 年的兩條線寫得很清楚。
 2. **Intermediate representation**：用少量人類寫的 prompt $P(\mathbf{x})$（Figure 3／Appendix A.2）讓同一個 GPT-J 在每個位置 $i$ 估計「這裡該不該開始一次 API 呼叫」。超過門檻 $\tau_s$ 的位置最多留 $k=5$ 個，每個位置再採樣最多 $m=5$ 個候選。Pittsburgh 例子裡，一個候選問「Pittsburgh 還叫什麼」，另一個問「Pittsburgh 在哪個國家」。
 3. **Model or system decision**：真的執行 API。QA 用 Atlas（標註時 Atlas-large，推論時 Atlas-xxl，且 Atlas 在 Natural Questions 上 finetune 過）；計算機是只含 `+ - * /` 的 Python；Wikipedia 是 KILT dump 上的 BM25；翻譯是 NLLB-600M；日曆在訓練時用 URL 日期近似文件建立日。然後比較兩個損失：$L_i^{+}$ 是把 `e(c,r)`（呼叫**加上**結果）當 prefix 時，後面 token 的加權交叉熵；$L_i^{-}$ 是「完全不呼叫」與「呼叫但不給結果」兩者的較小值。只有 $L_i^{-}-L_i^{+}\ge\tau_f$ 才留下。Figure 2 裡，「Steel City」那次留下，「United States」那次丟掉，因為後者幫不上 `the Steel City`。Table 10 裡 Nile 的 QA 得到 $2.08$，標成有用；`Calculator(85 / 23)` 得到 $-0.02$，標成無用——那句「23% were hospitalised」並不是要你做 85÷23。
 4. **Output**：留下的呼叫寫回原句，得到 $\mathbf{x}^{*}$，全部合併成 $\mathcal{C}^{*}$，再用標準語言模型目標 finetune GPT-J。推論時一般解碼，直到模型產出 `→`（實作是 `->`），就中斷、呼叫 API、把結果與結束符插回去再繼續。評測另外把「開始呼叫」的 token 放寬到 top-$k=10$，且**每個輸入最多一次 API 呼叫**，避免模型陷入一直呼叫、不寫答案。
-5. **Likely failure point**：問錯問題仍可能過過濾器（Table 10 的 `WikiSearch(Fast train success)` 分數 $0.92$，作者標無用但仍降了 perplexity）；日曆加 QA 這種需要串接的題，訓練裡根本沒有（TempLAMA 上日曆只用了 0.2%）；搜尋結果差也不能改寫 query。Section 7 還寫模型對輸入用詞很敏感。
+5. **Likely failure point**：問錯問題仍可能通過篩選（Table 10 的 `WikiSearch(Fast train success)` 分數 $0.92$，作者標無用但仍降了 perplexity）；日曆加 QA 這種需要串接的題，訓練裡根本沒有（TempLAMA 上日曆只用了 0.2%）；搜尋結果差也不能改寫 query。Section 7 還寫模型對輸入用詞很敏感。
 
 同一個 Table 10 也說明：高分通常看起來「直觀有用」，低分通常沒有提供預測後面 token 的資訊。作者認為 $\mathcal{C}^{*}$ 裡留一點噪音，反而能避免 finetune 後盲從每一次呼叫。
 
@@ -130,7 +130,7 @@ $$
 e(c)=\texttt{[}\,a_c\texttt{(}i_c\texttt{)}\,\texttt{]},\qquad e(c,r)=\texttt{[}\,a_c\texttt{(}i_c\texttt{)}\rightarrow r\,\texttt{]}.
 $$
 
-實作上 ` `、` `、`→` 分別是 `[`、`]`、`->`。把呼叫插進文本，模型不必長出新詞。
+實作中，`[` 和 `]` 標示呼叫的起點和終點，`->` 則隔開呼叫與回傳結果。三個標記都能用現有詞元表示，不必擴充詞表。
 
 對 $\mathbf{x}=x_1,\ldots,x_n$，先算每個位置開始呼叫的機率 $p_i=p_M(\texttt{[}\mid P(\mathbf{x}),x_{1:i-1})$，再採樣、執行、過濾。過濾用的是加權未來損失：
 
@@ -150,23 +150,23 @@ $\tau_s$、$\tau_f$ 依工具而設。預設 $\tau_s=0.05$、$\tau_f=1.0$；計�
 
 | API | 做什麼 | 不能做什麼 |
 | --- | --- | --- |
-| QA（Atlas） | 答簡單 factoid | LAMA 實驗關掉 Wikipedia；下游 QA 實驗關掉 QA 本身，以免 Atlas 在 NQ 上的訓練讓任務變trivial |
+| QA（Atlas） | 答簡單 factoid | LAMA 實驗關掉 Wikipedia；下游 QA 實驗關掉 QA 本身，以免 Atlas 在 NQ 上的訓練讓模型直接套用已經學過的答案 |
 | Wikipedia Search（BM25／KILT） | 回短 snippet，模型自己抽 | 不是 dense retriever，也不能翻下一頁 |
 | Calculator | 四則運算，結果四捨五入到兩位 | 非法算式不回傳 |
 | Calendar | 無輸入，回今天日期 | 訓練時用 URL 日期近似；不能接著把日期餵給別的工具 |
 | MT（NLLB） | 任意語言 → 英文 | 目標語言固定英文 |
 
-推論時的 Toolformer 不是 chat runtime：它只是在生成中碰到 `->` 就插入一次結果。評測還加了兩個工程旋鈕——top-10 鼓勵呼叫、每題最多一次——Section 5／Table 9 顯示這不是小事。
+推論時，模型生成 `->` 就暫停，等工具回傳結果再繼續寫。評測時另有兩項設定會影響結果。只要呼叫起始符號排進預測機率前十名，就鼓勵模型使用工具，但每題最多只能呼叫一次。第 5 節與表 9 分析了這些設定的影響。
 
 ![Toolformer 論文 Figure 1：模型在補完文本時自行插入 QA、計算機、翻譯與 Wikipedia 呼叫。](/paperReading/25-toolformer-self-supervised-api-calls/paper/figure-1-method.webp)
 
-*Figure 1，論文 Section 1：由上到下分別是 QA、計算機、機器翻譯與 Wikipedia search。這張圖教的是「API 被寫進 next-token 字串長什麼樣子」，不是 benchmark 分數。原圖可定位到 [Figure 1](https://arxiv.org/html/2302.04761v1#S1.F1)，SVG endpoint 為 [example.svg](https://arxiv.org/html/2302.04761v1/example.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
+*Figure 1，論文 Section 1：由上到下分別是 QA、計算機、機器翻譯與 Wikipedia search。這張圖教的是「API 被寫進 next-token 字串長什麼樣子」，不是 benchmark 分數。原圖見 [Figure 1](https://arxiv.org/html/2302.04761v1#S1.F1)，SVG endpoint 為 [example.svg](https://arxiv.org/html/2302.04761v1/example.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
 
 ![Toolformer 論文 Figure 2：對 QA 工具採樣、執行、再用未來 token 損失過濾 API 呼叫。](/paperReading/25-toolformer-self-supervised-api-calls/paper/figure-2-pipeline.webp)
 
-*Figure 2，論文 Section 1：同一句 `Pittsburgh is also known as the Steel City`，問「還叫什麼」的呼叫留下，問「在哪個國家」的呼叫丟掉。原圖可定位到 [Figure 2](https://arxiv.org/html/2302.04761v1#S1.F2)，SVG 為 [approach.svg](https://arxiv.org/html/2302.04761v1/approach.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
+*Figure 2，論文 Section 1：同一句 `Pittsburgh is also known as the Steel City`，問「還叫什麼」的呼叫留下，問「在哪個國家」的呼叫丟掉。原圖見 [Figure 2](https://arxiv.org/html/2302.04761v1#S1.F2)，SVG 為 [approach.svg](https://arxiv.org/html/2302.04761v1/approach.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 共同協議（Section 4.2）比單一分數重要。全部是 **prompted zero-shot**：有自然語言指令，**沒有**「這題該怎麼呼叫工具」的 in-context 示範。這與 PAL／ReAct 式 few-shot 工具使用不同。解碼主結果是 greedy，但 Toolformer 把開始呼叫的 token 放寬到 top-10，且每題最多一次 API。指標刻意放寬：LAMA 看正確詞是否出現在前五個詞；數學看第一個數字（若輸出算式則看 `=` 後的第一個數字）；開放 QA 看前 20 詞是否包含答案。GPT-3 是原始 `davinci`，不是 instruction-tuned 變體。
 
@@ -189,9 +189,9 @@ $\tau_s$、$\tau_f$ 依工具而設。預設 $\tau_s=0.05$、$\tau_f=1.0$；計�
 
 這張表**支持**「單次 factoid QA 插入能讓小模型在 LAMA 寬鬆指標上超過更大的無工具模型」。它**不支持**「Toolformer 已經是更好的知識庫」：指標是前五詞命中，Wikipedia search 被關掉，Atlas 本身是另一個 retrieval-augmented 模型。
 
-### Table 4：數學上，計算機幾乎被總是叫出來
+### Table 4：模型在 97.9% 的數學題中使用了計算機
 
-問的是：zero-shot 數學應用題上，四則計算機能不能補 GPT-J 的算術缺口？指標是第一個數字，不是完整推理鍊。
+問的是：zero-shot 數學應用題上，四則計算機能不能補 GPT-J 的算術缺口？指標是第一個數字，不是完整推理過程。
 
 | Model | ASDiv | SVAMP | MAWPS |
 | --- | ---: | ---: | ---: |
@@ -204,9 +204,9 @@ $\tau_s$、$\tau_f$ 依工具而設。預設 $\tau_s=0.05$、$\tau_f=1.0$；計�
 
 允許 API 後分數超過翻倍，且 97.9% 例子呼叫計算機；disabled 已高於 GPT-J，作者猜測是 finetune 看過許多「算式→結果」對。這**支持**「把計算機插進 next-token 對這三個基準有效」。它**不支持**「數學推理已解決」：沒有多步程式、沒有單位換算工具，計算機 API 也只有四則。
 
-### Table 5：開放 QA 是論文自己留下的反面
+### Table 5：開放式問答仍落後 GPT-3
 
-問的是：關掉 QA 工具、只准 Wikipedia BM25 時，6.7B 能不能追上 GPT-3？作者關掉 QA，是因為 Atlas 在 Natural Questions 上 finetune 過，否則 NQ 會變 trivial。
+問的是：關掉 QA 工具、只准 Wikipedia BM25 時，6.7B 能不能追上 GPT-3？作者關掉 QA，是因為 Atlas 在 Natural Questions 上 finetune 過，直接使用 Atlas 可能讓模型靠先前訓練就答對 NQ 的題目。
 
 | Model | WebQS | NQ | TriviaQA |
 | --- | ---: | ---: | ---: |
@@ -231,15 +231,15 @@ MLQA（Table 6）上，翻譯工具在多數語言用 63.8%–94.9%（Hindi 只�
 
 ![Toolformer 論文 Figure 4：GPT-2 各規模與 GPT-J 在有／無 API 時的平均表現。](/paperReading/25-toolformer-self-supervised-api-calls/paper/figure-4-scaling.webp)
 
-*Figure 4，論文 Section 4.4：平均表現來自 LAMA、數學與 QA。API 對最小模型幾乎沒幫助，大約 775M 才開始會用；即使到 GPT-J，有／無 API 的差距仍大。例外是 Wikipedia search，作者認為這個 API 比較好用。原圖可定位到 [Figure 4](https://arxiv.org/html/2302.04761v1#S4.F4)，SVG 為 [scaling_laws.svg](https://arxiv.org/html/2302.04761v1/scaling_laws.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
+*Figure 4，論文 Section 4.4：平均表現來自 LAMA、數學與 QA。API 對最小模型幾乎沒幫助，大約 775M 才開始會用；即使到 GPT-J，有／無 API 的差距仍大。例外是 Wikipedia search，作者認為這個 API 比較好用。原圖見 [Figure 4](https://arxiv.org/html/2302.04761v1#S4.F4)，SVG 為 [scaling_laws.svg](https://arxiv.org/html/2302.04761v1/scaling_laws.svg)。取自 arXiv HTML；頁面標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，依 [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) 使用並保留 attribution。*
 
 ### Table 9：headline 數字依賴 $k=10$，不是純 greedy
 
 T-REx 上 $k=1$（真 greedy）已從 34.9 升到 47.8，呼叫率 40.3%；$k=10$ 才到 53.5，呼叫率 98.1%。WebQS 上 $k=1$ 幾乎沒叫（8.5%，整體 19.3，接近 disabled 的 18.9）；$k=3$ 才跳到 26.3（呼叫率 99.3%），與 $k=10$ 的 26.3／100% 相同。作者還觀察 $k=1$ 時模型有一點校準：不呼叫的子集（44.3／19.9）比全面禁止呼叫（34.9／18.9）更好；提高 $k$ 後這份校準消失。
 
-因此，Table 3／5 的「幾乎總是用工具」是解碼旋鈕與過濾器一起造成的，不是模型在 greedy 下自然學會的唯一行為。
+可見表 3 和表 5 的高呼叫率也受到解碼設定影響。即使模型和訓練資料相同，只要改變 $k$，工具使用頻率就可能相差很大。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 Section 7 的作者限制已經可直接當工程清單：
 
@@ -257,11 +257,11 @@ Section 7 的作者限制已經可直接當工程清單：
 - Figure 4 的 775M 門檻只在 QA／計算機／Wikipedia 三個工具、GPT-2 家族上成立。
 - 沒有官方 $\mathcal{C}^{*}$、沒有官方訓練腳本；第三方 GitHub 實作不能替代 Table 3。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 什麼時候值得借用 Toolformer？當你已經有文字進、文字出的工具，且真正缺的是 **「何時插入一次結果」的監督**，而不是多步規劃。這時應記錄：候選呼叫、是否留下、留下是因為 $L_i^{-}-L_i^{+}$ 過門檻，以及推論時最多幾次呼叫。適合的原型是計算機、匯率、單次文件查找——一次結果就能改變後面幾個 token。
 
-什麼時候不要把這篇論文當成施工圖？
+哪些情況下不適合直接照著論文做？
 
 - 需要多步 thought–action–observation、改寫 query 或例外處理時，讀 [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)。那是 prompting 迴圈，不是這篇的損失過濾器。
 - 需要在 mid-training 建立工具 affordance、schema 與恢復能力時，讀 [MidTool](/paper-reading/23-midtool-agentic-tool-use/)。它擴大了 Toolformer 僅含五個固定 API、單次呼叫的設定。
@@ -271,11 +271,11 @@ Section 7 的作者限制已經可直接當工程清單：
 
 > **花花的判斷**
 >
-> 把 Toolformer 當成資料契約：每次工具呼叫都要能回答「它讓後面的 token 比較好預測了嗎？」。不要把它當成 Agent 產品名，也不要假設今天任何 function-calling 模型自動繼承了 Table 3 的 33.8。
+> 看到工具回傳正確答案，先別急著把這筆樣本收進訓練集。試著拿掉這個結果再算一次，看看模型預測接下來幾個詞時，是不是真的變得比較吃力。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-08-27** 的直接 endpoint 狀態：
+以下是 **2026-08-27** 逐一檢查各個連結的結果：
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/2302.04761)、[v1 PDF](https://arxiv.org/pdf/2302.04761v1)、[HTML](https://arxiv.org/html/2302.04761v1) 可讀；license 為 [arXiv.org perpetual non-exclusive](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)，不是 CC BY。NeurIPS 2023 議事錄 PDF 亦可讀。
 - **Project page**：[Meta 研究頁](https://ai.meta.com/research/publications/toolformer-language-models-can-teach-themselves-to-use-tools/) 可開啟，是論文介紹，不是可執行服務。
@@ -283,7 +283,7 @@ Section 7 的作者限制已經可直接當工程清單：
 - **工具依賴**：Atlas、NLLB、KILT Wikipedia dump、GPT-J 權重、CCNet 子集、8×A100 40GB。即使依照 Appendix A–B 重建流程，缺少官方標註檔也無法確定具體保留的是哪 18,526 筆 QA 呼叫資料。
 - **最小有用 reproduction**：用 Appendix A.2 的 QA prompt，在一小段事實句上採樣 `[QA(...)]`，實際查一次資料來源，再比較「有結果／無結果／不呼叫」三種 prefix 的後續 token 損失。這只能檢查過濾器方向，不能重現 LAMA 33.8。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：Toolformer 用少量示範採樣 API，再用 $L_i^{-}-L_i^{+}\ge\tau_f$ 決定留下哪些呼叫，把工具使用寫進 next-token 訓練，而不是寫進 agent loop。
 2. **證據**：在寬鬆 zero-shot 與幾乎總是單次呼叫 QA／計算機時，GPT-J 6.7B 於 LAMA 與數學超過 OPT-66B 與 GPT-3-175B；同一方法在開放 QA 上仍低於 GPT-3，且 headline 呼叫率依賴 $k=10$。

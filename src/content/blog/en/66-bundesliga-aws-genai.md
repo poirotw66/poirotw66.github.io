@@ -1,6 +1,6 @@
 ---
-title: "Bundesliga Partners with AWS: Generative AI Creates a Global Fan Experience"
-description: "How the Bundesliga is leveraging AWS and Generative AI to bring an innovative, closer-to-the-action experience and automated content production to its 1 billion fans worldwide."
+title: "How the Bundesliga Uses AWS for Multilingual Match Updates and Reports"
+description: "How Bundesliga editors use generative AI to draft match reports, tag archive footage, and deliver multilingual updates, and where human review still matters."
 pubDate: 2026-07-21
 updatedDate: 2026-07-21
 tldr:
@@ -17,9 +17,9 @@ kind: "article"
 showToc: true
 image: "/blog/66-bundesliga-aws-genai/title_image.webp"
 ---
-As one of the most popular sports globally, football's digital expansion is an inevitable trend. A senior executive at the Bundesliga's digital department (DFL Digital) shared that working at the Bundesliga felt like fulfilling a childhood football dream. Since joining the then-startup DFL Digital in 2012, he firmly believed that expanding the digital landscape was the future of the sport.
+When the final whistle blows, editors can turn the live commentary and match statistics into a first draft of the match report. That leaves reporters more time for player interviews and analysis of key plays.
 
-Today, the Bundesliga is turning this digital vision into reality through a long-term strategic alliance with AWS (Amazon Web Services). The partnership goes beyond basic cloud infrastructure by broadly applying **Generative AI** technologies to create unprecedented viewing and interactive experiences for its 1 billion fans worldwide.
+That’s one result of the Bundesliga’s partnership with AWS. Fans also see generative AI at work in mobile match summaries and multilingual live updates.
 
 **Primary source:** [DFL Deutsche Fußball Liga and Amazon Web Services Expand Partnership](https://press.aboutamazon.com/2024/3/dfl-deutsche-fussball-liga-and-amazon-web-services-expand-partnership-to-further-drive-innovation-across-bundesliga-and-bundesliga-2) (About Amazon)
 
@@ -27,17 +27,17 @@ Today, the Bundesliga is turning this digital vision into reality through a long
 >
 > The point of this case is not simply to produce more content with AI, but to connect match data, localization, and editorial workflows into a repeatable content supply chain.
 
-## 1. A Fanbase Over 1 Billion: Driven by Data and AI
+## 1. How a billion fans follow the league
 
-Through years of dedication, the Bundesliga's global fanbase has surpassed a staggering 1 billion. AWS's powerful technical support has been instrumental behind this impressive achievement.
+A DFL Digital executive recalled that joining the Bundesliga’s digital team in 2012 fulfilled a childhood dream. Even then, he believed digital services would change how supporters followed football.
 
-Together, they have pushed the Bundesliga to the forefront of technological application. Through AI and big data, the Bundesliga goes beyond one-way broadcasting; it provides highly personalized content for every fan, significantly increasing engagement and retention rates on official apps.
+Today, the league has more than a billion fans worldwide. Alongside broadcasts, supporters can follow personalized coverage in the official app.
 
 ## 2. Bundesliga Match Facts: Turning Cold Data into Engaging Stories
 
 In the collaboration between the Bundesliga and AWS, "Bundesliga Match Facts" is undoubtedly one of the most well-known and popular innovations.
 
-By mining the latest data insights, the Bundesliga provides fans with exclusive and in-depth statistical analysis. These objective data points are no longer just cold numbers; they are transformed into exciting viewing elements and help commentators and media craft more inspiring reports. Data shows that **over 90% of international fans believe Bundesliga Match Facts significantly enhances their viewing enjoyment**, proving the immense value of data analysis in modern sports events.
+Commentators and reporters use these statistics to explain key moments in a match. According to the partners, **over 90% of international fans said Bundesliga Match Facts made watching matches more enjoyable**.
 
 ## 3. Automated Content Production: Unleashing the Media Team's Potential
 
@@ -56,7 +56,7 @@ The Bundesliga holds petabytes of historical video archives. Using multimodal AI
 
 To further close the distance between football and every fan globally, the Bundesliga has actively introduced automated localization tools, including the "AI Live Ticker".
 
-The AI Live Ticker not only broadcasts match progress in real-time in multiple languages but can also adjust its writing style based on the target platform's audience. This feature goes far beyond simple machine translation. By accelerating the localization process via Generative AI, it reduces processing time and increases output volume. This makes the Bundesliga a truly global sporting event where fans can engage with the match with zero delay, no matter where they are or what language they speak.
+The ticker posts live updates in several languages and adapts the tone to the audience on each platform. That helps editors prepare localized versions while the match is still underway.
 
 ## 5. Engineering perspective: automated content still needs editorial guardrails
 

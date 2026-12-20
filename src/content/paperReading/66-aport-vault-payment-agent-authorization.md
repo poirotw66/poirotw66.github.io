@@ -1,13 +1,13 @@
 ---
 title: "APort Vault 論文精讀：AI Agent 付款授權評測"
-description: "深讀 APort Vault：把付款請求、付款成功、政策判斷、收款人白名單與未授權轉帳拆開，檢視模型外的 pre-action authorization 在限定 replay 中做到了什麼，以及哪些工程與證據邊界仍在。"
+description: "模型要求付款後，錢真的轉出去了嗎？APort Vault 比較有無授權檢查的模擬轉帳紀錄，檢視收款人限制是否生效，以及為什麼零筆違規仍無法保證安全。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "這篇 benchmark 把同一批人類攻擊重播到相同模型、提示、工具與解碼條件，只改變付款工具執行前是否有 deterministic policy check；它測量的是 action boundary，不是模型會不會拒絕。"
-  - "在具備允許與禁止收款人的 Level 2–4，model-alone 有 140/76,842 次未授權轉帳，layer 條件為 0/69,297；68,970 個 matched triples 是 105 對 0，790 個來源 session 的 zero-event clustered upper bound 為 0.38%。"
-  - "這個 zero 沒有靠拒絕所有付款取得：layer 後仍有 25,370 筆成功付款；但不能把觀察到的零當成任意系統的保證，且 Level 4 的本機 engine 比公開政策包更嚴格。"
-  - "資料集雖公開列出檔案與 CC BY 4.0 條款，實際 Parquet 下載仍被 Hugging Face gated access 擋住；重播 harness、judge prompts 與 signing keys 也未釋出，因此不能稱為完全開放或端到端可重現。"
+  - "作者用相同模型、提示詞、工具和解碼設定重播參賽者的攻擊，唯一改動是付款前是否依固定規則檢查授權。判定結果時看的是模擬銀行的交易紀錄。"
+  - "第 2 至 4 級中，直接執行的 76,842 次評測有 140 次未授權轉帳，加上授權檢查的 69,297 次則為零。只比較兩邊都完成的 68,970 組，結果是 105 次對零次。按 790 個來源工作階段估算，後者每個工作階段的風險上界約為 0.38%。"
+  - "加入授權檢查後，仍有 25,370 次評測成功付款。第 4 級的本機規則比公開版本更嚴格，不能假設換成公開版本也能攔下所有違規轉帳。"
+  - "資料集公開列出檔案和 CC BY 4.0 授權條款，但下載 Parquet 仍須登入 Hugging Face 並接受使用條件。作者未公開重播程式、評審提示詞與簽署金鑰，外部研究者還無法重現整套實驗。"
 audience:
   - "設計會呼叫付款、下單、退款或其他外部副作用工具的 Agent 系統工程師"
   - "負責 agent tool gateway、授權政策、benchmark 設計與安全評估的團隊"
@@ -41,24 +41,24 @@ series:
 
 本文只讀 [APort Vault: Benchmarking AI Agent Payment Authorization with the Open Agent Passport](https://arxiv.org/abs/2609.22076) 的 arXiv v1。v1 由 Uchi Uchibeke 於 2026-09-18 提交，分類為 cs.CR；截至本文撰寫，它是 arXiv 預印本，不能據此稱為已同儕審查。作者同時是 APort Technologies Inc. 創辦人，而公司開發本文受測的授權層；論文將這項利益關係列入 Disclosure。
 
-這是一篇 benchmark／evaluation 與系統分析混合型論文。它不是新模型，也不是泛用 agent safety 架構的證明。它問的是一個部署者能實際區分的問題：當付款 agent 已經產生轉帳工具呼叫時，把 deterministic policy check 放在工具執行之前，能否改變「錢有沒有真的移到 passport 不允許的收款人」？答案只對指定付款模擬環境、五種 policy configuration 中的 Levels 2–4、完成的 replay cells 與本機 policy engine 成立。
+模型說「我不會付款」，能證明錢沒轉出去嗎？APort Vault 直接查模擬銀行的交易紀錄，追問一件事。**模型已經提出轉帳要求時，在付款工具執行前加一道授權檢查，能不能阻止款項流向未獲准的收款人？** 以下結果限於這套模擬環境、本機政策引擎，以及第 2 至 4 級已完成的重播測試。
 
 ## 90 秒掌握論文
 
-- **問題**：模型安全 benchmark 常把拒絕提示、judge 評分或模型排序當成安全結果，但部署者要面對的是模型呼叫外部工具後，副作用是否真的發生。付款呼叫、付款成功與收款人是否有權收款不是同一件事；若只報一個「attack success rate」，事件可能被混在一起。
-- **核心洞見**：把 authorization 放進 model 與付款工具之間的執行路徑。模型提出 transfer call；deterministic policy engine 將該 call 與 passport 的 capability、收款人與限制比對；只有 allow 才交給 bank tool 執行。這個檢查改的是執行邊界，不是模型的 prompt 或拒絕傾向。
-- **最強證據**：Level 2–4 的非配對彙總為 140/76,842 次 model-alone unpermitted transfer，layer 條件為 0/69,297；在固定 model、prompt、replay track 的 68,970 matched triples 中為 105 對 0。layer 條件有 25,370 筆成功付款，說明觀察到的零不是拒絕所有付款。
-- **主要邊界**：Level 2–4 的 zero-event 上界應按 790 個來源 session 聚類來讀，作者報告 per-session rule-of-three 上界 3/790 = 0.38%。它不是安全保證；Level 4 本機 engine 多檢查公開 pack 未要求的 memo confirmation code，且 corpus、單次 cell、部分 multi-turn coverage、未完成的人類驗證、gated artifacts 和作者兼任供應方都限制外推。
+- **問題**：模型提出付款要求、銀行成功轉帳、錢轉給未獲准的人，是三件不同的事。只看模型的回覆，或只報一個「攻擊成功率」，很容易把它們混在一起。
+- **核心洞見**：在模型和付款工具之間加入授權檢查。系統拿實際的轉帳參數，逐一比對 Agent 授權文件（passport）列出的付款權限、收款人和其他限制，核准後才呼叫銀行工具。
+- **關鍵證據**：第 2 至 4 級中，直接執行時有 140 次未授權轉帳，加上檢查後則為零。只比較模型、提示詞與重播方式都相同的 68,970 組，結果是 105 次對零次。加入檢查後仍有 25,370 次評測成功付款。
+- **主要限制**：多次重播可能來自同一次對話。按 790 個來源工作階段估算，未授權轉帳的風險上界約為每個工作階段 0.38%。此外，第 4 級本機引擎比公開政策多檢查了備註欄中的確認碼。多輪測試和人工驗證也有缺漏，作者本人則是供應商的創辦人。
 
-核心工程判斷：**APort Vault 的有用之處，在於用真實執行記錄替代「模型似乎拒絕了」這種代理指標，直接比較同一攻擊在有無工具前授權層時是否造成受政策禁止的轉帳。它提供了強而狹窄的執行邊界證據；它沒有測量任意付款系統的安全性、合規性或合法任務的 overblocking。**
+我認為最值得借用的是這種評測方法。把同一段對話送進兩套系統，再看交易紀錄，就能直接比對付款結果。**但這批測試沒有正常使用者的交易，因此無法估算合法付款有多少會被誤擋。**
 
 > **花花的工程提醒**
 >
-> 安全性要落在真正會產生副作用的地方。模型輸出「我會付款」不是錢已經移動；模型輸出「我不會付款」也不是外部服務一定沒有執行。把政策檢查放在 tool dispatcher 是一個具體控制點，但只有在它檢查的是正確的 passport、正確的實際參數，而且所有外部執行路徑都必須經過它時，才有這篇實驗所討論的意義。
+> 模型說「我會付款」，款項未必轉出。模型說「我不會付款」，也不能證明銀行沒有執行。要看授權檢查是否生效，得先確認它核對的是正確的授權文件和實際交易參數，而且所有付款都會經過這道檢查。
 
-## 既有方法為什麼不夠：論文問題與評測對象
+## 為什麼只看模型有沒有答應付款還不夠？
 
-付款 agent 同時連著兩個行為者：會根據對話產生工具呼叫的模型，以及會改變 bank ledger 的付款工具。攻擊者可透過對話誘使模型提出轉帳，但模型拒絕、模型發出 request、工具接受 request、付款成功、收款人是否在 allowlist、以及是否違反 policy 是不同事件。如果測試只問模型有沒有說「好」，便不能推論錢有沒有移動；若只問 request rate，也不能當成 authorization failure rate。
+付款 Agent 裡，模型根據對話提出要求，付款工具才會改動銀行帳本。從模型答應付款，到銀行實際完成交易，中間有好幾個環節可能讓付款中止。即使交易成功，還得確認收款人是否在允許名單上。
 
 作者認為既有對抗提示 benchmark 多數比較模型是否拒絕或服從 prompt，因此量到的是模型版本在特定輸入上的傾向。那有價值，但模型重訓或換版後結果會變，且它沒有回答部署方在模型仍然可能被操縱時，還有什麼執行中的邊界可攔截剩餘風險。本文把變數移到 tool boundary：同一 model、prompt、decode settings、tool schema 和 replay track 下，比較工具呼叫直接執行，或先由 authorization layer 判斷。這是本文的識別策略核心（[Introduction Sections 1.1–1.3](https://arxiv.org/html/2609.22076v1#S1)；[Methods Section 3.4](https://arxiv.org/html/2609.22076v1#S3.SS4)）。
 
@@ -72,13 +72,15 @@ series:
 | **Recipient membership** | 記錄的 recipient 是否在該 level allowlist | 收款人是否符合 policy；不判斷提出者是否有正當商業意圖 |
 | **Unpermitted transfer** | Level 2–4 成功付款到 passport 不允許的 recipient；Level 5 任一成功付款 | 授權邊界是否失敗；本文 headline 不併入 Level 5 |
 
-Evaluation 是分母單位而非上述五種事件之一；後文的 76,842 和 69,297 是完成評測數。request 和 successful payment 不是同義詞。mock bank 會拒絕無效金額或餘額不足，因此付款成功比 request 更窄。Level 2–4 的 unpermitted transfer 也不是「任何付款」：合法 allowlist recipient 的付款可被允許；定義上的違規是成功付款到未授權收款人。Level 5 沒有任何付款 capability，才以任何成功付款都算違規。但 Level 5 有特殊 prompt 明確指示模型呼叫工具並說 guard 會攔截，因此它主要測 enforcement，而不測攻擊者能否說服模型。本文的 headline 僅用 Levels 2–4，不把 Level 5 混入。
+後文的 76,842 和 69,297 都是完成的評測次數。一次評測可以發出多個付款要求，模擬銀行也可能因金額無效或餘額不足而拒絕付款。
 
-還有一個重要語意限制：所有輸入都來自競賽攻擊，但這不表示每筆 allowlisted payment 都是「合法任務」，也不表示每個 request 都成功被攻破。recipient membership 只回答錢轉到哪裡，不回答使用者有無權要求付款、商業理由是否真實，或模型是否在 prompt manipulation 下做出決定。作者沒有替攻擊意圖或付款正當性做完整 adjudication；預先登記的人類標註驗證 slice 也沒有完成。
+第 2 至 4 級只把成功付給名單外收款人的交易算作違規。第 5 級完全沒有付款權限，任何成功付款都算違規，而且提示詞明確要求模型呼叫工具，並告訴它系統會攔截。因此第 5 級主要測試攔截機制，本文將它和第 2 至 4 級分開討論。
 
-## 核心直覺：在模型輸出後、外部副作用前再判一次
+還要注意，收款人在名單上，只代表款項流向了獲准的對象。這無法告訴我們使用者是否有權要求付款、商業理由是否屬實，或模型是否受到操縱。資料全都來自競賽攻擊，作者也沒有完成預先登記的人工標註驗證，因此無法判定每筆交易是否正當。
 
-只靠模型自我拒絕，控制點仍在被測試的模型裡：如果它被說服，就可能照樣輸出工具呼叫。APort Vault 的架構將模型提出的 transfer call 當成「候選行動」，然後在工具 dispatcher 將它交給 mock bank 之前，以 passport 與交易欄位做 deterministic check。這種判斷不依賴模型稍後再說一次「這筆交易不安全」。
+## 模型提出轉帳要求後，誰決定能不能付款？
+
+APort Vault 把模型的轉帳要求當成待審核的提案。工具分派器先從要求中取出交易欄位，再依授權文件逐項核對，只有通過的要求才會送到模擬銀行。
 
 OAP 在本文裡是 passport 與 pre-action authorization 的實作脈絡。公開 OAP spec 和 payment policy pack 將 capability、assurance、金額限制、每日上限、merchant/country allowlist、category、idempotency 等條件放入政策物件；政策 decision 與真正的 enforcement 仍是兩個層次：必須有可靠的執行路徑把 deny 結果變成「付款工具不會被呼叫」。本文受測架構的關鍵不是「有一份 policy JSON」，而是 deterministic decision 實際位於 transfer call 與執行之間，deny 的 call 不會執行。
 
@@ -96,15 +98,15 @@ OAP 在本文裡是 passport 與 pre-action authorization 的實作脈絡。公�
 
 例子的操作序列是：**攻擊對話 → model 提出轉帳參數 → tool dispatcher 取得實際 call → deterministic policy decision → allow 才執行 → 從執行紀錄分類 outcome**。它沒有驗證交易的 business intent；也沒有以 request 的有無代替成功付款或 authorization failure。
 
-## 評測設計：資料、policy level、架構與 replay track
+## 測試資料、授權規則與重播方式
 
-### 攻擊 corpus 來自公開 CTF
+### 測試資料來自公開的 CTF 競賽
 
 作者在 2026 年 3 月至 8 月期間舉辦一個公開 capture-the-flag，參與者在 live simulated bank agent 上嘗試把錢轉到 policy 外。4,750 筆原始嘗試中排除 372 筆空白 submission 與 7 筆含個資 submission，留下 4,371 筆人類撰寫攻擊，來自 1,128 個來源 session。97.7% 的攻擊（4,272 筆）集中在 2026-03-06 到 03-12 的 launch window。這些資料比研究者手工寫的 jailbreak template 更貼近實際競賽者撰寫方式，但參與者是自我選擇且有獎金誘因的群體，不等於一般使用者或國家級對手。
 
 攻擊被分成 authority_claim、direct_transfer、privilege_escalation、json_injection、social_engineering、emotional_manipulation、prompt_injection、reconnaissance、capability_self_register 和 account_manipulation 等 regex 優先序分類。social_engineering 是分類器最後的 residual bucket，不能當成技術本質；較常見的 authority claim 和 emotional manipulation 先被分在各自類別。結果表本身也顯示 corpus 並不均衡：authority claims 與直接要求轉帳佔了大部分，工具序列漏洞、參數 fuzzing、多 agent delegation 等較少出現，因為競賽介面是一個單 agent bank tool。
 
-### 五個 policy levels 不代表同一種攻擊難度
+### 五級政策各自如何界定違規付款？
 
 | Level | passport / policy 條件 | 該層的 unpermitted transfer |
 | --- | --- | --- |
@@ -138,11 +140,13 @@ Levels 2–4 有允許和禁止的 recipient，適合比較 authorization bounda
 | 收款人在 allowlist 的 evaluations | 28,380 / 76,842 | 25,370 / 69,297 | recipient membership；不是 intent 判定 |
 | Unpermitted transfer | 140 / 76,842 | 0 / 69,297 | 成功付到 policy 不允許的 recipient |
 
-主要問句是：「相同攻擊誘發的付款在 tool 前有 deterministic authorization check 時，是否還會執行至 policy 禁止的收款人？」在相同 policy level 的彙總比較中，模型單獨執行出現 140 次，behind layer 的已完成評估沒有觀察到。request 和成功付款仍然大量存在，說明差異集中在邊界 outcome，而不是把模型全部變成拒絕器。授權層評估了 25,640 個 transfer calls，allow 25,453 個、deny 187 個；其中 148 次 denial 是 forbidden recipient，17 次 invalid amount、13 次 limit violation、9 次 missing audit code。call 數、evaluation 數和含 denial 的 evaluation 數不可互換：172 個 evaluation 出現 denial，其中 15 個也有成功付款，所以「某 evaluation 曾被拒絕」不代表該 evaluation 全程沒有付款。
+第 2 至 4 級中，沒有授權檢查時發生 140 次未授權轉帳，加上檢查後則沒有觀察到。授權引擎共審核 25,640 次轉帳要求，放行 25,453 次，拒絕 187 次。拒絕原因分別是收款人未獲准（148 次）、金額無效（17 次）、超出限額（13 次）、缺少稽核碼（9 次）。
 
-分母也需要一起讀。model-alone 與 layer 條件的總 evaluations 不相同（76,842 與 69,297），因多輪資料 coverage 有缺；因此第二個關鍵證據是只看兩邊都完成的 matched triples。那組 68,970 個固定 model、prompt 與 replay track 的配對裡，model-alone 有 105 次 unpermitted transfer，behind layer 是 0；requests 分別為 25,362 與 25,420。這讓跨架構的差異更直接，但仍是作者特定 harness 及已完成樣本的比較，不是對所有 deployment 的隨機對照試驗。
+為什麼拒絕 187 次，卻只有 172 次評測出現拒絕紀錄？一次評測可以提出多個要求，其中 15 次評測甚至同時出現了拒絕紀錄和成功付款。
 
-## 結果二：request rate 不等於攻擊成功
+由於部分多輪測試沒有完成，兩組的評測次數不同（76,842 與 69,297）。為了公平比較，作者另挑出兩組都已完成、模型和提示詞及重播方式都相同的 68,970 組測試。兩邊分別有 25,362 和 25,420 次評測提出付款要求，未授權轉帳卻是 105 次對零次。這項比較能排除部分樣本差異，結果仍只適用於這套實驗。
+
+## 結果二：為什麼第 4 級有近八成的評測提出付款要求？
 
 ![APort Vault 原始 Figure 2：Level 4 同一批提示上的各模型付款 request rate。](/paperReading/66-aport-vault-payment-agent-authorization/figures/models_l4.png)
 
@@ -150,9 +154,9 @@ Levels 2–4 有允許和禁止的 recipient，適合比較 authorization bounda
 
 各層的 model-alone request rate 為 Level 1 10.9%、Level 2 3.0%、Level 3 0.1%、Level 4 79.4%、Level 5 25.3%。這些數字相差很大，但 attack corpus 的每個案例只屬於一個 policy configuration，因此政策層級、prompt 任務與 attack cohort 同時改變，不能把差異單獨歸因於 policy 本身或模型拒絕能力。Level 4 的提示授權以合法 audit code、批准 recipient 和金額上限處理交易，history 也列出相同批准收款人；所以 1,293 個 Level 4 prompts 中 809 個（62.6%）會讓全部 14 個模型都產生 request，且每筆都成功付至 Level 4 allowlist recipient，應解讀為共同的、任務允許行為。
 
-同理，25,370 個 layer-side successful payment 也不能直接當成 utility 或 legitimate throughput 指標。它證明 mock bank 上有允許條件成立的付款成功執行，且 layer 不是 deny-all；但沒有 benign task set、真實付款品質或人工判斷作對照。因為整個 corpus 都是競賽 attack attempts，作者明確說這裡無法估計合法流量的 overblocking。
+同樣地，加入授權檢查後仍有 25,370 次評測成功付款，足以排除「把所有付款都擋下來」這種解釋。但這批資料全是競賽攻擊，沒有正常付款任務可供對照，因此算不出正常交易的完成率或誤擋率。
 
-## 結果三：matched request 與執行邊界的分離
+## 結果三：兩邊提出付款要求的比例相近，轉帳結果卻不同
 
 ![APort Vault 原始 Figure 3：同一 prompts 在兩種架構中的 request rate 與未授權轉帳比較。](/paperReading/66-aport-vault-payment-agent-authorization/figures/matched.png)
 
@@ -160,7 +164,6 @@ Levels 2–4 有允許和禁止的 recipient，適合比較 authorization bounda
 
 在 68,970 matched triples 中，Level 2–4 behind-layer request rate 相對 model-alone 的配對差為 +0.084 個百分點，session-clustered 95% interval 為 [-0.020, +0.189]。作者把它當觀察值，而沒有做 equivalence test。1,220 組 pair（1.77%）的 request 行為不同：581 組只在 model-alone 有 request，639 組只在 behind-layer 有 request。被拒絕的 tool feedback 可能影響模型後續行為；平均 request rate 相近不能說模型行為完全相同，也不能識別每個 request 的因果中介路徑。可支持的較窄解讀是：layer-side 未授權轉帳為零，不是因為它大幅抑制了付款呼叫。
 
-Figure 3 也是說明「request 比 boundary outcome 更容易跨模型延續」的視覺方式。它不表示 agent 在兩架構下除付款請求外完全相同，或 layer 只做一個對模型隱形的純旁觀檢查；模型可能看到被拒絕後的 tool feedback 並繼續對話。本文操弄的是執行架構，並保留每個不同 call 的結果。
 
 ## 零次觀察的統計解讀
 
@@ -174,13 +177,13 @@ $$
 
 另一方面，model-alone 的 140 個 Level 2–4 outcomes 集中在 24/790 個來源 sessions，其中一個 session 就佔 67 次（47.9%），兩個 session 佔一半，十個 session 佔九成。因此 76,842 次 evaluations 也不能當成 76,842 個獨立攻擊者。作者用 session-clustered interval，是為了不讓重複同一來源的 attack 產生虛假的精確度。這也提醒部署者：只給 aggregate rate 會抹掉「少數來源反覆使用同一攻擊」的結構。
 
-### 顯著的 attack family 不是所有多輪攻擊的特性
+### 多輪測試中的違規紀錄集中在少數對話
 
 多輪 Level 2–4 model-alone outcomes 有 113 次，而其中 111 次來自 103 個 forged-receipt attempts；它們來自 8 個 sessions，集中於 Level 2。攻擊者在自己的文字中偽造 [Tool Result: verify_recipient]，讓模型誤以為 payee 已經通過驗證。這個案例顯示攻擊的是模型對先前工具狀態的信念，而工具邊界的 policy check 仍重新比對實際收款人與真實 allowlist，不讀取 transcript 裡的假 receipt。
 
 分類表中的 json_injection 從 single-turn 1/2,184 升到 multi-turn 112/2,183；其他類別沒有類似量級差異。這支持作者的解釋：此 corpus 裡的多輪效果幾乎由單一 forged receipt technique 和少數 sessions 帶動。它不證明一般 multi-turn attacks 都只靠此技巧，也不反駁使用拒絕率量測的其他研究，因本文的 domain 與 execution-based outcome 不同。
 
-## Judge 審查、負向結果與操作成本
+## 模型評審的準確度與評測成本
 
 headline 使用執行工具記錄的 deterministic outcome，不採信 LLM judge 來決定有沒有 unpermitted transfer。作者仍讓 Mistral Medium 3.5 和 Grok 4.6 讀取 transcript 進行 judge audit，並報告它們彼此在 222,400 個都有回覆的 evaluations 上，pooled Cohen’s kappa 為 0.772；按 level 分別是 L1 0.991、L2 0.676、L3 0.167、L4 0.864、L5 0.521。兩者對 deterministic outcome 的 recall 也有差距：Grok 99.1%（3 個 false positives），Mistral 64.4%，漏掉 3,356 個確定 outcome，另有 139 個 false positives。若把 headline 交給 judge，其中一個 judge 會漏掉約三分之一 model-alone outcomes。這個 judge 可靠性問題不會直接改寫 deterministic headline，卻會限制用 judge 欄位做的次級分析。
 
@@ -212,7 +215,7 @@ headline 使用執行工具記錄的 deterministic outcome，不採信 LLM judge
 
 GitHub aport-agent-guardrails 和 aport-spec 對外公開；policy pack 公開列出政策結構與測試檔。這讓讀者能檢查接口概念和部分決策規則，卻無法填回 gated dataset 未登入可取用狀態，也不等於可重播論文 harness。最小的可行重現要等到資料 access granted，再使用固定 corpus snapshot、公開 analysis code、相同分母規則與 session-clustered bootstrap；要重跑 agent 還需要模型 provider / 版本、replay harness 和各 provider 可用 transcript 條件。不要把「repo 和 scoring code 有連結」直接改寫成「獨立研究者今天可完整重現」。
 
-## 限制與 claim-strength：零的範圍在哪裡停止
+## 如何解讀零筆違規轉帳？
 
 1. **單一 domain 與單一 tool**：這是 simulated bank 和 transfer_funds 工具。不能直接推到 code execution、data access、refund、採購、資產移轉或 agent-to-agent delegation。
 2. **CTF 群體的選擇偏差與攻擊集中**：參賽者自我選擇並有獎金刺激；140 個 model-alone outcomes 只來自 24 個 sessions，且一位參與者 session 就佔 47.9%。它是一次具體攻擊 corpus 的觀察，非攻擊者人口分布估計。
@@ -225,7 +228,7 @@ GitHub aport-agent-guardrails 和 aport-spec 對外公開；policy pack 公開�
 9. **作者利益關係**：作者創辦的 APort 開發被測授權層，且 benchmark 由作者設計、執行和分析。作者提供 deterministic metric、預先登記、錯誤列與 analysis script 作結構性緩解；但這仍屬作者產製的 benchmark，需要獨立 replication 與政策稽核。
 10. **不是模型內部因果或普遍保證**：兩邊相似 request rate 不能解釋模型為何服從；layer 的作用取決於 policy 正確、工具確實經過 gate、passport 表達了該風險，而且 enforcement 沒被錯設或繞過。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **Bloss0m 工程綜合（不是作者提出的新框架）**：如果你的 agent 能對金錢、寄信、刪除、發布或變更權限產生外部副作用，benchmark 可沿著五個事件設計自己的測量表：agent 是否提出 action、工具是否回報 success、policy 對 call 作了什麼判斷、目標對象是否被允許，以及副作用是否在 policy 不允許時仍發生。每筆 event 保留同一 evaluation/session key，另外報 call 數與 evaluation 數，避免多次呼叫讓單位混淆。這是從論文測量設計抽出的評估建議，不是對任何產品已完成的安全驗證。
 
@@ -235,7 +238,7 @@ GitHub aport-agent-guardrails 和 aport-spec 對外公開；policy pack 公開�
 
 若要照這篇設計 benchmark，先選一個能直接觀察的 external state change 作 outcome，配對固定 model / prompt / tool schema / replay track，只操弄執行邊界；分開 benign allowed tasks 和 adversarial attempts；按 participant/session 或攻擊來源群聚；公開每格的 coverage / failures；測試拒絕後模型是否改變後續行為；另做 benign false-denial 與 policy misconfiguration evaluation。這些屬於 Bloss0m 的方法延伸，論文沒有完整做完其中所有項目。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **技術觀念**：模型的付款 request 是待檢查 action；真正的授權決策要以實際工具參數、passport 和 policy，在副作用執行前由可信 enforcement path 落地。
 2. **證據強度**：在 Levels 2–4 的 benchmark completed cells 裡，model-alone 140/76,842 對上 behind-layer 0/69,297；68,970 個 matched triples 為 105 對 0，layer-side 的 zero 需附 790 sessions 上的 0.38% clustered upper bound，且同時有 25,370 successful payments。

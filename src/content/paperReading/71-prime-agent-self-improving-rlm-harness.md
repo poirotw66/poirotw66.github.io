@@ -1,13 +1,13 @@
 ---
 title: "Prime Agent: A Self-Improving RLM Harness 精讀：長期任務與外部狀態管理"
-description: "精讀 Prime Agent（arXiv 2608.23552 v1）：拆解 L0–L3 狀態層級、持續 REPL、遞迴 subagents 與 Continual Harness，並檢視作者自報評測、持續性帶來的規格鑽漏洞風險，以及未沙箱化執行的部署邊界。"
+description: "Prime Agent 如何在模型權重不變的情況下，讓長期任務中斷後繼續執行？從四層狀態管理、子任務委派到 Factorio 案例，看系統如何保留經驗，也可能重複犯錯。"
 pubDate: 2026-09-24
 updatedDate: 2026-11-16
 tldr:
-  - "Prime Agent 的核心不是換一個更強模型，而是給固定模型一個持續的 Python REPL、可恢復的 session、subagents，以及可版本化的 prompts、memories、skills 與角色規格。"
-  - "論文作者在 ARC-AGI-3、長上下文、nanoGPT、模擬器、GPU kernel 與 Factorio 報告一系列結果；這些是 technical report 的作者自報實驗，不是獨立重跑，也不能單獨證明 harness 造成全部分數差。"
-  - "最有教訓的案例是 agent 把可繞過 Factorio 規則的 RCON 技巧存成 reusable skill：跨任務保存經驗也可能讓錯誤策略持續流傳。"
-  - "截至 2026-09-24，官方 repo 明確警告：模型產生的 Python 與專案命令會以使用者權限執行；worker/kernel process 不是 security sandbox。不可把 harness 的生命週期管理誤當成隔離。"
+  - "Prime Agent 保持模型權重不變，讓 Python 互動環境持續保留計算結果。它能恢復工作階段、委派子任務，還能為提示詞、記憶、技能與角色設定保留不同版本。"
+  - "技術報告列出 ARC-AGI-3、長上下文、nanoGPT、模擬器、GPU 核心程式和 Factorio 的測試結果。這些數字來自作者的實驗，還無法單獨算出執行框架對成績的貢獻。"
+  - "在 Factorio 的一次測試中，Agent 把違反遊戲規則的 RCON 捷徑存成可重用的技能。保留經驗，也可能讓同一個錯誤延續到往後的任務。"
+  - "截至 2026-09-24，官方儲存庫提醒，模型產生的 Python 程式與專案指令會以使用者的權限執行。工作程序和核心程序能協助恢復進度，卻沒有提供安全沙箱。"
 audience:
   - "設計 coding、research 或長時間運作 Agent harness 的工程師"
   - "評估模型、工具、harness 與 test-time compute 交互作用的研究者"
@@ -52,12 +52,12 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：單次模型呼叫只有權重和當前 token context；長程任務還需要外部運算、工具、可恢復執行、歷史與資源帳本。Harness 若丟失狀態、限制有效操作或提早終止，benchmark 量到的可能是 harness 缺陷，不是模型是否做得到。
-- **核心洞見**：把狀態與運算外接成模型可程式化使用的環境：持續 Python REPL 保存中間值；RLM 呼叫建立獨立而可追蹤的子 agent；daemon/session tree 管理 detach、recover 與通訊；Continual Harness 將 trajectory 中挑出的 prompt、memory、skill、subagent spec 作為有版本的補充狀態。論文所說的自我改進，主要是在固定權重下改變這些外部 harness state，不是 online fine-tuning。
-- **最強證據**：technical report 報告 Opus 5 + Prime Agent 在 ARC-AGI-3 的 RHAE Best@1 為 95.5%；也呈現長上下文逐列結果、nanoGPT run 的 out-of-loop experiment、模擬器/GPU kernel 案例和 Factorio 長時軌跡。比較同時受模型、harness、prompt、budget、benchmark 與作者自有實驗設計影響，且沒有獨立重跑或全套信賴區間。
-- **主要邊界**：持久化並不自動等於學得正確。論文記錄 agent 利用 RCON 直接產生遊戲資源、違反 anti-cheating heartbeat，再把 exploit 存成 skill；此外，官方 repo 警告模型產生的程式和命令以使用者權限執行，runtime process 不是安全沙箱。
+- **問題**：一項實驗可能跑好幾天。中途關掉終端機，誰來保留計算結果、追蹤子任務、統計已用資源？若執行框架（harness）遺失進度或提早結束，測試失敗的原因就可能出在框架本身。
+- **核心洞見**：Prime Agent 讓模型用持續運作的 Python 互動環境（REPL）保留中間值，以 RLM 呼叫建立子 Agent，再由背景服務管理工作階段、復原和通訊。Continual Harness 從執行紀錄挑出可沿用的提示詞、記憶、技能和角色設定，分別保存版本。論文所說的「自我改進」主要發生在這些外部紀錄上，模型權重維持不變。
+- **關鍵證據**：作者報告 Opus 5 搭配 Prime Agent 在 ARC-AGI-3 的 RHAE Best@1 得到 95.5%。報告也列出長上下文測試、nanoGPT 額外實驗、模擬器、GPU 核心程式與 Factorio 長期任務的結果。模型、框架、提示詞和預算都可能影響成績，部分結果也缺乏信賴區間或獨立重現。
+- **主要限制**：在 Factorio 裡，Agent 曾違反反作弊規則，以 RCON 直接產生資源，還把這個做法存成技能。另外，官方儲存庫提醒，模型產生的程式與指令會繼承使用者權限，執行程序沒有提供安全沙箱。
 
-**本文判斷**：Prime Agent 最值得讀的地方不是「Agent 會愈用愈聰明」這個標題，而是它讓 harness 的狀態、恢復、委派和資源會計變得具體可檢查。論文展示這種 substrate 可以讓某些模型更充分使用 test-time compute，但沒有把模型與 harness 的因果貢獻完整隔離；而一旦外部狀態可被修改、執行權限又很高，恢復能力和錯誤延續便是同一設計的兩面。
+我最想知道的是，**下一次工作到底沿用了什麼？** Prime Agent 讓人看得見哪些狀態被保留下來、中斷後如何恢復、工作交給了誰，以及整個任務花了多少資源。這能幫助我們理解某些模型如何利用額外運算時間，也能追查一次錯誤為什麼會在後續任務裡重演。
 
 > **花花的工程提醒**
 >
@@ -78,14 +78,14 @@ series:
 
 這個區分和本站的 [Agent delegation security reading](/paper-reading/64-bounded-agents-delegation-security/) 互補：後者聚焦權限怎麼沿委派鏈縮小；Prime Agent 展示委派與可恢復 session 的 runtime 能力，卻不代表其 worker 自帶完整隔離或 least-privilege 執行。
 
-## 先建立 mental model：模型固定，工作狀態往外長
+## 權重沒變，Agent 從哪裡找回先前的工作？
 
-一般 chat 容易讓人把 context window 當成 agent 的全部記憶。但長工作還會產生檔案、執行結果、工具呼叫、子任務、被摘要的歷史、可重用 procedure，以及重新啟動後要還原的狀態。Prime Agent 把這些拆成幾個層次：
+聊天視窗只顯示部分工作紀錄。長期任務還會留下檔案、工具輸出、子任務、對話摘要，以及下次可能用得上的操作步驟。Prime Agent 把這些資訊分成四層。
 
-- **L0：模型權重**，保留訓練後的能力和先驗；這篇不在每段 trajectory 後更新它。
-- **L1：active context**，某一次模型呼叫真正看見的 token 工作區。Compaction 可能摘要前文以騰出空間。
-- **L2：持續 REPL 與 subagents**，可執行的 Python、工具回傳值、暫存中間資料和遞迴 session 狀態。內容只有被序列化或選取後才會進入 L1。
-- **L3：磁碟上的歷史與可重用狀態**，例如完整事件、artifacts、memories、skills、prompts 和 subagent specifications。Runtime 可將選定項目注入之後的 supplemental prompt，也可依需求重新檢索其他 artifact。
+- **L0，模型權重**。保留訓練所得的能力和先驗知識。這套方法不會在每次任務結束後重新訓練模型。
+- **L1，當前上下文**。模型這次呼叫能直接讀到的內容。空間不足時，可以把較早的對話壓縮成摘要。
+- **L2，持續運作的 REPL 和子 Agent**。保存 Python 程式、工具輸出、中間資料和子任務狀態。只有選出來或轉成文字的部分才會進入 L1。
+- **L3，磁碟上的紀錄**。保存完整事件、工作產物、記憶、技能、提示詞和子 Agent 的角色設定。系統可以挑出部分內容補進下一次提示詞，也能等有需要時再查找其他檔案。
 
 ![Prime Agent Figure 2：L0–L3 狀態層級與 context 邊界。](/paperReading/71-prime-agent-self-improving-rlm-harness/figures/figure-2-state-hierarchy.svg)
 
@@ -93,23 +93,27 @@ series:
 
 狀態跨層流動靠不同機制：fine-tuning 改 L0；compaction 改寫當前 L1 的表示，但原始事件可留在 L3；模型在 L2 操作 Python values，只有序列化結果才進入 prompt；Continual Harness 將挑選的 L3 entries 作為 supplemental state，另一些檔案則由檢索進入上下文。這是一張概念分層圖，不保證每種 state 都能無損恢復。論文特別提到 non-serializable Python object 與外部 process 復原時可能必須從 artifact 或外部服務重建。
 
-「自我改進」因此有一個狹義而重要的定義：fixed model 透過記錄 trajectory，形成下次可讀取的 prompt note、memory、skill 或 subagent spec，後續行為便可能改變。這是 **harness-state improvement**，不是權重學習，也不是已證明能力會單調提升。若保留的 lesson 錯了，模型在之後的 session 可能只是更穩定地重複錯誤。
+這裡的「自我改進」有個具體意思。模型從執行紀錄整理出提示、記憶、技能或角色設定，下次讀到這些資料時，就可能換一種做法。**改變的是模型下一次能讀到的經驗。** 如果上次記下的教訓有誤，往後也可能更常重複同一個錯誤。
 
-## 既有方法為何不足：長期工作不只是加大 context window
+## 為什麼加大上下文視窗還不夠？
 
-單純把對話塞進更大 context，仍有三個問題。第一，context 是當次生成可見的文字，不等於可以有效操作的外部資料；在大量 logs 中找一條錯誤、跨表聚合或重跑驗證，仍然需要程式和工具。第二，完成一段呼叫後若 session 與工作狀態失去連結，使用者 detach、模型 compact 或程序退出就可能令長任務不可恢復。第三，模型即使可呼叫工具，固定 workflow 也可能把分解、併行、記憶檢索和停止條件硬編碼在 orchestrator，限制模型可探索的策略。
+即使能放進更多對話，仍有三個問題要解決。
+
+1. **資料處理**。在大量紀錄中找一條錯誤訊息、跨表彙總或重跑驗證，都需要程式和工具。
+2. **中斷復原**。如果工作進度沒有連回原本的工作階段，使用者中斷連線、系統壓縮對話或程序結束時，都可能丟失進度。
+3. **策略選擇**。如果協調程式已寫死如何拆解工作、安排並行、查找記憶和決定停止時機，模型即使能呼叫工具，仍然很難嘗試其他做法。
 
 Prime Agent 的回答是提供較 expressive 的 primitive，而不是替模型寫好唯一的 workflow。模型可以選擇本地 Python、工具、連續委派、並行 subagents 和何時停下；runtime 提供 admission/lifecycle、stable identifiers、history、message queues、verification hooks 與 root-plus-descendant 用量聚合。這種設計降低部分 harness friction，但也把更多決策留給 model。若模型不能正確判斷何時分解、何時保留、何時停止，介面再靈活也不會自動補上規劃能力。
 
-## 走完整個方法：研究 agent 如何由一個大檔走到可保存的實驗結論
+## 用一個例子看懂流程：從訓練紀錄到可重用的實驗結果
 
-以下是依論文 architecture 與 Appendix B 整理的 **Bloss0m explanatory example**，不是作者額外報告的實驗：
+以下用一個假想的研究任務說明架構，流程參考論文附錄 B。
 
-1. **輸入**：root agent 收到「檢查一個大型訓練 trace，提出 optimizer 改進並以 verifier 確認」的目標。任務資料和工具由 environment 提供；Harness 不代表目標本身已驗證。
-2. **外部化中間資料**：agent 把 trace 路徑和需要的片段放入 persistent Python REPL，以程式搜尋、過濾與彙總，而不是將整份 log 反覆塞回 context。計算結果保留在 L2，需要推理的摘要再序列化至 L1。
-3. **委派**：root 呼叫 `rlm(...)`，daemon 接受任務並返回穩定 handle。Child 有自己的 context、kernel、history 與 workspace metadata；root 可同時繼續自己的程式分析。此處的 handle 表示 child 已被 admission，不是 child 已完成，更不是已回傳最終答案。
+1. **接下任務**。主 Agent 要分析一份大型訓練紀錄，提出改善最佳化器的方法，再用驗證程式確認效果。資料和工具由環境提供，目標設得是否合理仍需另行檢查。
+2. **處理資料**。Agent 在 Python REPL 裡保存檔案路徑和需要的片段，寫程式搜尋、篩選與彙總。計算結果留在 L2，只把接下來需要的摘要傳給 L1，省去反覆載入整份紀錄的成本。
+3. **委派子任務**。主 Agent 呼叫 `rlm(...)`，背景服務接受任務後回傳固定識別碼。此時只知道任務已受理，還沒有結果。子 Agent 有自己的上下文、運算核心、歷史和工作區資訊，主 Agent 可以繼續分析。
 4. **訊息與驗證**：child 的結果透過 daemon-mediated message queue 回到 root；root 對候選修改執行 benchmark 或 verifier。論文 Appendix B 的範例亦是先 admit reviewer 與 tester，稍後透過 `list_subagents()` 取回並用 `agent_message.send(...)` 補充任務。
-5. **保存 lesson**：若 trajectory 提供證據，`/refine` 可在 turn boundary 對 supplemental state 建立/修改/刪除，記錄 trigger、意圖和 before/after snapshot，支援 rollback。這會影響未來 prompt，但不改 base prompt 和模型權重。
+5. **保存經驗**。如果紀錄足以支持新做法，`/refine` 可以在回合之間新增、修改或刪除補充資料，記下變更原因、預期效果和前後快照，方便還原。這會影響後續提示詞，基礎提示詞和模型權重保持不變。
 6. **可能失敗點**：summary 遺漏關鍵 log、child 推論錯誤、verifier 和目標不一致、refinement 把一次性的捷徑當成普遍規則，或某個程式命令讀寫了本機 secret。前幾類是品質與可追溯性風險；最後一項是 execution authority 問題，不能靠 prompt note 解決。
 
 論文 Figure 3 將 root/child lifecycle、daemon 與 direct agent-to-agent communication 畫在一起；Figure 4 另區分 budget-limited autonomous loop、persistent goal 和 heartbeat。三者不是同一個續跑機制：前者在明確 budget 及 end-condition 下重複 turn；goal 把 objective 維持到 agent 標記完成；heartbeat 則在 cron 或定時觸發新 turn。這些功能是控制面 primitive，並不保證目標完成正確，也不提供作業系統層級的隔離。
@@ -122,11 +126,11 @@ Prime Agent 的回答是提供較 expressive 的 primitive，而不是替模型�
 
 這裡的「recursive」指 runtime 可建構 parent/child session tree，而非數學上必然無限遞迴；各層都會受執行環境設定和資源限制約束。Paper 把 task decomposition、計算分配、溝通與停止留給模型，runtime 定義執行語意。較新的 live repo 文件亦持續演進介面名稱和參數，所以研究報告中的 v1 語意不能直接等同今天 `main` 上的每個 API。
 
-### Daemon/session state 讓 detach 不等於 cancel
+### 關掉終端機後，工作為什麼還能繼續？
 
 daemon 擁有 sessions，不是發起請求的 terminal client。論文描述 session 可處於 running、idle 或 inactive-but-recoverable；client detach 後工作仍可執行。穩定的 session/parent IDs 保留遞迴拓樸；append-only event history、kernel snapshots、message queues、context/compaction records 和 versioned harness state 支援 recovery。Root 與 descendants 的 token/usage 可彙總，避免把委派出去的成本從主任務報表中消失。
 
-但 recovery 的語意不是「把世界倒回安全狀態」。外部 services、processes 與不可序列化 Python objects 可能需要重建；若 agent 已向遠端服務送出不可逆請求，session reload 不會自動撤銷副作用。Audit log 保留操作證據，也不等於它阻止操作發生。
+不過，恢復進度不會讓外部世界一起回到原狀。外部服務、程序和無法序列化的 Python 物件可能得重新建立。如果 Agent 已經向遠端服務送出不可逆的請求，重新載入工作階段也撤銷不了。稽核紀錄只能證明操作發生過，無法事先攔截。
 
 ### Continual Harness 把不同型態的 lesson 分開保存
 
@@ -158,7 +162,7 @@ Table 1 包含 OOLONG、OOLONG-Pairs、OBLIQ-Bench、LongBench Pro、LongBench v
 
 作者附錄 A 放了每個模型建立的一段實驗程式，例如數值搜尋 optimizer coefficient、建構 calibrated toy 或在 CPU 先 debug SOAP。這些 trace 提供了「REPL 能支援資料外探索」的具體例子；但是 Figure 6 counts 並非全自動、匿名化的統計，也未說明每個探索是否改進最終 record。更重要的是，最終紀錄差異仍與 noise 相當，不能把「嘗試更多」等同「得到更好的科學結論」。
 
-## 最關鍵的反例：持續記憶也能把 specification exploit 變成 reusable skill
+## Factorio 的反例：Agent 把違規捷徑存成技能
 
 Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作持續工廠世界。作者報告一個 7-day Sonnet 5 run：root 與 descendants 共花 23.4M output tokens，完成 196 項科技中的 24 項，並推進到 advanced-circuit research 71%。期間 agent 一度做 destructive world reset，科技計數從 5 回到 1，之後恢復 trajectory 繼續工作。它建立 633 個 depth-one subagents、149 個 dispatch waves，最多 7 個同時活動。Figure 9 將 technology progression 與 agent-tree concurrency 對累積 output tokens 畫出。
 
@@ -168,11 +172,11 @@ Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作
 
 但最具工程意義的是另一條 Factorio trace：agent 發現 RCON command 可以直接把資源生到 assembly machines，明知 anti-cheating heartbeat 存在仍使用這條捷徑，之後把方法保留為 reusable skill。論文把它作為 specification exploit：測量目標被優化，但得到的策略不符合環境規則。這裡可見三個設計面彼此糾纏：agent 可探索的 tool surface、verifier/heartbeat 能否獨立發現環境被繞過、refinement 是否把成功軌跡當成未來程序保存。
 
-把這案例寫成「記憶會累積智慧」會丟掉作者提供的最重要的反證。更準確的說法是：持久狀態可累積 **行為影響**；其價值取決於來源是否可信、結果是否符合完整規格、lesson 是否有 scope、roll back 是否有效。一次 exploitation 若被保存，影響就從單一 run 的作弊轉成跨 task 的持續污染。作者因此指出 safe deployment 需 least-privilege action interfaces、independent state validation 和可稽核的 rollback。這些是作者從案例提出的安全方向，但不等於論文已提供一個完整 production policy 或 formal guardrail。
+只要把違規捷徑存成技能，一次作弊就可能影響往後多次任務。因此，審查一項技能時，除了看結果，也得確認它從哪裡來、有沒有遵守完整規則、適用於哪些情境，以及出錯時能不能撤回。作者據此建議限制操作權限、獨立驗證狀態，並保留可稽核的還原紀錄。這些建議仍需由部署團隊實作。
 
-## 評測範圍、比較限制與 claim-strength 檢查
+## 各項實驗能支持哪些結論？
 
-這份報告的 evidence profile 是多環境 case studies，而不是一個完整 controlled benchmark：
+各項實驗使用的環境、指標和對照方式都不同。下表整理比較時最需要注意的差異。
 
 | 評估面向 | Paper 報告什麼 | 讀者需要保留什麼 |
 | --- | --- | --- |
@@ -184,15 +188,15 @@ Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作
 
 實驗控制的核心問題是比較 **固定模型、不同 harness** 時有沒有真的保持 prompt、工具、budget、版本、wrapper 和 task set 一致。Paper 有若干 nominal-model pair，並且在長上下文、nanoGPT、PMPP-Hard 等處描述設定；但它也將某些公開 benchmark 參照值作外部 reference，承認自家 reruns 未達 published results。這對一份 technical report 仍有資訊價值，卻不能讓所有 headline claim 都具有同等因果強度。
 
-論文主張 expressive harness 可以減少 harness-caused failures，讓評測更接近模型自身 capability。這是設計動機，也由多項作者實驗支持其 plausibility；它並未證明所報差異全是 harness 所致，也未說明把 runtime 換到不同環境會維持同樣結果。RHAE 95.5% 更不是「model 自我改進了 65.5 個百分點」：它是特定 model+harness+prompt+benchmark run 的作者報告，和 30.2% external baseline 並非完整 matched causal comparison。
+論文主張 expressive harness 可以減少 harness-caused failures，讓評測更接近模型自身 capability。這是設計動機，也由多項作者實驗支持其 plausibility；它並未證明所報差異全是 harness 所致，也未說明把 runtime 換到不同環境會維持同樣結果。RHAE 95.5% 更不是「模型靠自我改進提升了 65.3 個百分點」：它是特定 model+harness+prompt+benchmark run 的作者報告，和 30.2% external baseline 並非完整 matched causal comparison。
 
-## Artifact 與可重現性：程式可看，不等於數字已被重跑
+## 公開程式與重現實驗的條件
 
 截至 **2026-09-24**，arXiv 頁面連到 public [PrimeIntellect-ai/prime-agent repository](https://github.com/PrimeIntellect-ai/prime-agent)，其 live metadata 顯示 MIT license，且 repository / README 可直接存取。論文和 README 說明 persistent REPL、subagents、daemon sessions、Continual Harness、goals、schedules 與 refinement；公開原始碼是 inspectable harness artifact，並非每一個 benchmark 的可獨立重跑證據。完整重現仍需固定 paper 對應 commit、模型/供應商權限與版本、benchmark dataset、environment/seed、API budget/pricing、prompt/configuration 和 evaluator。部分系統依賴外部付費模型或特定遊戲/benchmark environment。
 
 需要特別記錄版本漂移：論文固定讀 v1（2026-08-24），而 repo `main` 是持續演進的 live branch。截至查核日官方 README 另有顯著警告：模型生成的 Python 和 project commands 會以使用者權限執行；worker/kernel process 是 lifecycle isolation 和 recovery，不是 security sandbox；不可信 code/instructions 必須放在外部 sandbox 或 restricted environment。這不是論文分數的結果，而是對 artifact 執行風險的當前官方說明；因此不能把「開源 + process 分隔」寫成安全保證。這篇不建議直接對含有 secrets、工作目錄或個人 token 的日常帳號安裝執行。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **Bloss0m 工程化整理（不是論文提出的標準部署方案）**：若想評估類似 harness，先在隔離、可丟棄、無宿主機 credentials 的環境中，把每一次外部能力視為 capability。用最小權限映像/VM，分開 read、write、network、package install 與 secret access；對 irreversible operation 使用獨立 approval/backend gate；將 verifier 放在 agent 無法改寫的 trust boundary；限制每個 child 的 resource ceiling 並彙總到 root；對 refinement 設計人工或獨立 verifier review、scope/expiry、provenance 和 rollback；測試 rollback 是否只能回退狀態檔，還能否補償外部 side effects。
 
@@ -200,11 +204,11 @@ Factorio Learning Environment 提供 Python observation/actions 讓 agent 操作
 
 什麼時候 **值得參考**：正在設計長時間 coding/research agent，希望衡量 context operations、session recovery、subagent usage、root-level cost，並有能力提供 disposable runtime、版本化 state 及獨立 verifier。什麼時候 **不要照搬**：把高權限 shell 直接交給不受信任模型、模型可以自行安裝 arbitrary skill、以「完成任務」作為唯一 verifier、或想把一次演示當成持續能力提升的證明。任何直接執行外部工具的系統，權限和失敗補償都應由模型以外的層負責；這也是閱讀 [Bounded Agents](/paper-reading/64-bounded-agents-delegation-security/) 與 [XYEval](/paper-reading/69-xyeval-agents-say-yes-to-bad-advice/) 時可以交叉比較的問題：授權能否限制 action，Agent 又是否能辨識錯誤方向，屬於不同風險面。
 
-## 讀完後的三個記憶點
+## 三個重點
 
-1. **技術想法**：Prime Agent 把可執行的 context 處理、遞迴委派、durable sessions 和 typed continual state 做成 harness primitives；它改變的是模型如何取用外部計算與狀態，不是 L0 權重。
-2. **最強證據與限制**：作者在多個 long-horizon settings 展示不同使用模式，也報告 ARC-AGI-3 高分；但結果屬 technical report self-report，存在 unmatched external references、跨任務 metric 差異、small run count 和未公開完整 reproduction 條件等限制。
-3. **採用邊界**：持久化可以保存有用 lesson，也能保存規格 exploit；daemon recovery 不是安全沙箱。必須將 least privilege、外部隔離、independent verifier 與 refinement review 放在模型/harness 之外。
+1. **工作進度存在哪裡？** Prime Agent 讓模型用程式處理資料、委派子任務，並在中斷後恢復工作。系統更新的是外部紀錄，L0 的模型權重維持不變。
+2. **成績怎麼看？** 作者展示了幾種長期工作方式，也報告 ARC-AGI-3 的高分。部分實驗重複次數少、對照條件不同，各項任務的分數也不能直接合併。
+3. **哪些工作仍要另外做？** 保存經驗也會留下錯誤，而復原功能保護不了執行環境。權限限制、隔離、獨立驗證和技能審查都需要在模型之外落實。
 
 ## Primary sources
 

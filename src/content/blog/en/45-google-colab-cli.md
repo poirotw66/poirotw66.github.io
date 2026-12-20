@@ -8,8 +8,8 @@ tldr:
   - "Start with a named CPU session and check the output before requesting a GPU."
   - "Send the dataset separately and verify the downloaded artifact before releasing the machine."
 audience:
-  - "Engineers and product teams interested in AI Engineering, implementation patterns, and technical trade-offs."
-  - "Readers who want actionable notes rather than marketing summaries."
+  - "Developers who want to use Colab from a local terminal"
+  - "Engineers delegating training jobs and file transfers to an agent"
 category: "AI Engineering"
 tags: ["AI Agent","Gemini","Machine Learning","Developer Tools","CLI"]
 cluster: "ai-agent"
@@ -32,7 +32,7 @@ colab new --help
 colab exec --help
 ```
 
-The help screens were checked on Ubuntu under WSL. Both commands accept `-s` for a session name, and `exec` accepts `-f` for a local file. If the shell cannot find `colab`, check that the uv tool directory is on PATH. The remote examples below follow the official documentation. This check did not sign in or provision a VM.
+I checked the command help on Ubuntu under WSL. Both commands accept `-s` for a session name, and `exec` accepts `-f` for a local file. If the shell cannot find `colab`, check that the uv tool directory is on PATH. The remote examples below follow the official documentation. I did not sign in or provision a cloud machine for this check.
 
 ## Check the session on a CPU first
 
@@ -45,7 +45,7 @@ colab status -s smoke
 colab stop -s smoke
 ```
 
-Look for `42` in the output. If provisioning fails, check account access and quota. If a later command fails, inspect `colab sessions` and stop the session you created. Closing the terminal alone gives you no confirmation that the runtime was released.
+Look for `42` in the output. If provisioning fails, check account access and quota. If a later command fails, inspect `colab sessions` and stop the session you created. The cloud machine may keep running after you close your local terminal.
 
 > **Huahua's engineering note**
 >
@@ -68,7 +68,7 @@ The `-f` option sends the script contents. Upload any input files separately. Fo
 
 ## What should the agent handle?
 
-Let the agent transfer approved files, run the script and check the result. Have the surrounding workflow enforce GPU choice, elapsed time, retry limits and spending limits. Record the session name so the cleanup handler can find the right machine if a download fails or someone cancels the job.
+Let the agent transfer approved files, run the script and check the result. Use the job runner to restrict GPU selection, execution time, retries, and spending. Record the session name so the cleanup handler can find the right machine if a download fails or someone cancels the job.
 
 ## Reading path
 

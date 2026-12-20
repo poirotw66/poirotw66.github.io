@@ -6,7 +6,7 @@ updatedDate: 2026-10-16
 tldr:
   - "A new document does not invalidate every old rule; updates must account for effective dates, eligibility, exceptions, and fallback paths."
   - "After an Agent identifies pages to edit, teams still need to verify what should remain unchanged and test the answer users actually see."
-  - "A same-question repair retest rising from 9/11 to 11/11 describes one synthetic test set, not production impact or generalization."
+  - "After a fix, the system went from 9/11 to 11/11 on the same synthetic questions. How it handles new questions in production remains untested."
 audience:
   - "Engineers and architects building enterprise RAG, Agents, or knowledge systems"
   - "Technical leaders responsible for knowledge governance, review, and AI releases"
@@ -99,7 +99,7 @@ This is the change's **blast radius**: one new source can affect several direct 
 | v2 Updated | 9/11 on eleven v2 questions | Two updated answers missed required criteria | A model or architecture regression |
 | v2 Revised | 11/11 on the same v2 questions | Same-question retest after revision | Holdout generalization, production readiness or approval |
 
-**The v1 and v2 contracts differ.** Even within v2, Baseline and Updated change both the knowledge snapshot and scenario date; these numbers are not one continuous accuracy curve.
+**The questions and scoring criteria changed between v1 and v2.** Even within v2, Baseline and Updated change both the knowledge snapshot and scenario date; these numbers are not one continuous accuracy curve.
 
 The exercise began with six source documents, which produced eighteen draft Wiki pages and seventeen source-grounded claims. The team then froze ten questions as the v1 evaluation set. The v1 Baseline passed 8/10. That score describes one knowledge snapshot against those ten questions; it is not “the accuracy of LLM Wiki,” and it cannot be compared directly with the later v2 score because v2 used eleven different questions.
 
@@ -135,7 +135,7 @@ This is an **editorial template based on the existing synthetic exercise**, not 
 | Regression | SYN-01 for new conditions/date; SYN-04 for historical path; SYN-06 for fallback after network failure |
 | Release gate | Save the user-visible answer, rubric and versions; do not publish without content-owner approval |
 
-SYN-04 identifies the existing historical-preservation test's role; this template does not invent a new case score or claim a production release.
+SYN-04 checks whether older cases still get the original instructions. The template reuses that test without assigning a new score.
 
 I call this approach a **Knowledge Change PR**:
 

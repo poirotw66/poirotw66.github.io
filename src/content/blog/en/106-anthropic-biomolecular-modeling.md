@@ -34,7 +34,7 @@ This article separates Anthropic's first-party results from engineering interpre
 
 ## Three different claims are hiding inside the headline
 
-The official material covers three distinct result layers:
+Anthropic reports three kinds of results:
 
 | Layer | What Anthropic reports | How to read it |
 | --- | --- | --- |
@@ -122,9 +122,9 @@ But “runnable” and “correct” must stay separate. The same post describes
 - Larger capability runs probe a compute boundary and are not automatically accuracy benchmarks.
 - Adoption still needs domain-specific validation, external structure comparisons, and wet-lab confirmation.
 
-If a platform records only “job completed,” it turns capacity expansion into a false scientific-validity signal. Provenance should retain mode, token count, GPU topology, recycle count, reference structure, quality metric, and uncertainty state.
+A “job completed” message tells you that the system could finish the calculation. It says nothing about whether the prediction was accurate. Provenance should retain mode, token count, GPU topology, recycle count, reference structure, quality metric, and uncertainty state.
 
-## The cost story is compelling, but it is in-silico evidence
+## What the cost savings mean for simulated results
 
 The post also connects inference optimization to protein-design resource curves. Anthropic compares a prior campaign that could spend up to USD 10,000 per target, roughly 2,500 NVIDIA H100 GPU hours. In the new experiment, a single Claude model used one H200 for 24 hours, a roughly 1,100-word prompt, no sub-agents, and no human steering; three Claude models were run across 16 targets.
 
@@ -152,7 +152,7 @@ Public code is strong evidence, but it is not independent validation. Before ado
 - fast-mode numerical drift still needs a task-specific scientific metric;
 - protein-design ipSAE does not replace wet-lab validation.
 
-These limits do not make the work uninteresting. They make the engineering conclusion clearer: this is a valuable acceleration reference release, not a production security certificate or a certificate of scientific correctness.
+The code is a useful reference. Publishing it alone cannot establish that a deployment is secure or that its predictions are scientifically valid.
 
 ## A practical adoption path for AI-assisted optimization
 
@@ -170,7 +170,7 @@ The same gates apply to general LLM inference. The checks may become logits, sam
 >
 > The enduring lesson is not that an agent can write GPU kernels. It is that a clever patch becomes an engineering artifact only when it is comparable, reversible, and accountable. Speed is worth advertising after that contract exists.
 
-## A next reading path
+## Further reading
 
 If you are designing an agent runtime, start with the [AI Agent architecture guide](/en/blog/64-ai-agent-guide/) for execution envelopes, tool permissions, and failure recovery. For model and platform economics, read [How to estimate LLM inference cost](/en/blog/94-llm-api-pricing-inference-cost/). For hardware integration boundaries, compare [Model Hardware Standard](/en/blog/97-model-hardware-standard/); for asymmetric planning and execution, see [A Gemini 3.8 Flash coding-agent workflow](/en/blog/100-gemini-3-8-flash-coding-agent-workflow/).
 

@@ -45,12 +45,12 @@ The evidence supports a narrower conclusion. On the two multimodal long-document
 
 - **Problem:** Traditional approaches often collapse figures and tables into captions, losing cells, panels, axes, and cross-page relationships.
 - **Core insight:** Use textual proxies for retrieval while preserving dereferenceable raw artifacts; combine explicit graph relations with dense similarity to find evidence.
-- **Strongest evidence:** Tables 2–4 and Figure 2 show an overall lead, attribute most of the gain to graph construction, and show a larger gap on long-document slices.
-- **Main boundary:** Abstention, parser errors, entity alignment, cost, and latency are not solved by aggregate accuracy.
+- **Key evidence:** Tables 2–4 and Figure 2 show an overall lead, attribute most of the gain to graph construction, and show a larger gap on long-document slices.
+- **Main limitation:** Abstention, parser errors, entity alignment, cost, and latency are not solved by aggregate accuracy.
 
 > **Huahua in one sentence**
 >
-> The adoption question is not “does the corpus contain images?”; it is “how often do valuable questions require the correct table coordinate, spatial relation in a figure, or cross-page text–image link?” Measure that rate before paying to build a graph.
+> Sample the questions that matter most to users. How many require an exact table cell, a spatial relationship in a figure, or a link across pages? Check that proportion before investing in a graph.
 
 ## Evidence Map
 
@@ -70,29 +70,29 @@ The evidence supports a narrower conclusion. On the two multimodal long-document
 
 *Figure 1, the framework overview in Section 2: it shows why figures, tables, and equations remain retrievable artifacts rather than being reduced to captions. See the [original Figure 1 anchor](https://arxiv.org/html/2510.12323v1#S2.F1) and [arXiv HTML figure endpoint](https://arxiv.org/html/2510.12323v1/framework.png). The arXiv source states a perpetual non-exclusive license; this article preserves attribution and follows the [arXiv reuse terms](https://info.arxiv.org/help/license/index.html).*
 
-## Core intuition: retrieval proxies and answer evidence need different jobs
+## Core intuition: use descriptions to find figures and originals to answer questions
 
-Traditional multimodal RAG often combines “make the image searchable” and “let the model understand the image” into one step: generate a caption and then treat that caption as the image. A caption can be useful for semantic search, but it is not a reliable substitute for table coordinates or spatial relationships. RAG-Anything changes that control point by separating the jobs: textual proxies help locate candidates, while the answer stage returns to the original table or figure.
+Traditional multimodal RAG often combines “make the image searchable” and “let the model understand the image” into one step: generate a caption and then treat that caption as the image. A caption can be useful for semantic search, but it is not a reliable substitute for table coordinates or spatial relationships. RAG-Anything uses text descriptions to find candidates, then returns to the original table or figure to answer the question.
 
 The dual graph does not mean that every signal should become an edge. Explicit relations answer which elements are connected; the dense index recovers semantically close material without a graph edge. The useful mental model is: **the graph preserves navigable structure, embeddings recover semantic neighbors, and raw artifacts preserve the detail needed for final interpretation.**
 
-## Walk one example through the method: retrieve 2020 wages from a report
+## A worked example: retrieve 2020 wages from a report
 
 Take the question “What were Wages and salaries in 2020?” from the qualitative case in Figure 4:
 
 1. **Input:** The parser separates prose and a table while preserving the page, headers, row labels, cells, and original table image.
 2. **Intermediate representation:** A VLM creates a searchable description; the graph retains clues connecting `Wages and salaries`, `2020`, and the value, with an anchor back to the raw table.
-3. **Retrieval decision:** The dense path finds the table through salary semantics; the structural path follows row and column relations toward a candidate cell; fusion and reranking select the artifact.
+3. **Retrieval decision:** Semantic search finds the table by matching related terms such as “salary” and “wages.” Graph links point to the relevant row and column. The system combines and reranks these results to select the table.
 4. **Output:** Instead of answering from the caption alone, the system dereferences the table and lets the VLM read **26,778 million** at the intersection.
-5. **Likely failure:** A wrongly split merged cell, a misaligned `2020` column, or faulty entity alignment can make the graph confidently navigate the wrong structure—the boundary illustrated by Appendix A.5.
+5. **Likely failure:** A wrongly split merged cell, a misaligned `2020` column, or faulty entity alignment can lead the system to the wrong cell even when it finds the right table (Appendix A.5).
 
-This is not a new experiment. It is a teaching trace derived from the paper's Figure 4 qualitative case.
+
 
 ## From a document to an index: more than multimodal embeddings
 
 ### 1. Modality-specific parsing: define the data unit before the model
 
-Section 2.2 decomposes a source $k_i$ into $c_j=(t_j,x_j)$, where $t_j$ is a type such as text, image, table, or equation, and $x_j$ is its corresponding raw content. That notation establishes a data contract. Paragraphs should retain paragraph/list boundaries; figures should retain captions, cross-references, and nearby context; tables should retain headers, cells, and values; an equation should be a symbolic expression tied to surrounding variable definitions, not a noisy OCR string. [Section 2.2 and Equation (1)](https://arxiv.org/html/2510.12323v1) are the first important evidence anchor.
+Section 2.2 decomposes a source $k_i$ into $c_j=(t_j,x_j)$, where $t_j$ is a type such as text, image, table, or equation, and $x_j$ is its corresponding raw content. That notation establishes a data contract. Paragraphs should retain paragraph/list boundaries; figures should retain captions, cross-references, and nearby context; tables should retain headers, cells, and values; an equation should be a symbolic expression tied to surrounding variable definitions, not a noisy OCR string. [Section 2.2 and Equation (1)](https://arxiv.org/html/2510.12323v1) define these units.
 
 The paper describes high-fidelity extraction with specialized parsers and uses MinerU for text, images, tables, and equations in its shared experimental setting (Section 3.1). As of 2026-08-09, the official repository exposes MinerU, Docling, and PaddleOCR parser options and permits insertion of a pre-parsed `content_list`. Those are implementation capabilities, not evidence that the paper evaluated every parser. The distinction matters because a table error compounds downstream: if merged cells are split incorrectly, no later graph traversal can recover the correct row–column relation.
 
@@ -100,7 +100,7 @@ For each non-text unit, context-aware VLM prompts produce two textual proxies: a
 
 ### 2. Dual graph: retain two different signals
 
-The first graph is a cross-modal knowledge graph. Every non-text unit has a multimodal anchor $v_j^{mm}$; fine-grained entities and relations extracted from its description connect back to that anchor through `belongs_to` edges (Equations (3)–(4) in Section 2.2.1). “Blue line in the legend,” “2020,” and “wages” can thus lead to a particular figure or table, rather than merely occurring in a caption. The paper’s Figure 3 multi-panel t-SNE example uses panel $\leftrightarrow$ caption $\leftrightarrow$ axis relations to avoid confusing the neighboring content-space panel with the style-space panel. Figure 4 uses row $\leftrightarrow$ column $\leftrightarrow$ unit relations to target a particular cell. This is a data-model promise, not visual understanding that a VLM automatically guarantees.
+The first graph is a cross-modal knowledge graph. Every non-text unit has a multimodal anchor $v_j^{mm}$; fine-grained entities and relations extracted from its description connect back to that anchor through `belongs_to` edges (Equations (3)–(4) in Section 2.2.1). “Blue line in the legend,” “2020,” and “wages” can thus lead to a particular figure or table, rather than merely occurring in a caption. The paper’s Figure 3 multi-panel t-SNE example uses panel $\leftrightarrow$ caption $\leftrightarrow$ axis relations to avoid confusing the neighboring content-space panel with the style-space panel. Figure 4 uses row $\leftrightarrow$ column $\leftrightarrow$ unit relations to target a particular cell. The system has to record these relationships explicitly for retrieval to work.
 
 The second graph is text-based. For chunks where $t_j=\text{text}$, RAG-Anything performs named-entity and relation extraction in the style of text-centric LightRAG/GraphRAG pipelines (Section 2.2.1). The authors intentionally do not replace the text graph with VLM context: ordinary text has its own dense semantic and relational signal. That separation matters. A single monolithic graph can let an image description overwrite source prose, or demote a table’s cell structure to mere entity names.
 
@@ -118,7 +118,7 @@ Section 3.1 evaluates on DocBench (229 documents, five document domains, 1,102 e
 
 Baselines are direct-document GPT-4o-mini, text-graph LightRAG, and multimodal MMGraphRAG. All baseline implementations use GPT-4o-mini as the backbone LLM, MinerU parsing, 3,072-dimensional `text-embedding-3-large`, and `bge-reranker-v2-m3`. Graph methods have a combined entity/relation limit of 20k tokens and a chunk limit of 12k tokens; answers are constrained to one sentence. Direct GPT-4o-mini receives document pages rendered as images at 144 dpi, capped at 50 pages. GPT-4o-mini then assigns binary accuracy to every answer (Section 3.1 and Appendix A.4). The common configuration is useful control, but it also means evaluator commonality, a 50-page baseline cap, and one-sentence scoring cannot measure citation completeness or calibrated refusal.
 
-## Table 2: first overall is not first on every safety slice
+## Table 2: highest overall accuracy, lower accuracy on unanswerable questions
 
 On DocBench, Table 2 reports **63.4%** overall accuracy for RAG-Anything, compared with 61.0 for MMGraphRAG, 58.4 for LightRAG, and 51.2 for GPT-4o-mini. That is a 12.2-point lead over the direct model and a 2.4-point lead over the strongest listed RAG baseline. Domain slices are not uniform: RAG-Anything leads Finance at 67.0 and News at 66.3, but scores 61.4 in Academia versus MMGraphRAG’s 64.3, and 61.5 in Government versus 64.9. The table therefore does not justify “dual graphs are uniformly superior for every document.”
 
@@ -126,7 +126,7 @@ The type slices explain its likely fit. Text-only accuracy is 85.0, tied with Li
 
 ## Table 3 and Figure 2: the long-context gain is a quality/cost trade-off
 
-On MMLongBench, Table 3 gives RAG-Anything **42.8%** overall, versus LightRAG 38.9, MMGraphRAG 37.7, and GPT-4o-mini 33.5. It leads Research reports (46.6), Academic papers (38.7), Guidebooks (43.9), and Financial reports (43.6), but not every type: GPT-4o-mini reaches 44.0 on Tutorials versus 43.5, and MMGraphRAG reaches 46.9 on Administration versus 45.7. The system is not an all-layout winner; it improves the aggregate across several, not all, domains.
+On MMLongBench, Table 3 gives RAG-Anything **42.8%** overall, versus LightRAG 38.9, MMGraphRAG 37.7, and GPT-4o-mini 33.5. It leads Research reports (46.6), Academic papers (38.7), Guidebooks (43.9), and Financial reports (43.6), but not every type: GPT-4o-mini reaches 44.0 on Tutorials versus 43.5, and MMGraphRAG reaches 46.9 on Administration versus 45.7.
 
 For DocBench, Figure 2 reports the gap to MMGraphRAG above 100 pages: **68.2 vs. 54.6** for 101–200 pages and **68.8 vs. 55.0** for 200+ pages—both gaps exceed 13 points. The methods are more comparable on short documents. The MMLongBench length buckets report gains of 3.4, 9.3, and 7.9 points for 11–50, 51–100, and 101–200 pages. This supports the qualified statement that structural retrieval becomes more valuable when evidence is dispersed across pages and modalities. It does not report ingestion latency or index footprint, and therefore does not answer what those 13 points cost in parsing, VLM description, embeddings, graph updates, and query reranking. A production adoption chart should put local cost per page, p95 latency, and index bytes/page beside Figure 2.
 
@@ -144,7 +144,7 @@ Figures 3 and 4 make the intended benefit concrete. The first asks the system to
 
 *Figure 3, Section 3.3 of the paper (multi-panel visual reasoning case study): the query requires identifying cluster separation patterns from a multi-panel figure, where RAG-Anything's cross-modal graph successfully isolates the relevant panel via linked captions and axis anchors. See the [original Figure 3 anchor](https://arxiv.org/html/2510.12323v1#S3.F3) and [arXiv HTML figure endpoint](https://arxiv.org/html/2510.12323v1/Case_Study_2.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
 
-Appendix A.5 constrains the optimistic story. Failure class one is **text-centric retrieval bias**: even when a question explicitly names a figure, a system can retrieve keyword-rich text at the wrong granularity. Figure 11 is a cross-modal-noise case in which every evaluated method misses information in the specified image. Failure class two is **document-structure processing challenge**: systems use rigid top-to-bottom, left-to-right scanning and fail on tables that require column-wise reading or diagrams with non-linear flows. In Figure 12, the GEM row has no dedicated cell boundary and the `Joint` and `Slot` columns merge; all methods extract the data incorrectly. This is a useful failure taxonomy—retrieval bias, spatial/layout bias, and parser ambiguity from irregular structure—not a problem that an additional reranker automatically solves.
+Appendix A.5 describes two common failures. The first is **text-centric retrieval bias**: even when a question explicitly names a figure, a system can retrieve keyword-rich text at the wrong granularity. Figure 11 is a cross-modal-noise case in which every evaluated method misses information in the specified image. Failure class two is **document-structure processing challenge**: systems use rigid top-to-bottom, left-to-right scanning and fail on tables that require column-wise reading or diagrams with non-linear flows. In Figure 12, the GEM row has no dedicated cell boundary and the `Joint` and `Slot` columns merge; all methods extract the data incorrectly. This is a useful failure taxonomy—retrieval bias, spatial/layout bias, and parser ambiguity from irregular structure—not a problem that an additional reranker automatically solves.
 
 ## Limitations and unsupported interpretations
 
@@ -154,7 +154,7 @@ The evidence does not isolate the value of entity alignment, graph-edge types, V
 
 The official [GitHub repository](https://github.com/HKUDS/RAG-Anything) is public and cloneable, under an MIT licence, with PyPI/`uv sync` installation instructions, examples, tests, and a `reproduce/` directory. **Code status: usable.** The README demonstrates `rag.process_document_complete(...)` and `aquery(..., mode="hybrid")`, and documents `mineru`, `docling`, and `paddleocr` parser choices. This is enough for a functional proof of concept; it is not automatically a reproduction of the paper’s numbers.
 
-Execution still requires user-provided LLM, embedding, and vision endpoints/API keys. MinerU downloads models; Office conversion requires LibreOffice; PaddleOCR has a platform-specific `paddlepaddle` dependency. **Data/checkpoint/demo status: no single author-provided, fixed-version benchmark artifact was found that one-command verifies Tables 2–4; do not claim numerical reproducibility.** A replication should pin paper v1, repository commit, parser/model versions, the 144-dpi/50-page direct-baseline rule, prompts, token limits, and evaluator; it must independently check how DocBench and MMLongBench source data are licensed and acquired. If data are gated or API model behavior has changed, report a partial reproduction rather than a binary success/failure.
+Execution still requires user-provided LLM, embedding, and vision endpoints/API keys. MinerU downloads models; Office conversion requires LibreOffice; PaddleOCR has a platform-specific `paddlepaddle` dependency. **The authors’ public materials do not include a single versioned package for reproducing Tables 2–4.** A replication should pin paper v1, repository commit, parser/model versions, the 144-dpi/50-page direct-baseline rule, prompts, token limits, and evaluator; it must independently check how DocBench and MMLongBench source data are licensed and acquired. If data are gated or API model behavior has changed, report a partial reproduction rather than a binary success/failure.
 
 ## Engineering decision matrix: when to use it, when to stay simple
 

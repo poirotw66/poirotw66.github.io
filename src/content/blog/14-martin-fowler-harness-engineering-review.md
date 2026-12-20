@@ -1,15 +1,17 @@
 ---
 title: "Harness Engineering 解釋：Birgitta Böckeler 的 AI 寫碼工作流"
-description: "依 Birgitta Böckeler 的說法，Harness Engineering 是包在 coding agent 外層的控制迴路：前饋 guides 加上回饋 sensors；信任是可設計的控制，不是感覺。"
+description: "Agent 一再犯同樣的錯，該補文件還是加測試？用 Birgitta Böckeler 的分類，找出團隊在哪一步缺少指引或檢查。"
+
 pubDate: 2026-05-29
 updatedDate: 2026-12-12
 reviewedDate: 2026-12-12
 tldr:
-  - "Harness Engineering 是包在 coding agent 外層的控制迴路：前饋 guides 加上回饋 sensors"
-  - "信任是可設計的控制，不是感覺——並整理 Böckeler 的 guides、sensors 與 regulation 分類"
+  - "指引讓 Agent 動手前知道規則，檢查工具則在修改後指出哪裡不符合要求。"
+  - "Agent 寫的測試即使全部通過，也可能和程式碼一起誤解需求。"
+
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","架構模式","Anthropic"]
 cluster: "ai-agent"
@@ -18,42 +20,25 @@ clusterOrder: 11
 image: "/blog/14-martin-fowler-harness-engineering-review/title_image.webp"
 showToc: true
 ---
-依 Birgitta Böckeler 對 coding agent 的界定，**Harness Engineering** 就是包在模型外的**外層控制迴路**：**前饋 guides** 在 Agent 行動前引導行為，**回饋 sensors** 在行動後觀測結果並觸發修正。信任不是感覺，而是**可設計的控制**。
+假設團隊規定介面層不能直接查資料庫，Agent 卻一再寫出這種程式碼。該把規則寫進 `AGENTS.md`，還是加一項架構測試？
 
-這篇筆記拆解 Böckeler 2026 年 4 月刊於 martinfowler.com 的文章 [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html)：guides 與 sensors、computational 與 inferential、三類 regulation，以及行為 harness 仍缺的地方。
-
-> **邊界**：業界常把「Harness」寬義成「Agent 裡除了模型以外的一切」。Böckeler 刻意聚焦 **outer harness**——產品內建 system prompt、檢索、編排之外，**你為自己的系統加上的**程式碼、設定與執行邏輯。
+Birgitta Böckeler 在 2026 年 4 月的 [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html) 裡把這兩種做法分開看。前者在動手前給指引（guide），後者在改完後檢查結果（sensor）。團隊能自行加上的程式、設定和執行規則，就是她討論的 **outer harness**。產品內建的系統提示詞、檢索和任務分派機制則不在這篇文章的討論範圍內。
 
 > **花花的一句話**
 >
-> 喵～要怎麼相信 AI 寫的程式碼？信任不是憑感覺，而是要設計好「感測器」和「控制迴路」，讓它在我們審查前就能自己抓到錯誤喔！
+> 喵～寫清楚哪條路不能走，也要告訴我走錯時該往哪裡繞呀！
 >
 > **花花的工程提醒**
 >
-> 建立對 Coding Agent 的信任仰賴可設計的前饋與回饋機制（guides/sensors）。在 outer harness 中實作控制邏輯，能有效提高首次正確率，並讓系統在人工審查前具備自我修正能力。
+> 試著讓測試失敗一次。光看錯誤訊息，Agent 能找到違規的位置和正確的寫法嗎？
 
-## 背景：為什麼工程師天然不信任 AI 產碼
+## 為什麼指引和檢查都需要？
 
-LLM **非決定**、**不知你的脈絡**、也**不以人類意義上的「理解程式」運作**（Böckeler 用 token 思維描述）。在這種前提下，外層 Harness 要同時做到：
+即使收到同一個要求，模型每次產生的程式也可能不同。它也未必知道團隊為什麼把資料存取集中在特定模組。外層的控制機制有兩個目的：提高一次做對的機率，以及讓 Agent 在送審前就有機會修正錯誤。
 
-1. **提高第一次就做對的機率**——少浪費 token、少返工。
-2. **在人眼審查前盡量自我修正**——降低 review toil、提升系統品質。
+如果只有檢查，Agent 可能每次都要等測試失敗，才發現介面層不能直接查資料庫。如果只有文件，違規時又可能沒人發現。
 
-這與 OpenAI 的「可觀測、可驗證、可強制架構邊界」同向；差別在 Böckeler 提供**分類法**，讓你可以盤點「我們已經有哪些控制、缺哪一類」。
-
-## 核心框架一：Guides（前饋）與 Sensors（回饋）
-
-Harness 同時需要**預防**與**偵測修正**：
-
-| 類型 | 英文 | 時機 | 目的 |
-|------|------|------|------|
-| 指南 | Guides | Agent **行動前** | 預期不想要的輸出，引導行為 |
-| 感測器 | Sensors | Agent **行動後** | 觀測結果，觸發自我修正 |
-
-**只有回饋**的典型症狀：Agent 反覆犯同一類錯——每次 linter 都紅，卻沒有被「教會」規則。
-**只有前饋**的典型症狀：AGENTS.md 很長，但從不驗證 Agent 是否遵守，規則變成祈禱文。
-
-成熟做法是兩者並用，且回饋訊號最好**為 LLM 消費而設計**：例如 linter 輸出內嵌「請依專案 X 慣例修正 Y」——Böckeler 稱這是一種正向的 prompt 注入，讓修正迴路**可機讀、可自動迭代**。
+兩者搭配時，連錯誤訊息都可以是下一步的指引。例如：「這個畫面直接查詢了資料庫。請改用專案的訂單服務，範例見訂單查詢頁。」這就是 Böckeler 所說的正向提示詞注入。
 
 ### 原文中的對照範例
 
@@ -77,40 +62,24 @@ Harness 同時需要**預防**與**偵測修正**：
 
 Böckeler 引用 **Ashby 必要多樣性定律**的直覺：控制器的複雜度必須匹配被控系統；對 Agent 而言，意味著不能只用一種感測器打天下。
 
-## 轉向迴路（Steering loop）：人的工作是改 Harness
+## 同一個錯誤反覆出現時，先改哪裡？
 
-當同一問題**反覆出現**，工程反應應是：
+先看 Agent 動手前有沒有拿到正確指引，再看出錯後能不能及時察覺。這就是 Böckeler 所說的 steering loop。工程師也可以請 Agent 協助補強這兩處，例如從現有程式碼整理操作範例，或把模組引用規則寫成結構測試。
 
-- 加強 **guide**（讓它下次別再那樣做），或
-- 加強 **sensor**（讓它做錯後立刻被糾正），或兩者都做。
+## 應該在哪個時間點檢查？
 
-Coding Agent 也降低了「寫 Harness」的成本：用 Agent 生成結構測試、從觀察到的模式起草規則、從 codebase 考古寫 how-to——這與 OpenAI 用 Agent 做「垃圾回收式」漂移清理是同一 spirit，但 Böckeler 把它寫成**任何規模團隊**都能採用的習慣。
+- **提交前**：先跑速度快的 linter、基本測試，必要時請 Agent 快速審查。
+- **整合後**：再執行耗時的突變測試，或需要通盤了解整個專案的程式碼審查。
+- **定期檢查**：找出沒人再用的程式碼、測試沒涵蓋的部分，以及相依套件的漏洞。
+- **正式環境**：留意服務是否達到 SLO、日誌有沒有異常，也可請模型抽查回覆品質。
 
-## 品質左移：在生命週期上鋪感測器
+若每個 PR 都得等所有模型審查完成，時間和費用很快就會累積。先按出錯的影響決定哪些檢查非得在合併前通過，哪些可以排到稍後。
 
-持續整合的老問題在 Agent 時代被放大：**檢查要放在時間軸哪一段？**
+## 三種檢查目標
 
-**變更生命週期內（feedforward + feedback on change）**
+### 1. 程式碼容易維護嗎？
 
-- 整合前、甚至 commit 前：夠快就左移——linter、快測、輕量 review agent。
-- 整合後 pipeline：較貴的再跑一遍——mutation testing、需要全局視角的 code review。
-
-**持續漂移與健康感測（continuous sensors）**
-
-- 漸進累積的問題：死碼、覆蓋率品質、依賴漏洞掃描。
-- 執行時回饋：SLO 退化、log 異常、AI judge 抽樣回應品質等。
-
-Inferential 感測器**不能全部堆在 PR 門禁**——成本與延遲會拖垮吞吐；要按**臨界性**分配，這點與 OpenAI 縮短 PR 生命週期、減少阻擋式 gate 的敘事可以並置思考：不是不檢查，而是**檢查重新配置**。
-
-## 三類 Regulation：維護性、架構適配、行為
-
-Böckeler 用「調節目標」切 Harness，避免「Harness」一詞過空。
-
-### 1. Maintainability harness（目前最成熟）
-
-本文多數例子都屬這類：內部品質、可維護性、風格、結構。既有工具鏈可直接接上。
-
-他把**常見 Coding Agent 失敗模式**對照到這類 Harness 的覆蓋力（摘要如下）：
+這類檢查最成熟。Böckeler 比較了傳統工具和模型各能發現哪些問題。
 
 | 失敗模式 | Computational 感測器 | Inferential 感測器 | 備註 |
 |----------|---------------------|-------------------|------|
@@ -118,65 +87,33 @@ Böckeler 用「調節目標」切 Harness，避免「Harness」一詞過空。
 | 語意重複、冗餘測試、暴力修補、過度工程 | 部分 | 可部分、貴且不穩 | 不適合每次 commit 都跑 |
 | 誤診問題、過度功能、誤解需求 | — | 偶爾 | **若人類沒定義清楚要什麼，無法保證正確性** |
 
-最後一列很重要：Harness 不能取代**需求與意圖**；它只能讓「已定義的好」被維持。
+最後一列最容易被忽略。如果團隊自己也不確定使用者需要什麼，測試再多也答不了這個問題。
 
-### 2. Architecture fitness harness
+### 2. 架構能否滿足實際需求？
 
-對應 **Fitness Functions**（演化式架構語彙）：
+演化式架構裡的適應度函數（fitness functions）可以用來檢查系統有沒有持續達到要求。例如，先在 Skill 寫清楚效能目標和日誌規範，改完後再跑效能測試，並檢查日誌是否足以追查錯誤。
 
-- 前饋：Skill 寫效能目標、可觀測性慣例（logging 標準）。
-- 回饋：效能測試、要求 Agent 反思「手邊 log 是否足夠除錯」。
+### 3. 實際行為符合需求嗎？
 
-這橋接了「程式寫得漂亮」與「系統在生產環境表現可接受」。
+假設需求是「訪客可以看訂單，但不能更改」，Agent 卻把它理解成「訪客可以編輯」。如果它照這個理解寫程式和測試，測試全部通過也可能代表功能做錯了。
 
-### 3. Behaviour harness（大象在房間裡）
+Böckeler 提到 Thoughtworks 試過由人先確認測試資料和預期結果（approved fixtures）。這對某些專案有效，但未必適合所有領域。也可以對照 [OpenAI 的專案規則](/blog/11-harness-engineering/)和 [Anthropic 的功能清單與瀏覽器測試](/blog/10-effective-harnesses-for-long-running-agents/)，看看哪些驗收條件仍需要人判斷。
 
-**功能行為是否符合需求？** 多數高自主團隊現狀是：
+## 為什麼舊專案比較難加上檢查？
 
-- **前饋**：功能規格（從一句話到多檔描述）。
-- **回饋**：AI 生成的測試全綠、覆蓋率、有人再加 mutation、最後人工測。
+新專案一開始就可以挑選方便驗證的工具。強型別語言有型別檢查器，模組分工清楚就能用 ArchUnit 檢查相依關係，Spring 等框架則能替 Agent 處理一部分實作細節。
 
-Böckeler 認為**過度信任 AI 自生成測試**仍不足以降低監督。Thoughtworks 內部有 **approved fixtures** 模式見效，但**無法一體適用所有領域**——不是 wholesale 解法。
+舊專案可能連模組之間該怎麼分工都還沒釐清。即使從共用範本開始，日後範本更新，已經建立的服務也未必會跟著更新。若指引要靠模型解讀，同一條指令每次執行的結果還可能不同，回歸測試就更難做。
 
-這直接補上 [OpenAI 11](/blog/11-harness-engineering/) 與 [Anthropic 長任務 10](/blog/10-effective-harnesses-for-long-running-agents/) 之間的缺口：前者強調 repo 與 E2E 可重現，後者強調 feature list 與瀏覽器自動化，但「**行為 harness 的通解**」仍待業界共識。
+## 哪些決定還得靠人？
 
-## Harnessability：Greenfield vs Legacy
+工程師看到一個 300 行的函式，可能會想起以前除錯花了多久，也知道團隊願意為哪個期限暫時接受這筆技術債。Agent 光讀程式碼，很難知道某個寫法是多年習慣，還是改了就會破壞相容性的約定。把共通規則寫下來，人才有時間處理這些取捨。
 
-不是每個 codebase 都同樣好「套繩」：
+## 其他團隊怎麼做？
 
-- 強型別 → 型別檢查天然是 sensor。
-- 清楚模組邊界 → ArchUnit 類規則可寫。
-- Spring 等框架 → 抽象掉 Agent 不必碰的細節，**隱性提高成功率**。
-
-**Greenfield** 可從第一天選技術棧與架構，決定未來可治理性。
-**Legacy、技術債重**的系統往往**最需要 Harness、也最難建**——這是投資順序上的現實。
-
-**Harness templates**（對應企業常見 service template）：為 API 服務、事件處理、儀表板等拓撲打包 guides + sensors。風險與 template 相同：實例化後與上游脫節；非決定性的 guide 更難做版本與回歸測試。
-
-## 人的角色：隱性 Harness 無法完全外顯
-
-人類工程師自帶：
-
-- 從痛苦中學來的慣例與對複雜度的厭惡；
-- commit 署名帶來的社會問責；
-- 組織對技術債的容忍、對「我們這裡不這樣做」的直覺；
-- 小步前進留出的思考空間。
-
-Agent **沒有**對 300 行函式的審美厭惡、分不清慣例是承重牆還是習慣、也不知道業務上此刻該容忍什麼債。
-
-Harness 試圖**外顯**經驗，但 Böckeler 明確說：目標不是消滅人類輸入，而是把輸入導向**意圖、取捨與例外**——與 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) 中 Harness vs Prompt / Context 的區分一致。
-
-## 業界動態（原文引用的實務信號）
-
-文章末尾列舉「已在發生」的 Harness 工程，便於你對照自家實踐：
-
-- **OpenAI 團隊**：分層架構 + 自訂 linter／結構測試 + 定期 GC 掃漂移，結論是難點在「環境、回饋迴路、控制系統」——與 [blog 11](/blog/11-harness-engineering/) 呼應。
-- **Stripe minions**：pre-push 依 heuristic 跑相關 linter、強調 shift feedback left、blueprints 把感測器嵌進 workflow。
-- **Mutation / 結構測試**：過去 underused 的 computational feedback，在 Agent 時代復甦。
-- **LSP / code intelligence**：computational 前饋 guide 的討論升溫。
-- **Thoughtworks 專案**：API 品質（Agent + 自訂 linter）、「janitor army」提升程式品質等。
-
-這些不是讓你抄清單，而是說明：**Harness engineering 已是進行式工程實踐**，不是一次性設定檔。
+- **OpenAI** 用自訂 linter 和結構測試檢查分層規則，再定期清理偏離規範的程式碼。
+- **Stripe Minions** 在推送前挑選相關的檢查工具執行，讓 Agent 能早點修正問題。
+- **Thoughtworks** 把 Agent 和自訂 linter 搭配使用，檢查 API 品質。
 
 ## 與 OpenAI、LangChain 如何並讀
 
@@ -184,13 +121,13 @@ Harness 試圖**外顯**經驗，但 Böckeler 明確說：目標不是消滅人
 |------|-----------|-----------|--------------|
 | 問句 | 百萬行 agentic repo 怎麼治理？ | 如何設計信任與控制？ | Harness 由哪些 primitive 組成？ |
 | 關鍵詞 | AGENTS.md、分層、GC、merge 文化 | guides、sensors、regulation 類型 | 檔案、bash、沙箱、compaction |
-| 誠實缺口 | 人類注意力 | behaviour harness、harness 品質度量 | 行為驗證仍靠測試堆疊 |
+| 仍待解決的問題 | 人類注意力 | behaviour harness、harness 品質度量 | 行為驗證仍靠測試堆疊 |
 
 ## 仍待釐清的問題（研究與工具機會）
 
 Böckeler 刻意留開放問題，供團隊與工具商對齊：
 
-1. Harness 變大後，guides 與 sensors **如何不一致、不互相打架**？
+1. Harness 變大後，guides 與 sensors **如何保持一致、避免互相矛盾**？
 2. 感測器**從不觸發**——代表品質好，還是偵測不足？
 3. Agent 在指令與回饋衝突時如何做**權衡**？
 4. 能否像 coverage / mutation 一樣，評估 **harness 本身的覆蓋與品質**？
@@ -204,11 +141,9 @@ Böckeler 刻意留開放問題，供團隊與工具商對齊：
 2. 標記每個控制是 **computational** 還是 **inferential** → 推論類禁止預設「每 commit 必跑」。
 3. 把感測器畫在**時間軸**上：pre-commit、CI、夜間、生產監控。
 4. 單獨開一欄 **behaviour**：目前「完成定義」與「驗證」是什麼？是否過度依賴 AI 自寫測試？
-5. 每季度問：我們是在 **steering** Harness，還是只在 steering prompt？
+5. 每季回顧：除了修改提示詞，我們還改善了哪些指引和檢查？
 
-## 小結
-
-Böckeler 把 Harness Engineering 從流行語收斂成：**在 Coding Agent 邊界內，用前饋引導與回饋感測器組成的控制系統**，並用三類 regulation 標出**行為驗證**仍是弱點。與 OpenAI 的規模敘事、LangChain 的元件地圖搭配，你會得到較完整的「理論 + 產品 + 組織實戰」三角。
+回到開頭的例子。要知道調整有沒有效，先讓 Agent 再做一次同類功能，檢查它能否直接選對模組。再刻意放進一行違規的查詢，確認測試確實會失敗。這兩次檢查分別驗證了指引和感測器。
 
 ## 系列導讀
 

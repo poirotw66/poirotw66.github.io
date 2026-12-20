@@ -8,7 +8,7 @@ reviewedDate: 2026-12-12
 tldr:
   - "DeepSeek-R1 的公開測試各使用 8 張 B200／B300，整組輸出吞吐為每秒 51,692.89／60,413.44 Token"
   - "兩組 P95 首字延遲約 1 秒，但平均每輸出 Token 約 70 毫秒；總吞吐不是單人速度"
-  - "B200 實測吞吐搭配外部整組租價 USD 61.52／小時，可條件式折算約 USD 0.331／百萬輸出 Token，並非實測帳單"
+  - "B200 實測吞吐搭配外部整組租價 USD 61.52／小時，若能維持相同吞吐量，每百萬輸出 Token 的租金約為 USD 0.331"
   - "API 售價、公開 benchmark 與成本推導必須分開；不能把 R1 的 8 張 GPU 說成 GPT／Claude 的配置"
 
 audience:
@@ -26,7 +26,7 @@ image: "/blog/94-llm-api-pricing-inference-cost/title_image.webp"
 ---
 要讓大型語言模型快速開始回答，背後究竟需要多少 GPU？與其從 GPT、Claude 的售價猜機房配置，不如先看一個有公開權重、硬體規格與原始測試紀錄的案例：**DeepSeek-R1**。
 
-在 MLPerf Inference v6.0 的 Nebius 提交結果中，**8 張 B200 與 8 張 B300** 都跑出約 **1 秒的 P95 首字延遲**，整組輸出吞吐分別為 **51,692.89 與 60,413.44 Token／秒**。這些是公開實測，不是本文假設；也不是本站自行租機測得的結果。[B200 原始紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 原始紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
+在 MLPerf Inference v6.0 的 Nebius 提交結果中，**8 張 B200 與 8 張 B300** 都跑出約 **1 秒的 P95 首字延遲**，整組輸出吞吐分別為 **51,692.89 與 60,413.44 Token／秒**。這些數據出自 Nebius 公開的實測紀錄，本站沒有另行租機重測。[B200 原始紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 原始紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
 
 但有一個重要差別：**整組每秒五、六萬 Token，不代表你一個人的答案也以這個速度出現。** 同一份紀錄的平均每輸出 Token 時間約為 70 毫秒。首字等待、生成節奏與整組吞吐，是三個不同指標。
 
@@ -66,7 +66,7 @@ API 試算保留 2026-09-03 的歷史費率，方便重算原例。GPU 租價與
 
 硬體取自 [B200 系統檔](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/systems/nebius_b200_n1.json)與 [B300 系統檔](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/systems/nebius_b300_n1.json)；效能取自 [B200 performance log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)與 [B300 performance log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)。TB 是十進位相加，並非一塊可無損任意取用的共享記憶體；B300 的 270 GB 採提交規格，不與其他產品頁的容量數字混用。
 
-原始設定列出的 TTFT／TPOT 限制是 **2 秒／80 毫秒**；這是驗收條件，不是量到的延遲。上表另列實際平均與 P95，避免把規格上限當成實測。B200／B300 的目標到達率分別為 **14／16.2 次請求每秒**，不是固定併發人數；兩組是各自調校的服務點，不是只有 GPU 型號不同的控制實驗。
+原始設定列出的 TTFT／TPOT 限制是 **2 秒／80 毫秒**；這是驗收條件，不是量到的延遲。上表另列實際平均與 P95，避免把規格上限當成實測。B200／B300 的目標到達率分別為 **14／16.2 次請求每秒**，不是固定併發人數；兩套系統分別經過調校，無法把效能差距全歸因於 GPU 型號。
 
 量化也不能只看速度：同一提交的獨立 accuracy run，在這套題庫的 exact-match 分數分別為 **81.43%／81.59%**。這不是一般任務正確率，也不是與未量化版本的品質差比較。[B200 accuracy](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/accuracy/accuracy.txt)、[B300 accuracy](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/accuracy/accuracy.txt)
 
@@ -118,7 +118,7 @@ $$
 C_{request}=\frac{I_uP_u+I_rP_r+I_wP_w+OP_o}{10^6}+C_{extra}
 $$
 
-其中 I 是各類輸入數量，O 是**計費輸出**，P 是對應單價；u、r、w 分別表示未快取、快取讀取、快取建立。額外費用可能包含快取儲存、搜尋、程式執行或其他工具。若供應商將建立費定義成附加費，必須改寫模型，不能照抄分類後重複收算。
+其中 I 是各類輸入數量，O 是**計費輸出**，P 是對應單價；u、r、w 分別表示未快取、快取讀取、快取建立。額外費用可能包含快取儲存、搜尋、程式執行或其他工具。若供應商將建立費定義成附加費，必須改寫模型，避免同一批輸入重複計費。
 
 ### 一個可以自己重算的例子
 
@@ -128,7 +128,7 @@ $$
 C_{request}=\frac{2{,}000\times4+18{,}000\times0.4+2{,}000\times20}{10^6}=0.0552
 $$
 
-單次為 **USD 0.0552**；若全部輸入都未快取，則為 **USD 0.12**。但這不是快取生命週期的完整報酬：初次建立與後續失效仍需入帳。OpenAI 的短上下文快取建立單價是 5.00，而非讀取價 0.40。[OpenAI API 定價](https://developers.openai.com/api/docs/pricing)
+單次為 **USD 0.0552**；若全部輸入都未快取，則為 **USD 0.12**。要算出快取總共省了多少錢，還要考慮初次建立快取的成本，以及失效後重新處理輸入的費用。OpenAI 的短上下文快取建立單價是 5.00，而非讀取價 0.40。[OpenAI API 定價](https://developers.openai.com/api/docs/pricing)
 
 快取命中通常是在重用已處理的前綴狀態，省去部分重複 prefill；不是免費讀取一份文字檔。以服務流程來說，**prefill** 處理輸入並建立後續生成需要的狀態；**decode** 逐步產生輸出。兩階段的平行性、記憶體存取與排程條件不同，不能只用輸入加輸出的總 Token 數比較所有工作負載。[AMD ATOM 服務與快取配置](https://rocm.docs.amd.com/projects/atom/en/main/model_run_guide.html)
 
@@ -147,7 +147,7 @@ MoE（Mixture of Experts，混合專家）模型只讓每個 Token 通過一部�
 | [Qwen3.8-2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) | 2.4T | 95B | 開放模型架構參考；不代表託管 Max 服務的完整部署細節 |
 | [Kimi-K3](https://huggingface.co/moonshotai/Kimi-K3) | 2.8T | 104B | 公開模型卡列出 MXFP4 權重、MXFP8 activation |
 
-T 表示兆、B 表示十億。依公開數字相除，依表格順序，啟用占比分別約為 5.51%、3.06%、3.96%、3.71%。**這不代表耗電只剩同尺寸 dense 模型的相同比例**：attention、共享元件、路由、資料搬移與 GPU 間通訊都還存在。
+T 表示兆、B 表示十億。按表中順序，把每個 Token 的啟用參數除以總參數，得到的比例分別約為 5.51%、3.06%、3.96%、3.71%。**這不代表耗電只剩同尺寸 dense 模型的相同比例**：attention、共享元件、路由、資料搬移與 GPU 間通訊都還存在。
 
 Kimi 的啟用參數應直接採模型卡的 104B，不可用總參數乘上「選中專家數／全部專家數」取代；共享與非路由參數不服從那個比例。這也說明為什麼只有專家數量，仍不足以推算成本。
 
@@ -155,7 +155,7 @@ Kimi 的啟用參數應直接採模型卡的 104B，不可用總參數乘上「�
 
 ## 五、裝得下權重，只是硬體估算的第一關
 
-先做最簡單的理想 payload 計算：
+只計算權重本身占用的記憶體，公式如下：
 
 $$
 M_{weights}=P_{total}\times b
@@ -174,7 +174,7 @@ R1 的理想 FP4 payload 約為 335.5 GB，但不能因此認為 335.5 GB 記憶
 
 NVIDIA H200 提供 141 GB HBM。只做容量除法，1.6 TB／141 GB 向上取整是 12 張；2.4 TB 是 18 張；1.4 TB 是 10 張。[NVIDIA H200 規格](https://www.nvidia.com/en-us/data-center/h200/)
 
-**這些張數不是部署建議。** 它們只是假設權重全駐留 HBM、理想切分時的 payload 容量下界；不能保證平行切分合法、量化 kernel 相容或效能可用。用 H200 的容量除 MXFP4 payload，也不等於 H200 原生支援該 checkpoint 的最佳執行路徑。
+**這些張數不是部署建議。** 它們只是假設權重全駐留 HBM、理想切分時的 payload 容量下界；不能保證平行切分合法、量化 kernel 相容或效能可用。把 MXFP4 權重大小除以單張 H200 的記憶體容量，也不等於 H200 原生支援該 checkpoint 的最佳執行路徑。
 
 正式服務還要處理 KV cache（注意力的 key／value 狀態）或混合架構的循環狀態、activation、暫存與通訊 buffer，並為長請求、併發、故障切換留容量。MoE 還可能因專家分布不均而出現忙碌 GPU 等待其他 GPU 的狀況。
 
@@ -227,7 +227,7 @@ Lambda 的 8-GPU 頁籤列的是**每張** GPU 每小時費率，上表才乘八
 
 9 月 3 日試算時，B200 八卡方案每卡每小時為 6.69 美元，整組 53.52 美元。12 月 12 日查到的每卡費率是 7.69 美元。固定同一筆測試吞吐量，只替換租價，每百萬輸出 Token 就從約 0.288 美元變成 0.331 美元。
 
-例如 8 張 H200 依表中方案連續租 24 小時，費用是 **35.78 × 24＝USD 858.72**，不是有人提問時才計費。是否另有稅金、儲存、網路或承諾用量條件，仍要確認方案；Lambda 明示適用稅額另計。便宜的每卡小時，不保證便宜的每件任務：容量、互連與實測吞吐必須一起比，也不能把某 GPU 的測速搭配另一款 GPU 的租價。
+例如 8 張 H200 依表中方案連續租 24 小時，費用是 **35.78 × 24＝USD 858.72**，不是有人提問時才計費。是否另有稅金、儲存、網路或承諾用量條件，仍要確認方案；Lambda 明示適用稅額另計。單卡時租低，每件任務的成本未必低：容量、互連與實測吞吐必須一起比，也不能把某 GPU 的測速搭配另一款 GPU 的租價。
 
 ### 用實測吞吐與外部租價，做一個可重算的折算
 
@@ -272,7 +272,7 @@ $$
 
 ### 要回答「100 人要幾張卡」，還缺什麼？
 
-本文不再給沒有對應壓測的 GPU 人數表。**8 張卡的公開實測回答的是特定服務點，不是所有工作負載的併發上限。** 完成請求／秒是速率；同時生成中的請求數是併發；兩者不能直接互換。
+要估算 100 人同時使用需要幾張 GPU，得先用實際請求做壓力測試。**8 張卡的公開實測回答的是特定服務點，不是所有工作負載的併發上限。** 完成請求／秒是速率；同時生成中的請求數是併發；兩者不能直接互換。
 
 若要替自己的網站或 Agent 平台規劃容量，先固定模型版本與精度，從真實請求取樣輸入／輸出長度、快取與工具往返，再逐步提高到達率。每個負載點一起記錄 P95 TTFT、TPOT、失敗率與整組輸出吞吐，直到碰到預先訂好的品質與延遲門檻；最後才加上流量尖峰與故障備援容量。
 
@@ -284,9 +284,9 @@ $$
 
 **同一模型，不同完成時限。** Claude Fable 5.1 和 Opus 5 的 Batch 輸入／輸出均為標準價五折。它適合可等待的處理，不應直接代入即時互動預算。[Anthropic Batch 費率](https://platform.claude.com/docs/en/about-claude/pricing)
 
-Batch 也不是跨模型通用權利：Grok 4.6 官方標為不支援；Kimi 的 Batch 費率頁列出 K2.6、K2.5，不能把那些折扣自動套給 K3。Qwen 也需要查實際地區與模型快照的支援，不能從平台有 Batch 功能就推論每個模型可用。[Grok 模型頁](https://docs.x.ai/developers/models/grok-4.6)、[Kimi Batch 定價](https://platform.kimi.ai/docs/pricing/batch)、[Qwen 模型頁](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max)
+各模型支援 Batch 的情況也不同：Grok 4.6 官方標為不支援；Kimi 的 Batch 費率頁列出 K2.6、K2.5，不能把那些折扣自動套給 K3。Qwen 也需要查實際地區與模型快照的支援，不能從平台有 Batch 功能就推論每個模型可用。[Grok 模型頁](https://docs.x.ai/developers/models/grok-4.6)、[Kimi Batch 定價](https://platform.kimi.ai/docs/pricing/batch)、[Qwen 模型頁](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max)
 
-把離峰、Batch、促銷與長上下文門檻放在一起，合理的結論是：**售價同時受服務條件與商業政策影響，不能只視為物理運算量計表。** 但這不是控制實驗，不能因此宣稱折扣前後底層硬體、負載與成本完全不變。
+把離峰、Batch、促銷與長上下文門檻放在一起，合理的結論是：**售價受服務條件與商業政策影響，無法直接反推出實際運算量。** 但這不是控制實驗，不能因此宣稱折扣前後底層硬體、負載與成本完全不變。
 
 對平台團隊，實際決策是把可延後的工作移出即時路徑、穩定可重用前綴、避免無效長上下文，再用品質與延遲回歸確認沒有省錯地方。RAG 的檢索品質與內容選擇往往比一味塞滿 context 更值得先處理，相關方法見 [Enterprise RAG 指南](/blog/65-enterprise-rag-guide/)。
 
@@ -308,7 +308,7 @@ $$
 4. **做三組負載情境。** 至少看持續忙碌、平常流量與突發尖峰；自建服務要把備援與閒置的付費時間算進去。
 5. **持續對帳與回歸。** 用帳單核對估算，費率、模型或路由改變後重新量測。平台實作可接到 [生成式 AI 平台工程的觀測與評測流程](/blog/38-financial-genai-platform-engineering/)。
 
-### 最後給一個有數字、也有邊界的答案
+### 回到 DeepSeek-R1 的實測與成本估算
 
 **公開證據能支持的答案是：DeepSeek-R1 在這次測試用一組 8 張 B200／B300，達到每秒 51,692.89／60,413.44 個輸出 Token；P95 首字延遲為 959.56／996.55 毫秒，平均 TPOT 為 71.86／69.31 毫秒。** 這就是可核對的硬體與體驗尺度，而不是從 API 售價猜出來的張數。[B200 紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)、[B300 紀錄](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
 

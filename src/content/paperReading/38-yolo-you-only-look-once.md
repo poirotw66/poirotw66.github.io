@@ -4,11 +4,11 @@ description: "YOLO 如何把物件偵測改寫成單次前向傳播的迴歸問�
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "YOLO 改的控制點是：整張圖只前向一次，由單一 CNN 直接迴歸邊界框座標與類別機率，而不是 R-CNN 式的 propose → classify → refine 多段管線。"
+  - "YOLO 讓一個 CNN 看一次整張圖，就能預測物體的位置和類別，省掉 R-CNN 先找候選區域、逐一分類再修正位置的步驟。"
   - "PASCAL VOC 設定 S=7、B=2、C=20，輸出 7×7×30 tensor；輸入 448×448。VOC 2007（Table 1）：YOLO 63.4% mAP、45 FPS；Fast YOLO 52.7% mAP、155 FPS。對照 Fast R-CNN 70.0% mAP／0.5 FPS、Faster R-CNN VGG-16 73.2% mAP／7 FPS。"
   - "失敗型態（Figure 4）：YOLO 以定位錯誤為主（19.0%），背景誤報少於 Fast R-CNN（4.75% vs 13.6%）。VOC 2012 test YOLO 57.9% mAP；後來 YOLOv2/v3/v8 與 COCO 2017 排行榜不屬本 PDF。"
 audience:
-  - "讀完 AlexNet 與 ResNet，要把分類骨幹與統一偵測控制點分開的 CV 實作者。"
+  - "讀過 AlexNet 和 ResNet，想了解影像分類與物件偵測有什麼不同的開發者。"
   - "需要判斷 VOC-era mAP／FPS 能否外推到現代 one-stage 產品或影片串流的技術負責人。"
 tags: ["Paper Reading", "Computer Vision", "Object Detection", "YOLO", "Deep Learning"]
 image: "/paperReading/38-yolo-you-only-look-once/title_image.webp"
@@ -43,46 +43,46 @@ series:
 ## 90 秒掌握論文 / The paper in 90 seconds
 
 - **問題**：2016 年前主流偵測器（DPM、R-CNN、Fast/Faster R-CNN）把分類器或區域提議、特徵、分數、後處理拆成多段管線，難以端到端優化，測試也慢（例如 R-CNN 逾 40 秒／張、Fast R-CNN 約 0.5 FPS）。
-- **核心洞見**：把偵測改寫成 **單一迴歸**：輸入整張圖，單一 CNN 直接輸出空間上分散的邊界框與類別機率。控制點是 **one-shot global reasoning** 對 **two-stage propose-then-classify**；整個管線是一個網路，可端到端以偵測損失訓練（Section 1–2、Figure 1–2）。
-- **最強證據**：PASCAL VOC 2007（Table 1，train 2007+2012）：**YOLO 63.4% mAP、45 FPS**（Titan X、無 batch）；**Fast YOLO 52.7% mAP、155 FPS**。同表對照 Fast R-CNN **70.0% mAP、0.5 FPS**；Faster R-CNN VGG-16 **73.2% mAP、7 FPS**。Figure 4：YOLO 定位錯誤 **19.0%** 為主，背景誤報 **4.75%** 遠低於 Fast R-CNN **13.6%**。
-- **主要邊界**：粗網格（每格僅 2 框、1 類）、VOC 20 類、非 instance segmentation；VOC 2012 test **57.9% mAP** 低於當時 leaderboard 頂端。**YOLOv2/v3/v8、COCO 2017、Ultralytics 產品 mAP 不屬本 PDF**；ResNet-152 ImageNet 4.49% 亦不是偵測契約。
+- **核心洞見**：讓**單一卷積網路同時預測物體位置和類別**。網路讀入整張圖，就能輸出各處的邊界框與類別機率。訓練時，可以直接根據偵測誤差調整整個網路（Sections 1–2、Figures 1–2）。
+- **關鍵證據**：PASCAL VOC 2007（Table 1，train 2007+2012）：**YOLO 63.4% mAP、45 FPS**（Titan X、無 batch）；**Fast YOLO 52.7% mAP、155 FPS**。同表對照 Fast R-CNN **70.0% mAP、0.5 FPS**；Faster R-CNN VGG-16 **73.2% mAP、7 FPS**。Figure 4：YOLO 定位錯誤 **19.0%** 為主，背景誤報 **4.75%** 遠低於 Fast R-CNN **13.6%**。
+- **主要限制**：每格只能預測兩個框，還得共用一組類別機率，遇到聚在一起的小物體容易漏掉。原版只測 VOC 的 20 類物體，沒有逐像素分割。VOC 2012 測試集上的 **57.9% mAP** 也低於當時的最高成績。
 
-核心工程結論：**YOLO 最值得保留的貢獻，是用一次前向完成偵測，並在同一張表比較吞吐量與 mAP。VOC 2007 的 63.4%／45 FPS 則不能直接當成 2026 影片串流或 COCO 產品的 SLA。**
+**評估偵測器時，把速度和準確度放在一起看。** 原版 YOLO 在 VOC 2007 上達到 63.4% mAP、45 FPS。換成今天的影片和硬體，兩個數字都得重測。
 
 > **花花的一句話**
 >
-> ResNet 教的是分類骨幹怎麼可訓；YOLO 教的是偵測能不能把「提議區域」整段拿掉，改成整圖一次迴歸——但 VOC 表裡的數字是歷史證據，不是後來 YOLO 家族的規格書。
+> ResNet 讓更深的分類網路也能訓練。YOLO 問的是另一件事：能不能只看一次整張圖，就把裡面的物體都框出來？
 
 ## 版本與閱讀範圍 / Version and reading scope
 
 本文讀的是 [Redmon et al., CVPR 2016](https://openaccess.thecvf.com/content_cvpr_2016/html/Redmon_You_Only_Look_CVPR_2016_paper.html) 對應的 [arXiv:1506.02640 v5](https://arxiv.org/abs/1506.02640)（2016-05-09 修訂）。PDF 標示 [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)；CVPR camera-ready 另受 IEEE 條款約束。作者順序以 PDF 為準：**Joseph Redmon、Santosh Divvala、Ross Girshick、Ali Farhadi**（University of Washington、Allen Institute for AI、Facebook AI Research）。
 
-本文聚焦 Section 2 統一偵測公式與網路、Section 2.2–2.4 訓練／推論／限制、Section 3 與兩階段偵測對照、Section 4.1–4.4 實驗（Table 1–3、Figure 4–5），以及原始 Darknet 實作的使用邊界。YOLOv2 之後版本、COCO 2017 leaderboard、ResNet 分類表，**都不**回填。
+本文聚焦 Section 2 統一偵測公式與網路、Section 2.2–2.4 訓練／推論／限制、Section 3 與兩階段偵測對照、Section 4.1–4.4 實驗（Table 1–3、Figure 4–5），以及如何重現原始 Darknet 實作。後來的 YOLO 版本和 COCO 2017 排名另當別論。
 
 ## 讀者真正要回答的問題
 
 當你已能訓練 AlexNet／ResNet 級 CNN，卻要把 **多物件、多類別、帶框** 的偵測做成可部署系統時，該沿用 R-CNN 式「先提議再分類」，還是把整張圖編碼一次、直接迴歸框與機率？Redmon et al. 選後者，並用 VOC mAP **與** FPS 同時報告取捨。
 
-比較精確的讀法不是「YOLO 是不是 2026 最準偵測器」。真正的問題是：**單次迴歸如何改寫管線與錯誤型態、VOC-era 數字支持什麼、以及哪些後來產品數字不能寫回這篇。**
+讀實驗時，留意兩個問題。**省去候選區域的步驟後，每秒能多處理幾張圖？最常犯的錯又變成什麼？**
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Figure 1–3 定義單次管線、S×S 網格與 24 conv + 2 fc 架構；Equation (1)(3) 與 S=7,B=2,C=20→7×7×30；Table 1 VOC 2007 mAP/FPS；Figure 4 錯誤分解；Table 2 Fast R-CNN+YOLO 75.0% mAP；Table 3 VOC 2012 YOLO 57.9% mAP。 |
 | **作者主張** | 統一架構極快、全圖上下文減少背景誤報、表示可泛化到藝術品（Figure 5）；YOLO 可為 Fast R-CNN 重打分以互補錯誤。 |
 | **論文未證明** | 超越當時最高 mAP 的整體 SOTA；小物體／密集群體；任意資料集上的即時 SLA；後續 YOLO 家族或 COCO 數字。 |
-| **Bloss0m 工程判斷** | 把本篇放在 CV 基礎方法主線的偵測段落，接在 ResNet 分類骨幹之後。Ultralytics、YOLOv8 COCO 與 ResNet ImageNet 的結果不屬於本篇證據。 |
+| **Bloss0m 工程判斷** | 挑選偵測器時，先用自己的影像測量速度和定位誤差，尤其要檢查小物體密集的畫面。 |
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
 Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵／分類管線。**R-CNN** 以 Selective Search 產生約 2000 個候選框，再跑 CNN 特徵、SVM、框調整與 NMS——每段獨立訓練，測試逾 **40 秒／張**。**Fast R-CNN** 加速分類階段，仍依賴 Selective Search（約 **2 秒／張** 產生提議），整體 **0.5 FPS**（Table 1）。**Faster R-CNN** 用神經網路提議，VGG-16 版 **7 FPS、73.2% mAP**，仍非即時。
 
-[ResNet](/paper-reading/37-resnet-deep-residual-learning/) 解的是 **ImageNet 分類** 深度可訓；其 COCO 表是 Faster R-CNN **換 backbone** 的轉移實驗，不是 one-stage 迴歸。AlexNet 雙篇教的是 **大 CNN 分類系統**；它們沒有處理「多框多類、延遲第一類指標」的偵測管線。
+[ResNet](/paper-reading/37-resnet-deep-residual-learning/) 討論如何訓練更深的分類網路。它在 COCO 上做的實驗，是替 Faster R-CNN 換掉擷取特徵的網路。YOLO 則連偵測流程本身都改了。
 
 > **花花的工程提醒**
 >
-> 兩階段偵測的瓶頸常在「提議＋逐框特徵」；YOLO 把控制點改成整圖 tensor 一次解碼，但 **mAP 在 VOC 2012 仍低於 Fast R-CNN+YOLO 的 70.7%**——速度與精度不是同一張 2026 產品表。
+> YOLO 跑得快，Fast R-CNN 卻比較會找準位置。把兩者的預測合起來，在 VOC 2012 可以達到 **70.7% mAP**，高於單用 YOLO 的 57.9%。
 
 ## 核心直覺 / Core intuition
 
@@ -90,15 +90,15 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 推論時，整張圖的 7×7 網格共產生 **98 個候選框**（7×7×2；每格 2 個），再以 class×confidence 分數過濾；NMS 可再增加 **2–3% mAP**（Section 2.3），但整體後處理仍比 R-CNN 的多段管線簡單。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **Faster R-CNN（兩階段）**：RPN 提議 + RoI 分類；**73.2% mAP、7 FPS**（Table 1）——準但慢。
 - **YOLO（本篇）**：單網路迴歸；**63.4% mAP、45 FPS**——犧牲部分 mAP 換即時。
-- **後來 YOLO 產品線（葉子）**：改 anchor、FPN、COCO 訓練等；**數字不屬 2016 PDF**。
+- **後續的 YOLO 版本**：改 anchor、FPN、COCO 訓練等；**數字不屬 2016 PDF**。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
-以下用 Figure 1 街景走一個 **PASCAL VOC 推論** 例子，不是獨立實驗編號。
+用 Figure 1 的街景來看，YOLO 如何在同一張圖上框出人、狗和馬。
 
 1. **Input**：原始 RGB 圖 resize 至 **448×448×3**（Figure 1 step 1）。
 2. **Intermediate representation**：24 層 conv + 2 層 fc 輸出 **7×7×30** tensor——每格 2 組 $(x,y,w,h,\text{conf})$ 與 20 維 $\Pr(\text{class}\mid\text{object})$（Figure 2–3、Section 2）。
@@ -134,7 +134,7 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 *Figure 3，論文 Section 2.1：偵測網路架構（448 輸入）。原圖見 [arXiv PDF Figure 3](https://arxiv.org/pdf/1506.02640v5#page=3)。擷取與授權說明同 Figure 1；長條架構圖在窄欄排版下可讀性有限，細節以 PDF 為準。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 ### Table 1：mAP 與 FPS 同表（Section 4.1）
 
@@ -155,12 +155,12 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 ## 設計選擇與診斷 / Design choices and diagnostics
 
 - **網格粗細**：S=7 強制空間分工，限制每格物體數與小物體（Section 2.4）。
-- **λ_coord / λ_noobj**：平衡空框 confidence 梯度淹沒（Section 2.2）。
-- **√w, √h**：大框小偏差懲罰較輕（Section 2.2）。
+- **λ_coord / λ_noobj**：降低空格對損失函數的影響，避免大量背景格子主導訓練（Section 2.2）。
+- **√w, √h**：寬或高偏差相同時，大框受到的懲罰比小框輕（Section 2.2）。
 - **NMS**：+2–3% mAP，非 R-CNN 級依賴（Section 2.3）。
 - **YOLO VGG-16**（Table 1）：**66.4% mAP、21 FPS**——更準但作者後文聚焦更快模型。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 1. **粗網格與每格 2 框**：難以處理鳥群等密集小物體（Section 2.4）。
 2. **定位為主錯誤**：Figure 4；不應把 VOC mAP 劣勢只歸因「分類差」。
@@ -169,9 +169,9 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 5. **不要混入後續結果**：YOLOv2 anchor、YOLOv3 COCO、YOLOv8、RT-DETR 等皆屬後續方法。
 6. **與 ResNet 分開記**：ResNet 教分類殘差；本篇教偵測管線——COCO +6 mAP 轉移表不能反向寫進 YOLO 單次迴歸證據。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
-**何時借用本篇？** 當產品把 **端到端延遲** 與 **偵測品質** 放在同一決策表、且能接受整圖單次解碼時，YOLO 的管線簡化仍是教科書級控制點。實作上先量 **單次 forward 延遲 + NMS**，再談 mAP。
+**何時值得參考？** 如果影片每秒要處理數十張畫面，可以先試單次偵測。把網路推論和刪除重複框（NMS）的時間加起來，再看這個速度下的 mAP 能否滿足需求。
 
 **何時不要照搬？**
 
@@ -182,19 +182,19 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 > **花花的判斷**
 >
-> 從 ResNet 帶走「改寫控制點」；從 YOLO 多帶一條——**延遲是 first-class metric，但 VOC 2016 的 mAP/FPS 不能當 2026 偵測產品的保證書。**
+> 同一個偵測器，在你的攝影機和顯卡上每秒能處理幾張？測速度時，別忘了也數一數漏掉了幾個物體。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-10-30**：
+截至 2026-10-30，論文與 Darknet 程式碼仍公開可讀，初版模型權重能否取得則有待確認。
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/1506.02640)、[PDF](https://arxiv.org/pdf/1506.02640v5) 可讀、可存取；[CVF open access](https://openaccess.thecvf.com/content_cvpr_2016/html/Redmon_You_Only_Look_CVPR_2016_paper.html) 可開啟。
 - **程式／模型**：論文指出原始實作使用 Darknet（Section 2.2），[pjreddie/darknet](https://github.com/pjreddie/darknet) 目前仍公開可讀。歷史 `pjreddie.com/yolo/` 入口目前顯示作者首頁，不能據此保證原始預訓練權重仍可取得。重現須另外確認原始版本設定、權重與 VOC 切分；現代 PyTorch 重實作屬後續移植，不等同原始訓練日誌。
 - **資料**：PASCAL VOC 2007/2012 可取得；與 ImageNet 預訓練切分不同。
 
-最小有用 reproduction：在 VOC 子集上跑 **單次 forward + decode 7×7×30**，對照 **FPS 與 localization/background 錯誤比例**——驗證機制，不是復現 63.4%。
+想先驗證流程，可以用一小部分 VOC 影像跑一次推論，解碼 **7×7×30** 的輸出，再測 FPS、定位錯誤和背景誤報的比例。子集測試還不能算重現了 63.4% mAP。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：偵測＝整圖一次 CNN 迴歸 S×S 網格上的框與類別；控制點是去掉 propose-then-classify 管線。
 2. **證據**：VOC 2007 Table 1——YOLO **63.4% mAP、45 FPS**；Fast YOLO **52.7%、155 FPS**；Figure 4 定位錯多、背景錯少；Fast R-CNN+YOLO **75.0%** 來自錯誤互補。
@@ -202,7 +202,7 @@ Section 1 與 3 把脈絡寫清楚。**DPM** 用滑動視窗與分離的特徵�
 
 ## 延伸閱讀
 
-若尚未讀過起點，回到 [AlexNet（上）](/paper-reading/01-alexnet-paper-reading-part-1/)、[（下）](/paper-reading/02-alexnet-paper-reading-part-2/) 與 [ResNet](/paper-reading/37-resnet-deep-residual-learning/)。讀法見 [三遍掃描法](/blog/08-efficient-paper-reading-three-pass/)。本篇是 **原始 YOLO**；序列轉換的下一節見 [Transformer（原始）](/paper-reading/39-attention-is-all-you-need/)。後續 YOLO 版本與 COCO-era 偵測葉子刻意不展開。
+若尚未讀過起點，回到 [AlexNet（上）](/paper-reading/01-alexnet-paper-reading-part-1/)、[（下）](/paper-reading/02-alexnet-paper-reading-part-2/) 與 [ResNet](/paper-reading/37-resnet-deep-residual-learning/)。讀法見 [三遍掃描法](/blog/08-efficient-paper-reading-three-pass/)。本篇是 **原始 YOLO**；序列轉換的下一節見 [Transformer（原始）](/paper-reading/39-attention-is-all-you-need/)。
 
 ## Primary sources
 

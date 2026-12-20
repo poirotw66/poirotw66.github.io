@@ -1,12 +1,12 @@
 ---
 title: "DocMemo: Letting Long-Document RAG Recover from a Bad First Retrieval"
-description: "A deep reading of DocMemo: document schema, page belief, and question episodic memory preserve retrieval state across rounds, while Bayesian updates, Thompson sampling, and adaptive granularity recover missed evidence."
+description: "What happens when a search misses a table? DocMemo tracks the document structure, useful pages, and missing information to decide where to look next."
 pubDate: 2026-08-12
 updatedDate: 2026-11-16
 tldr:
-  - "DocMemo reframes long-document QA from one-shot top-k page selection into evidence exploration that can revise its search trajectory."
+  - "DocMemo uses clues from each search to decide which pages to read next."
   - "Tri-level memory, Bayesian page-belief updating, Thompson sampling, and local visual crops work together for cross-round retrieval; the paper reports 77.6 average accuracy across three benchmarks."
-  - "The evidence supports evidence recovery in long-document visual QA, not arbitrary enterprise-RAG reliability or cost guarantees. The repository currently exposes a partial implementation; installation dependencies, data, models, license, and full reproduction remain unverified."
+  - "DocMemo recovered missing pages in long-document visual QA tests. Enterprise reliability and costs remain open questions. Only part of the code is public, and the dependencies, data, models, license, and full reproduction remain unverified."
 audience:
   - "AI engineers working on long-context, multimodal RAG, retrieval evaluation, or evidence lineage"
   - "Platform teams that need to know whether retrieval missed a key page, table, figure, or unanswerable case"
@@ -38,10 +38,10 @@ paper:
 
 - **Problem:** Evidence in long documents can be spread across dozens of pages, tables, figures, and cross-page clues. Static retrieval fixes a top-k page pool at the start; if the first pass misses evidence, the reasoner has no state that explains which pages may still help, which were ruled out, or what remains missing.
 - **Core insight:** Turn retrieval into dynamic evidence exploration. Document Schema Memory stores document structure, Page Belief Memory updates page relevance beliefs, and Question Episodic Memory records discoveries and query refinement for the current question.
-- **Strongest evidence:** On MMLongBench-Doc, LongDocURL, and PaperTab, DocMemo reports accuracy of 71.3, 81.1, and 80.4, for a 77.6 average. Table 4 also shows MMLongBench-Doc accuracy falling from 71.3 to 68.5 or 68.8 when memory or Bayesian updating is removed.
-- **Main boundary:** Evaluation depends on a GPT-4.1 binary judge, PDF rendering, Qwen3.5-VL-9B, ColQwen2.5, MinerU, and annotations from three benchmarks. It does not establish citation faithfulness, access-control correctness, freshness, or total cost on arbitrary enterprise corpora.
+- **Key evidence:** On MMLongBench-Doc, LongDocURL, and PaperTab, DocMemo reports accuracy of 71.3, 81.1, and 80.4, for a 77.6 average. Table 4 also shows MMLongBench-Doc accuracy falling from 71.3 to 68.5 or 68.8 when memory or Bayesian updating is removed.
+- **Main limitation:** Evaluation depends on a GPT-4.1 binary judge, PDF rendering, Qwen3.5-VL-9B, ColQwen2.5, MinerU, and annotations from three benchmarks. It does not establish citation faithfulness, access-control correctness, freshness, or total cost on arbitrary enterprise corpora.
 
-Core engineering takeaway: **writing retrieval feedback back into page belief can recover more evidence in long-document QA, but this remains a retrieval method bounded by a particular visual-QA stack, not a universal RAG reliability layer.**
+**Updating page scores after each round helped DocMemo recover missing evidence.** The tests covered a specific set of tools and long-document tasks. Other systems still need their own evaluations.
 
 ## What to know first
 
@@ -59,7 +59,7 @@ DocMemo frames this as a state-propagation problem: more retrieval rounds are no
 
 ## Core intuition
 
-DocMemo's mental model is: **the first retrieval is an incomplete hypothesis, and reasoning feedback changes the page distribution explored next**.
+**The first search is a starting point. What the model finds there changes which pages it reads next.**
 
 The three memory levels have different jobs:
 
@@ -71,11 +71,11 @@ The three memory levels have different jobs:
 
 *Figure 2 (the paper's Figure 2 used here), the method overview in paper Section 3: the three memory levels feed Bayesian updating, Thompson sampling, LLM reranking, and adaptive-granularity evidence access. [Original figure](https://arxiv.org/html/2608.07067v1#S3.F2); image from the [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x3.png). The DocMemo arXiv page marks the work CC BY 4.0; attribution is preserved here under the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).*
 
-The image above is the paper's direct Figure 2 download, preserved as a repository asset; it is not the original Evidence Atlas cover used by the article. That distinction matters: the cover communicates the bounded engineering conclusion, while body figures provide paper evidence.
+Trace the feedback path in Figure 2. Useful pages guide the next search. Missing information guides the next query.
 
-## Walk one example through the method
+## A worked example
 
-The following faithful walkthrough is derived from Figure 4 and the method sections; it is explanatory, not a new benchmark:
+This example follows the process in Figure 4 and the methods section.
 
 1. **Input:** A user asks a cross-page question about a financial or scientific document. The answer requires a definition in the prose and a value in a table.
 2. **Intermediate representation:** Schema Memory supplies section and page layout; a visual retriever creates page candidates; Question Episodic Memory records the query, the definition already found, and the missing table evidence.
@@ -119,9 +119,9 @@ Page-level retrieval works for whole-page text and layout, but tables, figures, 
 
 DocMemo reports accuracy of 71.3 on MMLongBench-Doc, 81.1 on LongDocURL, and 80.4 on PaperTab, for a 77.6 average. SimpleDoc reports 60.6, 72.3, and 65.4, for a 66.1 average. This supports the narrower claim that stateful dynamic retrieval achieves higher answer accuracy under these three long-document DocVQA protocols. It does not isolate every external factor, including preprocessing, visual embedding, prompts, checkpoint, and judge.
 
-### Figure 3: evidence recovery as behavior
+### Figure 3: did the system recover missed pages?
 
-Figure 3 plots evidence recall and all-hit rate over iterative retrieval. The brief's verified record reports evidence recall increasing from 28.32% after round one to 69.56% after round three, and all-hit rate increasing from 12.90% to 58.05%. These curves answer “did the system recover missed pages?” more directly than a final answer score alone. Recall is still page-level coverage over benchmark annotations; it is not answer correctness or citation faithfulness.
+Figure 3 plots evidence recall and all-hit rate over iterative retrieval. The authors report evidence recall increasing from 28.32% after round one to 69.56% after round three, and all-hit rate increasing from 12.90% to 58.05%. These curves answer “did the system recover missed pages?” more directly than a final answer score alone. Recall is still page-level coverage over benchmark annotations; it is not answer correctness or citation faithfulness.
 
 ![DocMemo Figure 3: iterative evidence discovery and relative efficiency.](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 
@@ -133,7 +133,7 @@ On MMLongBench-Doc, the full model's overall accuracy is 71.28. Removing Documen
 
 ### Appendix: iteration efficiency and judge verification
 
-On MMLongBench-Doc, DocMemo averages 1.24 retrieval-reasoning iterations per question, while SimpleDoc always uses three. Under the paper's call-count proxy, DocMemo has 0.41 relative computation cost and 2.40 relative efficiency. That is not a dollar-cost measurement. The main evaluation uses GPT-4.1 as a binary judge; Appendix C.6 manually checks 300 questions and reports 96.7% agreement with Cohen's kappa of 0.92. This is a useful calibration slice, not independent human evaluation of every benchmark and evidence type.
+On MMLongBench-Doc, DocMemo averages 1.24 retrieval-reasoning iterations per question, while SimpleDoc always uses three. Under the paper's call-count proxy, DocMemo has 0.41 relative computation cost and 2.40 relative efficiency. That is not a dollar-cost measurement. The main evaluation uses GPT-4.1 as a binary judge; Appendix C.6 manually checks 300 questions and reports 96.7% agreement with Cohen's kappa of 0.92. The authors did not manually check every benchmark or evidence type.
 
 ![DocMemo Figure 4: a qualitative example of memory-guided iterative retrieval.](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-4-qualitative-retrieval.png)
 
@@ -160,7 +160,7 @@ The paper's Qwen3.5-VL-9B and ColQwen2.5-v0.2 weights, MinerU, vLLM, dataset PDF
 
 A future reproduction plan could start with a small MMLongBench subset, compare static retrieval with DocMemo, and test evidence recall, all-hit rate, and Table 4 ablations. First obtain the missing implementation and dependency details. This is a proposed evaluation plan, not a verified runnable procedure or a low-cost replication claim.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Use it when:** document length and evidence density make one-shot top-k unreliable, and the team can retain page-level retrieval feedback, query refinement, unanswerable decisions, and citation anchors. Page Belief Memory can then become a retrieval observability layer rather than placing every memory in the prompt.
 

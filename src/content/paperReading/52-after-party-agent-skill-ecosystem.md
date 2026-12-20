@@ -1,16 +1,16 @@
 ---
 title: "After the Party 論文精讀：Agent Skill 生態的治理與安全掃描"
-description: "深讀 After the Party 的 OpenClaw／ClawHub 生態研究：從 91 天的爆發式成長、下載集中與 reviewability gap，到 privilege evidence、掃描器分歧與可轉移的治理方法。"
+description: "從 OpenClaw 與 ClawHub 的 91 天成長紀錄，看下載量為何不能代表安全性、怎麼讀懂權限線索，以及三種掃描工具為何常有不同判斷。"
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
   - "這篇研究把 OpenClaw／ClawHub 的生態拆成成長、可觀測治理訊號、權限證據與安全掃描四個問題；它沒有把快速成長直接等同於不安全。"
-  - "91.11 天內，研究重建的 skill stock 從 33,399 增至 65,175；總下載量高度集中，前 10% 取得 46.93%，但熱門不等於可授權。"
-  - "77.86% 的 skill 沒有 stars 或 comments；64,324 個可評估項目中，85.06% 至少出現一項 privilege evidence，且三個 scanner 的旗標高度不一致。"
-  - "最可帶進工程現場的結論是分層治理：provenance 與版本、artifact review、host policy、runtime telemetry 必須分開；Zenodo DOI 截至 2026-09-17 無法由端點取得。"
+  - "研究團隊重建了 91.11 天的紀錄，技能數量從 33,399 增至 65,175。下載量最高的 10% 占總下載量的 46.93%。"
+  - "77.86% 的技能既沒有星號也沒有留言。64,324 個可評估項目中，85.06% 至少出現一項可能需要權限的線索。三種掃描工具的警示結果也常不一致。"
+  - "安裝前先核對來源、版本和檔案內容，再依主機政策授權，執行後另行追蹤實際行為。截至 2026-09-17，論文列出的 Zenodo DOI 仍無法取得資料。"
 audience:
   - "負責 Agent skill registry、工具供應鏈、權限治理或 AI 平台風險的工程師"
-  - "需要把下載、review、scanner 與 runtime policy 接成可追溯控制面的研究與平台團隊"
+  - "希望從下載、審查到實際執行都能追查決策依據的研究與平台團隊"
 tags: ["Paper Reading", "AI Agent", "Agent Security", "Agent Evaluation", "Governance", "Tool Use"]
 image: "/paperReading/52-after-party-agent-skill-ecosystem/title_image.webp"
 field: "AI Safety"
@@ -41,62 +41,53 @@ series:
 
 ## 90 秒掌握論文
 
-- **研究問題**：當一個 agent-skill registry 在幾個月內快速擴張，下載量、stars、版本、留言、宣告的 capability 與實際可執行權限，哪些訊號還能支持治理決策？研究者以 OpenClaw 與 ClawHub 為案例，追蹤成長、關聯可攜性、reviewability 與 scanner agreement。
-- **核心洞見**：skill 不是只存在於文字內容裡。相同的 SKILL.md 或 package，在不同 host、tool visibility、execution context 與 policy 下，可能暴露完全不同的 privilege surface；registry metadata 也不能把 popularity、reviewability、static evidence 與 runtime behavior 合成一個信任分數。
-- **最強證據**：RQ1 重建 91.11 天的 stock 由 33,399 增到 65,175；前 10% 取得 46.93% downloads，Gini 為 0.528。RQ3 顯示 85.06% 的可評估 skill 至少有一項 privilege evidence；RQ4 的三個 scanner 只在 446 個項目上同時 flag，且人工 reference set 中 LLM scanner 的 sensitivity 61.06%、static scanner 為 21.67%。
-- **主要邊界**：這不是所有 registry 的 insecurity prevalence，也不是三個 scanner 的通用 benchmark。資料是單一生態、特定 snapshot、部分歷史資料重建；withdrawn data、缺失欄位與沒有 perfect ground truth，都會改變可解釋範圍。
+- **研究問題**：當技能庫在幾個月內迅速擴張，平台能靠下載量、星號、版本或留言判斷哪些技能值得信任嗎？作者以 OpenClaw 和 ClawHub 為例，追查哪些資料可供審查、不同時期的觀察是否一致，以及三種掃描工具的判斷有多大差異。
+- **核心洞見**：即使 SKILL.md 和套件內容完全相同，換一台主機、換一組工具或權限，技能能做的事也可能大不相同。熱門程度、可供審查的資料、檔案裡的權限線索和執行紀錄，回答的是四個不同的問題。
+- **關鍵證據**：91.11 天內，技能數量從 33,399 增至 65,175。下載量前 10% 的技能占總下載量的 46.93%，吉尼係數為 0.528。可評估的技能中，85.06% 至少出現一項權限線索。三種掃描工具同時標記的項目只有 446 個。在小型人工審查樣本中，大型語言模型掃描器的敏感度為 61.06%，靜態掃描器為 21.67%。
+- **主要限制**：研究只涵蓋一個生態系和幾個時間點，部分歷史還得靠事後重建。下架項目、缺漏欄位和人工標註的不確定性，都會影響解讀。這些數字無法推算其他平台上有多少技能不安全。
 
-核心工程判斷：**這篇 paper 最值得帶走的不是某個 scanner 的排名，而是把「發現可信」與「允許執行」拆成不同控制面。** 熱門可以幫助 discovery，卻不能授權；metadata 可以標示未知，卻不能替 runtime policy 背書；scanner flag 可以安排 review，卻不能單獨宣判 maliciousness。
+**下載量可以幫你找到熱門技能。要不要讓它執行，得另外判斷。** 掃描器發出警示時，可以優先排入審查，但還得檢查它實際要求的權限，以及主機會允許哪些操作。
 
 > **花花的工程提醒**
 >
-> 把 skill registry 想成一個供應鏈入口，而不是一個 app store。每一次安裝都要能回答來源、版本、publisher、capability、review state、host policy、runtime telemetry 與撤銷條件；缺任何一項，就把狀態留在 unknown，而不是自動補成 safe。
+> 假如明天發現某個版本有問題，你能立刻查出誰發布了它、哪些主機裝過、它用過哪些權限，以及怎麼撤銷嗎？如果紀錄不全，就標明「未知」，別讓它自動變成「安全」。
 
 ## 版本、來源與讀者問題
 
-本文讀的是 [After the Party: Governing What a Viral Agent-Skill Ecosystem Left Behind](https://arxiv.org/abs/2609.17274) 的 v1，arXiv v1 於 2026-09-15 提交，作者為 Yunpeng Xiong 與 Ting Zhang；論文頁面同時標示 APSEC 2026 accepted version。2026-09-16 的 arXiv record 已有 v2，標題也改成較寬的 “Growth, Governance, and Security Scanning in the OpenClaw Agent Skill Ecosystem”。為了遵守本次 Paper Radar brief 的 sourceVersion，我全文核對的是 [v1 full HTML](https://arxiv.org/html/2609.17274v1)、[v1 PDF](https://arxiv.org/pdf/2609.17274v1)、全部 figures、tables、appendices、limitations 與資料可用性說明；下面的數字不混入 v2 的新版本敘述。
+本文讀的是 [After the Party: Governing What a Viral Agent-Skill Ecosystem Left Behind](https://arxiv.org/abs/2609.17274) 的 v1，arXiv v1 於 2026-09-15 提交，作者為 Yunpeng Xiong 與 Ting Zhang；論文頁面同時標示 APSEC 2026 accepted version。2026-09-16 的 arXiv record 已有 v2，標題也改成較寬的 “Growth, Governance, and Security Scanning in the OpenClaw Agent Skill Ecosystem”。本文的數據與圖表均依據 [v1 full HTML](https://arxiv.org/html/2609.17274v1)、[v1 PDF](https://arxiv.org/pdf/2609.17274v1)、以及同版的附錄和資料可用性說明。
 
-這篇讀法對應的問題是：**當 registry 從小型社群變成高流量供應鏈，我們應該把哪些 observable signals 留在治理 contract 裡，哪些訊號只能當作 discovery hint？** 這個問題可以接在 [Tool Calls 為何會讓 workflow 失敗](/paper-reading/49-tool-calls-workflows-fail/)、[Continuity Security 的 context contract](/paper-reading/45-continuity-security-context-contracts/) 與 [Plan Injection 的 observer blind spot](/paper-reading/51-plan-injection-cot-monitoring/) 後面讀：它把 context、tool boundary 與 supply-chain provenance 放進同一個治理問題，但沒有假裝它們是同一個 metric。
+**當技能庫從小型社群發展成許多團隊依賴的軟體來源，哪些資訊能幫你找到合用的技能，哪些才足以支持授權決定？** 這個問題可以接在 [Tool Calls 為何會讓 workflow 失敗](/paper-reading/49-tool-calls-workflows-fail/)、[Continuity Security 的 context contract](/paper-reading/45-continuity-security-context-contracts/) 與 [Plan Injection 的 observer blind spot](/paper-reading/51-plan-injection-cot-monitoring/) 後面讀：它把 context、tool boundary 與 supply-chain provenance 放進同一個治理問題，但沒有假裝它們是同一個 metric。
 
-## 證據地圖：Paper、Evidence 與 Bloss0m judgment
+## 證據地圖：論文主張、實驗結果與 Bloss0m 的判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | 三個 snapshot、OpenClaw Git history 與 GitHub issue／PR、33,399 → 65,175 的 stock 成長、下載集中、RQ2 的 cohort／age 關聯、RQ3 的 privilege dimensions、RQ4 的 scanner coverage／overlap／reference sample 與 bootstrap intervals。 |
 | **作者主張** | hypergrowth 會增加治理負擔，但不等於已證明 insecurity；feedback scarcity 與 privilege visibility 形成 reviewability gap；scanner disagreement 代表需要 layered governance，而不是單一 gate。 |
 | **作者尚未證明** | 哪些 skill 在 runtime 真的造成 harm、熱門 skill 的真實 maliciousness rate、scanner 是否能在其他 registry 或其他 host transfer、任何一個 scanner 是否能取代 human adjudication。 |
 | **我的工程推論** | 把 registry 信任拆成 discovery、provenance、artifact review、host policy、runtime telemetry 五個狀態；把 unknown、withdrawn、not evaluated、flagged for review 與 allowed 分開儲存。 |
 
-### Paper Essence Contract
+## 判斷一個技能的風險，先看三件事
 
-1. **它解決什麼問題？** 它用 OpenClaw／ClawHub 的可觀測資料，問一個病毒式 skill 生態在成長、reviewability、privilege evidence 與 scanner coverage 上留下什麼治理負擔。
-2. **為什麼既有訊號不夠？** 下載量與 stars 是偏斜且容易隨 cohort 變動的 attention signal；SKILL.md 的宣告不能直接描述 host policy 與實際 runtime effect；scanner 的輸出也沒有天然的 perfect ground truth。
-3. **核心技術想法是什麼？** 以 stable skill ID 建立多 snapshot corpus，分別測 growth、cohort／age transportability、可觀測 feedback 與 privilege features，再將 scanner statuses 正規化並以人工 adjudication 的小型 reference set 校準。
-4. **一個項目如何走過研究流程？** registry crawl → stable ID 與版本／下載／feedback normalization → Git／issue／PR context → privilege regex evidence 與 unknown state → 三個 scanner status → coverage／overlap → stratified sample 與兩位 annotator adjudication → bounded interpretation。
-5. **什麼證據支撐 headline claim？** Figure 2 的 growth／stock／download concentration、Section 4.2 的 RQ2 association table、Figure 4 的 accountability／privilege evidence、Figure 5 的 scanner overlap 與 Tables 3–5 的統計結果共同支撐，而不是任何一個單點數字。
-6. **claim 在哪裡停止？** paper 量到的是 public artifact surface 與研究者定義的 static evidence，不是 agent 執行時的完整行為；它提供 measurement protocol 的轉移方向，不提供原始 rates 的跨平台承諾。
+第一，**套件裡寫了什麼？** 檢查 README、SKILL.md、腳本、套件檔案和描述欄位。第二，**這台主機允許什麼？** 看代理能用哪些工具、網路、檔案和憑證，哪些操作需要核准、只能在沙箱中執行或一律禁止。第三，**它實際做了什麼？** 查閱工具呼叫、資料流向、外部變更，以及這些變更能否追查或撤銷。
 
-## 核心直覺：一個 skill 有三層，不是一段文字
+例如，同一套指令在唯讀沙箱裡只能列出檔案，換到能執行命令、連上網路並使用雲端憑證的主機上，就可能改動外部系統。反過來，套件裡有連網腳本，也不代表每台主機都執行過它。這就是作者把檢查結果分成「有、無、未知」的原因。若 SKILL.md 遺失、UTF-8 編碼無效、檔頭格式錯誤或來源已下架，就應保留「未知」。
 
-研究最重要的 conceptual move 是把 skill 拆成三層。第一層是 **declared artifact content**：README、SKILL.md、scripts、package files 與 metadata 寫了什麼。第二層是 **host policy 與 tool visibility**：agent runtime 允許哪些 tools、shell、network、filesystem、credentials，以及 host 是否在呼叫前做 approval、sandbox 或 deny。第三層是 **actual invocation 與 runtime effects**：skill 真的被呼叫了什麼、把哪些 bytes 送到哪裡、建立了哪些副作用、是否被 log 或 rollback。
-
-這三層不能互相代換。Skill A 與 Skill B 可能有相同的指令文字，但 A 在 read-only sandbox 中只能列出檔案，B 在有 shell、network 與 cloud credential 的 host 中可以寫入外部系統。反過來，一個 artifact 內含 network script，也不代表每個 host 都會執行它；static evidence 是 capability signal，不是 runtime observation。這個分解也說明為什麼 paper 把 present、absent、unknown 分開：缺少 SKILL.md、invalid UTF-8、malformed frontmatter 或 withdrawn source 時，研究者不能把「沒有看到」當成「不存在」。
-
-研究者因此沒有建立一個單一 trust score。RQ2 量 popularity、stars、versions、files、scripts 與 age；RQ3 量 12 個 privilege dimensions；RQ4 再把 LLM、static 與 VirusTotal 的結果獨立處理。這種拆法對工程很重要，因為每個訊號的 owner、更新頻率、false positive、撤銷流程與可補救性都不同。
+作者分別分析下載量、星號、版本、檔案、腳本與上架時間（RQ2），檢查 12 類權限線索（RQ3），再比較語言模型、靜態掃描器和 VirusTotal 的結果（RQ4）。這些資訊的更新頻率、誤報可能性和處理方式都不同，很難用一個信任分數概括。
 
 ## 逐步例子：從一次安裝請求看出治理缺口
 
-下面是一個忠於論文三層模型的 composite walkthrough，不是 dataset 裡某一列，也不代表 paper 對該 skill 做了 runtime experiment。假設團隊要安裝一個「整理 incident timeline」的 skill：
+假設團隊想安裝一個能整理事故時間軸的技能。以下用這個假想情境說明我會怎麼審查。原論文沒有實際執行這個技能。
 
-1. **Discovery**：registry 顯示它有很多 downloads、數個 versions，但 stars 與 comments 都是空的。這只能說它被注意到，不能說它被 review。
-2. **Provenance**：平台鎖定 publisher、skill ID、latest version、content hash 與 crawl time；若 latestVersion 欄位缺失，就標示 unknown，不用舊版本冒充最新版本。
-3. **Artifact review**：解析 SKILL.md、scripts、file count、network access、shell invocation、destructive command 與 secret references。靜態結果指出可能 privilege，不宣稱已發生 effect。
-4. **Host policy**：同一 artifact 在 staging host 只開 read-only retrieval，在 production host 還有 ticket API、shell 與 outbound network。兩個 host 的 allow decision 必須不同，且寫入權限不能由 popularity 推導。
-5. **Runtime telemetry**：agent 呼叫 skill 後，記錄 tool name、input hash、credential scope、destination、effect result 與 policy decision。若只取得 tool response，卻不能確認外部 side effect，結果要是 unknown。
-6. **Scanner triage**：LLM scanner、static scanner 與 VirusTotal 的 flags 分開保存。任一 flag 只把項目送進 review queue；若多個 scanner 沒有 flag，也不能把缺少 coverage 當成 clean。
-7. **Revocation**：publisher、version、hash、host policy 或 runtime incident 任一項被撤銷時，已安裝副本要能反查、隔離、回滾；不能只從 registry 刪掉 listing 就假設所有 cache 消失。
+1. **尋找技能**：平台顯示下載量很高，也發布過幾個版本，但沒有星號或留言。這表示很多人下載過，至於有沒有人審查過，還看不出來。
+2. **核對來源**：記下發布者、固定識別碼、最新版本、內容雜湊值和擷取時間。若 latestVersion 欄位缺漏，就標成未知，避免誤把舊版當成最新版。
+3. **檢查套件**：查看 SKILL.md、腳本和檔案清單，確認是否涉及網路連線、命令列操作、刪除資料或讀取密鑰。這一步只能看出可能用到的權限。
+4. **檢查主機權限**：測試機可能只允許讀取資料，正式主機卻能操作工單、執行命令或對外連線。兩台主機要分別評估，不能因為技能熱門就開放寫入。
+5. **記錄實際行為**：保留工具名稱、輸入雜湊值、憑證可用範圍、資料目的地、授權決定和實際結果。若只收到工具回覆，無法確認外部變更是否生效，就把結果列為未知。
+6. **安排複查**：分別保存模型、靜態掃描器和 VirusTotal 的結果。任何一方發出警示就排入複查。若有部分檔案未掃描，即使沒有警示也不能判定安全。
+7. **撤銷授權**：發現事故或特定版本不再受信任時，要能找出已安裝的副本、隔離並還原。只從平台下架，無法清除各主機的快取。
 
-這個例子把「熱門」與「可執行」之間的空隙展示出來：下載數屬於 discovery signal，content review 屬於 artifact evidence，host policy 屬於 execution authorization，runtime telemetry 才接近 effect observation。paper 的結果支持把它們分層，而不是支持任何特定產品必須採用這七步。
+這七步是我依研究整理的做法。最關鍵的是分清楚每一筆資料能回答什麼問題。下載量反映關注度，套件內容提供權限線索，主機規則決定能做什麼，執行紀錄則讓我們追查實際發生的事。
 
 ## 既有方法為什麼不夠：三個 snapshot、四個研究問題
 
@@ -112,7 +103,7 @@ series:
 
 *圖 2（原論文 Section 4.1，RQ1）：作者把 commit、issue／PR activity、skill stock 與 downloads 放在同一個 growth view；最值得注意的是 stock 上升與 attention concentration 同時發生。[原始圖與 caption](https://arxiv.org/html/2609.17274v1#S4.F2)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
-Figure 2 所對應的結果是「成長很快，但不是均勻長大」。12 月每日新增 commit 約 2,151，3 月出現 16,832 peak，6 月回落到 7,124；issues 與 PRs 在 3 月的 peak 分別為 11,211 與 16,859。重建的 stock 在 91.11 天由 33,399 增至 65,175，增加 95.14%；March／April 新增量為 41,223，佔研究窗累計的 63.25%。這是 activity burst 與 stock growth 的描述，不等於每一個新 artifact 都低品質。
+Figure 2 所對應的結果是「成長很快，但不是均勻長大」。12 月的提交次數 約 2,151，3 月出現 16,832 peak，6 月回落到 7,124；issues 與 PRs 在 3 月的 peak 分別為 11,211 與 16,859。重建的 stock 在 91.11 天由 33,399 增至 65,175，增加 95.14%；March／April 新增量為 41,223，佔研究窗累計的 63.25%。這是 activity burst 與 stock growth 的描述，不等於每一個新 artifact 都低品質。
 
 下載分布則更偏斜：研究 corpus 的總 downloads 為 62,342,228，median 是 515；前 1% 取得 21.36%，前 10% 取得 46.93%，底下 50% 只有 18.79%，Gini 為 0.528。這個結果對 registry UX 的含義是，少數 artifact 會成為大多數使用者接觸到的入口，但 visibility 會放大檢查負擔：top downloaded skill 一旦 provenance、version pin 或 capability metadata 不完整，影響面不只是一個 repository。
 
@@ -126,7 +117,7 @@ RQ2 沒有把「高下載」直接解讀成「高品質」。研究者先在 Jun
 
 Full cohort 中七個 sign 有六個方向重現，但只有三個達到顯著；downloads 的 association 從負到正落在約 −0.19 到 +0.20，且 Spearman ranking 約為 −0.61，顯示排序並不穩定。把 age 標準化後，只有 has-scripts 的 odds ratio 約 1.14（95% CI 1.08–1.20）保持正向，而 downloads 約 0.81（0.76–0.87）。pre-cutoff 的七個 association 則全數為負，downloads 約 0.47、stars 約 0.72；沒有任何一個七訊號組合在這個切法下保持 7/7。
 
-這一節的工程重點不是選一個更好的 popularity feature，而是承認 transportability failure。不同 cohort 的 skill age、listing policy、withdrawn data、平台功能與使用者行為會改變關聯。若把某個 snapshot 的 correlation 寫成 admission rule，下一個 cohort 可能得到相反決策。
+如果把某個時間點看到的相關性直接寫成上架規則，換一批技能，判斷方向可能完全相反。技能上架多久、平台如何推薦、哪些資料已經下架，以及使用者習慣，都可能改變這些關聯。
 
 ### RQ3：可問責與 privilege evidence 是否同時存在？
 
@@ -140,13 +131,13 @@ Privilege evidence 以 present／absent／unknown 表示，不等於作者宣告
 
 feedback 與 privilege 的交叉更能呈現 reviewability gap：zero-feedback 且可評估的項目中，42,160 個有 privilege evidence，佔 84.34%。有 commenter 的 skill 平均 privilege dimension 是 2.92；沒有 feedback 的 group 是 2.32；至少四項的比例則為 36.46% 對 23.46%。這裡不能推論「有留言就安全」，只能說 review input 與 capability evidence 並沒有均勻覆蓋。
 
-### RQ4：三個 scanner 看見的是同一個世界嗎？
+### RQ4：三種掃描工具會標記同一批技能嗎？
 
 ![Figure 5：LLM、static 與 VirusTotal scanner flags 的重疊與差異](/paperReading/52-after-party-agent-skill-ecosystem/paper/figure-5-scanner-overlap.svg)
 
 *圖 5（原論文 Section 4.4，RQ4）：三個 scanner 的 coverage、共同 flag 與各自獨有 flag，讓「沒有共同警告」和「已被證明 clean」之間的差距可視化。[原始圖與 caption](https://arxiv.org/html/2609.17274v1#S4.F5)。授權狀態：原論文頁面標示 CC BY 4.0；此處使用作者原圖，未改動內容。*
 
-作者先把 scanner status 正規化，再分析 coverage。LLM、static、VirusTotal 各自覆蓋約 99.42%、97.80%、97.19%；三者共同有結果的 61,990 個，佔 95.11%，另有 3,185 個 missing／indeterminate。共同 flag 至少一個的為 24,148，三個全 flag 只有 446；LLM-only 旗標有 15,874。這不是單純的工具競賽，而是表示每個 scanner 的 visibility、rule vocabulary 與判斷 unit 不同。
+作者先統一各工具的結果分類，再計算涵蓋率。語言模型、靜態掃描器和 VirusTotal 的涵蓋率分別約為 99.42%、97.80%、97.19%。三者都有可用結果的項目共 61,990 個，占 95.11%。另有 3,185 個缺少結果或無法判定。至少一種工具發出警示的有 24,148 個，三種同時示警的只有 446 個，僅語言模型示警的有 15,874 個。各工具能讀到的內容、採用的規則和判斷單位都可能不同。
 
 作者從 eligible pool 276 個項目做 stratified sample，seed 42，抽出 180 個（80 flagged、100 clean）。兩位 annotator 有 7 年與 5 年經驗，先各自判斷，再 adjudicate 成 69 個 flag 與 111 個 do_not_flag。這個 reference label 的 flag 含義比 maliciousness 更寬，包含 suspicious、privilege、prompt injection 或需要 review 的 evidence，所以不應把 precision 叫成「惡意偵測準確率」。
 
@@ -174,15 +165,15 @@ paper 的 failure modes 具有可操作性：
 - **review cost**：65,175 項目的 full manual review 不現實；但「自動掃過」也不代表 review queue 已被解決。應把 flags、unknown 與高影響 exposure 分層排序。
 - **transfer failure**：作者明確提醒 rates 不應原封不動搬到其他 registry；較能轉移的是 measurement protocol、欄位語義與 audit trail，而不是 85.06%、61.06% 或 0.528。
 
-## Artifact 與可重現性：paper 的 claim 要和端點現況分開
+## 資料與可重現性：論文列出的資料能下載嗎？
 
 論文的 data availability 指向 [Zenodo DOI 10.5281/zenodo.21469516](https://doi.org/10.5281/zenodo.21469516)。我在 2026-09-17 以 DOI redirect 與 Zenodo record API 獨立檢查：DOI endpoint 回傳 404，Zenodo API 也回報 persistent identifier 未註冊。因此本文不把該 DOI 寫成「目前可下載的 replication package」；更精確的狀態是：**paper 宣稱資料可用，但截至檢查日指定 endpoint 無法取得 record。**
 
 [OpenClaw repository](https://github.com/openclaw/openclaw) 與 [ClawHub repository](https://github.com/openclaw/clawhub) 本身可由 GitHub endpoint 存取，但這只證明現行 repository endpoint 存在，不保證 paper 的 historical crawl、withdrawn items、registry dump、issue access snapshot 或研究者衍生 tables 可由今天的 repository 重建。若要重跑，至少需要固定 commit／crawl date、stable ID mapping、缺失資料處理、regex version、scanner version、sample seed、annotator rubric 與 label adjudication。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-以下是本文的 engineering judgment，不是論文提出的產品規格；它只把 paper 的分層 evidence 轉成可以落地的 record contract：
+如果要在自己的平台追查安裝與授權決策，我會分開保存這五類紀錄。
 
 | 控制面 | 應保留的欄位 | 可以回答的問題 | 不可以宣稱的事 |
 | --- | --- | --- | --- |
@@ -204,7 +195,7 @@ paper 的 failure modes 具有可操作性：
 
 所以，不應從本文推出以下結論：OpenClaw 的 85.06% 就是實際危險率；前 10% downloads 就是風險集中率；沒有 scanner flag 就 clean；有 owner 或 auto status 就 accountable；或所有 agent-skill registry 都會重現同樣的 91.11-day curve。可轉移的是「如何把 unknown 留在資料模型裡、如何固定 snapshot 與 cohort、如何把 artifact evidence 和 runtime evidence 分開」。
 
-## 三個記憶點
+## 三個重點
 
 1. **成長與信任是兩條軸**：stock +95.14%、downloads Gini 0.528 是 discovery／capacity signal，不是 authorization signal。
 2. **reviewability 是資料品質問題也是治理問題**：77.86% 沒有 stars 或 comments，85.06% 至少有一項 privilege evidence；未知與缺 feedback 都要進 workflow，而不是被默認忽略。

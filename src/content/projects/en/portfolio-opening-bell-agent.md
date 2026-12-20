@@ -4,12 +4,12 @@ description: "A position-aware AI portfolio assistant: combines holdings, real-t
 pubDate: 2026-03-13
 updatedDate: 2026-10-23
 tldr:
-  - "A position-aware AI portfolio assistant: combines holdings, real-time market data, and news to generate opening bell guides and decision dashboards, supporting trend trading and…"
+  - "Enter your holdings and average purchase prices to see gains and losses at current market prices."
   - "Yahoo Finance · Gemini · SerpAPI · Vite + React · Express"
   - "Combine real holdings, realtime quotes, and news context into a structured opening report and decision dashboard so investors can gauge risk and opportunity before the open"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: aigc
 subtitle: "Yahoo Finance · Gemini · SerpAPI · Vite + React · Express"
 repoUrl: "https://github.com/poirotw66/Portfolio-Opening-Bell-Agent"
@@ -26,7 +26,7 @@ image: "/projects/protfolio-agnet/screenshot-profile.webp"
 **Online Demo**: [`portfolio-opening-bell-agent.onrender.com`](https://portfolio-opening-bell-agent.onrender.com/)
 
 - **Analysis Center**: Input a portfolio or a single asset to generate an opening bell report or a single-stock decision dashboard with one click.
-- **Position-Aware AI**: Based on your holdings (shares, average price) and real-time market prices, it calculates profit/loss and return rates, incorporating your position context into the analysis.
+- **Gains and losses** — The assistant uses the number of shares, average purchase price, and current price to calculate your return and include it in the analysis.
 - **Decision Dashboard (Single Stock)**: Presents trend status, moving averages and bias, buy/sell/hold recommendations, risk points, support and resistance levels, and trading volume through structured cards and charts.
 - **Portfolio Opening Bell Report**: An AI-generated opening summary for multiple holdings, including news and market pulse.
 - **Real-Time Market Holdings**: Displays real-time prices, price changes, and comparisons with average prices based on your saved portfolio.
@@ -108,12 +108,12 @@ Alternatively, you can enter a custom Gemini API Key in the "System Settings" wi
   - **Market Context**: `/api/market-context` retrieves the percent change for NASDAQ (^IXIC) and S&P 500 (^GSPC) indices as market sentiment context.
 
 - **Latest News**  
-  News sources use a dual-track approach with **Gemini + External News APIs**:
+  The app uses one of two news sources, depending on whether you supply a SerpAPI key. Gemini summarizes the results.
   - **SERP API (SerpAPI)**: If a Serp API Key is provided in the system settings, the backend uses Google News search (`engine=google&tbm=nws`) to fetch the latest relevant news for each asset (up to 3 items per asset), which are then sent to Gemini along with market data for summaries and risk alerts.
   - **Yahoo Finance News**: When no Serp API Key is set, it falls back to `yahooFinance.search(ticker, { newsCount: 3 })` to fetch news for the asset, which is similarly compiled and sent to Gemini.
 
 - **AI Analysis (Gemini)**  
-  - **Single Stock Decision Dashboard**: Combines "real-time quote + SMA20/RSI/1-month performance + news + market context + user position (optional)" into a prompt. Uses **structured output (responseSchema)** to generate a JSON dashboard (trend, buy/sell recommendations, risks, support/resistance, etc.); the system instruction includes strict entry strategies, trend trading, chip and buying point rules, and requires Traditional Chinese output, prohibiting hallucinations and repetitive sentences.
+  - **Single Stock Decision Dashboard** — The prompt includes the latest quote, SMA20, RSI, one-month performance, news, market conditions, and optional holdings. Instructions cover entry criteria, trends, and share ownership patterns. They ask for Traditional Chinese and discourage speculation and repetition. The `responseSchema` defines JSON fields for trends, trade suggestions, risks, support, and resistance.
   - **Portfolio Opening Bell Report**: Fetches market data and news concurrently for multiple holdings, then calls Gemini to generate an opening summary and recommendations.
   - The API Key can come from `VITE_GEMINI_API_KEY` or a custom key from the in-app "System Settings"; the model is selectable (e.g., `gemini-3-flash-preview`).
 

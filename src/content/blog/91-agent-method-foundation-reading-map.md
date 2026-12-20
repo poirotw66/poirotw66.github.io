@@ -5,7 +5,7 @@ description: "用一張圖說明 CoT、WebGPT 如何匯入 ReAct，再沿工具�
 pubDate: 2026-08-27
 updatedDate: 2026-08-28
 tldr:
-  - "CoT 只推理不行動，WebGPT 只行動少推理；ReAct 把 thought–action–observation 縫成同一條軌跡。"
+  - "CoT 讓模型寫出推理步驟，WebGPT 讓它用瀏覽器查資料，ReAct 則讓模型根據每次行動的結果決定下一步。"
   - "ReAct 之後可依四個問題往下讀：工具怎麼學會、經驗怎麼跨 trial 寫進記憶、真實倉庫怎麼計分、有限 context 怎麼管理；Gorilla 與 IPI 補上工具檢索與安全風險。"
   - "論文庫的 Agent 系統路徑先讀方法基礎，再按需要開啟 2025–26 延伸研究；不要把後來排行榜分數寫回 2023／2024 經典。"
 audience:
@@ -23,7 +23,7 @@ showToc: true
 ---
 **建議把本頁加入書籤。** [論文閱讀總覽](/paper-reading/) 已有三條閱讀路徑。若你剛讀完 ReAct 相關論文，想知道各篇方法如何銜接、下一篇該讀哪篇，本頁提供一張關係圖與三種閱讀路線。
 
-這不是新的論文筆記，也不取代各篇筆記裡的六個 Paper Essence 問題。它只回答：節點怎麼連、控制點改在哪、下一篇該點哪一條連結。
+沿著圖上的箭頭讀，就能看出每篇論文改了哪一步，再依自己遇到的問題挑下一篇。
 
 > **花花的一句話**
 >
@@ -39,7 +39,7 @@ showToc: true
 2. ReAct 之後的研究分別回答四個問題：**工具怎麼被學會**（Toolformer）、**經驗怎麼跨 trial 寫進記憶**（Reflexion）、**真實倉庫上什麼算成功**（SWE-bench）、**有限 context 怎麼被分頁**（MemGPT）。
 3. 工具路線可從 **Toolformer** 接到 **Gorilla**：前者學習何時呼叫工具，後者處理大型 API 目錄的檢索與呼叫。接著讀 **Indirect Prompt Injection**，理解工具或檢索回傳進入 prompt 後帶來的安全風險。記憶路線則由 **Reflexion、MemGPT、Generative Agents** 分別處理跨次嘗試、context 分頁與多 agent 記憶。
 4. 論文庫 [Agent 系統路徑](/paper-reading/#reading-paths) 現在與本頁同序：先讀方法基礎，再按需求閱讀 2025–26 延伸研究。後續結果不能回填到較早論文，例如 SWE-Bench ProMax 的 41.2% 與後來的 Letta 產品數字，都不屬於 2023／2024 的實驗表。
-5. 同名家族不等於同一層契約：few-shot ReAct ≠ Argus runtime；Toolformer 單次 API 插入 ≠ MidTool mid-training；SWE-bench 1.96% 是協議，不是模型能力上限。
+5. 比較相關論文時，先看研究對象。ReAct 示範如何交替推理和行動，Argus 處理的是執行環境。Toolformer 研究如何插入 API 呼叫，MidTool 則把工具使用納入中期訓練。
 
 CoT 與 WebGPT 都已有站上筆記；本頁只說明它們與後續方法的關係，不重複各篇內容。
 
@@ -66,7 +66,7 @@ flowchart TB
 
 ### 路徑 A · 最快：ReAct 再加一篇
 
-1. [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)：先抓住 thought–action–observation 契約。
+1. [ReAct](/paper-reading/24-react-interleaved-reasoning-acting/)：先看模型如何推理、採取行動，再根據觀察結果決定下一步。
 2. 依你現在卡住的點，只選**一篇**後續論文：工具學習 → [Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/)；跨 trial 記憶 → [Reflexion](/paper-reading/27-reflexion-verbal-reinforcement/)；真實 issue 評測 → [SWE-bench](/paper-reading/26-swe-bench-github-issue-evaluation/)；context 分頁 → [MemGPT](/paper-reading/28-memgpt-context-as-memory-paging/)。
 3. 先停在這裡；等工作真的遇到下一個問題，再讀對應的延伸研究。
 
@@ -98,20 +98,20 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | CoT | 提示裡要不要寫出中間推理 | 只推理、不碰環境 | [站上已有精讀](/paper-reading/29-chain-of-thought-prompting/) | 方法起點；few-shot prompt 引導輸出，但模型不會操作環境 |
 | WebGPT | 要不要用瀏覽器行動來回答 | 能行動、少有明確語言推理 | [站上已有精讀](/paper-reading/30-webgpt-browser-assisted-qa/) | 方法基礎；瀏覽指令不是 ReAct thought |
-| ReAct | 下一步是對自己說話，還是碰世界 | 把 thought 加進 action space，與 observation 交錯 | [站上已有精讀](/paper-reading/24-react-interleaved-reasoning-acting/) | few-shot 迴圈不是 Agent runtime |
+| ReAct | 下一步該繼續推理，還是採取行動 | 把 thought 加進 action space，與 observation 交錯 | [站上已有精讀](/paper-reading/24-react-interleaved-reasoning-acting/) | few-shot 迴圈不是 Agent runtime |
 | Toolformer | 訓練字串要不要插入一次 API 呼叫 | 用未來 token 損失過濾自監督工具使用 | [站上已有精讀](/paper-reading/25-toolformer-self-supervised-api-calls/) | next-token API ≠ MidTool mid-training |
 | Gorilla | 巨大 API 目錄上如何檢索並呼叫 | 用 APIBench＋RAT 把文件檢索寫進微調，降低幻覺 | [站上已有精讀](/paper-reading/35-gorilla-llm-connected-with-massive-apis/) | 工具路線基礎；目錄級檢索＋呼叫不代表 MCP 產品能力，也不等於 MidTool |
 | Indirect Prompt Injection | retrieved／tool 回傳是否與 user prompt 共用指令通道 | 未受信資料經檢索或工具回傳進 prompt，攻擊者可間接控制模型 | [站上已有精讀](/paper-reading/42-indirect-prompt-injection/) | 安全問題基礎；2023 控制面證據，不是 Guard 產品 SLA |
 | Reflexion | 失敗後語言經驗寫進哪裡 | 凍結權重，把口語回饋寫進短記憶再開下一 trial | [站上已有精讀](/paper-reading/27-reflexion-verbal-reinforcement/) | 多次重試不是參數學習 |
-| SWE-bench | 什麼算 coding 成功 | 真實 GitHub issue + 測試通過才算 resolve | [站上已有精讀](/paper-reading/26-swe-bench-github-issue-evaluation/) | 1.96% 是協議，不是天花板 |
+| SWE-bench | 什麼算 coding 成功 | 真實 GitHub issue + 測試通過才算 resolve | [站上已有精讀](/paper-reading/26-swe-bench-github-issue-evaluation/) | 1.96% 是當時的實測結果，並非能力上限 |
 | MemGPT | 有限 context 裡誰決定進出頁 | 把 prompt 當 RAM、外部記憶當 disk，用函式分頁 | [站上已有精讀](/paper-reading/28-memgpt-context-as-memory-paging/) | 原圖沒有這一節；不是企業 ACL 記憶層，也不是 Letta 產品數字 |
 | Generative Agents | 多 agent 沙盒裡記憶如何支撐計畫 | 觀察寫入 memory stream、週期反思、檢索後規劃；25 人在 Smallville 互動 | [站上已有精讀](/paper-reading/36-generative-agents-interactive-simulacra/) | 記憶路線基礎；不是 MemGPT 單 agent 分頁，也不是生產 runtime |
-| MidTool | 工具 affordance 何時教 | 把 grounding 與 execution 提前放進 mid-training | [站上已有精讀](/paper-reading/23-midtool-agentic-tool-use/) | 後續研究；不是 Toolformer 的同一份損失過濾器 |
+| MidTool | 何時教模型辨識工具的用途 | 把 grounding 與 execution 提前放進 mid-training | [站上已有精讀](/paper-reading/23-midtool-agentic-tool-use/) | 後續研究；不是 Toolformer 的同一份損失過濾器 |
 | RAG-MCP | 太多 tool schema 時怎麼挑 | 先檢索候選 schema，再讓執行模型呼叫 | [站上已有精讀](/paper-reading/04-rag-mcp/) | 後續研究；檢索不是授權 |
 | ADIAS | 修復進度以什麼為索引 | 用 issue 帳本記住修過什麼、哪個介入失效 | [站上已有精讀](/paper-reading/20-adias-issue-centric-agent-optimization/) | 後續研究；不是 Reflexion 的短緩衝 |
 | PAST-Bench | 分數變好是不是因為保留經驗 | 用 persistence on／off 配對，分開 task score 與機制證據 | [站上已有精讀](/paper-reading/16-past-bench-recursive-self-improvement/) | 後續研究；測的是評測裝置，不是新的記憶演算法 SOTA |
 | SWE-Bench ProMax | 大型多語言重構的分母 | 改評測單位，不是同一套 2,294 題上模型進步了 41 點 | [站上已有精讀](/paper-reading/22-swe-bench-promax/) | 後續研究；41.2% 不得寫回 SWE-bench 原表 |
-| 推理前就可能失敗 | search 之後、final 之前有沒有 read | 證據前的程序失敗，不是讀完 gold 仍答錯 | [站上已有精讀](/paper-reading/15-before-reasoning-fails/) | 後續研究；Read-Gate 不是 retrieval 品質的替代品 |
+| 推理前就可能失敗 | 搜尋後、回答前有沒有讀過證據 | 系統跳過了閱讀步驟，和讀完正確證據後仍答錯是兩種問題 | [站上已有精讀](/paper-reading/15-before-reasoning-fails/) | 後續研究；Read-Gate 不是 retrieval 品質的替代品 |
 | Argus | 長任務的控制平面 | 權限、verifier、rollback；不是更長的 prompt | [站上已有精讀](/paper-reading/10-argus-agentic-runtime/) | 後續研究；ReAct 迴圈不是這份 runtime |
 
 ## 本頁刻意不做的事

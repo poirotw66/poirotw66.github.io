@@ -84,7 +84,7 @@ Finally, **8 GPUs is this test's configuration—not R1's minimum deployment cou
 
 ## 2. Align the conditions before comparing nine model prices
 
-This price table calculates a purchased API bill, not R1's cost or performance. In particular, DeepSeek V4 Pro and R1 are different models. All figures below are **USD per million tokens**, using standard online rates for text workloads. Batch discounts, negotiated contracts, and free allowances are excluded. Cached input means a cache read or hit; creation and storage charges are separate. Model names link to official sources.
+Use this table to estimate what you would pay for API access. It does not measure R1’s operating cost or performance. In particular, DeepSeek V4 Pro and R1 are different models. All figures below are **USD per million tokens**, using standard online rates for text workloads. Batch discounts, negotiated contracts, and free allowances are excluded. Cached input means a cache read or hit; creation and storage charges are separate. Model names link to official sources.
 
 | Model or service | Uncached input | Cached input | Output | Conditions used here |
 | --- | ---: | ---: | ---: | --- |
@@ -128,7 +128,7 @@ $$
 C_{request}=\frac{2{,}000\times4+18{,}000\times0.4+2{,}000\times20}{10^6}=0.0552
 $$
 
-That request costs **USD 0.0552**, versus **USD 0.12** with entirely uncached input. This is not the return on the full cache lifecycle: initial creation and later invalidation still matter. OpenAI lists short-context cache writes at 5.00, not the 0.40 read rate. [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+That request costs **USD 0.0552**, versus **USD 0.12** with entirely uncached input. To estimate total savings, account for the cost of creating the cache and processing the input again after it expires. OpenAI lists short-context cache writes at 5.00, not the 0.40 read rate. [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 A cache hit generally reuses processed prefix state and avoids some repeated prefill; it is not a free text-file read. **Prefill** processes the input and prepares state needed for generation. **Decode** progressively generates output. Their parallelism, memory access, and scheduling differ, so total input-plus-output token counts cannot normalize every workload. [AMD ATOM serving and cache configurations](https://rocm.docs.amd.com/projects/atom/en/main/model_run_guide.html)
 
@@ -223,7 +223,7 @@ These quotes were **checked on December 12, 2026**, all in **USD/hour**. Digital
 | H100 SXM / Lambda | 4.89 | 36.72 (8 × 4.59) | [Pricing](https://lambda.com/instances) |
 | B200 SXM6 / Lambda | 7.99 | 61.52 (8 × 7.69) | [Pricing](https://lambda.com/instances) |
 
-Lambda's 8-GPU tab quotes an hourly rate **per GPU**, multiplied here to obtain the instance total. DigitalOcean's 8x entries already quote the group. Unlisted options are not invented as purchasable plans. MI350X is also not the MI355X used in the preceding deployment reference.
+Lambda's 8-GPU tab quotes an hourly rate **per GPU**, multiplied here to obtain the instance total. DigitalOcean's 8x entries already quote the group. A missing quote means the provider did not list that option. MI350X is also not the MI355X used in the preceding deployment reference.
 
 On September 3, the eight-GPU B200 rate was USD 6.69 per GPU-hour, or USD 53.52 for the group. On December 12 it was USD 7.69 per GPU-hour. Holding benchmark throughput constant, this changes the estimate from USD 0.288 to USD 0.331 per million output tokens.
 
@@ -272,7 +272,7 @@ A GPU rental estimate above the API price does not prove that the provider loses
 
 ### What is missing before we can size a service for 100 users?
 
-We no longer provide a GPU-per-user table without a corresponding load test. **The public 8-GPU result describes a particular operating point, not a concurrency ceiling for every workload.** Completed requests per second is a rate; requests generating simultaneously is concurrency. They are not interchangeable.
+Sizing a service for 100 simultaneous users requires a load test with representative requests. **The public 8-GPU result describes a particular operating point, not a concurrency ceiling for every workload.** Completed requests per second is a rate; requests generating simultaneously is concurrency. They are not interchangeable.
 
 For your own website or agent platform, fix the model version and precision, sample real input/output lengths, caching, and tool round trips, then increase arrival rate progressively. At each load point, record P95 TTFT, TPOT, failure rate, and aggregate output throughput until the predefined quality or latency gate is reached. Only then add capacity for bursts and failover.
 
@@ -306,9 +306,9 @@ Before choosing a service, create a record that another engineer can rerun:
 2. **Sample real tasks.** Capture input and billable-output lengths, cache hits and creation, tool calls, retries, and human handling. A greeting is not a representative workload.
 3. **Set acceptance gates first.** Use the same evaluation set for correctness, safety, P95 latency, and completion rate before comparing cost.
 4. **Model three load conditions.** Include sustained busy operation, normal traffic, and bursts. Self-hosted services must count billed idle and redundant capacity.
-5. **Reconcile and regress continuously.** Compare estimates with invoices, and remeasure when rates, models, or routing change. Connect this to the [observability and evaluation workflow for a generative AI platform](/en/blog/38-financial-genai-platform-engineering/).
+5. **Check invoices and repeat the tests.** Compare estimates with invoices, and remeasure when rates, models, or routing change. Connect this to the [observability and evaluation workflow for a generative AI platform](/en/blog/38-financial-genai-platform-engineering/).
 
-### A numerical answer, with explicit boundaries
+### What the DeepSeek-R1 measurements tell us
 
 **The evidence supports a concrete answer: this DeepSeek-R1 test uses a group of 8 B200 or B300 GPUs, achieving 51,692.89 / 60,413.44 output tokens per second, P95 TTFT of 959.56 / 996.55 milliseconds, and mean TPOT of 71.86 / 69.31 milliseconds.** That is a verifiable hardware-and-experience reference—not a GPU count inferred from API prices. [B200 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b200_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt), [B300 log](https://github.com/mlcommons/inference_results_v6.0/blob/4d3916ac9cf474b679cdfcf492d43a0559418ad1/closed/Nebius/results/nebius_b300_n1/deepseek-r1/Server/performance/run_1/mlperf_log_summary.txt)
 

@@ -1,6 +1,7 @@
 ---
 title: "Harness Engineering：讓 Codex Repository 可讀、可驗證、可治理"
-description: "解讀 OpenAI agent-first 工程實驗：如何用 repository knowledge、可觀測環境、架構 invariants 與持續清理，將人類注意力轉成可複利的控制系統。"
+description: "OpenAI 如何讓 Codex 自己找文件、重現錯誤、檢查程式碼？從團隊的開發經驗看，哪些審查意見值得寫成自動檢查。"
+
 pubDate: 2026-03-30
 updatedDate: 2026-10-19
 tldr:
@@ -22,81 +23,81 @@ image: "/blog/11-harness-engineering/title_image.webp"
 
 OpenAI 在 [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/) 描述一項刻意激進的內部實驗：小型團隊讓 Codex 產生應用、測試、CI、文件與可觀測工具，人類主要負責描述意圖、設計環境與調整控制系統。官方案例自報約百萬行程式碼、約 1,500 個 PR，以及相對傳統估算約十分之一的開發時間。
 
-這些數字不能當成一般企業的產能承諾。真正值得解讀的，是團隊遇到失敗時沒有只要求模型「再試一次」，而是問：**Agent 缺少哪個可讀能力、回饋迴圈或不可繞過的邊界？如何把這次人類判斷寫回 repository，讓後續任務重複受益？**
+這些數字來自一個團隊的估算。更值得借鏡的是他們遇到錯誤時的做法。假如 Agent 又用了不該引用的模組，問題出在哪裡？它找不到架構文件、看不懂規則，還是根本沒有工具能在送審前抓出這種錯誤？
 
 > **花花的一句話**
 >
-> Harness Engineering 是把人類經驗寫成 Agent 能讀、能執行、也無法輕易繞過的環境規則。
-
+> 同一句審查意見寫了三次，下一次乾脆寫成測試吧！
+>
 > **花花的工程提醒**
 >
-> 文件告訴 Agent 應該怎麼做；linter、測試、權限與觀測證據則決定它是否真的照做。兩者不能互相替代。
+> 文件解釋為什麼有這條規則。程式碼檢查工具（linter）與測試能指出哪裡違規，權限設定則能直接擋下未經授權的操作。
 
 ## 案例到底證明了什麼
 
-OpenAI 的結論不是「不再需要工程師」，而是工程工作的槓桿點改變了。當 Agent 可以大量產生程式碼，人類逐行輸入不再是主要瓶頸；規格是否清楚、環境是否可重現、錯誤是否可被 Agent 看見，以及架構是否能機械化執行，才決定產出能否維持。
+當 Codex 可以很快寫出大量程式碼，工程師得花更多心力把需求寫清楚，確保每個人都能重建開發環境，讓 Agent 看得到測試錯誤，並把重要的架構規則寫成能自動執行的檢查。
 
-官方也清楚列出未知數：這套方法目前只在特定內部產品、工具與團隊文化下運作，尚不知道多年後的架構一致性會如何演化，也不知道哪些判斷長期仍必須由人類掌握。因此應把它視為 field report，而不是受控實驗。
+OpenAI 分享的是一次開發經驗。換一套工具、另一個團隊，結果可能不同。幾年後架構還能否維持一致、哪些工作仍要由人判斷，作者也沒有定論。
 
 ## 第一層：給 Agent 地圖，不是千頁手冊
 
-OpenAI 曾嘗試把大量規則塞進單一 `AGENTS.md`，結果遇到四個問題：它占用 context、所有事項同時重要等於沒有優先順序、內容快速腐化，而且難以做 freshness 與 ownership 檢查。
+OpenAI 試過把所有指令寫進一份很長的 `AGENTS.md`。文件占掉太多上下文，讀完還是分不清哪些規則最重要。內容一多就容易過時，也很難查出每一段該由誰更新。
 
-較好的 repository knowledge 結構是：
+可以改成這樣分工：
 
 - 根目錄 `AGENTS.md` 只保留工作方式、常用命令、禁止事項與文件入口。
-- `docs/` 保存架構、產品規格、設計決策與執行計畫，並標明 owner 與狀態。
-- 距離程式碼較近的局部規則，放在對應目錄而不是全域灌入。
-- 對關鍵規則建立可執行 validator，讓過時連結、遺漏 metadata 或越界依賴在 CI 失敗。
+- `docs/` 保存架構、產品規格、設計決策與執行計畫，並標明負責人和目前狀態。
+- 只適用某個模組的規則，放在該模組的目錄下。
+- 讓 CI 自動檢查失效連結、缺漏的欄位和不允許的模組依賴。
 
-Repository 成為 system of record 的前提，是 Agent 能搜尋、驗證並修改它；單純增加文件數量，只會增加另一種維護負擔。
+讓 Agent 能搜尋、查核和更新這些資料，團隊才有理由把專案裡的文件當作工作依據。
 
-## 第二層：讓應用與營運訊號對 Agent 可讀
+## 第二層：讓 Agent 看到程式執行時發生了什麼
 
-如果 Coding Agent 只能看 source code，它只能猜 runtime 發生什麼。OpenAI 的團隊讓每個 worktree 能啟動隔離應用，並把 DOM、截圖、導覽、logs、metrics 與 traces 暴露給 Codex。如此一來，「重現 UI bug」「啟動低於 800ms」「關鍵旅程 span 不超過兩秒」才成為 Agent 可以執行的任務。
+只讀原始碼，很難確認介面上的錯誤能不能重現。OpenAI 讓每個 Git 工作目錄（worktree）都能啟動獨立的應用程式。Codex 可以操作頁面、檢查 DOM、擷取畫面，還能讀取日誌、指標和執行紀錄。有了這些工具，它就能實際測量啟動時間是否低於 800 毫秒，或關鍵操作的執行時間是否在兩秒內。
 
-可讀性不等於把 production 權限全部交出去。實務上需要分層：
+要讓 Agent 看得到問題，也要管好它能接觸哪些資料、執行哪些操作。
 
 1. 每個任務使用隔離環境與最小必要資料。
-2. Logs 與 traces 先做秘密資訊及個資清理。
-3. Read-only 診斷與可變更 production 的能力分開授權。
+2. 先移除日誌與執行紀錄中的機密資訊和個資。
+3. 讀取診斷資料和修改正式環境的權限要分開授予。
 4. 驗證輸出連同版本、環境與命令保存，避免只回報「已測試」。
 
 這也是 [企業 AI Agent 安全架構](/blog/43-enterprise-ai-agent-security/) 強調 control plane 的原因：Agent 看得見系統，不代表它應能任意改變系統。
 
-## 第三層：執行 invariants，而不是微管實作
+## 第三層：哪些架構規則要自動檢查？
 
-高產出會放大 repository 既有模式。好抽象會快速複製，壞抽象也會。OpenAI 因此使用固定 domain layers、受限的 dependency directions、單一 cross-cutting provider 入口，以及 custom linters 與 structural tests 來執行架構規則。
+Agent 會仿照現有程式碼寫新功能。好用的設計會很快傳開，錯誤也一樣。OpenAI 把各業務領域的程式碼分層，規定哪些層可以互相引用，並讓跨領域的共用服務都透過同一個入口提供。自訂的 linter 和結構測試負責檢查有沒有違規。
 
-這裡的設計判斷很重要：規則應限制風險與一致性，不應把每個實作細節寫死。例如可以要求資料形狀在 boundary 解析、禁止未結構化 logging、限制檔案大小，卻不一定指定每個 domain 必須使用同一個 library。
+例如，團隊可以要求程式在收到外部資料時先檢查格式、以結構化方式記錄日誌，並限制單一檔案的大小。只要符合這些要求，各模組仍可自行選擇合適的程式庫。
 
-可執行規則最好包含：
+適合自動檢查的項目包括：
 
-- 依賴方向與模組邊界。
-- Schema、型別與外部輸入驗證。
-- 權限、secret 與 production operation 限制。
-- 測試、效能、accessibility 與內容格式門檻。
-- 例外流程、owner 與到期日。
+- 哪些模組能互相引用。
+- 外部輸入的格式和型別是否正確。
+- 誰能讀取機密資料、變更正式環境。
+- 測試、效能、無障礙和內容格式是否符合要求。
+- 例外申請有沒有負責人和到期日。
 
-若例外只能靠繞過 CI 才能完成，團隊會失去稽核線索；若規則永遠不可更新，Harness 又會變成阻礙。因此規則本身也需要版本化與 review。
+如果申請例外只能靠跳過 CI，之後就難以追查當時的決定。規則也需要像程式碼一樣保留版本，修改時要有人審查。
 
-## 第四層：把熵視為持續性營運成本
+## 第四層：定期清理重複程式碼與過時規則
 
-Agent 會模仿 repository 中既有做法。當 throughput 上升，重複 helper、過時規則與局部 workaround 也會更快累積。OpenAI 起初每週花固定時間人工清理，之後改為定義「golden principles」，讓背景任務掃描偏差、更新品質分數並提出小型 refactor PR。
+開發速度越快，重複的工具函式、過時的說明和臨時補丁也累積得越快。OpenAI 一開始每週安排人手清理。後來團隊把常用的判斷原則寫下來，稱為「golden principles」，讓背景任務定期找出違規之處、更新品質評分，再提出小幅重構的 PR。
 
-這個 garbage collection 模式的重點不是自動 merge 所有清理，而是縮短壞模式存在的時間：
+這套做法的目的是盡早改掉容易被仿效的壞習慣。團隊可以從審查紀錄著手：
 
-- 將人類 review 意見分類，找出重複發生的原因。
-- 能以 formatter、linter 或測試判定者，轉成 deterministic check。
-- 只能靠判斷的問題，保存好壞案例與 review rubric。
-- 每次只處理有邊界的小型偏差，保留可回復性。
-- 追蹤 false positive、修復時間與規則維護成本。
+1. 把審查意見分類，找出反覆出現的問題。
+2. 能明確判斷的問題交給格式化工具、linter 或測試。
+3. 需要人判斷的問題，保留正反例並寫下審查標準。
+4. 一次只改一小部分，出錯時方便回復原狀。
+5. 記錄工具誤報幾次、修復花了多久，以及維護規則需要多少時間。
 
-這正是 Harness 的複利來源：一次判斷不只修一個 PR，而是改變所有後續工作。
+這樣一來，工程師在一個 PR 裡指出的問題，下次就有機會在送審前被發現。
 
 ## 與長時間 Agent 交接模式的差異
 
-[Anthropic 的長時間 Harness](/blog/10-effective-harnesses-for-long-running-agents/) 聚焦單一任務跨 context 的 initializer、progress artifact 與 feature verification。本篇則聚焦 repository 和團隊層級的能力：知識導航、runtime observability、架構 enforcement 與持續清理。
+[Anthropic 的長時間 Harness](/blog/10-effective-harnesses-for-long-running-agents/) 討論同一項工作跨越多輪對話時，怎麼準備環境、記錄進度和驗證功能。OpenAI 的案例則多問了一層：團隊要如何長期維護文件、測試和架構規則，讓每次接手的 Agent 都能使用？
 
 兩者可以組合成三個時間尺度：
 
@@ -114,7 +115,7 @@ OpenAI 案例刻意將**程式碼撰寫與大部分 Review**交給 Codex，並�
 | --- | --- | --- |
 | 文件與低風險 Refactor | 建立分支、修改、測試、開 PR | CI、lint、文件連結與差異驗證 |
 | API／資料結構變動 | 產生候選修改與 migration 計畫 | 契約測試、相容性、回滾腳本 |
-| 權限、機敏資料及正式營運 | 在隔離環境驗證與提交變更提案 | 受權人核准、職責分離、審計紀錄 |
+| 權限、機敏資料及正式營運 | 在隔離環境驗證與提交變更提案 | 由獲授權的人員核准、職責分離、審計紀錄 |
 
 這是**推薦治理模型**，不代表 OpenAI 原案例已使用相同的三層審批流程。
 
@@ -131,16 +132,16 @@ OpenAI 案例刻意將**程式碼撰寫與大部分 Review**交給 Codex，並�
 - CI 首次通過率與人工 review 後返工率。
 - 同類錯誤在規則化後的復發率。
 - 回滾、incident 與權限越界次數。
-- 文件 freshness、owner 覆蓋率與無效指令比例。
+- 文件多久更新一次、有多少文件指定負責人，以及多少指令已經失效。
 
-如果 throughput 上升，但 production incident、review backlog 與架構例外同步增加，那只是更快製造待處理工作，不是工程槓桿。
+如果 PR 變多了，正式環境的事故、待審查的變更和架構例外也一起增加，團隊可能只是把時間從寫程式挪到善後。
 
 ## 實作順序
 
 1. 選一個低風險 repository，建立最短可用的 `AGENTS.md` 與命令地圖。
 2. 讓 Agent 能在隔離環境重現、測試並留下證據。
-3. 把最高頻的 review 意見轉成 validator。
-4. 為高風險操作建立權限與人工 gate。
+3. 把最常出現的審查意見改寫成自動檢查。
+4. 為高風險操作設定權限，要求人工核准。
 5. 每週檢查重複失敗與規則誤報，逐步更新 Harness。
 
 完整能力地圖可接著看 [Harness Engineering 怎麼讀：長任務 Agent 的設定與驗證](/blog/13-harness-engineering-reading-map/)；如果要把這套模式延伸到 Skills、subagents、commands 與 hooks，可讀 [Agent 時代的四種擴充能力](/blog/29-agent-era-skills-subagents-commands-hooks/)。

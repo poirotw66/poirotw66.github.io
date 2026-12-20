@@ -1,6 +1,6 @@
 ---
-title: "EconSkills: How Web-Agent Skills Transfer and Get Retrieved"
-description: "EconSkills turns successful economic-data browsing traces into parameterized SOPs with scope, verification, and recovery steps. A known match transfers; library-scale retrieval remains constrained by coverage and approximate mismatches."
+title: "EconSkills: When Does a Skill Library Help a Web Agent?"
+description: "Giving a web agent the right procedure helped it answer more questions. Why did retrieving five skills from a library yield just one extra correct answer in 360 tasks?"
 pubDate: 2026-10-05
 updatedDate: 2026-10-05
 tldr:
@@ -47,10 +47,10 @@ This reading follows the [arXiv v1 preprint](https://arxiv.org/abs/2609.19523), 
 
 - **Problem:** Many web-agent evaluations treat each task in isolation. After an agent discovers a working path on a site, it may start from scratch when the next task changes only the country or year. Copying the entire old trace into the prompt, however, also copies old task values and irrelevant actions.
 - **Core insight:** EconSkills distills trajectories that both succeeded and passed benchmark checks into seven-field SOPs. It replaces values such as dates, countries, and indicators with placeholders while retaining preconditions, site guidance, verification, and recovery. The paper then separates transfer when the correct skill is known from performance when an agent must select from a library.
-- **Strongest evidence:** On 100 held-out variants from the same site and procedural families, a matched skill raises success from 41.0% to 49.3% (300 paired seed-level outcomes; McNemar exact test, p = 0.0031); a raw trajectory reaches only 7.0%. But in 360 library-scale tasks, RETR5 scores 28.3% overall versus 28.1% for BASE. On the 210 tasks without a direct skill match, RETR5 reaches 14.3%, below BASE at 16.7%.
-- **Main boundary:** Experiments use one gpt-5-mini agent, a BrowserGym/AgentLab setup, and a 30-step limit. The controlled transfer study is given the correct skill; each library-scale task-condition combination runs once. Live sites change, and reaching the right page does not guarantee selecting the correct unit, date, or series.
+- **Key evidence:** On 100 held-out variants from the same site and procedural families, a matched skill raises success from 41.0% to 49.3% (300 paired seed-level outcomes; McNemar exact test, p = 0.0031); a raw trajectory reaches only 7.0%. But in 360 library-scale tasks, RETR5 scores 28.3% overall versus 28.1% for BASE. On the 210 tasks without a direct skill match, RETR5 reaches 14.3%, below BASE at 16.7%.
+- **Main limitation:** Experiments use one gpt-5-mini agent, a BrowserGym/AgentLab setup, and a 30-step limit. The controlled transfer study is given the correct skill; each library-scale task-condition combination runs once. Live sites change, and reaching the right page does not guarantee selecting the correct unit, date, or series.
 
-## Prior approach limitation: from replaying successful traces to asking what can transfer
+## What can a web agent reuse from a previous search?
 
 Economic data retrieval often requires visiting central-bank, national-statistics, or international-organization sites to find a specific value. The challenge is not only navigation. Nearby data can refer to nominal versus real values, seasonally adjusted versus unadjusted series, preliminary versus revised releases, or different effective dates. If an agent finds a time series during one task, the next query on the same site may not require rediscovering the menus. But the country and date from the old trace must not be copied into the new answer.
 
@@ -58,7 +58,7 @@ Many one-shot evaluations discard interaction experience when a task ends. A ref
 
 That leads to two distinct capabilities. **Matched transfer** assumes the system already knows which skill to use and tests whether the skill itself helps on a new task. **Library-scale deployment** requires the system to select context from a library and therefore combines artifact quality, retrieval, and how the agent uses the prompt. These results should not be collapsed: the first asks whether a correct procedure helps; the second is closer to what happens when a skill library is deployed.
 
-## Core intuition: abstract task values without abstracting away data meaning
+## Core intuition: change the date, keep the direction of the exchange rate
 
 EconSkills describes each skill using seven fields: name, purpose, preconditions, ordered procedure, website guidance, verification, and recovery (Section 3.2; Table 2). To generalize a one-off query such as “get the exchange rate for one currency on a specific day,” the date and currency become `<date>` and `<currency>`. The procedure must still preserve the direction “target currency per euro,” how to set both ends of the date range to the same day, when to use a table or CSV for an exact value, and why a non-business day must not silently be replaced with the previous day.
 
@@ -79,7 +79,7 @@ The second experiment makes selection part of the problem. All 360 tasks run onc
 | Controlled transfer with a known match | 100 held-out variants; BASE, raw TRAJ1, abstract MATCH1; three runs each | Does a known relevant procedure help more than starting over or replaying the old trace? | Can a real system choose the right skill from a large library? |
 | Library-scale deployment | 360 live tasks; BASE, ALL50, RETR5, RAND5, HINT30; one run each | How do retrieval size and coverage affect end-to-end success? | How stable are results across repeated deployment runs? Each task-condition has only one run, so there are no across-seed error bars. |
 
-## Worked example: walk the ECB exchange-rate skill through end to end
+## Worked example: looking up an ECB reference rate
 
 Table 2 and Appendix B.1 show an ECB reference-rate skill from the European Central Bank. Suppose a new task asks for the euro exchange rate against a specified currency on a given date. This is not a mechanical replay of the seed’s clicks. Instead, the skill’s placeholders and site semantics guide a reconstructed procedure:
 
@@ -97,7 +97,7 @@ Possible failure points include a target date that is not a business day, a rena
 
 Across 100 held-out variants, BASE succeeds 123/300 times (41.0%), while MATCH1 succeeds 148/300 times (49.3%), an 8.3 percentage-point increase. Pairing the three seeds for the same variant and conditions, MATCH1 changes 46 BASE failures into successes, while 21 outcomes move in the opposite direction; McNemar’s exact test gives p = 0.0031 (Table 3; Appendix C). This supports a limited conclusion: for the specified model, web tasks, and known-match condition, abstract skills provide a net improvement, but not every task benefits.
 
-TRAJ1 succeeds only 21/300 times (7.0%), despite using a successful trajectory from the same procedural family. Its average episode length is only 7.95 steps, apparently lower than BASE’s 19.83, but that short length reflects many early failures rather than efficiency. MATCH1 averages 15.67 steps. Comparing only the 102 seed-level cells in which both BASE and MATCH1 succeed, MATCH1 uses 2.37 fewer steps on average and two fewer at the median; it is shorter in 59 cells, tied in 15, and longer in 28. Excluding ties, the two-sided sign test gives p = 0.0012. This comparison includes only paired successes so that early failure is not misread as saved steps (Section 4.2.1).
+TRAJ1 succeeds only 21/300 times (7.0%), despite using a successful trajectory from the same procedural family. Its average episode length is only 7.95 steps, apparently lower than BASE’s 19.83, but that short length reflects many early failures rather than efficiency. MATCH1 averages 15.67 steps. Comparing only the 102 paired runs in which both BASE and MATCH1 succeed, MATCH1 uses 2.37 fewer steps on average and two fewer at the median; it is shorter in 59 pairs, tied in 15, and longer in 28. Excluding ties, the two-sided sign test gives p = 0.0012. This comparison includes only paired successes so that early failure is not misread as saved steps (Section 4.2.1).
 
 The paper also summarizes results at the source-variant level instead of treating three seeds on one task as three independent task families. Among 100 pairs, the matched skill improves mean success in 27, reduces it in 12, leaves 29 with at least one success but no increase/decrease label, and both conditions fail in 32. These counts show that a positive aggregate difference is not a guarantee for every task. Whether a skill helps appears related to whether the site has a stable series page or selector path (Table 5; Section 4.2.3).
 
@@ -111,7 +111,7 @@ The 360-task deployment study separates covered from uncovered tasks (Table 4). 
 
 ALL50 is a clearer counterexample: placing all 50 skills in the prompt results in 41 successes out of 360 (11.4%), well below BASE’s 28.1%. RAND5 reaches 24.4%, and HINT30 reaches 25.8%. These comparisons suggest that the number and relevance of supplied skills matter. They do not establish that token length alone causes the interference: the discussion does not separately identify prompt length, conflicting instructions, and relevance judgments (Section 4.4).
 
-On its 150 covered tasks, HINT30 reaches 46.0% versus 44.0% for BASE, a non-significant difference (p = 0.711); the two conditions also solve the same 45 of 100 held-out variants. But on the 210 tasks without a direct match, HINT30 tells the agent that the skill may be outdated or mismatched and can be ignored, yet reaches only 24/210 (11.4%) against BASE’s 35/210 (16.7%), with p = 0.043. Across all tasks HINT30 reaches 25.8% versus 28.1% for BASE, p = 0.341 (Tables 4 and 6; Section 4.3). The authors identify coverage-aware filtering as a design target. That proposal is motivated by these observations; it does not mean the study validated a retriever that abstains correctly.
+On its 150 covered tasks, HINT30 reaches 46.0% versus 44.0% for BASE, a non-significant difference (p = 0.711); the two conditions also each solve 45 of 100 held-out variants. But on the 210 tasks without a direct match, HINT30 tells the agent that the skill may be outdated or mismatched and can be ignored, yet reaches only 24/210 (11.4%) against BASE’s 35/210 (16.7%), with p = 0.043. Across all tasks HINT30 reaches 25.8% versus 28.1% for BASE, p = 0.341 (Tables 4 and 6; Section 4.3). The authors identify coverage-aware filtering as a design target. That proposal is motivated by these observations; it does not mean the study validated a retriever that abstains correctly.
 
 ### Two comparisons that are easy to conflate
 
@@ -119,7 +119,7 @@ First, controlled MATCH1 and deployment HINT30 are different experiments. MATCH1
 
 Second, the 360-task deployment experiment has no across-seed variance estimate. It compares BASE and other conditions on the same task and supports paired task-level analysis, but each condition has only one run per task. It cannot show how stable those results would be across repeated runs. The reported p-values use paired task outcomes; the absence of error bars does not make the result precise enough to generalize directly to another model or a new set of live sites.
 
-## Failure patterns: site navigation and economic semantics are separate gates
+## Failure patterns: finding the right page and reading the right number
 
 Appendix D makes the aggregate outcomes concrete. On UK ONS Task 225, BASE uses all 30 steps at a general download page without finishing. HINT30 routes the agent to the dedicated MM23 time-series page, where it succeeds in 14 steps (Figure 3). On U.S. Treasury Task 274, BASE spends its budget in site search and ends at a dead link. The matched hint supplies the daily par-yield route and a recovery path, letting the agent reach the historical table and succeed in 15 steps (Figure 5). These cases illustrate how procedural guidance can save repeated route-finding.
 
@@ -159,7 +159,7 @@ The paper figures include website-interface screenshots. The arXiv v1 page grant
 
 ## Bloss0m engineering judgment: a skill library also needs an “out of scope” path
 
-The following is **Bloss0m engineering interpretation**, not an architecture deployed or experimentally validated by the EconSkills paper. For a team adding procedural memory to a web agent, I would make these checks part of skill selection and execution:
+Here’s how I would test a web agent that reuses earlier searches. The EconSkills authors haven’t evaluated these checks as a system.
 
 1. **Check scope first.** Each skill should declare its authoritative domain, data type, series, interaction pattern, and required task fields. Sharing a URL does not mean two queries have the same data semantics.
 2. **Do not inject a weak match.** Record coverage or retrieval confidence and provide an explicit abstention path. The paper does not test an operational rejection threshold; do not assume the agent will ignore a hint just because the instruction says it may.

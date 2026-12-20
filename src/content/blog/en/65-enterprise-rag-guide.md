@@ -9,7 +9,7 @@ revisionAnchors:
   - 4-query-understanding-and-retrieval
   - 11-next-step--the-enterprise-assistants-100-question-evaluation
 tldr:
-  - "Enterprise RAG is a governed knowledge supply chain, not merely vector search plus an LLM."
+  - "An enterprise RAG system needs to show which document version it cited, whether it was in force, and whether the person asking could read it."
   - "Retrieval, evidence, faithfulness, permissions, latency, and cost require separate evaluation."
   - "Start with a measurable hybrid RAG baseline and add graphs or agents only for proven structural or multi-hop needs."
 audience:
@@ -27,11 +27,11 @@ image: "/blog/65-enterprise-rag-guide/title_image.webp"
 ---
 Enterprise RAG is not about letting a model see more documents. It must deliver traceable evidence to the right identity at the right time and measure whether that evidence improves the answer. A basic chunk–embed–vector-search pipeline quickly runs into permissions, versions, tables, multi-hop questions, and failures that are impossible to diagnose.
 
-This hub guide treats RAG as a governed knowledge supply chain, from ingestion, indexing, retrieval, and reranking through context assembly, generation, evaluation, and operations.
+We’ll follow an employee’s account lockout question from indexing to passage selection and see where to look when the answer goes wrong.
 
 > **Huahua in one sentence**
 >
-> Enterprise RAG is not vector search plus an LLM. It is a knowledge supply chain that governs sources, permissions, versions, evidence, and quality.
+> Even if the top result says “Unlock your account,” you still need to know which kind of account it covers.
 
 > **Huahua's engineering note**
 >
@@ -150,7 +150,7 @@ Every chunk should retain source, version, owner, ingestion time, expiry, langua
 | Relevant content is found but the answer is wrong | Reranking, context, generation trace | Improve reranking, deduplication, or policy |
 | Proper nouns are frequently missed | Lexical hits and query normalization | Add hybrid retrieval, dictionaries, exact filters |
 | Multi-hop answers are incomplete | Subquestion and source coverage | Decomposition, graph, or agentic RAG |
-| Group vs. LAN account lockout mixed in one context; steps point at the wrong system | Cross-topic chunk mixing, context validation | Document grading, focus context; see [Agentic RAG](/en/blog/07-agentic-rag/) |
+| The answer confuses a corporate account with a local network account and gives the wrong recovery steps | Check for passages about both systems in the same context | Check which documents apply and retain only relevant passages. See [Agentic RAG](/en/blog/07-agentic-rag/) |
 | Citations use an obsolete version | Version metadata and deletion sync | Add validity windows and authoritative-source rules |
 | Latency or cost is excessive | Stage timing and token use | Cache, reduce candidates, parallelize, route models |
 

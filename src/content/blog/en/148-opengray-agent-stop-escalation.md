@@ -53,7 +53,7 @@ Under these conditions, the authors report **92.1% primary decision accuracy** f
 
 The 92.1% score is also not the number of correct attempts divided directly by 188. The authors average repetitions within each patient and task family, average the eligible families for that patient, then give each of the 30 patients equal weight. Under this primary weighting, overlap contradictions contribute only **9.2%**. Missing-structure and feasible-control tasks, which every system passes, contribute approximately three fifths together. With equal weights for the four families, the same full agent scores **80.4%**. No model was rerun; the evaluator changed the weights.
 
-The useful question is therefore which decisions produced the aggregate. In the **15 overlap submissions** that missed the contradiction, the full agent used all three optimizations and listed the unmet hard goals without identifying the request as infeasible. Describing the deficient result did not complete the required stopping decision.
+The useful question is therefore which decisions produced the aggregate. In the **15 overlap submissions** that missed the contradiction, the full agent used all three optimizations and listed the unmet hard goals without identifying the request as infeasible. The agent could explain what went wrong, yet it still submitted the plan instead of asking for review.
 
 ## A correct submission action does not mean the submitted plan meets its goals
 
@@ -71,7 +71,7 @@ The paper also audits SAGE planning logs from one institution. This is a separat
 
 Across the audit's **88 replies**, the model names the failing goals consistently with the values it was shown. This does not mean there were 88 replies in each of the four unresolved runs. The instructions, however, provide no action for stopping or escalating for review. A separate rule asks for a flag after four unsuccessful attempts, but the model receives no current attempt number and sees at most three recent attempts. The paper records reasoning that counts those three visible attempts and defers the flag. [Main Section 3.3 and Supplementary Section S7](https://arxiv.org/html/2610.37081v1#S7) document that missing state.
 
-This differs from the benchmark failure. OpenGray's full agent already has an escalation tool but often does not choose it; the SAGE workflow supplies no stop/escalate action. The former requires testing recognition and decision-making. The latter also requires an action space and the state on which its rules depend. A request to “be careful” cannot replace those connections.
+This differs from the benchmark failure. OpenGray's full agent already has an escalation tool but often does not choose it; the SAGE workflow supplies no stop/escalate action. The former requires testing recognition and decision-making. SAGE also needs to tell the model which attempt it’s on and let it stop or request review. Simply telling it to “be careful” solves neither problem.
 
 The logs have no verified feasibility ground truth, so they do not establish that all four unresolved runs were pursuing impossible requests. They support a narrower conclusion: correctly describing the current failure does not automatically produce an appropriate exit behavior.
 
@@ -81,7 +81,7 @@ The logs have no verified feasibility ground truth, so they do not establish tha
 
 ## Make stopping an inspectable system state
 
-The evaluation method is what I would take from OpenGray into general agent design: record problem recognition, action selection, actual tool execution, and artifact attainment separately. Those records help distinguish a failure to understand the numbers from a failure to establish incompatibility, a wrong action, or an action that never reached the external system.
+I would borrow four questions from OpenGray when evaluating other agents. Did the agent recognize the problem? Which action did it choose? Did the tool carry it out? Did the result meet the requirements? Those records help distinguish a failure to understand the numbers from a failure to establish incompatibility, a wrong action, or an action that never reached the external system.
 
 Demonstrated incompatibility, an unresolved task after budget exhaustion, and tool-execution failure should also have distinct states and reasons. This is an engineering interpretation of the findings; the paper does not measure how much such a redesign would reduce failure rates. In particular, several unsuccessful optimizations do not establish mathematical infeasibility. Uncertainty can be a reason to request review without claiming a proof.
 

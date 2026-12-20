@@ -6,7 +6,7 @@ updatedDate: 2026-08-28
 tldr:
   - "A diagnosable RAG evaluation harness connects test cases, candidate evidence, final context, answer sentences, citations, and judgments into one evidence lineage."
   - "Retrieval, nugget coverage, citation support, answer quality, abstention, safety, and operations should be measured separately and compared through one versioned run manifest."
-  - "Agentic RAG should not be justified by taking more steps; it earns production complexity only when evidence coverage or failure recovery improves more than latency, cost, and path variability."
+  - "Before deploying agentic RAG, weigh gains in evidence coverage and error recovery against extra latency, cost, and variability across runs."
 audience:
   - "Engineers building RAG evaluation harnesses, offline benchmarks, or LLM application regression suites"
   - "Technical leaders responsible for enterprise knowledge-assistant quality, governance, cost, and launch gates"
@@ -26,7 +26,7 @@ The evidence boundary matters. The [official TREC RAG 2026 page](https://trec-ra
 
 > **Huahua's take**
 >
-> Mature RAG evaluation does not compress everything into one score; every score should lead back through evidence lineage to a concrete retrieval, reading, generation, and judgment event.
+> When a score drops, can you see what the system retrieved, which passages the model read, what it wrote, and why the judge marked it down?
 
 ## Think of the harness as a data pipeline
 
@@ -91,7 +91,7 @@ A Retrieval run should preserve at least:
 - how many candidates were removed by ACL, freshness, or source policy;
 - retrieval latency, errors, timeouts, and retries.
 
-Keeping only the first result destroys diagnosis. If the correct document is ranked 17th and the answer receives only top five, the problem is ranking or cutoff. If it never enters the candidate set, the problem is ingestion, query, or indexing. The fixes are different.
+Suppose the right document ranks 17th but the model sees only the top five. Check the ranking and cutoff. If the document never appeared among the candidates, check ingestion, the query, and the index. Keeping only the top result makes those cases indistinguishable.
 
 ### An answer run must preserve sentence-to-citation relationships
 
@@ -263,7 +263,7 @@ These numbers do not directly equal answer quality. Retrieval recall can be high
 
 A nugget is a smaller unit than a complete answer. For each nugget, record `support`, `partial_support`, `missing`, and importance. This distinguishes a minor omitted background detail from a missing vital condition that changes the decision.
 
-If a model generates the nuggets, preserve the generation prompt, model version, and human samples. Automatic gold generation is not free truth; it is another judge stage that needs calibration. RAGDoll’s separate Nuggetizer create, agentic-create, assign, and metrics steps are useful precisely because they keep that process inspectable.
+If a model generates the nuggets, keep the prompt, model version, and samples that people reviewed. The model can miss or misidentify key facts. RAGDoll separates Nuggetizer’s create, agentic-create, assign, and metrics steps so reviewers can check each stage against human labels.
 
 ### Citation support: do sentences and sources actually match?
 
@@ -347,7 +347,7 @@ If model judges agree with humans on easy cases but diverge on policy exceptions
 
 ### Keep uncertainty in the result
 
-Judge output is not a natural law. Report sample size, human agreement, unparseable rate, judge version, and unresolved cases. Without this metadata, `0.86 support` looks precise while hiding whether it came from ten cases or one hundred thousand.
+A support score of 0.86 tells you little if you don’t know whether it covers ten cases or a hundred thousand. Report sample size, agreement with human reviewers, the proportion of unparseable results, the judge version, and any unresolved cases.
 
 > **Huahua's engineering note**
 >

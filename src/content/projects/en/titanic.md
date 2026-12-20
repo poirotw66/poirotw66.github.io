@@ -8,8 +8,8 @@ tldr:
   - "Public LB 0.81578"
   - "Kaggle · CatBoost · Feature Engineering · StratifiedKFold"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 labZone: competition
 subtitle: "Kaggle · CatBoost · Feature Engineering · StratifiedKFold"
@@ -29,7 +29,7 @@ For the complete methodology and step-by-step lessons, please see the blog post:
 
 ## Context
 
-Small-sample tabular binary classification (891 training, 418 test), with the evaluation metric being **Accuracy**. The goal is not to chase a 1.0 on the leaderboard (mostly cheating by looking up the actual answers), but rather to verify the gap between feature engineering, cross-validation, and the leaderboard under the premise of being **reproducible and explainable**.
+The training set has 891 passengers and the test set has 418. The score is the fraction of passengers whose survival the model predicts correctly. I wanted to understand why adding features sometimes improved cross-validation (CV) accuracy while the public leaderboard (LB) score fell.
 
 ## Challenge
 
@@ -56,7 +56,7 @@ data/train.csv, test.csv
 | `submission_step7b.csv` | Strict Geeky porting + RF | 0.836 | **0.81578** |
 | `submission_step_blend.csv` | Average of two probabilities | 0.833 | **0.81578** |
 
-**Public demonstration primarily focuses on Step 5**; the blend is an ensemble experiment (it changed 6 hard labels compared to Step 5, but the score remained the same and individual outcomes remain unknown).
+**Step 5 is the main example here.** Averaging the two models’ probabilities changed the predictions for 6 passengers compared with Step 5. The public score stayed the same, so it can’t tell us which changes helped.
 
 ### Quick Start
 
@@ -73,12 +73,12 @@ python train.py --step 7b    # RF strict porting
 
 - **Public LB 0.81578**, an improvement of about 5 percentage points over the gender baseline (~0.765).
 - The mature feature recipe of Step 5 alone raised the LB from ~0.782 to 0.816 (about 3.4 percentage points).
-- Three independent pipelines achieved **the same score** on the public leaderboard. This tie cannot establish model equivalence.
+- Three submissions achieved **the same score** on the public leaderboard. This tie cannot establish model equivalence.
 
 ## Key Lessons
 
 1. **Feature Engineering > Tuning** — A mature FE recipe immediately widens the gap; Optuna is prone to overfitting the folds on small data.
-2. **High CV ≠ High LB** — The sample split of 891 vs 418 often decouples OOF from the leaderboard.
+2. **High CV ≠ High LB** — Cross-validation uses the 891 training passengers. The leaderboard scores predictions for a different group, so the scores can diverge.
 3. **Strict Reproduction** — Whether scaler/encoder are fitted separately can result in a ~7% difference in CV.
 4. **Knowing When to Stop** — I stopped at 0.81578 and would compare further changes on fixed folds.
 

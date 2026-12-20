@@ -8,8 +8,8 @@ tldr:
   - "FastAPI · PyMuPDF · Gemini Vision · 混合解析 · 文件結構化"
   - "PDF → 結構化 Markdown，支援 RAG 與 AI 前處理"
 audience:
-  - "想了解真實專案架構、技術取捨與落地成效的工程師、技術主管與產品團隊。"
-  - "需要具體成果數據與技術選型參考，而不只是概念 Demo 的讀者。"
+  - "想了解專案架構、技術選擇和實作成果的工程師、技術主管與產品團隊。"
+  - "正在評估技術方案，想參考實作經驗與成果數據的讀者。"
 tier: main
 subtitle: "FastAPI · PyMuPDF · Gemini Vision · 混合解析 · 文件結構化"
 repoUrl: "https://github.com/poirotw66/pdf-to-markdown-converter"
@@ -24,18 +24,18 @@ image: "/projects/pdf-to-markdown/title_image.webp"
 
 ## 概述
 
-本專案提供 **PDF 轉 Markdown** 的完整解決方案：內建網頁前端與 FastAPI 後端 API，可上傳 PDF、即時預覽、左右分欄對比轉換結果，並一鍵下載 Markdown。採用 **混合解析策略**（PyMuPDF 快速路徑 + Gemini Vision）依頁面文字密度自動選擇最適方法，產出的 Markdown 可作為 RAG、知識庫與 LLM 解析的前置輸入。
+上傳 PDF 後，原始頁面和轉好的 Markdown 會並排顯示。你可以逐頁比對標題、表格和段落，確認後下載檔案。後端用 FastAPI 接收文件，根據每頁的文字密度選用 PyMuPDF 或 Gemini Vision。
 
 ## 為何選擇 Markdown？文件結構化的角色
 
-在文件處理流程中，我們將 PDF、Word、PPT、圖片等非結構化文件轉為 **Markdown**，並非傳統「資料清洗」，而是 **將非結構化內容標準化、可解析化** 的前置工程。
+假設一頁 PDF 上有兩張表格，中間還夾著一行小標題。把整頁文字直接串起來，讀者很難看出標題屬於哪一張表。轉換時，我希望連這些關係也一起留下來。
 
 - **Markdown 保留結構** — 標題、段落、清單、表格、連結等輕量表示，在 token 成本與解析便利性之間取得平衡。
-- **LLM 原生理解 Markdown** — 主流模型（GPT、Gemini）訓練時大量接觸 Markdown，能自然解析其結構與語意，適合作為「文件 → LLM」的中間層格式。
+- **保留上下文** — 把小標題和表格一起交給 GPT 或 Gemini，模型就能看到這份數據在談什麼。
 - **Token 效率高** — 相較 PDF/XML/HTML 標記更少，有利 RAG、摘要與 QA。
 - **結構化但不複雜** — 標題層級、表格、段落語意清晰，便於 RAG pipeline、embedding 與索引建立。
 
-因此，**文件結構化的核心，是將非結構化文件轉為 LLM 最能理解、最能高效解析的格式──Markdown。**
+轉換後，可以先檢查標題有沒有跟著正確的表格，再把內容切成段落，送進知識庫建立索引。
 
 ## 功能重點
 

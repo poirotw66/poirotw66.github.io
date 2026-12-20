@@ -1,15 +1,15 @@
 ---
-title: "Reflexion: Write Verbal Reflections into Memory — Do Not Mistake Retries for Weight Learning"
+title: "Reflexion: How Agents Learn from Failed Attempts Without Updating Model Weights"
 description: "A deep read of Shinn et al., NeurIPS 2023: frozen weights plus linguistic feedback stored in episodic memory for across-trial verbal credit assignment. HumanEval pass@1 91.0 vs GPT-4 80.1 is a programming setup with self-tests and retries; WebShop and MBPP mark the boundary."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "Reflexion’s control point is frozen weights: sparse environment or self-evaluation signals are amplified into verbal experiences, stored in a bounded episodic memory buffer, and used to condition the next trial."
+  - "After a failed attempt, the model reviews what it did and writes a short note on what to change. It reads that note before trying again. The model weights stay fixed."
   - "HumanEval (PY) Reflexion pass@1 is 91.0 versus 80.1 for the GPT-4 single-sample column (Table 1). That programming setup uses self-generated unit tests and retries; it is not “the same GPT-4 with one extra system prompt.”"
   - "ALFWorld reaches 130/134 with a heuristic trigger; HotPotQA reports about +20% over strong baselines; a Rust ablation shows dropping tests or reflections collapses gains. WebShop barely improves; MBPP (PY) falls to 77.1."
 audience:
   - "Engineers wiring “reflect then retry” into an agent loop who need to separate it from weight updates and from ReAct’s within-trial interleaving."
-  - "Leads who must place Reflexion, ReAct, ADIAS, and PAST-Bench as across-trial verbal memory, within-trial contracts, issue ledgers, and persistence evaluation."
+  - "Technical leads comparing how Reflexion, ReAct, ADIAS, and PAST-Bench use or evaluate past experience."
 tags: ["Paper Reading", "Agent Systems", "Agent Memory", "Reinforcement Learning", "Tool Use"]
 image: "/paperReading/27-reflexion-verbal-reinforcement/title_image.webp"
 field: "AI Engineering"
@@ -47,15 +47,15 @@ For the broader relationship among Reflexion and related methods, start from the
 ## The paper in 90 seconds
 
 - **Problem:** Language agents can already act in external environments, but learning from trial-and-error usually means expensive sample-heavy RL with weight updates, while few-shot in-context teaching barely stores interpretable experience across episodes.
-- **Core insight:** Keep weights frozen. Amplify binary or scalar feedback into a verbal reflection, append it to an episodic memory buffer, and condition the next trial on that text. The changed control point is **across-trial verbal credit assignment**, not a parameter gradient.
-- **Strongest evidence:** HumanEval (PY) Reflexion pass@1 **91.0** versus GPT-4 single-sample **80.1** (Table 1); ALFWorld heuristic setting solves **130/134** (Section 4.1); HotPotQA reports about **+20%** over strong baselines (Section 4 lead-in). Rust ablation: full Reflexion 0.68; omitting reflection or tests falls to 0.60 / 0.52 (Table 3).
-- **Main boundary:** Needs a usable evaluation signal; reflections can be wrong; extra trials cost compute; memory is a sliding window (typically 1–3), not enterprise governance. WebShop barely improves (Figure 6); MBPP (PY) drops to 77.1. This is not weight learning and not a deployable runtime.
+- **Core insight:** Keep weights frozen. Amplify binary or scalar feedback into a verbal reflection, append it to an episodic memory buffer, and condition the next trial on that text. The note tells the agent which decision to reconsider.
+- **Key evidence:** HumanEval (PY) Reflexion pass@1 **91.0** versus GPT-4 single-sample **80.1** (Table 1); ALFWorld heuristic setting solves **130/134** (Section 4.1); HotPotQA reports about **+20%** over strong baselines (Section 4 lead-in). Rust ablation: full Reflexion 0.68; omitting reflection or tests falls to 0.60 / 0.52 (Table 3).
+- **Main limitation:** Needs a usable evaluation signal; reflections can be wrong; extra trials cost compute; memory is a sliding window (typically 1–3), not enterprise governance. WebShop barely improves (Figure 6); MBPP (PY) drops to 77.1. This is not weight learning and not a deployable runtime.
 
 Core engineering takeaway: **Reflexion's most useful contribution is writing failure experience into short verbal memory for the next trial while keeping model weights frozen. The 91% result comes after multiple attempts; it is not an 11-point improvement in one GPT-4 sample and does not represent parameter learning.**
 
 > **Huahua's take**
 >
-> ReAct interleaves thought and action inside one trial. Reflexion writes a lesson after failure and starts the next trial. They can stack, but they are not the same control point.
+> ReAct interleaves thought and action inside one trial. Reflexion writes a lesson after failure and starts the next trial. A single agent can use both.
 
 ## Version and reading scope
 
@@ -69,7 +69,7 @@ This is a published NeurIPS paper, not a preprint. The PDF still prints `github.
 
 If a language agent can already act in an environment but cannot afford gradient-style RL, can “saying what went wrong” replace weight updates? Reflexion’s answer is yes—only if you have an Evaluator that can judge success or failure, and a Self-Reflection model that turns sparse signals into actionable verbal experience.
 
-The precise reading is not “is 91% the new coding SOTA?” The real question is: **after weights are frozen, which decision does across-trial verbal memory change, and on which tasks does the method fail because the evaluator is weak, the search space is too open, or the reflection is unhelpful?**
+**Which decision does the agent change after reading its notes?** Do retries still help when the evaluator is unreliable, the search space is large, or the notes offer little useful guidance?
 
 ## Evidence map
 
@@ -88,11 +88,11 @@ Section 1 states the early-2023 gap clearly. ReAct, SayCan, Toolformer, and WebG
 
 Classic RL credit assignment relies on scalar or vector rewards. The authors argue those signals struggle to tell a language policy, in semantic space, *which step should change and how*. Refinement loops such as Self-Refine mostly serve single-generation tasks and need not leave a persistent across-trial experience buffer.
 
-So the prior limitation is not “the model cannot think.” The **learning signal sits at the wrong layer**: either refine inside one generation, or pay for weight updates. Reflexion changes that control point—conditioning the next episode with verbal experience.
+Reflexion carries feedback into the next attempt. Adding a note to the prompt gives the agent a chance to change its strategy without retraining.
 
 ## Core intuition
 
-Ignore the tables for a moment. Imagine failing twice in a kitchen: first you hunt for a mug, then a lamp, even though both sat on the same desk; second time you write a sticky note—“find the lamp first”—and read that note before the next attempt. You did not rewire your brain; you conditioned the next trial on text.
+Imagine you need to examine a mug under a desk lamp. You pick up the mug and wander off looking for a lamp. Only later do you remember seeing both on the same desk. You leave yourself a note saying, “The mug and lamp are both on desk 1. Pick up the mug and turn on the lamp right there.” Reading it before the next attempt saves you a wasted trip.
 
 Reflexion encodes that split:
 
@@ -113,7 +113,7 @@ The contrast with [ReAct](/en/paper-reading/24-react-interleaved-reasoning-actin
 
 *Figure 2, paper Section 3: environment feedback enters the Evaluator; the Actor produces a trajectory (short-term memory); Self-Reflection writes reflective text into long-term memory that conditions later actions. Algorithm 1 sits beside the diagram. Locate the original at [Figure 2](https://arxiv.org/html/2303.11366v4#S3.F2); SVG endpoint [reflexion_rl.svg](https://arxiv.org/html/2303.11366v4/reflexion_rl.svg). From the arXiv HTML / matching assets; page marked CC BY 4.0.*
 
-## Walk one example through the method
+## A worked example
 
 Appendix B’s ALFWorld trace uses the task *examine the mug with the desklamp*. This is the paper’s own qualitative trajectory, not an independent score.
 
@@ -153,7 +153,7 @@ The programming setup is decisive: self-generated tests preserve pass@1 eligibil
 
 **Observation:** ReAct + Reflexion (heuristic) completes **130/134**. The authors report about **+22%** over strong baselines (Section 4 lead-in). ReAct-only gains stall around trials 6–7; Reflexion rises sharply in the first two trials, then climbs toward near-perfect coverage (Figure 3).
 
-**Explanation:** Early mistakes in long traces can be distilled into “change the plan next time”; when search surfaces are large, multi-trial memory accumulates what was already checked. That is an across-trial mechanism, not a stronger single ReAct thought.
+**Explanation:** An agent can record which shelves and desks it has already checked. On its next attempt, it can look elsewhere or change a step that led it astray early on.
 
 **Boundary:** GPT-3 Actor; permissible actions are largely visible in observations. On WebShop, where search is ambiguous and actions are less “enumerated in sight,” the same method barely helps.
 
@@ -218,7 +218,7 @@ Table 3 (hardest 50 HumanEval Rust problems, GPT-4):
 
 **Observation:** Figure 6 shows Reflexion barely above ReAct; reflections are not intuitively helpful. The authors conclude Reflexion struggles on tasks that need large behavioral diversity and exploration, and can stick in local minima.
 
-**Boundary:** This is the paper’s own counterexample, not an outside nitpick. It bounds the slogan “any failure can be fixed by writing a reflection.”
+**Boundary:** When a shopper needs to try a different search strategy, explaining why the last search failed may be insufficient.
 
 ![Paper Figure 6: on WebShop’s 100 requests, ReAct-only and ReAct+Reflexion nearly overlap.](/paperReading/27-reflexion-verbal-reinforcement/paper/figure-6-webshop.webp)
 
@@ -236,7 +236,7 @@ Section 5 and the rest of the paper compress into an engineering checklist:
 6. **Not enterprise memory governance.** No permission, forgetting, audit, or rollback contract—read runtimes such as [Argus](/en/paper-reading/10-argus-agentic-runtime/) for that layer.
 7. **Do not back-port SWE-bench / ProMax numbers.** This paper’s coding tasks are HumanEval / MBPP / LeetcodeHardGym under a different evaluation unit.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 Borrow Reflexion when you already have an automatic success signal (tests, clear task completion, reliable heuristics), are willing to treat reflection text as auditable across-trial state, can afford extra trials, and will document the memory truncation policy.
 
@@ -251,11 +251,11 @@ Do not treat the paper as a construction blueprint when:
 
 > **Huahua's take**
 >
-> Treat Reflexion as an auditable across-trial sticky note, not as RL that already learned parameters. A wrong note makes the next round worse; too many notes blow the context first.
+> Read the agent’s note. Does it say which step to change next time? A mistaken diagnosis can send the next attempt in the wrong direction, too.
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** [arXiv abs](https://arxiv.org/abs/2303.11366), [v4 PDF](https://arxiv.org/pdf/2303.11366v4), and [HTML](https://arxiv.org/html/2303.11366v4) are readable under CC BY 4.0. The [NeurIPS 2023 page](https://proceedings.neurips.cc/paper_files/paper/2023/hash/1b44b878bb782e6954cd888628510e90-Abstract-Conference.html) opens.
 - **Code:** The printed `noahshinn024/reflexion` URL currently **404s**. The usable repo is [noahshinn/reflexion](https://github.com/noahshinn/reflexion) (MIT; README marks NeurIPS 2023). It includes HotPotQA notebooks, programming experiments, and logs; it needs `OPENAI_API_KEY` and related API access—**not** a one-command offline replay of Table 1.
@@ -270,7 +270,7 @@ Direct endpoint status as of **2026-08-27**:
 2. **Evidence:** HumanEval (PY) 91.0 vs GPT-4 80.1; ALFWorld 130/134; HotPotQA about +20%, with reflection adding about +8% over trajectory memory alone; Rust ablation shows tests and reflection are both required.
 3. **Boundary:** Needs a usable evaluation signal; reflections can be wrong; retries cost compute; WebShop / MBPP / weaker models show it is not a universal retryer, nor parameter learning, nor enterprise memory governance.
 
-## Next reading
+## What to read next
 
 Reflexion asks how to remember lessons in language after failure. Continue according to the question:
 

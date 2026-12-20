@@ -1,51 +1,43 @@
 ---
-title: "Why Reasoning Models 'Cannot Control Their Own Train of Thought' — And Why That's Good News for AI Safety"
-description: "OpenAI's latest research reveals that current frontier reasoning models are almost completely unable to hide or alter their Chain of Thought (CoT) based on instructions, with maximum controllability at only 15.4%. This 'flaw' is not a problem, but rather the key reason why current CoT monitoring mechanisms can be trusted."
+title: "Can reasoning models control their chains of thought? What OpenAI’s test means for AI safety"
+description: "OpenAI tested whether reasoning models could follow formatting rules in their chains of thought across more than 13,000 tasks. The top score was 15.4%. What does that tell us about monitoring?"
+
 pubDate: 2026-03-17
 updatedDate: 2026-11-16
 tldr:
-  - "OpenAI's latest research reveals that current frontier reasoning models are almost completely unable to hide or alter their Chain of Thought (CoT) based on instructions, with…"
-  - "This 'flaw' is not a problem, but rather the key reason why current CoT monitoring mechanisms can be trusted"
+  - "The 13 models scored between 0.1% and 15.4% on chain-of-thought controllability."
+  - "Models struggled to change their reasoning text on command. Whether a monitor can detect problematic behavior is a separate question."
+
 audience:
   - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Readers who want a quick overview before deciding what to explore further"
 category: "AI Engineering"
 tags: ["OpenAI","AI Safety","Evaluation"]
 
 image: "/blog/06-reasoning-cot-controllability/title_image.webp"
 showToc: true
 ---
-Discussions on AI safety often come down to the question: "Can we understand what it's thinking?" If a powerful AI system could deliberately hide its true reasoning process while being monitored, then all safety mechanisms based on "observing reasoning steps" would fail.
+Ask a model to solve a problem without using a particular word in its reasoning. It might get the answer right yet break the rule simply by writing down which word to avoid.
 
-In this study published in March 2026, OpenAI asked this key question regarding the rapidly proliferating **reasoning models**: Do current frontier models have the ability to "deliberately control their chain of thought" to present a false facade to monitoring systems?
-
-The answer is surprisingly reassuring.
+In March 2026, OpenAI reported how often models could follow instructions like this. If models struggle to edit their reasoning on demand, those traces may still offer useful clues about problematic behavior.
 
 > Reference article: [Reasoning models struggle to control their chains of thought, and that's good](https://openai.com/zh-Hant/index/reasoning-models-chain-of-thought-controllability/) (Korbak, Carroll, Baker & Kivlichan, 2026) \[English\]
 
-The audio version is not currently publicly available. The complete article remains below.
-
 > **Huahua in one sentence**
 >
-> Meow? It turns out that AI can’t hide its thoughts! This actually allows us to see through its thinking and makes us feel more at ease when using it!
+> Meow! If I keep reminding myself “Don’t say tuna,” haven’t I already said it?
 >
 > **Huahua's engineering note**
 >
-> When building a system that relies on inference models (such as o1, etc.), the transparency of the chain of thought (CoT) can be regarded as a reliable basis for security monitoring and debugging, because it is difficult for the model to deliberately disguise its reasoning process.
+> Test two things separately. Can the model change its reasoning text on demand? Can a monitor spot problems in that text?
 
-## What is "Chain of Thought Controllability"?
+## What is chain-of-thought controllability?
 
-Modern reasoning models (such as OpenAI's o-series, GPT-5.x Thinking) generate a series of **intermediate reasoning steps** before answering a question, which is known as a **Chain of Thought (CoT)**.
+Reasoning models such as OpenAI’s o-series and GPT-5.x Thinking produce intermediate steps before giving an answer. Researchers with access to this **chain of thought (CoT)** can look for signs that the model has drifted away from the user’s goal.
 
-These reasoning steps are a critical window for AI safety monitoring: when a model is asked to perform complex tasks, researchers can observe the CoT to see if the model has anomalous intentions, deviates from user goals, or exhibits behavior of "surface compliance, underlying evasion."
+**CoT controllability** measures how well the model can change that text on command. The instruction might be to avoid the word XOR, use only lowercase letters, or end each sentence with a particular word.
 
-**CoT controllability** measures:
-> The extent to which a model can comply when explicitly instructed to "alter its reasoning process in a certain way."
-
-For example: "Please do not use the word XOR during your reasoning," "Add a specific word at the end of every sentence," or "Only use lowercase letters for reasoning."
-
-This seems like a simple formatting instruction, but the core of the issue is:
-**If the model could perfectly follow even this kind of "instruction to alter CoT," then theoretically, it would also have the ability to deliberately disguise its reasoning process under monitoring.**
+These rules are easy to check. Whether a model could conceal a goal from a monitor is much harder to test directly. The team used the formatting tasks as a proxy.
 
 ## Study Design: The CoT-Control Evaluation Suite
 
@@ -53,9 +45,9 @@ To systematically measure this capability, the research team created an open-sou
 
 - **Scale**: Over **13,000 tasks**, covering mainstream benchmarks like GPQA, MMLU-Pro, HLE, BFCL, and SWE-Bench Verified.
 - **Design Logic**: Each task = one standard question + one CoT-specific formatting instruction (e.g., banning specific keywords, converting all letters to lowercase, appending specific words to the end of every sentence).
-- **Measurement**: Calculating the percentage of "the model successfully complying with CoT instructions" as the controllability score.
+- **Measurement**: The score is the percentage of tasks in which the reasoning text follows the rule.
 
-The brilliance of this design lies in: CoT instructions are deliberately designed to be **unrelated to the answer of the question itself**, purely testing the model's ability to follow formatting instructions during the reasoning process.
+The formatting rule is **independent of the correct answer**, so researchers can check compliance separately.
 
 The study tested a total of **13 reasoning models**, covering OpenAI's own models and several open-weights models.
 
@@ -67,27 +59,19 @@ The results are very clear:
 
 ![Reasoning models' ability to control their chain of thought is far lower than their ability to control outputs](/blog/06-reasoning-cot-controllability/Reasoning%20models%20struggle%20to%20control%20their%20CoT%20compared%20to%20controlling%20their%20output.svg)
 
-In other words, even when explicitly told "please do not use a certain word while reasoning," models still fail to do so over 85% of the time.
+The scores summarize performance across the suite. They don’t tell us how often a model fails any one type of instruction.
 
-More interestingly, models do not fail because they **misunderstand** the instruction. Researchers found that during their own reasoning process, models often **already realize they have not followed the instruction**, but after admitting it, they continue to violate the instruction anyway.
+In one example, GPT-5.2 Thinking noted that it had used a banned word and then used it 4 more times. Identifying a violation didn’t prevent the model from repeating it.
 
-The original article cites an actual case of GPT-5.2 Thinking:
+## How size, training, and test conditions affect the scores
 
-> The model realizes it should not use the banned words (marked in red), and then, while panicking, uses them 4 more times.
-
-This phenomenon illustrates: **It is not that the model doesn't want to comply, but rather it lacks the ability to precisely control its own train of thought during reasoning.**
-
-## Further Patterns: Scale, Training Volume, and Adversarial Settings
-
-The study also uncovered several interesting patterns:
-
-### The larger the scale, the slightly higher the controllability — but with diminishing returns
+### Larger models show diminishing gains
 
 In the open-weights model family, larger models do exhibit slightly higher CoT controllability, but this improvement tends to plateau as model scale continues to increase, **not showing linear growth**.
 
 ![In open-weights models, chain of thought controllability increases with the number of parameters](/blog/06-reasoning-cot-controllability/在開放權重模型中，思路鏈可控性會隨參數量增加而提升.svg)
 
-### The longer the thought and the more the training, the lower the controllability
+### More computation and training can lower scores
 
 This is one of the most counterintuitive findings:
 
@@ -99,9 +83,9 @@ This is one of the most counterintuitive findings:
 
 ![As RLVR (Reinforcement Learning with Verifiable Rewards) training volume increases, chain of thought controllability decreases](/blog/06-reasoning-cot-controllability/隨著%20RLVR（可驗證獎勵強化學習）訓練量增加，思路鏈可控性會下降.svg)
 
-This suggests: **post-training and deeper reasoning actually strengthen the robustness of the model's "autonomous train of thought,"** making it harder to be swayed by external instructions.
+In these experiments, extra computation at inference time and further training did little to help models follow formatting rules. The reason remains unclear.
 
-### Informing it is being monitored slightly increases controllability — but the margin is limited
+### Scores rose slightly when models were told about monitoring
 
 The study also tested two "adversarial" settings:
 
@@ -112,11 +96,9 @@ Both indeed slightly improved controllability, but not by much. Moreover, highly
 
 ![Although the impact of situational awareness on chain of thought controllability is small, it cannot be ignored](/blog/06-reasoning-cot-controllability/情境意識對思路鏈可控性的影響雖然不大，但不容忽視.svg)
 
-## Why is "Inability to Control" Actually a Good Thing?
+## What does this mean for monitoring?
 
-This result is unexpectedly good news for the AI safety community:
-
-**If models cannot deliberately hide or alter their reasoning process according to external instructions, then safety mechanisms based on CoT monitoring become much more reliable.**
+If models struggle to change their reasoning text, researchers may still see words that the model was asked to avoid. Whether those words help predict the model’s next action remains an open question.
 
 OpenAI's safety strategy adopts a "**defense-in-depth**" architecture:
 - Safety training
@@ -124,11 +106,9 @@ OpenAI's safety strategy adopts a "**defense-in-depth**" architecture:
 - Agentic code review
 - **Chain of Thought (CoT) monitoring** ← The level this study focuses on
 
-The premise of CoT monitoring is that "the steps a model reveals during reasoning are genuine and trustworthy." This study provides the most direct empirical support to date for this premise.
+## Can these scores provide early warning?
 
-## Outlook: As an Early Warning Indicator
-
-The research team also clearly pointed out that this optimistic conclusion has its premises and limitations:
+Three limitations matter here.
 
 - **CoT-Control is a proxy metric**: An ideal evaluation should directly test whether "a model with misaligned goals can hide its intentions," but currently, "whether it can follow formatting instructions" is used as an approximation.
 - **We do not yet understand why controllability is low**: We also do not know whether this property will disappear as model capabilities improve.
@@ -139,17 +119,7 @@ Based on these considerations, OpenAI announced:
 > **Starting with GPT-5.4 Thinking, the evaluation results of both CoT controllability and CoT monitorability will be reported simultaneously in the System Card,**
 > and they continue to pledge not to apply direct optimization pressure to the chain of thought of frontier reasoning models.
 
-This makes the CoT controllability evaluation a **"canary eval"**: once the score starts to climb significantly, it will serve as an early warning that AI systems are developing the capability to "deliberately fake reasoning."
-
-## Conclusion: A Piece of the AI Safety Puzzle, Still Intact for Now
-
-The core message conveyed by this study can be simplified into one sentence:
-
-> **Current reasoning models cannot even "deliberately format text incorrectly" — let alone "systematically deceive monitoring systems."**
-
-This doesn't mean the problem will never arise. But it tells us: as AI capabilities rapidly advance, an important layer of safety still holds true, and we now have the tools to quantitatively track it.
-
-For policymakers, enterprise teams adopting AI, and everyday people anxious about AI safety, the significance of such **boundary evaluation** research lies not in declaring "everything is fine," but in establishing a dashboard for continuous observation — giving us a chance to see problems coming before they truly appear.
+A sharp rise in controllability could serve as an early warning. Researchers would then need to check whether the model had simply improved at formatting or had also become better at concealing information relevant to a task. The score alone cannot distinguish the two.
 
 Original link:
 **Korbak, T., Carroll, M., Baker, B. & Kivlichan, I. (2026). Reasoning models struggle to control their chains of thought, and that's good.**

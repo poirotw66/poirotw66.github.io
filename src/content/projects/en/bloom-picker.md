@@ -1,16 +1,16 @@
 ---
 title: "Bloom Picker · Elegant Colors"
-description: "Bloom Picker bridges traditional East Asian colors with modern workflows: 250 culturally contextualized color names and codes, WCAG 2.1 contrast ratios, Traditional Chinese localized color names, recommended color swatches, and palette export."
+description: "Explore 250 traditional East Asian colors, check contrast against black or white text, and export a palette as CSS variables or JSON."
 pubDate: 2025-03-01
 updatedDate: 2026-10-23
 tldr:
-  - "Bloom Picker bridges traditional East Asian colors with modern workflows: 250 culturally contextualized color names and codes, WCAG 2"
-  - "1 contrast ratios, Traditional Chinese localized color names, recommended color swatches, and palette export"
-  - "Polished UI · Pantone · React · TypeScript · WCAG 2.1 Accessibility Compliance"
-  - "Pantone · one-click WCAG 2.1 contrast checks"
+  - "Browse 250 traditional East Asian colors by their names in Traditional Chinese."
+  - "Check whether black or white text meets WCAG 2.1 contrast thresholds."
+  - "Save and reorder swatches, then export CSS variables or JSON."
+  - "Try Color of the Day or Random Color for new combinations."
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 subtitle: "Polished UI · Pantone · React · TypeScript · WCAG 2.1 Accessibility Compliance"
 repoUrl: "https://github.com/poirotw66/bloom-picker"
@@ -23,9 +23,9 @@ impact: "Pantone · one-click WCAG 2.1 contrast checks"
 image: "https://github.com/poirotw66/bloom-picker/raw/main/image/gunjyo.png"
 ---
 
-**Bloom Picker · Elegant Colors** is more than just a color code lookup tool; it is a bridge connecting "traditional East Asian colors" with "modern workflows." It offers 250 culturally contextualized color names and codes, making them readily available for brand, visual, and UI designers, and allows easy export to design systems.
+**Bloom Picker · Elegant Colors** brings together 250 traditional East Asian colors. Browse the names for inspiration, save a palette, and export it for your design system.
 
-The color names follow the principles of "traditional names, Taiwanese vernacular, and elegance." They retain traditional East Asian color names and are standardized into commonly used Traditional Chinese orthography in Taiwan (for example, Japanese shinjitai forms mapped to Taiwan Traditional Chinese), preserving cultural color sense while improving local recognition.
+The palette keeps the traditional names but uses character forms familiar to readers in Taiwan, including Traditional Chinese equivalents for simplified Japanese forms.
 
 👉 **Online Demo:** [www.bloss0m.com/bloom-picker/](http://www.bloss0m.com/bloom-picker/)
 
@@ -41,7 +41,7 @@ The color names follow the principles of "traditional names, Taiwanese vernacula
 
 ## 2. Interface and Preview
 
-The project adopts a full-screen color block experience: clicking a color name on the sidebar switches the full-page background color with smooth transitions and no button flickering. Combined with Hash routing (e.g., `#color-name`), users can directly link to a specific color, facilitating cross-tab operations.
+Pick a name in the sidebar to fade the entire background to that color. The URL includes the color’s name (for example, `#color-name`), so anyone you share it with can open the same swatch.
 
 ### 2.1 Main Visuals
 

@@ -56,13 +56,13 @@ The other striking result concerns timing. Among functionally resolved runs, the
 
 ## What the benchmark shows—and what it does not
 
-SWE-CC’s contribution is not only the 43.1% result. It also makes repository-policy compliance a concrete evaluation design. Compared with an evaluation of the final patch alone, it observes three things together:
+To find out why an agent broke a repository rule, SWE-CC asks three questions about each run:
 
 - **Whether policies were found:** Did the agent attempt retrieval, and did the relevant text reach its context?
 - **Whether the process followed them:** Did tool calls, command order, and testing workflow conform to the rules?
 - **Whether the deliverable followed them:** Did the final code, commit, PR text, and documentation meet checkable requirements?
 
-Still, this is a bounded author-run study. Its sample covers 12 selected open-source projects and 500 SWE-bench-derived tasks; it cannot stand in for every repository, language, work type, or maintainer decision. The 823 rules also cover only requirements the authors considered explicit, checkable, and within a contributor’s control. Ambiguous advice, subjective judgment, and obligations that cannot be verified from run artifacts do not fit the same measurement.
+The authors studied 12 selected open-source projects and 500 SWE-bench-derived tasks. That sample cannot represent every repository, language, work type, or maintainer decision. The 823 rules also cover only requirements the authors considered explicit, checkable, and within a contributor’s control. Ambiguous advice, subjective judgment, and obligations that cannot be verified from run artifacts do not fit the same measurement.
 
 The authors’ public repository includes exported outcomes for all 8,000 experiment runs, per-policy verdicts, checkers, tests, and execution code, along with one complete example trajectory. But it **does not include all 8,000 historical trajectories**, so outside researchers cannot re-grade every action from the original runs. The paper describes its human sample-audit procedure and findings, but the repository does not release the independent checker-audit ratings. I found no independent external rerun of the study.
 

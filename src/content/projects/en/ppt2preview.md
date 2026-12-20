@@ -9,8 +9,8 @@ tldr:
   - "Gemini · TTS · Slide-to-Video · FastAPI · React"
   - "Slides + outline → professional video with AI voiceover"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: aigc
 featuredOrder: 4
 subtitle: "Gemini · TTS · Slide-to-Video · FastAPI · React"
@@ -26,7 +26,7 @@ image: "/projects/ppt2preview/1_home.webp"
 
 ## Overview
 
-**PPT2Preview** is a modern SaaS service that automatically converts slides and outlines into professional videos with AI voiceovers. After uploading a PDF/PPTX and a Markdown outline, Google Gemini 2.0 Flash generates a slide-by-slide voiceover script. The script is then optimized and synthesized via TTS to produce an MP4 video, making it suitable for presentation recording, tutorials, and product introductions.
+Upload a PDF or PPTX deck and a Markdown outline to **PPT2Preview**. Gemini 2.0 Flash drafts a narration for each slide. Edit the script and choose a voice, then combine the slides and narration into an MP4.
 
 ## Key Features
 
@@ -37,23 +37,23 @@ image: "/projects/ppt2preview/1_home.webp"
 
 ## System Interface & Workflow
 
-Below are the screenshots corresponding to each step of the operation workflow.
+These screenshots show how to turn slides into a narrated video in four steps.
 
 ### Home
 
-From the home page, users can quickly understand the product's value and the four main steps, and start a new project with one click.
+The home page outlines the four steps and lets you start a new project.
 
 ![PPT2Preview Home](/projects/ppt2preview/1_home.webp)
 
 ### Step 1: Upload Files
 
-Upload the Markdown outline and PDF/PPTX slides. The system will create a project and proceed to the subsequent workflow. The project name can be edited on the page after the upload is complete.
+Upload a Markdown outline and a PDF or PPTX deck. Once the upload finishes, you can rename the project.
 
 ![Upload Complete](/projects/ppt2preview/2_update.webp)
 
 ### Step 2: Generate Script
 
-One-click generation of the voiceover script using Gemini 2.0 Flash based on the slides and outline. Each section of the script corresponds to a single slide page.
+Gemini 2.0 Flash uses the slides and outline to write a separate narration for each slide.
 
 ![Generate Script](/projects/ppt2preview/3_script.webp)
 
@@ -61,7 +61,7 @@ One-click generation of the voiceover script using Gemini 2.0 Flash based on the
 
 ### Step 3: Optimize Script
 
-Users can choose short/medium/long modes to re-optimize, or manually modify the copy for any page in the editor. Once saved, it will be used for TTS and video synthesis.
+Choose a short, medium, or long version, or edit individual slides by hand. Save the script before generating the narration.
 
 ![Optimize Script](/projects/ppt2preview/5_optimize.webp)
 
@@ -102,7 +102,7 @@ Reuse the fictional survey from [Text2Podcast](/en/projects/text2podcast/). Slid
 
 This hand calculation assumes no transition time. Switching at second 20 would make a survey result look like a future target. Listen to the second clip alone, then inspect frames at seconds 20, 22 and 23 to distinguish truncated speech from a stale transition.
 
-For a partial regeneration design I would synthesize only the edited page, recalculate subsequent offsets and render the full video. Budget one voice retry and one render for the test. If alignment still fails, keep the clips and timeline for diagnosis before spending more on synthesis.
+If I add partial updates, I’ll regenerate the edited slide’s audio, recalculate the timing of later slides, and render the whole video. I’d try one new recording and one render. If they’re still out of sync, I’d keep the clips and timeline for debugging.
 
 ## Related reading
 

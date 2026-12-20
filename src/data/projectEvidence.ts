@@ -127,8 +127,8 @@ export const PROJECT_EVIDENCES: readonly ProjectEvidenceItem[] = [
       en: 'UVDoc rectification + YOLOv7 region/table detection + PaddleOCR + HospitalPipeline normalization',
     },
     limitations: {
-      zh: '格式與結構化覆蓋指標，不等同營運準確率或自動化率；低解析度與特殊版型仍保留人工覆核邊界',
-      en: 'Format and structural coverage metric; does not imply operational accuracy rate; low-resolution and atypical scans require manual review',
+      zh: '這個數字只反映能處理多少種版型，無法推算實際辨識準確率或自動化比例。解析度低或版型特殊的收據仍需人工複核。',
+      en: 'This measures layout coverage. It doesn’t indicate accuracy or automation rates in production. Low-resolution scans and unusual layouts still require manual review.',
     },
     sourceStatus: 'public-artifact',
     publicSourceHref: 'https://github.com/poirotw66/ocr_api',

@@ -4,12 +4,12 @@ description: "Self-RAG 如何用 reflection tokens 決定何時檢索，並評�
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "Self-RAG 改的控制點是：檢索不再是固定 top-k 預設，而是由模型用 Retrieve／Relevant／Supported／Useful 等 reflection tokens 決定何時檢索，並批判取回段落與自身生成。"
+  - "Self-RAG 讓模型自己判斷何時需要查資料，並用反思標記評估找到的段落是否相關、能否支持答案，以及回答是否有用。"
   - "Table 2：Self-RAG 7B／13B 在 PopQA 達 54.9／55.8，PubHealth 72.4／74.5，ARC-Challenge 67.3／73.1；ASQA citation precision 66.9／70.3。Table 3a 消融顯示 No Critic、Retrieve top1 會掉分。"
   - "這是 2023–24 的 on-demand RAG＋自我反思方法，不是 Lewis RAG 的 always-retrieve，也不是 Read-Gate 的程序閘；critic 來自 GPT-4 銀標，reflection tokens 仍可能錯。"
 audience:
   - "要把「何時檢索」從 always-on RAG 與程序式 Read-Gate 裡拆出來的 AI 工程師。"
-  - "需要把 reflection tokens、銀標 critic 與 Wikipedia／Contriever 設定當成採用邊界的技術負責人。"
+  - "想評估在自家資料庫上使用 Self-RAG 時，應如何驗證反思標記是否可靠的技術負責人。"
 tags: ["Paper Reading", "RAG", "Retrieval", "Information Retrieval"]
 image: "/paperReading/33-self-rag-retrieve-generate-critique/title_image.webp"
 field: "NLP"
@@ -48,14 +48,14 @@ series:
 
 - **問題**：標準 RAG 不問需不需要，一律取回固定篇數；無關段落會拖累生成，也傷害指令遵循的通用性。取回之後，模型也不保證會跟著段落走。
 - **核心洞見**：訓練一個任意 LM，讓它在生成過程中穿插 reflection tokens：`Retrieve` 決定要不要檢索；`ISREL`／`ISSUP`／`ISUSE` 分別批判相關性、支持度與效用。檢索變成決策，而不是管線預設階段。
-- **最強證據**：Table 2 六任務總表——Self-RAG 7B／13B 在 PopQA 54.9／55.8、TriviaQA 66.4／69.3、PubHealth 72.4／74.5、ARC 67.3／73.1；biography FactScore 81.2／80.2；ASQA citation precision／recall 66.9／67.8 與 70.3／71.3。Table 3a：相對 Self-RAG（50k）45.5，No Critic 的 PopQA 42.6、ASQA em 18.1；Retrieve top1 的 PopQA 41.8。
-- **主要邊界**：critic 先靠 GPT-4 銀標再蒸餾；reflection tokens 仍可能錯；索引與評測是 Wikipedia／公開 QA，不是企業 ACL 與 citation 產品；也不是帶工具的 agent 迴圈。
+- **關鍵證據**：Table 2 六任務總表——Self-RAG 7B／13B 在 PopQA 54.9／55.8、TriviaQA 66.4／69.3、PubHealth 72.4／74.5、ARC 67.3／73.1；biography FactScore 81.2／80.2；ASQA citation precision／recall 66.9／67.8 與 70.3／71.3。Table 3a：相對 Self-RAG（50k）45.5，No Critic 的 PopQA 42.6、ASQA em 18.1；Retrieve top1 的 PopQA 41.8。
+- **主要限制**：critic 先靠 GPT-4 銀標再蒸餾；reflection tokens 仍可能錯；索引與評測是 Wikipedia／公開 QA，不是企業 ACL 與 citation 產品；也不是帶工具的 agent 迴圈。
 
 核心工程結論：**Self-RAG 最值得保留的貢獻，是把檢索變成可學習的決策，並用批判 token 篩選生成結果。它不是 Production RAG 的完整閘門；銀標 critic 也不是黃金標註，後續 agentic RAG 排行榜的數字更不能混入本篇結果。**
 
 > **花花的一句話**
 >
-> Lewis RAG 是「先取回再生成」；Self-RAG 是「先問要不要取回，再問這段生得夠不夠」。世界還沒有變成瀏覽器，也還沒有變成權限系統。
+> Lewis RAG 每次都先查再答。Self-RAG 先問「這題需要查嗎？」查完再問「這段資料真的支持我的答案嗎？」
 
 ## 版本與閱讀範圍 / Version and reading scope
 
@@ -73,11 +73,11 @@ series:
 
 當系統已經會「取回段落再生成」時，工程上是該繼續對每題一律 top-$k$，還是讓模型自己決定何時檢索，並在生成後批判相關性、支持度與效用？Asai et al. 的回答是：把這些決策寫進 vocabulary 的特殊 token，端到端訓練同一個 LM。
 
-比較精確的讀法不是「Self-RAG 是不是現在的企業 citation 產品」。真正的問題是：**把檢索從預設管線改成可學習決策之後，在哪些任務上真的移動分數，又在哪裡因為銀標 critic、固定 Wikipedia 記憶、或 reflection tokens 本身會錯而出界？**
+**模型學會自己決定何時搜尋後，哪些任務的表現有所改善？** 如果 GPT-4 產生的訓練標籤有誤、維基百科缺少資料，或模型誤判了引用內容，結果又有多可靠？
 
 ## 證據地圖 / Evidence map
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **論文直接支持** | Figure 1 對照 always-retrieve RAG 與 on-demand Self-RAG；Table 1 定義四類 reflection tokens；Algorithm 1 與 Section 3.3 描述推論；Table 2 給六任務結果；Table 3a／Figure 3 給訓練與推論消融、權重客製、檢索頻率；Figure 4 給資料規模與 50 例人工評估；Appendix 給 critic 對 GPT-4 的吻合率與約 145k 訓練例。 |
 | **作者主張** | 按需檢索＋自我反思能同時提升短答 QA、事實驗證、推理與長文 citation；reflection tokens 讓推論期可調控；不必靠更大參數或閉源系統也能超過多個檢索增強基線。 |
@@ -88,19 +88,19 @@ series:
 
 ## 先前方法為何不足 / Why the previous approach is insufficient
 
-Section 1 把 2023 年前的兩條線寫清楚。
+論文第一節指出，先前的檢索增強方法有兩個常見問題。
 
 **Always-retrieve RAG**（如 [Lewis et al. 2020](/paper-reading/31-retrieval-augmented-generation/)）：輸入一律接上固定篇數的取回段落。優點是參數記憶不足時可由外部知識補充；缺點是「要不要檢索」從未成為決策。不需要事實依據的題目也可能被無關段落拖累；作者引用 Shi et al. 說明低品質段落會傷害生成。
 
 **取回但不保證跟隨**：即使段落相關，生成也不保證與引用一致（作者引 Gao et al.）。模型沒有被明確訓練去批判「這段夠不夠支持我剛寫的句子」。
 
-因此舊方法不夠的地方不是「沒人想過檢索」，而是**控制點停在 always-on**：檢索是管線預設階段，批判是外部評測或事後 prompt，不是模型自己學出的 token 決策。Self-RAG 改的正是這一步：Retrieve／Critique 進入同一個 next-token 目標。
+Self-RAG 把「要不要查」和「查到的資料能否支持答案」都寫成特殊標記。模型在預測下一個 token 時，就能一起學會回答問題和檢查依據。
 
 ## 核心直覺 / Core intuition
 
 先不要看表。想像兩種開卷方式。Lewis RAG 像每題都先把五本參考書堆上桌，再寫答案——即使這題其實閉卷也會。Self-RAG 像先問自己「這句需要查嗎？」；若需要，才取回段落，並對「相關嗎／支持嗎／有用嗎」打記號，再挑一條延續。
 
-對照三種容易混在一起的下一步：
+這三種做法容易混淆。看看模型接下來會做什麼，就能分辨：
 
 - **Lewis RAG（note 31）**：下一步幾乎總是「取回 $z$，再條件化生成 $y$」。沒有學出的 when-to-retrieve token。
 - **Self-RAG（本篇）**：下一步先解碼 `Retrieve`；Yes 才呼叫 retriever，再對每篇候選生成並解碼 `ISREL`／`ISSUP`／`ISUSE`，用批判分數挑段。
@@ -108,9 +108,9 @@ Section 1 把 2023 年前的兩條線寫清楚。
 
 > **花花的工程提醒**
 >
-> 不要把「模型會輸出 Retrieve=Yes」讀成「系統已經有 production citation 閘門」。銀標 critic 可以錯，token 也可以錯；錯了不會自動變成 ACL 或 provenance 產品。
+> 即使模型決定要查，也可能找錯資料、引錯段落。要檢查引用是否可靠，得把回答和原文放在一起核對。
 
-## 用一個例子走完整個方法 / Walk one example through the method
+## 用一個例子看懂完整流程 / A worked example
 
 以下用論文 Appendix 的 PopQA 教學例走完機制（作者書寫的示範軌跡），不是獨立實驗結果。輸入是 `Who is the author of The Lie?`。
 
@@ -118,7 +118,7 @@ Section 1 把 2023 年前的兩條線寫清楚。
 2. **Intermediate representation**：模型先解碼 `Retrieve=Yes`，retriever 取回段落；其中一篇提到 Sam Harris 的 *Lying*。段落被包在 `<p>…</p>` 這類標記裡（訓練時這些 chunk 的 loss 被 mask）。
 3. **Model or system decision**：對該段落解碼 `ISREL=Relevant`，寫出答案句「The author of The Lie is Sam Harris.」，再解碼 `ISSUP=Fully Supported` 與 `ISUSE=5`。若多篇候選並行，會依相關性、支持度、效用的加權分數挑段（Section 3.3）。
 4. **Output**：短答案字串，外加可見的 reflection tokens（推論期可用 soft weight 或 hard constraint 調行為）。
-5. **Likely failure point**：同一附錄也給「看起來合理但沒被支持」的反例——取回的書名相近、作者卻是另一本。此時 `ISREL`／`ISSUP` 若跟著錯，批判閘就失效。人工評估（Figure 4d，各 50 例）顯示 PopQA 上 S&P 92.5、ISREL 95.0、ISSUP 90.0，但 Bio 上 S&P 只有 70.0——長文更容易在「看似相關」處失手。
+5. **Likely failure point**：注意書名。問題問的是 *The Lie*，段落提到的卻是 *Lying*。光憑這段資料，無法確認前一本書的作者。即使模型把答案標成「完全支持」，也可能判斷錯誤。人工評估（Figure 4d，各 50 例）中，PopQA 的 S&P 為 92.5、ISREL 為 95.0、ISSUP 為 90.0，傳記寫作的 S&P 卻只有 70.0。
 
 這條 PopQA 題教的是**機制怎麼走完**。要看六任務分數，應回到 Table 2；要看「批判與按需檢索是不是多餘」，應看 Table 3a。
 
@@ -135,7 +135,7 @@ Section 1 把 2023 年前的兩條線寫清楚。
 | ISSUP | $x,d,y$ | fully／partially／no support | 生成是否被段落支持 |
 | ISUSE | $x,y$ | 5…1 | 回應整體效用 |
 
-粗體值是作者標成較理想的批判結果。
+論文原表以粗體標示作者認為較理想的評估結果。
 
 **訓練兩段式（Section 3.2）**
 
@@ -157,13 +157,13 @@ Section 1 把 2023 年前的兩條線寫清楚。
 
 ![Self-RAG 論文 Figure 1：左側 always-retrieve RAG 對右側 on-demand retrieve–generate–critique 的 Self-RAG。](/paperReading/33-self-rag-retrieve-generate-critique/paper/figure-1-overview.webp)
 
-*Figure 1，論文 Introduction：左為固定取回 $K$ 篇再生成的 RAG；右為 Self-RAG 的三步——判斷是否檢索、對多篇候選生成、用批判 token 挑段。原圖可定位到 [Figure 1](https://arxiv.org/html/2310.11511v1#S1.F1)，SVG endpoint 為 [teaser_self_rag_v8.svg](https://arxiv.org/html/2310.11511v1/teaser_self_rag_v8.svg)。取自 arXiv v1 HTML／源碼圖檔；頁面標示 CC BY 4.0。本文依授權做教學引用。*
+*Figure 1，論文 Introduction：左為固定取回 $K$ 篇再生成的 RAG；右為 Self-RAG 的三步——判斷是否檢索、對多篇候選生成、用批判 token 挑段。原圖見 [Figure 1](https://arxiv.org/html/2310.11511v1#S1.F1)，SVG endpoint 為 [teaser_self_rag_v8.svg](https://arxiv.org/html/2310.11511v1/teaser_self_rag_v8.svg)。取自 arXiv v1 HTML／源碼圖檔；頁面標示 CC BY 4.0。本文依授權做教學引用。*
 
 ![Self-RAG 論文 Figure 2：左例不需檢索，右例插入段落與 reflection tokens 的訓練樣本。](/paperReading/33-self-rag-retrieve-generate-critique/paper/figure-2-training-examples.webp)
 
-*Figure 2，論文 Section 3.2：generator 訓練樣本。左：`Retrieve=No` 後直接生成並評效用；右：`Retrieve=Yes` 後插入 `<p>` 段落並交織 ISREL／ISSUP。原圖可定位到 [Figure 2](https://arxiv.org/html/2310.11511v1#S3.F2)，SVG endpoint 為 [training_examples.svg](https://arxiv.org/html/2310.11511v1/training_examples.svg)。授權同 Figure 1。*
+*Figure 2，論文 Section 3.2：generator 訓練樣本。左：`Retrieve=No` 後直接生成並評效用；右：`Retrieve=Yes` 後插入 `<p>` 段落並交織 ISREL／ISSUP。原圖見 [Figure 2](https://arxiv.org/html/2310.11511v1#S3.F2)，SVG endpoint 為 [training_examples.svg](https://arxiv.org/html/2310.11511v1/training_examples.svg)。授權同 Figure 1。*
 
-## 實驗如何讀 / How to read the evidence
+## 如何解讀實驗結果 / How to read the evidence
 
 短答 QA、封閉選擇、長文 citation 問的不是同一件事。PopQA／TriviaQA 看答案是否被包含；PubHealth／ARC 看分類／選擇準確率；Bio 看 FactScore；ASQA 同時看正確性、流暢度與 citation precision／recall。不要把 ASQA 的 citation precision 讀成 PopQA 的 acc。
 
@@ -187,7 +187,7 @@ Section 1 把 2023 年前的兩條線寫清楚。
 
 這張表**支持**「按需檢索＋反思在多個公開任務上勝過同尺寸 always-retrieve 指令微調」；它**不支持**「全面超過所有閉源系統」或「已是 citation 產品」。
 
-### Table 3a／Figure 3：批判與按需，不是裝飾
+### Table 3a／Figure 3：拿掉自我評估或只取一篇，差多少？
 
 消融在 50k 訓練規模上跑（不是最終 150k），問：拿掉 retriever／critic、或推論改成 always top-1，會怎樣？
 
@@ -207,17 +207,17 @@ Figure 3b：提高 ISSUP 權重抬升 ASQA citation precision，但壓低 MAUVE�
 
 ![Self-RAG 論文 Figure 3c：調整檢索門檻時，PubHealth 與 PopQA 的檢索頻率與正規化準確率。](/paperReading/33-self-rag-retrieve-generate-critique/paper/figure-3c-retrieval-frequency.webp)
 
-*Figure 3c，論文 Section 5.2：自適應檢索門檻 $\delta$ 對檢索頻率與準確率的影響。原圖可定位到 [Figure 3](https://arxiv.org/html/2310.11511v1#S5.F3)，SVG endpoint 為 [tradeoff_fever.svg](https://arxiv.org/html/2310.11511v1/tradeoff_fever.svg)。授權同 Figure 1。若裁切只見單面板，完整三欄（消融表／客製化／檢索）以 HTML Figure 3 為準。*
+*Figure 3c，論文 Section 5.2：自適應檢索門檻 $\delta$ 對檢索頻率與準確率的影響。原圖見 [Figure 3](https://arxiv.org/html/2310.11511v1#S5.F3)，SVG endpoint 為 [tradeoff_fever.svg](https://arxiv.org/html/2310.11511v1/tradeoff_fever.svg)。授權同 Figure 1。若裁切只見單面板，完整三欄（消融表／客製化／檢索）以 HTML Figure 3 為準。*
 
 ### Figure 4：資料規模有用，人工評估樣本很小
 
 5k→150k 時 PopQA 與 ASQA citation precision 上升軌跡較明顯；PubHealth 變化較平。Llama2-FT 從 50k 增到 150k 沒有同等幅度——作者用此主張增益不只來自「多看一點指令資料」。人工評估各 50 例：短答 PopQA 的 S&P／token 吻合較高，Bio 的 S&P 70.0 提醒長文仍易「看起來對」。
 
-## 限制、威脅與不該過度推導的話 / Limitations and threats to validity
+## 研究限制與可能影響結論的因素 / Limitations and threats to validity
 
 論文 Ethical Concerns 寫明：即使有自我反思與細粒度 attribution，輸出仍可能不被引用完全支持。讀表時還要留下這些邊界：
 
-1. **銀標 critic。** GPT-4 標籤不是黃金標註；usefulness 類別人工也不穩（1↔2、4↔5）。把 reflection tokens 當 production 閘門，等於把蒸餾誤差寫進控制面。
+1. **銀標 critic。** GPT-4 標籤不是黃金標註；usefulness 類別人工也不穩（1↔2、4↔5）。如果只靠反思標記決定是否送出回答，訓練時學到的誤判也會影響哪些答案能過關。
 2. **不是 Production RAG 平台。** 沒有 ACL、私有語料治理、hybrid 堆疊或 citation SLA。ASQA 的 precision／recall 是評測指標，不是產品保證。
 3. **不是 agent 工具迴圈。** 沒有 browser action、沒有 MCP、沒有多步 tool policy。[Toolformer](/paper-reading/25-toolformer-self-supervised-api-calls/) 與 Agent 方法主線處理的是另一類問題。
 4. **不是 Read-Gate。** [Before Reasoning Can Fail](/paper-reading/15-before-reasoning-fails/) 量的是 search 後有沒有 read 的程序失敗；Self-RAG 量的是學出的 when-to-retrieve／critique。不要互換數字。
@@ -225,11 +225,11 @@ Figure 3b：提高 ISSUP 權重抬升 ASQA citation precision，但壓低 MAUVE�
 6. **評測記憶是 Wikipedia 公開設定。** PopQA 還換了 2020 dump；私有知識庫外推未證明。
 7. **不要混入後續研究的數字。** DocMemo、RAG-Anything、FinRank、2025–26 agentic RAG 排行榜與 Deep Research 產品，都不屬於這張表。
 
-## Bloss0m 工程判斷與不適用條件 / Bloss0m engineering judgment and when not to use it
+## Bloss0m 工程判斷：什麼時候適合用？ / Bloss0m’s engineering assessment: when does this approach fit?
 
 什麼時候值得借用本篇？當任務在知識密集 QA／長文生成之間切換，你**願意**維護一份可查的非參數索引，並且接受「是否檢索」由模型 token 決定、批判分數可在推論期調權重。此時應分開記錄：Retrieve 決策、取回的 $d$、生成的 $y$、以及 ISREL／ISSUP／ISUSE——token 說 fully supported，不代表稽核系統已通過。
 
-什麼時候不要把這篇論文當成施工圖？
+哪些情況下不適合直接照著論文做？
 
 - 你要理解 2020 年固定檢索的基礎設計時，讀 [Lewis RAG](/paper-reading/31-retrieval-augmented-generation/)。
 - 你要的是 dense 雙編碼器第一段時，讀 [DPR](/paper-reading/32-dense-passage-retrieval/)。
@@ -238,11 +238,11 @@ Figure 3b：提高 ISSUP 權重抬升 ASQA citation precision，但壓低 MAUVE�
 
 > **花花的判斷**
 >
-> 把 Self-RAG 留在「檢索變成決策」這一節。銀標批判可以當研究控制鈕；要當 production 閘門，還差可審計標註、權限與失敗時的人工升級路徑。
+> 把模型標為「完全支持」的回答抽出來，逐句核對引用。看看它最常在哪些地方誤判，再決定哪些答案需要人工複核。
 
 ## Artifact 與可重現性 / Artifacts and reproducibility
 
-截至 **2026-08-27** 的直接 endpoint 狀態：
+以下是 **2026-08-27** 逐一檢查各個連結的結果：
 
 - **論文**：[arXiv abs](https://arxiv.org/abs/2310.11511)、[v1 PDF](https://arxiv.org/pdf/2310.11511v1)、[HTML](https://arxiv.org/html/2310.11511v1) 可讀；license 為 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[OpenReview forum](https://openreview.net/forum?id=hSyW5go0v8) 可開啟（本環境曾遇挑戰頁，以 GitHub citation 與 forum id 交叉確認 ICLR 2024）。
 - **專案頁**：[selfrag.github.io](https://selfrag.github.io/) 回 200。
@@ -252,7 +252,7 @@ Figure 3b：提高 ISSUP 權重抬升 ASQA citation precision，但壓低 MAUVE�
 
 最小有用 reproduction 是：載入公開的 `selfrag_llama2_7b`，對一小撮 PopQA 長尾題跑推論，確認輸出中出現 Retrieve／critique tokens，且僅在 Retrieve=Yes 時看到檢索段落。不要宣稱這能復現 Table 2 的 54.9。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：Self-RAG 把 when-to-retrieve 與 self-critique 寫進 reflection tokens，讓同一個 LM 學習檢索、生成與批判；檢索成為決策，而不是 always-on 管線階段。
 2. **證據**：Table 2 上 7B／13B 在 PopQA、PubHealth 等任務超過多個 retrieval-augmented 基線，ASQA citation precision 達 66.9／70.3；Table 3a 顯示 No Critic 與 Retrieve top1 會掉分。

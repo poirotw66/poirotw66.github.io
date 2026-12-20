@@ -7,24 +7,24 @@ export const PAPER_READING_TOPICS = Object.freeze([
     id: 'sequence-modeling-foundations',
     title: { zh: '序列建模基礎', en: 'Sequence Modeling Foundations' },
     description: {
-      zh: '從經典 encoder–decoder 與 self-attention 架構出發，建立判讀序列轉換論文的底座。',
+      zh: '從經典的編碼器、解碼器和自注意力機制學起，看看模型如何把一個序列轉換成另一個序列。',
       en: 'Build a foundation for reading sequence-transduction papers through classic encoder–decoder and self-attention architectures.',
     },
     readerQuestion: {
-      zh: '一個序列模型的控制點改在哪裡，哪些證據仍值得帶進今天的系統？',
-      en: 'Where does a sequence model change its control point, and which evidence still transfers to today’s systems?',
+      zh: '這些方法改變了序列模型處理資料的哪一步？哪些實驗結果對今天的系統仍有參考價值？',
+      en: 'Which step in sequence processing did each method change? Which findings still apply to current systems?',
     },
   },
   {
     id: 'computer-vision-foundations',
     title: { zh: '電腦視覺基礎', en: 'Computer Vision Foundations' },
     description: {
-      zh: '從經典視覺模型的架構、訓練與評測證據，建立判讀方法論文的底座。',
-      en: 'Build a foundation for reading methods papers through classic vision architectures, training choices, and evaluation evidence.',
+      zh: '從經典視覺模型學起，看看作者怎麼設計架構、訓練模型，再用實驗檢驗方法是否有效。',
+      en: 'Study how researchers designed and trained classic vision models and tested whether their methods worked.',
     },
     readerQuestion: {
-      zh: '一個經典模型的結果，哪些設計與證據仍值得帶進今天的系統？',
-      en: 'Which design choices and evidence from a classic model still transfer to today’s systems?',
+      zh: '經典模型的哪些設計至今仍然實用？有哪些實驗結果支持這些做法？',
+      en: 'Which design choices from classic models still work today? What experiments support them?',
     },
   },
   {
@@ -35,15 +35,15 @@ export const PAPER_READING_TOPICS = Object.freeze([
       en: 'Explore engineering trade-offs in multimodal retrieval, GraphRAG, ranking, evidence discovery, and traceable answers.',
     },
     readerQuestion: {
-      zh: '如何讓系統在更大的資料與更多工具下，仍找得到可驗證的證據？',
-      en: 'How can a system keep finding verifiable evidence as its corpus and tool surface grow?',
+      zh: '資料量變大、工具變多時，系統要怎麼找到能查證的資料來支持回答？',
+      en: 'How can a system find reliable sources for its answers as it gains access to more data and tools?',
     },
   },
   {
     id: 'agent-evaluation-observability',
     title: { zh: 'Agent 評測與可觀測性', en: 'Agent Evaluation & Observability' },
     description: {
-      zh: '從任務結果、軌跡、runtime 訊號到 benchmark，拆解 Agent 是否真的可靠。',
+      zh: '對照任務結果、執行紀錄、運行指標和基準測試，判斷 Agent 是否可靠。',
       en: 'Examine whether agents are actually reliable through task outcomes, trajectories, runtime signals, and benchmarks.',
     },
     readerQuestion: {
@@ -91,7 +91,7 @@ export const PAPER_READING_TOPICS = Object.freeze([
     id: 'generative-media-interaction',
     title: { zh: '生成媒體與互動系統', en: 'Generative Media & Interactive Systems' },
     description: {
-      zh: '從符號樂譜編輯到互動世界生成，研究生成作品的狀態、控制範圍與連貫性，以及評測證據的邊界。',
+      zh: '從編輯樂譜到生成互動世界，看看使用者能控制哪些變化、系統如何維持前後連貫，以及評測能驗證到什麼程度。',
       en: 'Study state, control scope and continuity in generated artifacts—from symbolic score editing to interactive world generation—and the limits of their evaluation evidence.',
     },
     readerQuestion: {

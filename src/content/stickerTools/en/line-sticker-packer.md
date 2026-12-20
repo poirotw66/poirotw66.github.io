@@ -1,12 +1,12 @@
 ---
 title: "LINE-Sticker-Packer"
-description: "Sticker packing tool: upload multiple sticker images, then automatically organize sizes and order to produce a ZIP that meets LINE Creators Market specifications. Supports selecting a main image, tab image, and optionally using AI to generate titles and descriptions."
+description: "Upload a sticker set to resize and sort the images automatically. Choose the main image and chat tab icon, then download a ZIP for LINE Creators Market. Gemini can also draft a title and description."
 repoUrl: "https://github.com/poirotw66/LINE-Sticker-Packer"
 order: 3
 image: "/sticker-tools/line-sticker-packer.png"
 useCases:
   - "Batch upload 40 stickers with automatic naming and ordering"
-  - "Select a main image and chat tab image, then one-click pack a ZIP for submission"
+  - "Select a main image and chat tab image, then package the set as a ZIP in one click"
   - "Optionally use Gemini to auto-generate sticker titles and descriptions"
 ---
 

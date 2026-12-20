@@ -23,13 +23,13 @@ showToc: true
 image: "/blog/63-langchain-openwiki/title_image.webp"
 ---
 
-During a documentation refresh for a multi-service project, OpenWiki planned 17 pages. I interrupted the run, changed the model, and resumed it. The process eventually finished successfully, leaving documentation and source records in Git. The useful question was no longer whether it could write pages: **what would those pages help me find during the next code change, and how far should I trust them?**
+OpenWiki planned a 17-page refresh for one of my multi-service projects. I paused after three pages, switched models, and resumed. The run finished successfully, leaving the pages and their source records in Git. **What would those pages help me find the next time I changed the code? Which claims would I still have to check?**
 
 [LangChain OpenWiki](https://github.com/langchain-ai/openwiki) organizes repository knowledge into linked Markdown and tracks evidence behind documented statements. It fits between initial navigation and verification: find likely entry points, then inspect source and tests. This guide uses **OpenWiki 0.7.3, checked on November 4, 2026**, combines documented behavior with a real refresh, and covers setup, everyday use, incremental maintenance, and troubleshooting. Recheck commands when changing versions.
 
 > **Huahua in one sentence**
 >
-> OpenWiki is a repository guide whose sources you can question. An answer should tell you where to verify it.
+> Ask OpenWiki for the file path and function name behind each answer so you can check it directly.
 
 ## Ask and verify your first question in three steps
 
@@ -104,7 +104,7 @@ openwiki -p "Explain the login flow and cite the relevant source files."
 openwiki code --update --print
 ```
 
-Local settings default to **`~/.openwiki/.env`**. This is the configuration shape for an OpenAI API key. Replace both placeholders with values available to your account; the snippet is not a working credential configuration as written.
+OpenWiki stores local settings in **`~/.openwiki/.env`** by default. For OpenAI, replace `YOUR_MODEL_ID` with a model available to your account and `YOUR_API_KEY` with your own key.
 
 ```dotenv
 OPENWIKI_PROVIDER=openai
@@ -150,7 +150,7 @@ flowchart TB
 
 For an **illustrative example**, change the `POST /orders` response field from `status` to `state`. API notes, frontend integration, error handling, and data-flow pages may all need review. OpenWiki helps identify knowledge to revisit; the model researches and revises it. People and tests still need to verify consumer compatibility.
 
-Page completion is a durability boundary: Markdown, Claims, and manifest state must be persisted before a page is complete. A whole-run finalization follows. Newly written Markdown alone is therefore insufficient evidence that the refresh succeeded.
+OpenWiki marks a page complete only after saving its Markdown, Claims, and manifest entry. It then runs a final check across the wiki. A freshly written Markdown file tells you one page changed, but the overall update can still fail.
 
 ### Finalization can still discover source drift
 
@@ -162,7 +162,7 @@ Pages not rewritten in the run retain their previous source checkpoints rather t
 
 On November 4, 2026, I used OpenWiki 0.7.3 to refresh a multi-service repository. The initial plan contained 17 pages. Saved state after interruption showed three completed pages. After switching to `gpt-6.1-terra`, the resumed run replanned the remaining 14 pages. It finished with exit code 0, `.last-update.json` recorded `status: complete`, and `.run.json` was removed.
 
-I separately checked JSON parsing, local Markdown link targets, and whitespace errors in the Git diff. Those checks support artifact completion and structural usability. **They do not prove every sentence correct, or establish that changing models improved speed or quality.** This was not a controlled model comparison, and I did not collect a token-cost benchmark.
+I confirmed that the JSON parsed, local Markdown links resolved, and the Git diff had no whitespace errors. **Those checks tell me the files are usable. I still need to verify the text against the code.** I did not measure token costs or compare the two models under identical conditions, so I can’t say whether switching improved speed or quality.
 
 Three operational lessons follow:
 
@@ -231,7 +231,7 @@ There is also a version trap: the [auto-merge example within the same 0.7.3 sour
 
 Use the user-authored `openwiki/INSTRUCTIONS.md` brief to specify readers, major services, historical paths that need retirement labels, and questions requiring deployed-state verification. That brief has a different role from generated pages.
 
-Treat generated pages as rebuildable derived knowledge rather than a second specification with ambiguous authority. Human briefs, review decisions, and version evidence still need recoverable storage. For cross-repository questions, explicitly include each repository's revision: finding related documents through a workspace does not validate their shared contracts.
+You can rebuild generated pages. Keep a separate record of the team’s instructions, review decisions, and source revisions. For changes involving several repositories, list the revision of each one and check that the interfaces still agree, even if the workspace search finds documentation for both sides.
 
 Use `.openwikiignore` for paths the agent should not read. This is an illustrative starting point, not a universal policy:
 
@@ -286,7 +286,7 @@ Choose a cross-module change that has been troublesome, such as revising login e
 - Task success, elapsed time, tokens, and inference cost; separately account for creating, refreshing, and manually correcting the wiki.
 - Whether a code change updates affected statements and evidence while leaving unrelated content stable.
 
-This is a proposed evaluation, not an experiment completed for this article. If the result demonstrates faster navigation, report that bounded result rather than claiming hallucinations are eliminated. Start with one real question and ask the agent to **provide sources, propose the change, and deliver verification evidence**.
+I haven’t run this comparison yet. If the agent finds files faster, report the time saved. To claim it makes fewer mistakes, check its answers too. Try one real question and ask the agent to **cite its sources, propose a change, and show how it verified the result**.
 
 ## Sources and further reading
 

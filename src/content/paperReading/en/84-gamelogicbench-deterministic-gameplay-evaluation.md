@@ -53,10 +53,10 @@ series:
 
 - **Problem:** Gameplay rules can be violated at one point and appear satisfied again in the final state. Compilation, a fixed demo, or a terminal-state check can miss that intermediate failure. Asking another language model to grade a game adds cost and makes the verdict harder to reproduce.
 - **Core idea:** Express correctness as assertions over observable state and event history at each simulation tick. Replay the same behavioral contract across multiple evaluator-selected scenarios and seeds. The judge targets behavior, so it need not require a particular reference implementation.
-- **Strongest evidence:** The benchmark contains 72 Godot gameplay tasks, 403 hand-designed scenarios, and 1,451 test cases. The authors calibrate each judge with proper solutions, behavior-preserving alternatives, naive implementations, and single-capability mutants. Removing either tick-level checks or multiple scenarios lets many mutants pass.
-- **Main boundary:** The best model–scaffold configuration solved 52.78% of tasks in one sealed evaluation run. This is not a general capability score. The benchmark covers deterministic gameplay logic in Godot/GDScript; it does not assess art, player experience, network synchronization, other engines, or external validity against real software projects.
+- **Key evidence:** The benchmark contains 72 Godot gameplay tasks, 403 hand-designed scenarios, and 1,451 test cases. The authors calibrate each judge with proper solutions, behavior-preserving alternatives, naive implementations, and single-capability mutants. Removing either tick-level checks or multiple scenarios lets many mutants pass.
+- **Main limitation:** The best model–scaffold configuration solved 52.78% of tasks in one sealed evaluation run. This is not a general capability score. The benchmark covers deterministic gameplay logic in Godot/GDScript; it does not assess art, player experience, network synchronization, other engines, or external validity against real software projects.
 
-The paper starts with a familiar testing trap: code that runs is not necessarily code that preserves a rule. GameLogicBench puts agent-written mechanics into a Godot runtime and checks their state at every simulation tick. The same contract is exercised under several hand-designed scenarios, seed variations, and legal call schedules. The headline finding is not that one model “wins”; most failed submissions actually run but fail to preserve the required behavior. A benchmark can overstate success if it lacks intermediate-state checks, scenario variation, or judge calibration with mutants. The paper offers a concrete design for evaluating behavior over time, while staying within a deliberately narrow gameplay domain.
+Imagine asking an agent to write a character controller. In the public demo, the character approaches a step from the right and climbs it. What happens from the left? What if there’s a wall just beyond the step? GameLogicBench runs the code in Godot, varies layouts and inputs, and checks the rules at every simulation tick. In most failed scenarios, the code ran well enough to be graded.
 
 This reading follows the arXiv v2 preprint updated on September 21, 2026; the paper is not marked as peer reviewed. The figures below are author-reported results, not an independent rerun. Version 2 retains the benchmark’s main claims and core results from v1; this reading uses the current title and the latest limitations discussion.
 
@@ -64,7 +64,7 @@ This reading follows the arXiv v2 preprint updated on September 21, 2026; the pa
 >
 > A passing test matters only if the test distinguishes correct behavior from plausible mistakes. Inspect how the judge itself was calibrated before comparing agent rankings; otherwise a precise score may precisely measure the wrong thing.
 
-## Runnable code and correct behavior are separated by the whole execution
+## What a final-state check can miss
 
 Gameplay rules often constrain a state as it changes over time. A character may climb a step below a configured height but must not treat a taller obstacle as a step; collisions, cooldowns, jumps, and conserved resources involve multiple objects and successive updates. If an agent only produces code that compiles, or succeeds in one simple preview, the evaluator may never learn whether the rule also holds for a different direction, input order, object layout, or concurrent call.
 
@@ -90,7 +90,7 @@ The agent receives a task brief and a Godot project. The brief states behavioral
 
 *Original Figure 1 (Section 4.1), converted to WebP under CC BY 4.0 with the figure information retained. Each point reports one model–scaffold configuration’s observed solve rate and total cost over all tasks. The frontier is descriptive, not a new ranking rule; the plot does not show that cost causes a change in success. Source: [arXiv v2, Figure 1](https://arxiv.org/html/2609.21562v2#F1).*
 
-## Walk one example through the method: a step-climbing task
+## A worked example: a step-climbing task
 
 The character-controller example illustrates the full path:
 
@@ -107,7 +107,7 @@ The likely failure point is treating a successful public preview as proof that t
 
 *Original Figure 5, converted to WebP under CC BY 4.0. Under the Claude Code scaffold, the left panel shows solve rates and turns, the center panel reports engine invocation and preview reseeding, and the right panel groups tool calls by type on a logarithmic scale. These are observed differences across task tiers, not proof that integration scope alone causes the lower success rate. Source: [arXiv v2, Section 4.2, Figure 5](https://arxiv.org/html/2609.21562v2#F5).*
 
-## Method skeleton: human screening, agent-assisted construction, and mutants that test the tests
+## How the authors design tasks and test the evaluator
 
 Benchmark construction is not a matter of handing game requirements to a generative agent and scoring its own generated tests. Figure 3 shows a pipeline with human review at both ends and agent-assisted prototyping, blueprinting, implementation, and review in between (Sections 2.2–2.3):
 
@@ -121,7 +121,7 @@ Benchmark construction is not a matter of handing game requirements to a generat
 
 *Original Figure 3, converted to WebP under CC BY 4.0. The figure depicts the construction and review process; it does not mean the process has been independently reproduced by an outside team. Source: [arXiv v2, Sections 2.2–2.3, Figure 3](https://arxiv.org/html/2609.21562v2#F3).*
 
-The authors began with roughly 200 candidate ideas. 122 completed construction, calibration, and agent review; 72 were admitted. This funnel makes the benchmark’s task count conditional: it is not a random sample of gameplay mechanics, but a set retained because its behavior could be deterministically checked, its task could run to completion, and its judge could discriminate between correct and incorrect implementations. That improves measurability while also defining which problems enter the benchmark.
+The authors started with about 200 ideas. Of those, 122 made it through construction, calibration, and agent review. The final 72 tasks all ran to completion and had rules that a deterministic judge could use to distinguish correct implementations from faulty ones. Those selection criteria limit which game mechanics the benchmark represents.
 
 Each calibration program answers a different question:
 
@@ -132,7 +132,7 @@ Each calibration program answers a different question:
 | Naive solution | A common-logic-error implementation should fail | Scenarios may not distinguish even an obvious incorrect strategy |
 | Single-capability mutants | Removing one named capability should be caught by at least one scenario | The claimed capability may lack a corresponding effective check |
 
-The idea is not “more tests are always better.” Correct alternatives test the acceptance boundary; mutants test the rejection boundary. Showing that a correct implementation passes does not show that incorrect ones will be caught. Conversely, making one bad implementation fail does not show that the judge accepts every valid alternative.
+Consider the step-climbing example. If a different collision algorithm produces the same correct behavior, the judge should accept it. Remove the height limit and the judge should flag the character climbing the wall. The two checks catch different grading mistakes.
 
 ## Experimental setup: tasks, scenarios, models, and scaffolds
 
@@ -150,9 +150,9 @@ The main evaluation runs each of 20 model–scaffold configurations once. The th
 
 Figure 1’s solve-rate versus cost plot warns against treating “more expensive” and “more capable” as one ranking: configurations with the same score can have very different costs, and the best result also has a high cost. The dollar estimates use prices reported by the authors for the evaluation period. They help explain this experiment’s trade-offs; they should not be copied into a budget for a different date or deployment. Table 3 reports only one main observation for each configuration and cannot estimate its repeat-run variation.
 
-## The key diagnosis: most failures run, but violate behavior
+## Most failures involve runnable code that breaks a game rule
 
-Across all 20 configurations and task tiers, 74.3% of failed scenarios are classified as mechanism failures: the submission runs and can be judged, but violates the behavioral contract. Another 17.2% have no judgeable solution, and 8.5% are nonviable computations. The denominator is failed scenarios; this is not “74.3% of every submission is wrong,” nor a production defect rate (Section 4.5). The engineering implication is that better success cannot be pursued only through syntax, startup, or code generation. The entire execution must preserve the intended rules.
+Across all 20 configurations, 74.3% of failed scenarios involved code that ran but broke a gameplay rule. Another 17.2% had no submission the judge could score, and 8.5% involved infeasible computations (Section 4.5). Fixing syntax and startup errors alone would still leave the largest group of failures unaddressed.
 
 The authors predefine seven capability classes, including Engine contract, Commitment, Spatial, and Timing; scenarios may belong to more than one. A strict pass for a class requires all seeds for the scenario to pass. Figure 8 shows Engine contract ranking highest in 19 of 20 configurations, with a pooled strict pass rate of 88.75%. Commitment, Spatial, and Timing are among the weakest classes in most configurations, with pooled rates around 53.4%–58.57%. The authors interpret this as evidence that basic familiarity with Godot’s clock, solver, and time base is usually not the main bottleneck; maintaining commitments, spatial relations, and timing rules is harder.
 

@@ -5,8 +5,8 @@ pubDate: 2026-08-02
 updatedDate: 2026-08-09
 tldr:
   - "OSReward 顯示，主流 VLM judges 很容易把未完成任務判成成功；困難集上最強模型的正確率也只有約 70%。"
-  - "1,019 條 gold trajectories 經過三人獨立標註、分歧 meta-review 與 Hard-set 再驗證；資料品質本身是這篇論文最重要的貢獻之一。"
-  - "增加思考、抽樣或多 judge 投票只能小幅改善；可靠 frontier judge 在大規模 RL 中又過於昂貴。"
+  - "三位標註者各自判讀操作紀錄，意見不同時再請資深審查者複核。最後收錄 1,019 筆，另有 284 筆經過再次審查，納入困難集。"
+  - "讓模型多想一會兒、重複取樣或讓多個模型投票，改善幅度都有限。若要在強化學習中反覆評分，使用表現最好的模型又很昂貴。"
   - "Agent 評測應優先驗證環境狀態，再用 model judge 處理語意品質，最後把衝突案例送交人工或更強驗證器。"
 audience:
   - "正在建立 Agent evaluation harness、computer-use agent 或 reward pipeline 的 AI 工程師。"
@@ -62,14 +62,16 @@ series:
 
 當 Agent 回答「任務已完成」，我們究竟相信什麼？是相信它寫下的完成敘述、最後一張螢幕截圖，還是環境裡真的出現了預期狀態？在一般文字問答中，LLM-as-a-Judge 已很常見；但 Computer-Use Agent 的輸出不是一段文字，而是包含畫面、動作、推理與外部副作用的長軌跡。這使「讓另一個模型判斷成功」成為一個方便、可擴張，卻可能把錯誤重新包裝成 reward 的設計。
 
-[OSReward](https://arxiv.org/abs/2607.28609) 正面測量這個問題。作者建立跨 Web、Mobile、Windows、Ubuntu 的人工 gold benchmark，評估 27 個 VLM judges，再訓練專門辨識失敗的 OS-Shepherd。它最重要的工程訊息不是「換成某個更強 judge」，而是：**成功判定必須建立證據層級，模型判斷只能是其中一層。**- **舊方法的限制**：傳統 model judge 只能根據壓縮後的畫面與文字軌跡猜測成功，容易相信 Agent 的完成敘事。
-- **核心洞見**：先用人工 gold benchmark 拆出 false-success 偏誤，再把可驗證狀態、model judge 與人工仲裁放進不同證據層。
-- **最強證據**：Table 1 與 Figure 5--7 顯示完整集接近 90% 的 judge 到 Hard set 只剩約 70%，錯誤集中在 failure recall 與跨平台失敗類型。
-- **主要邊界**：OS-Shepherd 改善成本與部分準確率，但資料標籤仍來自 strong-judge agreement，完整 artifact 與 production verifier 都未齊備。
+[OSReward](https://arxiv.org/abs/2607.28609) 測試了 27 個視覺語言模型（VLM）能否看出 Agent 其實沒有完成任務。作者整理了網頁、手機、Windows 和 Ubuntu 上的操作紀錄，由人工判定成敗，再訓練專門辨識失敗的 OS-Shepherd。
+
+- **舊方法的限制**：只看截圖和文字紀錄，評審模型很容易相信 Agent 的完成宣告。
+- **核心洞見**：以人工判定為基準，分別檢查模型漏掉多少失敗、誤判多少成功。
+- **關鍵證據**：表 1 和圖 5–7 顯示，部分評審模型在完整測試集上接近 90% 的正確率，到了困難集卻只剩約 70%。它們最常犯的錯是把未完成的任務判成成功。
+- **主要限制**：OS-Shepherd 降低了評分成本，也改善了部分指標。但訓練標籤來自多個模型的一致判斷，可能保留它們共同的偏誤。完整訓練流程也尚未公開。
 
 > **花花的工程提醒**
 >
-> Agent 說「完成」只是觀測，不是證明。能用資料庫狀態、檔案內容、測試結果或 API 回傳驗證的事情，應先交給 deterministic verifier；model judge 應處理剩下的語意與品質問題。
+> Agent 說檔案存好了，先到指定路徑查看檔案和內容。這些能用程式核對的條件都通過後，再請模型評估文章是否切題、好讀。
 
 ### 論文狀態與研究問題
 
@@ -82,27 +84,27 @@ series:
 3. 以三位標註者獨立判定，分歧案例再交由兩位資深 reviewer 共同 meta-review。
 4. 用 gold verdict 評估 27 個 judges，找出失敗模式，再建立 OS-Shepherd-100K 與 9B／35B reward models。
 
-這裡的 gold rule 很嚴格：若 Agent 沒有透過環境取得或驗證答案，即使碰巧答對，也算失敗。這比「最後答案看起來合理」更接近可部署 Agent 的責任邊界。
+人工標註的標準很嚴格。即使碰巧答對，Agent 若未透過實際操作取得或驗證答案，這次執行仍算失敗。
 
-### 核心直覺：Judge 看見的是代理敘事，不是世界狀態
+### 核心直覺：模型從截圖能看出多少？
 
-model judge 的根本限制不是模型「不夠聰明」，而是觀測介面不同。它看到最後幾張 screenshots、reasoning 與 actions，只能推斷任務是否完成；資料庫、檔案系統、API 或應用程式內部狀態才是任務真正發生的地方。當畫面看似成功、Agent 又寫出自信理由時，judge 很容易把一致的故事誤認成成功證據。
+螢幕顯示「已儲存」，Agent 也回報成功，但使用者指定的資料夾裡真的有檔案嗎？評審模型只能根據最後幾張截圖、推理和操作紀錄推測結果，無法直接讀取資料庫、檔案系統或應用程式的內部狀態。
 
-因此 OSReward 最值得帶走的心智模型是：**verdict quality 受限於 evidence quality。** 更大的 VLM 可以改善推斷，但不能補回輸入中不存在的 live state。可靠架構應先問「這個條件能否被 deterministic verifier 直接證明」，再把無法形式化的語意品質交給 model judge。
+**能直接核對的結果，優先用程式檢查。** 即使換上更強的模型，也無法從缺少檔案路徑的截圖確認存檔位置。至於摘要是否符合原意，這類難以寫成固定規則的問題才適合請模型判斷。
 
-### 從 1,500 個指令到 1,019 條 gold trajectories
+### 從約 1,500 則指令到 1,019 筆人工標註的操作紀錄
 
 OSReward 不是把既有 benchmark 的 rollout 重新丟給模型評分，而是重做環境、任務、執行與標註。根據 **§3.1–§3.3、Appendix A 與 Appendix B.2**，四個平台的資料基礎並不相同：Web 使用隔離的 Chromium sessions 與部分自架 mirror sites；Windows 準備約 20 個日常與專業應用；Ubuntu 有約 30 個應用及約 20 種真實檔案；Android emulator 則植入帳號、紀錄、照片與干擾內容。這讓成功必須反映真實 state change，而不是只輸出一段看似合理的答案。
 
-資料漏斗如下：
+研究團隊依序篩選任務和操作紀錄：
 
-1. 標註者先撰寫約 1,500 個 grounded instructions，交叉檢查後約 800 個進入 collection。
-2. 每個指令由一到三個 Agent 執行，backbone 橫跨 Claude、Gemini、Kimi、Qwen；環境故障、持續 anti-bot block 與 frozen run 先由自動 pre-filter 排除。
-3. 剩下 1,128 條 trajectories 進入三人獨立標註；75% 三人一致，pairwise agreement 為 83.3%，Krippendorff's $\alpha=0.797$。
-4. 282 條分歧案例進入兩位 senior reviewers 的共同 meta-review；另有 109 條因殘留品質問題被丟棄，而不是硬塞一個 label。
-5. 最後得到 1,019 條 gold trajectories：440 success、579 fail。Hard-set 再審 373 個候選後保留 284 條，過程中還修正了 18 條原本錯誤的 success／fail label。
+1. 標註者先依實際環境撰寫約 1,500 則指令，交叉審查後留下約 800 則。
+2. 每則指令交給一至三個 Agent 執行，使用的模型涵蓋 Claude、Gemini、Kimi 和 Qwen。系統先自動排除環境故障、反機器人機制持續阻擋或執行停滯的紀錄。
+3. 三位標註者各自判讀剩下的 1,128 筆紀錄。75% 的案例三人一致，兩兩比較的一致率為 83.3%，Krippendorff's $\alpha=0.797$。
+4. 兩位資深審查者共同複核 282 筆意見分歧的紀錄。研究團隊也剔除了 109 筆仍有品質問題的紀錄。
+5. 最後留下 1,019 筆，其中 440 筆成功、579 筆失敗。建立困難集時，團隊再審查 373 筆候選紀錄，保留 284 筆，並修正了 18 筆原先標錯的結果。
 
-這個漏斗很關鍵：論文不是假設 human label 完美，而是把 disagreement 當成要被處理、甚至能用來構造 challenge set 的訊號。OSReward-Hard 因而不是任意抽出的「較難題」，而是曾讓受訓人類產生分歧、又經額外重審的案例。
+OSReward-Hard 裡有許多連受過訓練的標註者都意見不一的案例。重新審查這些案例，也讓團隊有機會修正人工標註的錯誤。
 
 ![OSReward Figure 3：從 raw trajectories、三人標註與 meta-review 到 OSReward、Hard 與 Multi 子集](/paperReading/08-osreward-agent-evaluation/figure-3-annotation-pipeline.webp)
 
@@ -121,9 +123,9 @@ OSReward 不是把既有 benchmark 的 rollout 重新丟給模型評分，而是
 - **fail recall（fRec）**：真正失敗的軌跡有多少被抓到；太低代表 judge 過度寬鬆。
 - **balanced accuracy**：$(\mathrm{sRec}+\mathrm{fRec})/2$，避免 43／57 或 Hard set 的 30／70 類別比例掩蓋偏誤。
 
-只看 accuracy 會把「總是猜 fail」在 Hard set 上得到約 70% 的 trivial baseline 誤認成能力；所以 OSReward 真正的診斷重點是 recall 的方向與錯誤組成。
+困難集裡約七成案例都失敗了，所以即使一律猜「失敗」，正確率也能達到約 70%。還得分開看模型抓到多少失敗、錯過多少成功，才知道它偏嚴還是偏鬆。
 
-### 用一個例子走完整個方法：Agent 說檔案已儲存
+### 用一個例子看懂完整流程：Agent 說檔案已儲存
 
 用一個解釋性情境理解評測流程：任務要求 Agent 修改文件並存到指定位置。這不是額外 benchmark case，而是把 §4.1 的協議與 Appendix F 的 false-success 類型串成一條資料流。
 
@@ -133,7 +135,7 @@ OSReward 不是把既有 benchmark 的 rollout 重新丟給模型評分，而是
 4. **錯誤形成**：若最後畫面像是已儲存、reasoning 也聲稱成功，但檔案實際在錯誤路徑，judge 可能產生 false success。
 5. **混合驗證**：production harness 應先用檔案存在性、內容 hash 或應用程式 API 驗證狀態；只有格式品質或語意符合度再交給 model judge。
 
-這個 walkthrough 說明為何「換更強 judge」不是完整答案：只要驗證器仍看不到決定成功的狀態，能力提升就受觀測上限限制。
+即使換了更強的評審模型，只要它看不到存檔位置，就很難判斷 Agent 有沒有把檔案放對地方。
 
 ### Figure 3、Figure 4：Gold label 為何值得信任？
 
@@ -184,7 +186,7 @@ OSReward-Hard 再從中挑出 284 條真正容易混淆的軌跡，成功／失�
 
 ### Figure 8：Judge 看的是畫面，還是 Agent 的故事？
 
-§5 的 ablation 讓這個問題更具體。調整最後截圖的數量或移除 click marker，整體 accuracy 的變化通常不到 0.5 percentage point；但單一軌跡仍有 5–7% verdict 被翻轉，說明 reward label 本身存在不小噪音。
+第 5 節的實驗改變最後提供的截圖張數，或移除點擊標記。整體正確率通常變動不到 0.5 個百分點，但有 5–7% 的紀錄判定翻轉。若每次判定都要拿來當訓練獎勵，這些變化就不能忽略。
 
 相較之下，**Figure 8** 顯示移除每一步 thought 與 action text，平均 accuracy 下降 7.2 pp，並翻轉 22.7% verdict。只移除 chain-of-thought、保留 actions，降幅較小：1.8 pp，翻轉 11.6%。證據表示文字 action history 確實提供重要訊號，但也形成風險：judge 可能過度依賴 Agent 描述自己做了什麼，而不是檢查環境是否真的改變。
 
@@ -225,7 +227,7 @@ Label provenance 有三個值得注意的限制：
 
 ### Table 4：OS-Shepherd 改善了什麼？
 
-作者建立約 100K 筆 reasoning-annotated judgments，先用 96.6K agreement-filtered samples 做 SFT，再用 GRPO 集中修正 false-success。**Table 4** 顯示 OS-Shepherd-9B 在完整集從 base model 的 76.7% 提升到 86.1%；hard set 從 39.4% 提升到 60.2%，failure recall 從 14.1% 提升到 57.6%。35B 在 hard set為 62.7%，只比 9B 高 2.5 pp 左右。
+作者建立約 100K 筆 reasoning-annotated judgments，先用 96.6K agreement-filtered samples 做 SFT，再用 GRPO 集中修正 false-success。**Table 4** 顯示 OS-Shepherd-9B 在完整集從 base model 的 76.7% 提升到 86.1%；hard set 從 39.4% 提升到 60.2%，failure recall 從 14.1% 提升到 57.6%。35B 模型在困難集上的正確率為 62.7%，只比 9B 高 2.5 個百分點。
 
 這支持「針對偏誤訓練」比單純增加模型尺寸更有價值，但不能解讀成 learned judge 已經等同 ground truth。即使 OS-Shepherd 改善 false success，hard-set accuracy 仍遠低於可靠的 production gate。
 
@@ -240,7 +242,7 @@ Label provenance 有三個值得注意的限制：
 
 *圖 13｜OS-Shepherd-9B 的去偏誤路徑；SFT 與 RL 逐步提高 fail recall，使模型離開 lenient corner。論文 Appendix A.4（§A4）。來源：[Sun 等人，OSReward Figure 13](https://arxiv.org/html/2607.28609v1#A4.F13)，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-**Figure 13** 顯示 RL 的主要作用不是再大幅提高整體 discrimination，而是移動 operating point：犧牲部分 success recall，換取更高 fail recall。換句話說，SFT 做大部分 accuracy 工作，RL 負責矯正「錯在哪一邊」。這是很重要的 reward-model 設計洞見：當錯誤成本不對稱時，balanced accuracy 相近的兩個模型，在 production risk 上可能完全不同。
+**圖 13** 顯示，整體正確率的提升主要來自監督式微調（SFT）。強化學習（RL）則改變了錯誤的分布，模型多抓到了一些失敗，也多拒絕了一些真正成功的案例。若誤判成功和誤判失敗的代價不同，兩個平衡準確率相近的模型，上線後承擔的風險仍可能差很多。
 
 成本面，OS-Shepherd-9B 判完整集的 API-equivalent 約 1.36 美元。論文用 200 updates × batch 16 × 16 rollouts 的小型 online RL 估算 51,200 次 judge calls：Claude-Opus-4-8 約 4,000 美元、GPT-5.5 約 2,300 美元、OS-Shepherd-9B 約 68 美元，即約 30–60 倍差距；若 self-host，邊際成本則轉成自己的 GPU time。這是論文的 cost claim，不是「精確便宜 30–60%」。
 
@@ -308,7 +310,7 @@ Agent trajectory
 | [OSReward benchmark](https://huggingface.co/datasets/OS-Copilot/OSReward) | **可用**：public dataset card 與 viewer 顯示 1.02k test rows、trajectory／screenshot 欄位 | 可下載／抽樣重跑 judge；仍需用官方 harness 與版本化環境才能比對 paper leaderboard |
 | [OS-Shepherd-100K](https://huggingface.co/datasets/OS-Copilot/OS-Shepherd-100K) | **gated**：有 dataset card、117 GB layout、SFT/GRPO schema 與 checksum，但需登入並同意分享聯絡資訊才可取檔 | 可評估格式與取得條件；未接受 gate 時，不能宣稱已可公開無條件重訓 |
 | [OS-Shepherd-9B](https://huggingface.co/OS-Copilot/OS-Shepherd-9B) | **可用**：官方 Apache-2.0 model card、safetensors 與 Transformers/vLLM/SGLang 使用說明可見 | 可自架 inference；它仍需 canonical prompt/trajectory format，且 model card 明示 hard visual failures 仍可能漏判 |
-| 35B checkpoint | **未在官方 collection 列出**；本次可直接核對的 official collection 只列 9B | 不把第三方量化頁面當成官方 35B release；35B 仍是 recheck trigger |
+| 35B checkpoint | **未在官方 collection 列出**；本次可直接核對的 official collection 只列 9B | 不把第三方量化頁面當成官方 35B release；官方 35B 版本仍待確認 |
 
 ### 可重現性：可以從哪一層開始？
 
@@ -338,11 +340,11 @@ Agent trajectory
 
 ### 工程結論
 
-OSReward 最值得保存的結論是：**Agent evaluation 不是選一個 judge model，而是設計一條證據鏈。** 完成宣告、文字軌跡與截圖都只是證據；真正的成功應優先由環境狀態證明。Model judge 的價值在覆蓋 open-ended quality，而不是把所有可驗證條件重新變成機率判斷。
+**判斷 Agent 是否完成任務，要先決定哪些證據足以驗收。** 存檔看路徑和內容，建立會議查行事曆。遇到文字品質或使用者意圖這類難以直接量測的問題，再請模型協助判斷。
 
 對正式系統而言，下一步不是追求單一 judge 的 leaderboard 第一名，而是量測 false-success rate、failure recall、judge disagreement、覆核成本與狀態 verifier 覆蓋率。這些指標才會告訴你，Agent 究竟是真的完成，還是只把失敗說得很像成功。
 
-### 讀完後的三個記憶點
+### 三個重點
 
 1. **技術精髓**：Agent 的完成宣告與最後畫面只是觀測；成功應盡量由環境狀態證明。
 2. **證據精髓**：OSReward-Hard 揭露完整集平均數掩蓋的 false-success 問題，failure recall 比單一 accuracy 更能看出 reward 風險。

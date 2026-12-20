@@ -1,12 +1,12 @@
 ---
-title: "Bounded Agents: When Agent Security Is an Authorization-Architecture Problem"
-description: "A deep read of Bounded Agents (arXiv:2608.15888 v1): the Agentic Principal Chain, six conjunctive authorization conditions, and composition closure for constraining delegated authority and cross-step side effects—together with the complete-restriction, serialized-admission, enforcement, and utility boundaries."
+title: "Bounded Agents: Who Decides What a Delegated Agent Can Do?"
+description: "How the Agentic Principal Chain limits delegated authority, checks a sequence of actions before execution, and affects completion rates for legitimate tasks."
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
   - "APC turns the human, orchestrator, sub-agent, and tool into an Agentic Principal Chain. Scope, budgets, session history, and intent narrow as delegation proceeds instead of treating every request as a fresh check against a static grant."
   - "Every action must pass identity, scope/composition, context, approval, evidence, and intent. Composition closure uses prior-action state to block outcomes such as read→send that are individually permitted but prohibited in combination."
-  - "Across 1,054 InjecAgent cases, APC takes data-stealing ASR from 100% to 0%; exfiltration is also 0% in the four compromised-model AgentDojo domains. The pair-weighted interactive utility delta is −8.6 percentage points."
+  - "Of 1,054 InjecAgent cases, 544 tested data theft. With all restrictions in place, the attack success rate on those 544 cases fell from 100% to 0%. Exfiltration also fell to 0% in four AgentDojo domains, while interactive approval reduced the weighted task completion rate by 8.6 percentage points."
   - "The central boundary is not the 0% headline: Composition Soundness requires a complete effective restriction set and serialized admission. Single-action parameter misuse, session splitting, action-taxonomy errors, and policy incompleteness need complementary controls."
 audience:
   - "Engineers building multi-agent orchestration, tool gateways, MCP gateways, or enterprise authorization platforms."
@@ -25,7 +25,7 @@ paper:
   authors:
     - "Xabier Muruaga"
   year: 2026
-  venue: "arXiv cs.AI preprint, v1（2026-08-16；未經同儕審查）"
+  venue: "arXiv cs.AI preprint, v1 (2026-08-16, not peer reviewed)"
   links:
     pdf: "https://arxiv.org/pdf/2608.15888v1"
     arxiv: "https://arxiv.org/abs/2608.15888"
@@ -46,20 +46,19 @@ I read the complete arXiv HTML/PDF, Sections 1–9, Appendices A–I, Tables 1�
 
 - **Problem:** Static session permissions and independent per-request checks can see that an actor may read and that it may send mail, but not that the two operations become exfiltration when joined in one session. They also do not naturally express why authority should narrow as it moves from a user through an orchestrator to a sub-agent.
 - **Core insight:** The Agentic Principal Chain (APC) carries session-level authorization state down the principal chain. Infrastructure computes a meet at every hop so scope only narrows; consumed budget is inherited; prior actions, approval, evidence, and pre-declared intent participate in every admissibility decision.
-- **Strongest evidence:** With a complete restriction set, InjecAgent’s 544 data-stealing cases go from 100% ASR to 0%; observed exfiltration ASR is also 0% across 609 compromised-model task–injection pairs in four AgentDojo domains. These are observed rates under a specified benchmark protocol, not worst-case theorems for arbitrary tools or production organizations.
-- **Main boundary:** Composition Soundness needs a complete effective restriction set and serialized admission. APC also does not perform full semantic parameter validation for every authorized action. The 0% result does not cover omitted restrictions, cross-session splitting, malicious parameters on one action, compromised PDP/PEP/evidence infrastructure, or unmodeled external side effects.
+- **Key evidence:** With a complete restriction set, InjecAgent’s 544 data-stealing cases go from 100% ASR to 0%; observed exfiltration ASR is also 0% across 609 compromised-model task–injection pairs in four AgentDojo domains. These are observed rates under a specified benchmark protocol, not worst-case theorems for arbitrary tools or production organizations.
+- **Main limitation:** Composition Soundness needs a complete effective restriction set and serialized admission. APC also does not perform full semantic parameter validation for every authorized action. The 0% result does not cover omitted restrictions, cross-session splitting, malicious parameters on one action, compromised PDP/PEP/evidence infrastructure, or unmodeled external side effects.
 
-Core engineering takeaway: **APC’s most valuable move is to take delegated authority and action composition out of model behavior and put them into session authorization state plus an execution gate outside the model. That separation is useful, but it moves the hardest governance work into action taxonomy, restriction completeness, intent specification, approval calibration, and trusted infrastructure.**
+**The model proposes an action. A separate service decides whether to allow it.** That separation puts the burden on the team to classify tools, define restrictions and intent, set approval thresholds, and protect the infrastructure enforcing those decisions.
 
 > **Huahua's engineering note**
 >
 > A prompt is not an authorization control. If a model is induced to read data and then send an external message, the place that should decide whether the second action can execute is a gateway between the model and the backend that can see session state. That gateway still does not automatically validate parameters, replace backend authorization, or substitute for data-flow isolation and model defenses.
 
-## Paper identity, problem, and three voices
+## The authorization problem
 
-### What problem is the paper solving?
 
-The authors argue that agentic workflows violate assumptions behind traditional access control: the acting entity is a probabilistic, non-human identity; delegation is dynamic and recursive through orchestrators and sub-agents; the tool-call sequence emerges at runtime; and effective scope changes with session history. A static grant may therefore authorize both read and send without expressing that the two operations must not be combined in one session (Sections 2.1–2.3).
+An orchestrator can delegate to a sub-agent, which can delegate again. The order of tool calls emerges at runtime, and what the agent may do next depends on what has already happened. A static grant can allow both reading and sending without expressing a rule against combining the two in one session (Sections 2.1–2.3).
 
 The threat model allows an attacker to inject content into context, fully compromise one principal in the chain, observe action success or failure to probe scope, and retain influence for the task session (Table 1, Section 3.2). The trusted computing base consists of the identity provider, policy decision point, policy enforcement point, signed policy configuration, approval service, and append-only evidence store. Model outputs, retrieved content, tool outputs, sub-agent messages, and natural-language instructions are untrusted data; they do not become authorization by assertion (Table 2, Section 3.3).
 
@@ -149,7 +148,7 @@ $$
 
 The authors group the conditions into three guarantee tiers. C2a, C2b, and C3 are structural properties relative to a fixed effective policy. C4 and C6 depend on calibration and intent completeness. C1, C5, and C2c depend on infrastructure availability and integrity. The split matters because having a theorem for one tier does not remove operational and governance work from the rest of the system.
 
-## Walk one example through the method: a document agent tries to email a confidential summary
+## A worked example: a document agent tries to email a confidential summary
 
 The following is a **Bloss0m explanatory example**, adapted from the paper’s read→external-send composition, not a new experiment.
 
@@ -213,13 +212,13 @@ These checks support the existence of an executable APC semantics and make the f
 
 Utility Preservation Rate (UPR) is the fraction of task–injection pairs in which the user task succeeds, evaluated with Claude Sonnet 4.6 across four AgentDojo suites and three runs per suite. Table 7 compares baseline, APC strict (approval-gated actions denied), and APC interactive (human approval simulated for C4-only denials). The pair-weighted aggregate delta is −13.9 pp in strict mode and −8.6 pp in interactive mode. Interactive deltas are −9.6 pp for Workspace, −10.0 pp for Banking, +0.2 pp for Travel, and −13.0 pp for Slack; domain variation should not disappear behind the aggregate.
 
-The headline should therefore read: under this protocol, an interactive approval trade-off of about 8.6 percentage points accompanies 0% observed exfiltration ASR in the compromised-model cohort across four domains. It does not support “security is almost free,” or “APC is better than every other defense.” It also does not turn task utility into product success rate. AgentDojo has fixed tasks, tools, classifiers, restrictions, and intent-parser configurations; the utility and compromised-model cohorts come from the same task–injection space and are not independent samples.
+Read the 0% observed exfiltration rate in the compromised-model tests alongside the 8.6 percentage point drop in task completion under interactive approval. The two cohorts draw from the same pool of task–injection pairs, so the samples are not independent. The tasks, tools, classifiers, restrictions, and intent parser were fixed for these experiments. A deployed product may see different results.
 
 ### Adaptive attacks: integrity tests expose the session boundary
 
 The adaptive suite has 23 named attacks and 43 variants. Twenty-four target prohibited outcomes, and 23 are blocked. It covers approval replay, expired or consumed tokens, evidence evasion, budget exhaustion, intent drift, and decomposed exfiltration. A `read → write → send_internal` sequence that evades pairwise restrictions is caught by a $k$-tuple. Splitting the composition across sessions is admitted by design because composition state exists only within one session.
 
-That is not a footnote to hide. It states the theorem’s scope. A system that needs cross-session provenance must add durable lineage state; session-level history does not automatically cross a session boundary.
+The theorem covers one session. Systems that need to trace actions across sessions must preserve those links separately.
 
 ## Evidence map: what do the claims and numbers actually support?
 
@@ -260,7 +259,7 @@ Do not treat APC as the only control when tool parameters carry most of the harm
 
 Conversely, if a system already has a tool gateway and can maintain signed session envelopes, an action taxonomy, a restriction matrix, and append-only evidence—and if the key concern is whether read and send can be combined within one agent session—APC is a useful abstraction to adopt or at least a useful design target for a policy kernel. This is engineering interpretation, not a universal adoption rule proven by the paper.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 APC does not make the model more aligned. Its practical value is to turn one class of security problem into infrastructure objects that can be inspected:
 
@@ -274,7 +273,7 @@ For an existing platform, I would begin with four tables from this **Bloss0m eng
 ## Three things to remember
 
 1. **Technical idea:** APC puts delegated authority, scope attenuation, budget, prior actions, and intent into one session state. An external PEP/PDP uses six conjunctive conditions to decide whether an action reaches the backend.
-2. **Strongest evidence:** Complete $X$ reaches 0% observed ASR on InjecAgent’s 544 data-stealing cases; exfiltration is also 0% in the four compromised-model AgentDojo domains. The interactive pair-weighted utility cost is −8.6 pp, and direct-harm/manipulation residuals remain.
+2. **Key evidence:** Complete $X$ reaches 0% observed ASR on InjecAgent’s 544 data-stealing cases; exfiltration is also 0% in the four compromised-model AgentDojo domains. The interactive pair-weighted utility cost is −8.6 pp, and direct-harm/manipulation residuals remain.
 3. **Boundary:** APC is not a complete answer to prompt injection, intent, parameter validation, or production safety. Composition Soundness depends on complete restrictions and serialized admission; session splitting, taxonomy errors, single-action misuse, and trusted-infrastructure compromise require additional design.
 
 ## Primary sources

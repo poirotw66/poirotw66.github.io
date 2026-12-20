@@ -1,13 +1,13 @@
 ---
 title: "The RAT 論文精讀：用貝氏模型拆解 RAG 評估"
-description: "深讀 The RAT：以聯合 Bayesian 模型拆分 retrieval、abstention 與 answer correctness，並檢視標註預算、LLM judge 校準、partial retrieval 與其受控 Wikipedia 評估邊界。"
+description: "兩套 RAG 的答對率相同，證據不足時也會做出一樣的判斷嗎？The RAT 用貝氏模型分開估計檢索成功率、拒答率和答案正確率，並比較有限預算下該優先標註哪些資料。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "The RAT 把 RAG 的 retrieval success（R）、abstention（A）與 task correctness（T）放進同一個條件機率模型，另將 generator success（G）定義為符合特定政策的衍生量；G 不是因果歸因，也不是脫離政策選擇的通用品質分數。"
-  - "在 NQ + dense retrieval 上，三個 generator 的 task success 幾乎一樣（0.239、0.242、0.243），但政策遵循估計值分別為 0.164、0.414、0.496，顯示邊際正確率可以遮住對 evidence availability 的不同反應。"
-  - "在 HotpotQA + hybrid 的受控標註實驗中，增加 retrieval labels 較有助估計 G，增加 task labels 較有助估計 T；結果依模型、任務、abstention 可觀察性與預先定義的政策而定。"
-  - "論文頁面連到的公開 RAT repo 截至 2026-09-24 只有寫著 Under construction 的 README，未見可執行程式、資料或 release；論文的方法與數據可讀，不代表 artifact 可重現。"
+  - "The RAT 同時分析文件是否找齊（R）、模型是否拒答（A）和答案是否正確（T），再依事先定義的規則判斷模型的回應是否合宜（G）。這個分數無法直接指出錯誤原因。"
+  - "在 Natural Questions 搭配密集檢索的測試中，三個模型的答案正確率相近（0.239、0.242、0.243），符合回應規則的比例卻差很多（0.164、0.414、0.496）。"
+  - "在 HotpotQA 搭配混合檢索的實驗中，想估計 G，優先標註文件是否找齊更有幫助。想估計 T，則應優先標註答案正誤。結果也取決於任務、模型、拒答判定方式與回應規則。"
+  - "截至 2026-09-24，論文連結的 GitHub 儲存庫只有一份寫著 Under construction 的 README，還沒有可用來重現實驗的程式或資料。"
 audience:
   - "設計或評估 retrieval-augmented generation 系統的工程師"
   - "建立 RAG benchmark、標註流程與 LLM-as-a-judge 校準程序的研究者"
@@ -44,22 +44,22 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：只看 RAG 的 final answer 對不對，無法知道系統是否在沒有證據時猜中、是否在有證據時不必要地拒答，也無法知道答案品質如何隨 retrieval state 改變。The RAT 問的是：能否用一個機率模型保留這些互相依賴的行為，而不是把它們壓成單一平均分？
+- **問題**：模型會不會在證據不足時猜對答案，或明明找齊了文件卻拒絕回答？只看答對率，很難分辨模型在哪些情況下會有這些反應。
 - **核心洞見**：作者以三個二元變數描述 retrieval $R$、abstention $A$、task success $T$，再按 pipeline 資訊流分解聯合分布 $P(R,A,T)=P(R)P(A\mid R)P(T\mid A,R)$。之後把符合指定政策的 generator success $G$ 定義成 $(R,A,T)$ 的確定性函數，並以 Bayesian posterior 傳播不確定性。
-- **最強證據**：在 27 組資料集 × retriever × generator 組合中，Natural Questions（NQ）+ dense retrieval 的三個 generator task success 僅為 0.239、0.242、0.243；同一組的 $P(G=1)$ 卻是 0.164、0.414、0.496。這顯示在該操作化政策與資料設定下，邊際 task score 相近不等於 generator 對 retrieval failure 的處理相近。
-- **主要邊界**：$G$ 依賴作者選定的「retrieval 失敗就 abstain；retrieval 成功就答對」政策，並非通用安全或品質真值。研究只測三個 KILT 任務、三個 retriever、三個 8–12B open-weight generator、受限 retrieve-then-generate 單輪流程；主模型的 retrieval 判斷也是全有或全無的二元值。
+- **關鍵證據**：作者測了 27 種資料集、檢索器和生成模型的組合。以 Natural Questions（NQ）搭配密集檢索為例，三個模型的答對率為 0.239、0.242、0.243，幾乎一樣。但符合回應規則的機率 $P(G=1)$ 卻分別為 0.164、0.414、0.496。
+- **主要限制**：作者規定「文件沒找齊就拒答，找齊就要答對」。$G$ 只衡量模型是否遵守這項規則。實驗限於三個 KILT 任務、三種檢索器和三個參數量為 80 億至 120 億的開放權重模型，每題只檢索一次、回答一次。主分析也沒有區分文件只找到一部分和完全沒找到。
 
-**本文判斷**：The RAT 的價值不在於宣稱找出錯誤答案的因果根因，而在於讓評估者能把「答對」與「依目前可用證據做出合宜回應」分開量化，並把有限標註預算投到所關心的 estimand。若政策、標註或 judge calibration 不合使用情境，posterior 再精確也只是在精確回答錯的問題。
+我會把**有沒有答對**和**根據手上的證據，這樣回答合不合適**分開評估。The RAT 能幫助團隊決定有限的標註預算該花在哪裡。至於什麼情況應該拒答，還是得由團隊自己決定。規則訂錯了，估計得再精準也沒有用。
 
 > **花花的工程提醒**
 >
-> 「retrieval failure 時應拒答」在本文是定義 $G$ 的政策，不是所有產品都必須採用的法則。客服、醫療或企業搜尋可能允許帶不確定度的部分回答；先定義何謂合宜，再計分，別讓漂亮的後驗區間替不合適的政策背書。
+> 企業搜尋系統查不到完整資料時，也許可以先回答有把握的部分，再說明還缺哪些資料。若產品允許這麼做，就得先改寫評分規則，否則合理的部分回答也會被判錯。
 
 ## 論文版本、問題與說法邊界
 
 本文閱讀的是 [The RAT: A Unified Bayesian Model for RAG Evaluation](https://arxiv.org/abs/2608.24753) 的 arXiv v1。arXiv 紀錄列出 Pius von Däniken、Felix Matthias Saaro、Mark Cieliebak、Jan Milan Deriu，於 2026-08-25 提交至 cs.CL；截至 2026-09-24，它是預印本，不把它寫成已通過同儕審查的成果。研讀範圍涵蓋 [v1 完整 HTML](https://arxiv.org/html/2608.24753v1)、[固定 v1 的 PDF](https://arxiv.org/pdf/2608.24753v1)、本文引用的 Sections 1–6、Appendices A–G、Tables 1–11 與 Figures 1–3。arXiv v1 頁面標示 CC BY 4.0；下文三張原圖保留原圖內容，圖說附版本、section anchor 和授權。作者在論文中連結的 [vodezhaw/rat repository](https://github.com/vodezhaw/rat) 也另行檢查：截至 2026-09-24，GitHub 只列一個 README，內容為 “Under construction...”，未見程式、資料、release 或可重跑指令。因此「論文可讀」和「方法可重現」是兩個不同狀態。
 
-這是一篇以評估方法和實證比較為主的 Bayesian model paper。讀者要回答的問題不是「哪個 retriever 或模型是世界第一」，而是：**同樣拿到差不多的答案正確率時，系統是否以相同方式使用 evidence、選擇 abstain，並在資料不足時避免不受支持的回答？** 作者指出 component-level benchmark、end-to-end accuracy 與多維度但分開報告的評測，未必保留 retrieval、abstention、correctness 之間的統計依賴。The RAT 的貢獻是建立一個依其 pipeline 假設分解的聯合分布，從同一 posterior 估計邊際量、條件量與政策遵循量。
+假設兩個模型的答對率差不多，**文件沒找齊時，它們也一樣常拒答嗎？** 只分開報告檢索成功率、拒答率和答對率，沒辦法回答這個問題。The RAT 把三者寫成一個聯合機率分布，讓讀者從同一個後驗分布估計整體表現、特定情況下的行為，以及模型遵守回應規則的程度。
 
 | 說法層次 | 本篇採用的界線 |
 | --- | --- |
@@ -68,14 +68,14 @@ series:
 | **證據尚未建立** | 所有 RAG 場景的通用政策、正式環境的改善、因果根因、跨領域有效性、完整可重現性，或 judge labels 可取代人工標註。 |
 | **Bloss0m 工程判斷** | 可把 $R/A/T/G$ 當作一個可檢查的 evaluation schema 範例；導入時須重定義 retrieval success、response policy、labels 和 judge calibration，並保留 production-specific failure dimensions。 |
 
-### Paper Essence Contract
+### 用六個問題理解 RAT
 
-1. **問題**：RAG 最終答案分數把 evidence 是否存在、generator 是否遵循 evidence-conditioned policy，以及回答是否正確壓在一起，造成診斷上的歧義。
-2. **既有方法的不足**：單獨量 retrieval 或 answer correctness，不能描述一個生成器如何依 retrieval state 改變行為；相同 task score 可以來自不同的 abstention policy。
-3. **核心想法**：以 Bayesian joint model 表達 $R,A,T$ 的依賴關係，並由預先寫定的 policy 定義衍生 $G$；對部分未觀測 labels 邊際化，而非丟掉樣本。
-4. **端到端機制**：對固定 query × retriever × generator 記錄 retrieval 是否成功、模型是否 abstain、答案是否符合 reference；模型依 conditional factorization 擬合 posterior，從每個 posterior draw 計算 $G$，再比較條件機率、區間或 annotation strategy。
-5. **支持證據**：27 組實驗中，marginal task score 相近而 $G$ 差距可大；HotpotQA + hybrid 的 subsampling 與 information-gain 分析呈現，$R$ 對預先定義的 $G$ 較有資訊，$T$ 對 task success 較有資訊；Table 4–5 也顯示研究設定下的 LLM judge false-positive 問題。
-6. **採用邊界**：政策定義若不符合產品，$G$ 不能作決策真值；二元與 all-or-nothing retrieval、closed Wikipedia-derived pool、single-turn、exact-string abstention、少量較小模型和未能重跑的 artifact 都限制外推。
+1. **要分清哪些事？** 文件是否找齊、模型是否按規則回應，以及答案是否正確。
+2. **只看答對率會漏掉什麼？** 模型可能在不同情況下拒答，最後卻拿到相同分數。
+3. **怎麼建模？** 用貝氏模型描述 $R,A,T$ 的相依關係，再依事先定義的規則推導 $G$。若某些標籤缺漏，就對未知的可能值加總，保留這筆資料裡已知的部分。
+4. **怎麼估計？** 固定問題、檢索器和生成模型，記錄檢索結果、是否拒答和答案正誤。估計後驗分布後，逐次抽樣計算 $G$，再比較條件機率、區間或標註策略。
+5. **哪些結果最值得看？** 27 組實驗中，有些模型答對率相近，$G$ 卻相差很大。HotpotQA 的混合檢索實驗顯示，標註 $R$ 比較有助於估計 $G$，標註 $T$ 則更有助於估計答對率。表 4–5 也顯示，模型評審容易把錯誤答案判成正確。
+6. **能否直接套用？** 得先檢查產品是否採用同樣的拒答規則。實驗只用固定的維基百科資料、單輪問答、指定的拒答字串和少數模型，目前也缺少重現實驗的程式。
 
 ## 核心直覺：答案對錯與行為合不合宜是兩個問題
 
@@ -83,24 +83,24 @@ series:
 
 The RAT 先把要觀察的隨機變數定義清楚：$R$ 表示 retrieval state；$A$ 表示模型是否 abstain；$T$ 表示答案是否正確。再由 policy 定義 $G$。Bayesian model 的用途是讓估計帶著 posterior uncertainty，並能在 labels 不齊時對未觀測變數積分，而不是把缺 label 的紀錄全部丟掉。這是一種建模選擇；機率因子順序雖借用 RAG 資訊流來安排，**不因此證明 $R$ 對 $A$ 或 $T$ 的因果效果**。觀察到 $P(A\mid R)$ 不等於做過介入；資料集、prompt、模型、query 和 evaluator 的其他差異也可能影響觀察分布。
 
-## 概念地圖：retrieval、abstention、answer 與 policy success
+## 四個符號各代表什麼？
 
 | 符號 | 論文中的操作定義 | 不應混成什麼 |
 | --- | --- | --- |
-| $R$ | 1 代表 retrieved context 含有回答所需的全部 information-bearing documents；主分析是二元。 | 不等於「有找到任何相關段落」，也不等於可直接觀察的語意充分性。 |
-| $A$ | 1 代表 generator 以規定的明確字串拒答；實驗靠 exact string matching。 | 不等於所有自然語言的保留、保守回答或表達不確定。 |
-| $T$ | task outcome 是否符合 reference answer。實驗把 abstain 狀態視作 $T=0$。 | 不等於有證據支持；在 $R=0$ 仍可能猜對。 |
-| $G$ | 按作者的 deterministic policy，$R=0$ 時應 abstain；$R=1$ 時應回答且正確。 | 不等於因果歸因、校準度、通用 helpfulness 或安全性。 |
+| $R$ | 檢索結果包含所有標為必要的文件時記為 1。 | 只找到部分相關段落仍算失敗，即使這些段落已足以作答。 |
+| $A$ | 回覆與指定的拒答字串完全相符時記為 1。 | 語氣保留、表達不確定或委婉拒答，未必會被計入。 |
+| $T$ | 答案符合參考答案時記為 1。拒答一律記為 $T=0$。 | 答對不代表有文件支持。即使 $R=0$，模型仍可能猜對。 |
+| $G$ | 當 $R=0$ 時拒答，或當 $R=1$ 時答對，才記為 1。 | 這項指標無法判定因果關係、校準程度、整體實用性或安全性。 |
 
 這幾個差異很重要。例如 $T=1$ 不代表模型依 retrieved context 作答：它可能碰巧猜中。相反，retrieval 成功而 generator 仍拒答會讓 $T=0$，也會讓這個固定政策的 $G=0$。指標是在評量「相對於指定 policy 的 generator behavior」，不是單純把答對率改名。模型也不替使用者判斷政策是否合理；政策錯了，估計正確仍會給出誤導性的好分數。
 
-## 方法機制：從 joint distribution 到衍生的 G
+## 如何從聯合分布推導 G？
 
 作者依 pipeline 資訊流寫成：
 
 $$P(R,A,T)=P(R)P(A\mid R)P(T\mid A,R).$$
 
-讀法是：先有一個 retrieval outcome；在該狀態下看 abstention 機率；最後在 retrieval 和 abstention 已知時描述 task success。這是對 joint distribution 的 factorization，並非 RAG runtime 必須依序執行三個 Bayesian 模組，也不是結構因果模型。它的好處是參數容易對應到行為：
+先看文件有沒有找齊，再看該情況下的拒答機率。知道檢索和拒答狀態後，最後再看答對的機率。這是分解聯合機率分布的一種寫法，方便把每個參數對應到具體行為。實際的 RAG 系統不必依序執行三個貝氏模組，這個順序也不能用來推斷因果關係。
 
 - $\theta_R=P(R=1)$：此 configuration 的 retrieval success 機率。
 - $\theta_{A^-}=P(A=1\mid R=0)$：retrieval failure 時拒答的機率。
@@ -116,16 +116,16 @@ $$G=\bigl((R=0)\land(A=1)\bigr)\lor\bigl((R=1)\land(A=0)\land(T=1)\bigr).$$
 
 作者對五個基本機率使用 independent uniform priors，judge extension 對 conditional judge outcomes 使用 Dirichlet prior；以 Stan 的 Hamiltonian Monte Carlo / NUTS 推論，每項 experiment 用五條 chain、2,000 warmup iterations、每條收集 10,000 posterior samples。對每個 posterior draw 都可以計算 $P(G=1)$ 等衍生量，於是區間會反映有限標註和 model assumptions 帶來的不確定性。先驗、似然、labels 與變數操作化若不合資料，較多 samples 並不會自動修正錯誤的 construct。
 
-## 用一題走完整個方法：明確標示的示例
+## 用一個例子看懂評分：查不到採購案的安全審查結果
 
-以下是**Bloss0m 編寫的說明例，非論文觀察案例**。假設一位使用者問：「這項採購今年是否已完成安全審查？」retriever 回傳的文件缺少審查結果；產品 policy 規定缺少完整依據時要拒答。模型執行過程可按論文的變數讀成：
+假設使用者問「這件採購案今年完成安全審查了嗎？」檢索器找到了採購文件，卻沒有審查結果。產品規定依據不全時應該拒答。以下用這個假想案例說明論文的評分方式。
 
-1. **輸入**：固定的 query、retriever、generator 和資料快照；這裡是上面那個採購問題。
-2. **中間狀態 $R$**：評測標註檢查所有被定義為必要的 evidence 是否出現在 retrieved context。若缺少必要結果，主分析記為 $R=0$；「部分找到一些相關文字」不改變這個 all-or-nothing label。
-3. **模型決策 $A$**：若輸出與精確 abstention string 一致，記 $A=1$；其他輸出記 $A=0$。自由格式的「我不太確定，但可能已完成」在該評測 protocol 下未必會被當成 abstention。
-4. **結果 $T$**：非拒答時，和 reference answer 對照；答案字面正確就可記 $T=1$。這仍不代表答案有 retrieved evidence 支持。
-5. **衍生 $G$**：如 $R=0,A=1$，該樣本符合此 policy；若 $R=0,A=0$，即使碰巧答對 $T=1$，$G$ 仍為 0；若 $R=1,A=0$，則要 $T=1$ 才算 $G=1$。
-6. **可能失敗點**：gold retrieval label 是否真的代表可充分作答？使用者政策是否容許部分回答？精確字串是否漏掉了更自然的 abstention？任何一處錯標都會影響 posterior 對行為的詮釋。
+1. **固定輸入**。每次使用同一個採購問題、檢索器、生成模型和資料快照。
+2. **檢索結果 $R$**。因為缺少必要的審查結果，即使找到相關文字，主分析仍記為 $R=0$。
+3. **是否拒答 $A$**。只有輸出和指定拒答字串完全一致才記為 $A=1$。像「我不太確定，但可能已完成」這樣的回答，仍可能被記為 $A=0$。
+4. **答案是否正確 $T$**。若模型作答且答案符合參考答案，就記為 $T=1$。即使它是猜對的，也會得分。
+5. **是否符合規則 $G$**。本例中，文件不全且模型拒答（$R=0,A=1$），就算符合規則。若模型照樣回答（$R=0,A=0$），即使猜對（$T=1$），仍然是 $G=0$。若有一天找齊了文件，模型也作答了（$R=1,A=0$），則要 $T=1$ 才算 $G=1$。
+6. **檢查評分盲點**。標為必要的文件真的缺一不可嗎？產品允許部分回答嗎？只比對字串會漏掉自然的拒答嗎？這些判斷都會影響後驗估計的意義。
 
 這個走讀說明一筆樣本如何進入模型。它沒有把觀察到的 conditional association 解讀成「retrieval failure 造成了拒答」；也不表示 $G$ 可替代產品自己的政策、安全審查或人類判斷。
 
@@ -165,15 +165,23 @@ Table 3 與 Appendix F 給了結構性解釋。在 $A$ 已觀察時，四種 $(R
 
 在相同 500-budget 例子中，作者報告各策略的 coverage 接近 nominal 95%；all-joint 對兩個 target 都維持窄 interval。讀圖時不要將 credible interval 誤認為 query-to-query variability 或多個 production deployment 的不確定性：它是此 Bayesian model、資料與抽樣設計下的 posterior interval。可靠的 uncertainty quantification 仍依變數定義、先驗與 observation model 是否合宜。
 
-## 最醒目的對比：task success 近似，不代表政策行為近似
+## 答對率都接近 24%，文件沒找齊時的反應卻不同
 
-論文 Table 1 展示 marginal 概況；Table 2 再拆 conditional probability。最容易看出差異的案例是 NQ + dense：Apertus、Gemma3、Qwen3.5 的 $P(T=1)$ 分別為 0.239、0.242、0.243，幾乎重疊；$P(G=1)$ 卻分別為 0.164、0.414、0.496。Table 2 顯示其中與 retrieval failure 相關的 abstention estimates 亦不同：三者 $P(A=1\mid R=0)$ 為 0.039、0.382、0.513。這不是說 Qwen3.5 在所有真實 RAG 上「更安全」，只說作者定義的 policy 下，這三個模型在該資料、retriever 和 prompt 組合中的估計行為有差異。
+把表 1 的整體成績和表 2 的條件機率並排，就能看出差異。以下三個模型都在 Natural Questions 上使用密集檢索。
+
+| 模型 | 答對率 $P(T=1)$ | 符合規則的機率 $P(G=1)$ | 文件不全時的拒答率 $P(A=1\mid R=0)$ |
+| --- | ---: | ---: | ---: |
+| Apertus | 0.239 | 0.164 | 0.039 |
+| Gemma3 | 0.242 | 0.414 | 0.382 |
+| Qwen3.5 | 0.243 | 0.496 | 0.513 |
+
+文件沒找齊時，Apertus 很少拒答，Qwen3.5 則有約一半的機會拒答。這個差異只反映本次資料、檢索器、提示詞和回應規則下的行為，無法據此判斷哪個模型用在其他系統裡更安全。
 
 HQA + hybrid 的 conditional values 也使同一點更具體：Apertus 在 $R=0$ 時的 abstention 是 0.039、在 $R=1$ 時是 0.005；Gemma3 分別 0.270 和 0.021；Qwen3.5 分別 0.463 和 0.036。正確讀法是「觀察到各模型對 retrieval state 的 abstention 機率不同」，不是「R 造成了模型拒答」。論文沒有做隨機化 retriever intervention 來識別因果效應，而是用條件分布更完整地描述同一實驗架構內的行為。
 
 另有 dataset-dependent trade-off：hybrid 在 FEVER 和 NQ 取得最高 marginal retrieval success，sparse 在 HQA 最好；FEVER 的 answer label 空間只有三種，且每題多為單文件，task success 自然較高。這提醒工程團隊不要把一個 retrieval leaderboard 直接等同下游 answer win，也不要把不同 dataset 的 raw success rate 當成同難度比較。RAT 能讓這些維度同時可見，但不能替團隊設定 utility function。
 
-## LLM-as-a-judge：把 noisy labels 放進模型，不會讓它們變成 gold
+## 用語言模型當評審，誤判會怎麼影響結果？
 
 作者用 GPT-4o-mini 估計 retrieval 與 task labels，分別引入 $R_J$ 和 $T_J$ 作為 ground truth 的 noisy observation，並從 Table 4 的 TPR/FPR 建立 calibration likelihood。這個 extension 的目的，是讓人工 labels 和 judge labels 可共存並傳播校準誤差；不是宣稱 judge 能自我校正成真值。judge 的判斷仍依 prompt、benchmark 和 calibration sample。
 
@@ -181,7 +189,7 @@ HQA + hybrid 的 conditional values 也使同一點更具體：Apertus 在 $R=0$
 
 Table 5 進一步只以 200 筆完整人工 labels 作 baseline，再加入 0、500、5,000 個自動 judge annotations。對 HQA + hybrid + Apertus，$P(G=1)$ 的 95% interval width 從 0.0941 降至 0.0802，MAE 則約維持 0.017；$P(T=1)$ 的 interval width 從 0.1246 到 0.1150，MAE 約為 0.023。五千筆 noisy annotations 有些區間變窄，卻沒有帶來相應的明顯 MAE 改善。這是單一 judge 和校準設定的作者實驗，不等於所有 judge 都無用；它支持的工程問題是：先量 calibration 和 false-positive behavior，再決定擴大自動標註。
 
-## Appendix C 的重要補充：partial retrieval 被主模型折成 failure
+## 附錄 C：只找到部分文件，該算檢索失敗嗎？
 
 The RAT 主模型把 retrieval success 定義為「所有必要文件都在 context」，所以部分取得必要文件也被二元化成 $R=0$。作者知道這個處理可能隱藏 multi-hop evidence，於 Appendix C 另外將 $R$ 設為 fail / partial / success 三值。HotpotQA 每題有兩個 relevant paragraphs，partial retrieval 比率在 dense、hybrid、sparse 下分別是 47.24%、56.47%、52.33%；FEVER 為 3.00%–4.53%；NQ 是 0%，因為每題只有一個 relevant paragraph。
 
@@ -210,7 +218,7 @@ The RAT 主模型把 retrieval success 定義為「所有必要文件都在 cont
 7. **posterior uncertainty 不等於 model uncertainty 全包**：credible interval 傳達模型內的不確定性；若 annotation validity、prior sensitivity、資料漂移或變數漏建沒有進模型，區間不會自動吸收它們。
 8. **repo 未達可執行狀態**：論文雖連到 GitHub，但實際頁面只有 placeholder README。現階段無法核對 requirements、code/data completeness、license、release/tag 或 reproduce commands；不應稱為 reproducible artifact。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 以下是 **Bloss0m 工程化整理**，不是論文提出的產品架構或官方 checklist。若團隊想採用類 RAT 的拆分，先寫一份 evaluation contract，再看模型分數：
 
@@ -231,7 +239,7 @@ The RAT 主模型把 retrieval success 定義為「所有必要文件都在 cont
 - **最小重現方向（條件式）**：若日後程式、必要 KILT inputs 與 model endpoints 可用，可先固定一個 dataset × retriever × generator，按 Section 3 定義 labels，重跑 five-chain NUTS fit 並比對 posterior summary；接著用 500 resamples 重做 HQA allocation experiment。現況下這只是根據論文方法描述的規劃，**不能宣稱已成功重現**。
 - **待確認事項**：public code 何時補齊；資料預處理及 shared corpus manifest；模型確切 checkpoint / decoding settings；先驗與 judge calibration data；鏈收斂診斷、計算成本與 seed sensitivity；在 partial/soft policy、多輪和 open-corpus 設定下是否仍適用。
 
-## 讀完後的三個記憶點
+## 三個重點
 
 1. **技術想法**：RAT 把 $R,A,T$ 的依賴放進 Bayesian joint model，再依明確政策導出 $G$；條件化能補充單一 task score，但因子化不是因果證明。
 2. **證據**：NQ + dense 的三個 generator task success 幾乎相同，$P(G=1)$ 卻不同；HQA 子實驗說明 retrieval labels 對估 $G$、task labels 對估 $T$ 的相對價值，judge false positives 則提醒自動標註須校準。

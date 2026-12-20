@@ -1,14 +1,14 @@
 ---
-title: "HumanLayer：Coding Agent 的 Skill Issue——五類 Harness 設定面實戰"
-description: "深讀 HumanLayer 長文：失敗常是配置而非模型；釐清 AGENTS.md、MCP、Skills、Sub-agents、Hooks 與 back-pressure，並回應 ETH 研究與 post-training 過擬合爭論。"
+title: "Coding Agent 老是犯同樣的錯？HumanLayer 建議先檢查這五項設定"
+description: "從 AGENTS.md 到 Hooks，看看 HumanLayer 怎麼讓 Agent 掌握專案規則、查找資料，並在交付前自己檢查成果。"
 pubDate: 2026-05-29
 updatedDate: 2026-05-29
 reviewedDate: 2026-12-12
 tldr:
-  - "深讀 HumanLayer 長文：失敗常是配置而非模型；釐清 AGENTS.md、MCP、Skills、Sub-agents、Hooks 與 back-pressure，並回應 ETH 研究與 post-training 過擬合爭論"
+  - "把每次都要遵守的規則放進 AGENTS.md，特定任務的指引留到需要時再讀。非過不可的檢查，交給 Hook 執行。"
 audience:
   - "企業 AI／平台工程師與技術主管"
-  - "需要可落地架構、治理與風險取捨的決策者"
+  - "需要選擇系統架構、制定管理規範並評估風險的決策者"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","Codex","Claude"]
 cluster: "ai-agent"
@@ -17,130 +17,61 @@ clusterOrder: 18
 image: "/blog/21-humanlayer-skill-issue-harness/title_image.webp"
 showToc: true
 ---
-HumanLayer 團隊在大量 **企業級 brownfield** 專案裡反覆看到同一模式：Agent 忽略指令、未經確認跑危險命令、簡單任務打轉——第一反應總是「等 GPT-6」。他們的結論與 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 一致：**多半是配置（Harness）問題，不是模型智商問題**——所謂 **Skill Issue**（技能／設定問題，而非模型不夠聰明）。
+Agent 沒跑測試就說做完了。你在提示詞裡加上「務必先跑測試」，下次它還是忘了。這時候，能不能讓系統在 Agent 準備結束工作時，自動跑一次測試？
+
+HumanLayer 在接手企業既有專案時，常碰到這類問題。團隊把文章取名為 *Skill Issue*，一語雙關地提醒讀者，Agent 表現如何，也取決於我們怎麼設定它的工作環境（harness）。這和 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 的觀察相近。
 
 ```
 coding agent = AI model(s) + harness
 ```
 
-Skills、MCP、子 Agent、Memory、AGENTS.md 表面分散，實為同一 **配置面（configuration surface）**——Agent 的 runtime／周邊設備。本文為 [閱讀地圖 13](/blog/13-harness-engineering-reading-map/) Phase 2 收尾（清單 **#10**），把 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 的戰略收斂落到 **可操作的五類旋鈕**。
+本文是[閱讀地圖 13](/blog/13-harness-engineering-reading-map/)第二階段的最後一篇（第 10 篇）。接著 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 談的分工，這裡看看團隊可以動手改哪些設定。
 
 > **花花的一句話**
 >
-> Agent 耍笨有時候不是它不聰明，而是你沒把環境設定好喵！調整好那五大設定旋鈕，就能治好它的「技能問題」啦～🐈‍⬛🔧
+> 如果每次都得追問「測試跑了嗎」，就讓系統在交件前自動檢查吧，喵！🐾
 >
 > **花花的工程提醒**
 >
-> 當 Agent 頻繁失敗或忽略指令時，請優先檢查 Skills、MCP 和 Back-pressure 等系統組態，並思考是否為 Harness 配置面的問題，而非直接歸咎於模型能力。
+> 同一個任務用同一個模型重跑，每次只改一項設定，比較成功率和 token 用量，才能知道哪個改動有用。
 
 原文出處：
 **HumanLayer. Skill Issue: Harness Engineering for Coding Agents.**
 來源：[HumanLayer：Skill Issue: Harness Engineering for Coding Agents](https://www.humanlayer.dev/blog/skill-issue-harness-engineering-for-coding-agents)
 
-## 背景：為什麼「換模型」常治標不治本
+## 什麼情況值得調整預設設定？
 
-企業 repo 的典型痛點：
+HumanLayer 把 Harness Engineering 視為脈絡工程（Context Engineering）的一部分。以寫程式的 Agent 來說，工程師要決定它看得到哪些專案知識、何時能呼叫工具，以及哪些步驟一定得由程式強制執行。
 
-| 症狀 | 常被誤判為 | 更常是 |
-|------|------------|--------|
-| 不跑測試就宣稱完成 | 模型懶 | 無 back-pressure／hook |
-| 亂用危險 shell | 模型魯莽 | 無 Stop hook／權限邊界 |
-| 找不到正確 API | 模型笨 | AGENTS 過長或過時；MCP 塞爆 context |
-| 簡單 grep 任務打轉 | 需要更強推理 | context 已進 dumb zone |
+模型在後訓練時可能就用過原廠工具。例如 GPT-5 Codex 熟悉 `apply_patch` 的操作方式，換到 OpenCode 可能需要相容層。但熟悉的環境未必在每項任務都占優勢。HumanLayer 引用的 [Terminal Bench](/blog/15-langchain-agent-harness-anatomy/) 排名中，Opus 4.6 搭配 Claude Code 時約排第 33，換了環境後約排第 5。這是當時特定評測的結果，無法直接預測你的專案會有多少改善。
 
-HumanLayer 把 **Harness Engineering** 定義為：利用這些配置點，系統性提升 **產出品質與可靠性**。它是 **Context Engineering**（Dex Horthy「12-factor agents」）的子集——後者涵蓋更廣的 agent 可靠度；Harness 專注 **coding agent 的 context 窗管理**。
+可以先依照 [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/) 的建議，只補上現有工具還處理不了的專案規則和檢查。日後預設功能能做到，就移除多餘的設定。
 
-核心問題五連問（原文）：
+## 1. AGENTS.md 和 CLAUDE.md 該寫什麼？
 
-1. 如何加能力？
-2. 如何教訓練資料沒有的 repo 知識？
-3. 如何在 `CRITICAL: always…` 之外加 **確定性**？
-4. 如何適配自家 codebase？
-5. 如何避免 context 被垃圾塞滿？
+這類檔案會隨著工作階段載入。HumanLayer 和 Matt Pocock 建議，只留下幾乎每次都用得到的資訊，例如建置與測試指令、禁止事項，以及詳細文件的連結。Agent 自己執行 `ls` 就看得到的目錄清單，可以省略。
 
-下文依 **AGENTS → MCP → Skills → Sub-agents → Hooks → back-pressure** 展開。
+ETH Zurich 分析了 138 份指引檔。依 HumanLayer 的解讀，自動生成的指引可能降低表現，還會讓 token 用量增加約 20%。人工撰寫的指引帶來的改善也只有約 4%。這些結果提醒我們，**多寫幾行本身沒有保證**。HumanLayer 自己用的檔案不到 60 行，這是案例，並非每個專案都得遵守的上限。
 
-## 核心概念 0：Post-training 綁定 Harness 還是客製 Harness？
+可以參考 [OpenAI 11](/blog/11-harness-engineering/) 的做法，把根目錄的檔案當索引。像是特定 API 範例、Linear 或 Jira 的操作步驟，移到子目錄或 Skill 裡。再按 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 和 [Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/) 的建議，用實際發生的錯誤決定下次要補哪條指引。
 
-Frontier coding 模型常在 **特定 Harness** 上 post-train：
+## 2. MCP 工具要接多少？
 
-- Claude ↔ Claude Code 生態
-- GPT-5 Codex ↔ Codex harness（如 `apply_patch` 緊耦合；OpenCode 需相容層）
+每個工具都需要說明。如果一次把所有說明都交給模型，它還沒讀到程式碼，就可能占掉大量上下文空間。Chroma 的研究把模型隨著上下文變長而表現變差的現象稱為 context rot。Anthropic 的 MCP tool search 讓 Agent 先搜尋工具，需要時才載入完整說明。
 
-有人推論「最好用原廠 Harness」。HumanLayer 認為 **兩面**：
+HumanLayer 則把 Linear 的 MCP 整合換成簡單的命令列工具（CLI），在 CLAUDE.md 放了六個用法範例。這省下工具定義和冗長 API 回應所占的 token。GitHub、Docker 和資料庫若已有好用的 CLI，也可以先試試搭配 `grep` 或 `jq` 篩選結果。
 
-| 論點 | 內容 |
-|------|------|
-| 順原廠 | 模型在「訓練見過的介面」上可能更順 |
-| 過擬合風險 | [Terminal Bench](/blog/15-langchain-agent-harness-anatomy/)：Opus 4.6 在 Claude Code 約 **#33**，換 Harness 約 **#5**（Schmid／LangChain 亦引述） |
+工具來源同樣重要。來路不明的工具說明可能夾帶惡意指令。用 `npx` 或 `uvx` 啟動本機服務時，也要先確認即將執行的是誰提供的程式。
 
-**結論**：仍值得為 **你的 repo** 工程化 Harness，而非全用預設——尤其 brownfield、內部工具、合規邊界。與 [Schmid 18](/blog/18-phil-schmid-agent-harness-2026/)「build to delete」並行：客製的是 **規則與回饋**，不是永恆的厚重編排。
+## 3. 用 Skills 分開不同任務的指引
 
-## 核心概念 1：CLAUDE.md／AGENTS.md——先寫，但要寫對
+負責付款功能的 Agent，通常用不著同時讀完身分驗證和部署手冊。可以把這三種工作各寫成一份 `SKILL.md`，說明何時該讀哪些範本、文件，或使用哪些命令列工具。這就是 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 提到的事前指引，只在需要時載入。
 
-這些檔會 **確定性注入** system prompt。HumanLayer 與 Matt Pocock 等強調：**簡短、普遍適用、漸進揭露（progressive disclosure）**。
+Skill 可以附帶可執行檔，但光靠一份說明檔無法啟動完整的 MCP 整合。公開目錄曾出現惡意 Skill，使用第三方套件前也要檢查它附帶的指令和程式。
 
-### ETH Zurich 研究（138 個 agentfile）常被引用來說「沒用」
+## 4. 讓子 Agent 消化大量搜尋結果
 
-HumanLayer 的解讀是：**研究對象與最佳實踐不一致**，不是「永遠別寫」：
-
-| 研究發現 | HumanLayer 既有建議 |
-|----------|----------------------|
-| LLM **生成**的 agentfile 有害、token **+20%** | 不要自動生成；人工精煉 |
-| 人寫的僅 **~4%** 有幫助 | **少而精**；他們自家 **<60 行** |
-| 目錄概覽無幫助 | 少放 Agent 可自行 `ls`／探索的廢話 |
-| 太多條件規則 | 保持 **普遍適用**；特例進 skill 或 docs |
-
-與 [OpenAI 11](/blog/11-harness-engineering/)「AGENTS 當目錄」、[Playbook 20](/blog/20-ignorance-ai-harness-playbook/)「錯一次改一次」、[Hashimoto 16](/blog/16-mitchell-hashimoto-harness-origin/)「每行對應一次失敗」**不矛盾**——差在 **質、長度、更新節奏**。
-
-### 實務建議
-
-- 根目錄 AGENTS：**build、test、不可做之事、指向深層 docs 的連結**
-- 具體 API 範例、Linear/Jira 用法 → **Skills 或子目錄 md**，按需載入
-- Agent 犯錯 → **改 AGENTS 或加 hook**，不要只罵模型
-
-## 核心概念 2：MCP——給工具，但別塞爆 context
-
-MCP 主要用於 **擴工具**；代價是 **tool 描述進 system prompt**。
-
-| 風險 | 說明 |
-|------|------|
-| Prompt injection 面 | 不信任的 MCP = 惡意描述／指令 |
-| 本機 `npx`／`uvx` 伺服器 | 可能執行任意程式碼 |
-| **太多工具** | context 被描述塞滿 → 更快進入 **dumb zone**（Chroma context rot 研究） |
-
-Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全灌。
-
-**重複 CLI 能力**：GitHub、Docker、DB 等若已有成熟 CLI，常 **直接在 AGENTS 寫六條範例** + 讓 Agent 用 `grep`/`jq`，比巨型 MCP schema 省 token。
-
-### HumanLayer 案例：Linear MCP → 薄 CLI
-
-- 移除臃腫 Linear MCP
-- 提供 **薄 CLI** + CLAUDE.md **六條** 用法範例
-- 省掉大量 tool 定義與冗長 API 回應 token
-
-這是 **「工具存在 ≠ 必須 MCP」** 的具體決策樹。
-
-## 核心概念 3：Skills——可重用知識（漸進揭露）
-
-**Skills** = 按需載入的 `SKILL.md`（可 bundling CLI、模板、子 md）。
-
-解決什麼：
-
-- 全塞 system prompt → **instruction budget** 爆掉
-- 同一 repo 多領域（payments、auth、deploy）→ 分 skill，主 Agent 決定何時讀
-
-注意：
-
-- **Skill registry 曾出現惡意 skill**——審核像審 `npm install`
-- 可 bundling 多個 md，由主 SKILL 指引何時讀取
-- 工具需以 **CLI／可執行檔** 分發；不能直接把 MCP 打包進 skill 檔內
-
-與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 前饋 guides：Skills 是 **延遲載入的 guides**。
-
-## 核心概念 4：Sub-agents——為 context 隔離，不是角色扮演
-
-「前端／後端子 Agent **人設**」在 HumanLayer 經驗裡 **不好用**。好用的是 **context firewall**：
+HumanLayer 試過替子 Agent 分配「前端工程師」或「後端工程師」的角色，效果有限。比較有效的做法是把費時的搜尋交出去，由子 Agent 讀完中間結果，只回報主 Agent 做決定所需的資訊。
 
 ```text
 父 Agent（規劃、整合）
@@ -150,95 +81,23 @@ Anthropic 方向：**MCP tool search**——漸進揭露工具，而非一次全
     └─► 父只收：精簡結論 + filepath:line 或 URL（漸進揭露）
 ```
 
-呼應 **context rot**：context 越長表現越差；無關 tool 輸出是干擾。**加長 context 窗口** 常只是加大草堆。
+例如可以讓 Opus 負責規劃，Sonnet 或 Haiku 負責搜尋檔案。工具若沒有內建子 Agent，也可以透過 MCP 開另一個工作階段，但要限制執行時間和委派層數。這裡的目的是減少主 Agent 得讀的資料；[Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 則是在 16 個容器裡分頭開發同一個編譯器。
 
-| 維度 | 建議 |
-|------|------|
-| 成本 | 父 Opus 規劃，子 Sonnet／Haiku 執行重 grep |
-| 無原生 sub-agent 的 harness | MCP 啟動子 session；防「子生子」與 timeout |
+## 5. 用 Hooks 執行必要檢查
 
-與 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) **16 容器搶 repo** 不同：sub-agent 是 **單流程內隔離**，不是多寫手並行編譯器。
+Claude Code 的 Hooks 和 OpenCode 的外掛都能在指定事件發生時執行程式。工具執行前可以攔下危險的 Shell 指令或資料庫遷移操作，執行後可以補充資訊、通知 Slack，或更新預覽環境。
 
-## 核心概念 5：Hooks——確定性控制流
+回到開頭的例子。Agent 準備結束時，可以用 Stop hook 執行 Biome 和 `turbo typecheck`。如果通過，就省下幾千行成功紀錄。若檢查失敗，則把錯誤訊息透過標準錯誤輸出（stderr）交給 Agent，並用結束碼告訴系統要繼續處理。[Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 的測試紀錄和 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) 的回饋機制也有類似的設計。
 
-Claude Code **hooks**、OpenCode **plugins**（Codex 尚無完全對等）類似 **git hooks**：
+## 檢查失敗後，Agent 能自己修嗎？
 
-| 時機 | 可做 |
-|------|------|
-| 事件 | 自動跑腳本、通知 |
-| Tool 呼叫前後 | 附加 context、拒絕危險 `Bash` |
-| **Stop** | 跑 typecheck／build；失敗 stderr 餵回 Agent |
+這就是 HumanLayer 所說的 **back-pressure**。檢查沒過，Agent 就得根據回饋繼續修。型別檢查和建置能找出部分程式錯誤，單元與整合測試能確認行為，覆蓋率門檻可以提醒 Agent 補測試。網頁操作則可以用 Playwright 或 agent-browser 做端對端驗證。通過這些檢查後，仍然需要 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 提到的人工審查。
 
-**Stop hook 範例（精神）**：
+這套做法也有限制。每輪都跑五分鐘以上的完整測試，等待成本可能太高。子 Agent 權限切得太細，又可能讓它反覆嘗試無法使用的工具。先從一個常見錯誤開始，試著用 Hook 攔下來。若它只會產生干擾，就移除它。確實有用的設定，再放進專案讓全隊共用，並指定維護人。
 
-- 跑 biome + turbo typecheck
-- **成功完全靜默**（不把 4000 行 pass log 灌進 context）
-- **失敗才冗長 stderr**；exit code 讓 harness 繼續迴圈
+## 延伸閱讀
 
-與 [Carlini 17](/blog/17-anthropic-parallel-c-compiler-agents/) 測試 log 設計、[Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/) sensors 同族。
-
-其他用途：危險 migration 自動拒絕、Slack／PR／預覽環境整合。
-
-## 核心概念 6：Back-pressure——自驗勝過祈禱
-
-成功機率與 **Agent 能否驗證自己工作** 強相關：
-
-| 機制 | 作用 |
-|------|------|
-| typecheck／build | 強型別語言特別有效 |
-| unit／integration test | 行為正確性 |
-| coverage 門檻 | Stop hook 可要求補測 |
-| Playwright／agent-browser | UI／E2E |
-
-**關鍵**：驗證輸出也要 **context-efficient**——早期全量測試 pass 灌爆 context → Agent **幻覺自己已修好**。現在最佳實踐：**成功靜默、失敗才說話**。
-
-對照 [Playbook 20](/blog/20-ignorance-ai-harness-playbook/) 的 slop 門檻：back-pressure 是 **自動化的 bullshit detection 第一層**；人審是第二層。
-
-## 什麼沒用、什麼有用（誠實清單）
-
-**少用／避免：**
-
-| 反模式 | 為何 |
-|--------|------|
-| 沒遇過真失敗就設計「完美 Harness」 | 無回饋來源 |
-| 預裝一堆 skill／MCP「以防萬一」 | dumb zone、攻擊面 |
-| 每 session 跑 5+ 分鐘全測 | context 與成本 |
-| 過度微調子 Agent 權限 | tool thrash |
-
-**有用：**
-
-| 做法 | 為何 |
-|------|------|
-| **失敗後再加**配置 | 對齊 Hashimoto Step 5 |
-| hook **設計—測試—丟棄大多數** | 只留高信噪比 |
-| repo 級設定 **團隊共用** | 複利 |
-
-與 [Böckeler 14](/blog/14-martin-fowler-harness-engineering-review/)：**偏向出貨，而非 Harness 收藏癖**。
-
-## 與本系列全文對照（PRD-001 終態）
-
-| Phase | 文章 | 本篇 21 的關係 |
-|-------|------|----------------|
-| 索引 | [13 閱讀地圖](/blog/13-harness-engineering-reading-map/) | #10 深讀 |
-| Phase 1 | [10](/blog/10-effective-harnesses-for-long-running-agents/)、[11](/blog/11-harness-engineering/)、[14–16](/blog/14-martin-fowler-harness-engineering-review/) | 理論與組織案例 |
-| Phase 2 | [17–20](/blog/17-anthropic-parallel-c-compiler-agents/) | 壓測、戰略、科普、playbook |
-| **Phase 2 收尾** | **本篇 21** | **開箱即用的配置面手冊** |
-
-站內 #1（OpenAI 敘事）、#4（Anthropic 長任務）已分別由 11、10 覆蓋；外部十篇深讀在 13 中可標 **已齊**。
-
-## 啟示與建議（團隊落地順序）
-
-1. **量 baseline**：同一任務、同一模型，只改 harness，看成功率與 token（呼應 15、18）。
-2. **AGENTS <60 行** + 錯誤驅動更新；深文放 `docs/`。
-3. **審 MCP 清單**：能 CLI 就不 MCP；必要時 tool search／薄 wrapper。
-4. **Skills 按領域拆**，禁止未審核的第三方 skill。
-5. **Stop hook + 靜默成功** 先於「再加一個 QA 子 Agent」。
-6. **Sub-agent 只為隔離 context**，不為職稱 cosplay。
-7. **指定 harness owner**（呼應 20）維護上述旋鈕。
-
-## 小結
-
-HumanLayer 的 **Skill Issue** 標題是雙關：不是侮辱模型，而是提醒 **技能樹點在配置面**。五類旋鈕 + back-pressure，把 [Ignorance Playbook](/blog/20-ignorance-ai-harness-playbook/) 的「建環境」拆成 **明天就能改的 repo 檔案與 hook**。若你只能讀 Phase 2 的一篇當手冊，**21 最貼近 daily driver**；若你要戰略與行業收斂，先 [18](/blog/18-phil-schmid-agent-harness-2026/) 與 [20](/blog/20-ignorance-ai-harness-playbook/)。
+[13 閱讀地圖](/blog/13-harness-engineering-reading-map/)整理了完整系列。第一階段的 [10](/blog/10-effective-harnesses-for-long-running-agents/)、[11](/blog/11-harness-engineering/) 和 [14–16](/blog/14-martin-fowler-harness-engineering-review/) 介紹基礎概念和團隊案例，第二階段的 [17–20](/blog/17-anthropic-parallel-c-compiler-agents/) 則談平行開發、工具選擇，以及不同團隊怎麼管理 Agent。
 
 ## 系列導讀
 

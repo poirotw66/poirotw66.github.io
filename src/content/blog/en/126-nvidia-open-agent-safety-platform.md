@@ -40,7 +40,7 @@ The layers have different responsibilities:
 
 The phrase *out of band* needs care. OpenShell's supervisor sits outside the agent sandbox and beyond the workload's trust boundary, but it is still part of the software runtime and its execution environment. BlueField-4/Sentry is NVIDIA's claim to move observation and enforcement outside the host as well. Those are different threat models; one does not establish the other's independence.
 
-## OpenShell: an inspectable execution envelope
+## How OpenShell limits what an agent can do
 
 NVIDIA's [OpenShell 0.1.0 walkthrough](https://developer.nvidia.com/blog/add-runtime-controls-to-ai-agents-with-nvidia-openshell/) describes three main components: the Gateway manages sandbox lifecycle and policy, the Supervisor checks outbound requests outside a sandbox, and the Sandbox runs the agent and local tools. The [architecture documentation](https://docs.nvidia.com/openshell/latest/about/architecture) makes the boundary more concrete: an outer network fence blocks direct egress, so the workload can reach only the supervisor through a protected channel. The supervisor decides based on the destination, calling program, and policy, then makes approved connections on the sandbox's behalf. Where policy permits a service, the supervisor can bind credentials to approved endpoints so the agent does not directly receive the real secret.
 
@@ -48,9 +48,9 @@ The public [OpenShell repository](https://github.com/NVIDIA/openshell) contains 
 
 “Formal verification” also needs to be read within its stated scope. The public Policy Prover checks whether a candidate network policy expands credentialed hosts, HTTP methods, or access to metadata endpoints, and routes risky changes for blocking or human review. It checks **changes to the permission model**. It does not prove that natural-language intent has been translated into the right policy, that the policy has no mistakes, or that the entire agent system cannot cause harm. Operators still need to verify workload identity, policy provenance, tool parameters, and the effective boundary being checked.
 
-That makes OpenShell public software worth validating as a control, not a production security certification. The README quickstart is an entry point for local experiments. A Kubernetes or shared-gateway deployment still needs checks for its own network isolation, credential lifecycle, gateway privileges, image provenance, policy-update failure behavior, availability, and log retention. “The agent started inside a sandbox” is not a sufficient security acceptance test.
+Teams can test these controls directly in OpenShell. Passing those tests alone does not certify a production deployment. The README quickstart is an entry point for local experiments. A Kubernetes or shared-gateway deployment still needs checks for its own network isolation, credential lifecycle, gateway privileges, image provenance, policy-update failure behavior, availability, and log retention. “The agent started inside a sandbox” is not a sufficient security acceptance test.
 
-## Sentry and the DPU: architecture claims need a reproducible evidence chain
+## What evidence would show that Sentry works on the DPU?
 
 NVIDIA's proposal has an engineering appeal: if an agent or host is compromised, an observation point separated from the host might preserve another view of traffic and block selected actions on a critical path. NVIDIA describes BlueField-4 as a hardware watchdog beyond the agent's and host's reach, and says model traffic passes through the DPU on Vera Rubin POD systems. This is a useful threat model to explore, but it remains a vendor statement about a specific infrastructure design. It does not mean every OpenShell deployment has hardware isolation or DPU enforcement.
 
@@ -67,14 +67,14 @@ These gaps do not show that the design is ineffective. They mean readers can cur
 >
 > Until there is a rerunnable Sentry implementation and failure testing, treat BlueField-4 observation and intervention as an architecture claim awaiting acceptance, not as proven control coverage.
 
-## Validate responsibility boundaries before the product combination
+## Test each layer before evaluating the full platform
 
 An engineering team can evaluate the stack in this order:
 
 1. **Map assets and paths.** List the agent's model, tools, MCP servers, files, APIs, credentials, and side effects. Mark where each connection is decided, logged, and blocked.
 2. **Exercise OpenShell controls first.** Create a least-privilege policy and test benign and hostile requests. Confirm that egress, method/path restrictions, credential binding, denial logs, and sandbox boundaries work. Treat Prover output as an input to policy review, not a security certificate.
 3. **Define each failure response.** Test what happens when the supervisor, gateway, model path, or DPU is unavailable: does the workload stop, freeze, continue, or reroute? Confirm that operators can revoke credentials and restore a trusted state.
-4. **Accept the hardware layer independently.** If adopting Sentry/BlueField-4, ask the vendor for inspectable policy-to-event mapping, a traffic-coverage matrix, latency and false-positive data, red-team results, and fault-injection exercises, then rerun them in your topology.
+4. **Test the hardware layer separately.** If adopting Sentry/BlueField-4, ask the vendor for inspectable policy-to-event mapping, a traffic-coverage matrix, latency and false-positive data, red-team results, and fault-injection exercises, then rerun them in your topology.
 
 OpenShell's contribution is to move some agent permissions outside the model and give engineers public code to review. The Open Agent Safety Platform proposes a DPU as an additional observation and enforcement point. Enterprises can first use OpenShell to test concrete policies against their workloads, then treat the hardware layer as a separate security claim to validate through measurement and failure exercises. Continue with the [Enterprise AI agent security architecture](/en/blog/43-enterprise-ai-agent-security/), the [AI Agent engineering guide](/en/blog/64-ai-agent-guide/), [Docker Sandbox Kit's authority requests and runtime boundary](/en/blog/124-docker-sandbox-kit-authority-as-code/), and [moving from evaluated risk to runtime governance](/en/blog/123-microsoft-run-assert-eval-risk-to-runtime-governance/).
 

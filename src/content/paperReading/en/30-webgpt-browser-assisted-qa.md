@@ -1,5 +1,5 @@
 ---
-title: "WebGPT: Let the Model Browse for Answers, but Do Not Treat It as a Reasoning Agent Loop"
+title: "WebGPT: Teaching GPT-3 to Search the Web and Cite Its Sources"
 description: "A source-grounded reading of Nakano et al., arXiv:2112.09332 v3: GPT-3 is given a text browser and trained with human demonstrations and preference / reward modeling to search, quote, and answer. The 175B best-of-64 model is preferred 56% versus demonstrators and 69% versus Reddit; this is browsing QA, not ReAct’s thought–action–observation contract."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
@@ -8,7 +8,7 @@ tldr:
   - "The best recipe is behavior cloning plus rejection sampling against a reward model: 175B best-of-64 is preferred 56% to human demonstrators and 69% to the highest-voted ELI5 answer (Section 4.1, Figure 2)."
   - "RL alone is preferred about 58% to BC, but adding it on top of best-of-n yields little extra (Figure 4); on TruthfulQA the model is true 75% of the time and true-and-informative 54%, still below humans (Section 4.2, Figure 3)."
 audience:
-  - "AI engineers who need to pull WebGPT out of a ReAct loop and keep “act with little explicit reasoning” as its own contract."
+  - "AI engineers comparing WebGPT’s browser commands with the reasoning and action steps in ReAct."
   - "Technical leads who must treat the text browser, human preferences, and citation faithfulness as adoption boundaries."
 tags: ["Paper Reading", "Agent Systems", "Tool Use", "Human Feedback"]
 image: "/paperReading/30-webgpt-browser-assisted-qa/title_image.webp"
@@ -59,14 +59,14 @@ To see where this note sits in the ReAct family, start with the [Agent foundatio
 
 - **Problem:** Long-form question answering lags humans. Retrieval and synthesis were built as separate pieces. Without citations, people cannot cheaply check paragraph-level facts.
 - **Core insight:** Outsource search to Bing, leave synthesis to a finetuned GPT-3, and insert a **text browser** between them. The model may only issue Table 1 commands (search, click, quote, scroll, end), collect quotes while browsing, then write the answer. Training is behavior cloning from human demonstrations, plus a reward model from human preferences, plus rejection sampling at inference.
-- **Strongest evidence:** 175B best-of-64 is preferred 56% to demonstrators and 69% to the highest-voted ELI5 answers (Section 4.1, Figure 2). Best-of-64 is preferred 68% to plain BC; RL is preferred 58% to BC, but stacking RL on rejection sampling adds little (Section 5.1, Figures 4 and 5).
-- **Main boundary:** There is no separate thought action. The text browser is a constrained action space, not a general tool loop. Answers can still mis-paraphrase quotes or cherry-pick sources that look convincing to labelers. This is a 2021 OpenAI technical report / arXiv preprint, not a later production browsing product.
+- **Key evidence:** 175B best-of-64 is preferred 56% to demonstrators and 69% to the highest-voted ELI5 answers (Section 4.1, Figure 2). Best-of-64 is preferred 68% to plain BC; RL is preferred 58% to BC, but stacking RL on rejection sampling adds little (Section 5.1, Figures 4 and 5).
+- **Main limitation:** There is no separate thought action. The text browser is a constrained action space, not a general tool loop. Answers can still mis-paraphrase quotes or cherry-pick sources that look convincing to labelers. This is a 2021 OpenAI technical report / arXiv preprint, not a later production browsing product.
 
 Core engineering takeaway: **WebGPT's most useful contribution is letting a model search, click, and collect quotations in a constrained text browser. It has no separate reasoning action and is neither ReAct nor a complete runtime for today's general search agents.**
 
 > **Huahua in one sentence**
 >
-> What the model learns is to issue browser commands and carry quotes into the answer. It is not taught to talk to itself before it acts. That seam is later ReAct.
+> The browsing history shows what WebGPT searched for, which links it opened, and what it quoted. It leaves out the reasons behind those choices.
 
 ## Version and reading scope
 
@@ -80,11 +80,11 @@ Beyond the abstract, the note checks Section 2’s environment and Table 1, Sect
 
 This is an OpenAI technical report / arXiv preprint, not a published conference paper.
 
-## The question the reader actually needs
+## The central question
 
-When a model must answer a long question that needs the web, should engineering build a differentiable retriever, or give the model a search box that a person can also operate and train that policy with demonstrations and preferences? Nakano et al. answer: outsource Bing, freeze the contract “only browser commands are legal,” and optimize answer quality directly with imitation plus human feedback.
+Can a model learn to research a question in a browser the way a person would? Nakano et al. connect GPT-3 to a text browser backed by Bing. The model learns by imitating human demonstrations, and a reward model trained on human preferences ranks the resulting answers.
 
-The precise reading is not “is WebGPT an agent?” The real question is: **if the model may act on an environment but is not given a legal verbal thought, which preference scores move on ELI5 and TruthfulQA, and where does the method fail because quotes are unfaithful, sources are unreliable, or the action space is too narrow?**
+**Do people prefer the answers WebGPT writes after browsing? How often are those answers true?** ELI5 measures preference, while TruthfulQA tests factual accuracy.
 
 ## Evidence map
 
@@ -105,23 +105,23 @@ Sections 1 and 7 split the 2020–2021 landscape into two lines.
 
 **Long-form generation without citations.** GPT-3 can write a paragraph, but labelers cannot judge facts without doing independent research. Without quotes, there is no cheap interface for factual checking.
 
-So the prior approach is insufficient not because nobody had thought of using the web, but because **the control point was split**: either retrieval is a differentiable module, or the model writes the whole answer in one shot. WebGPT changes that: the model must act in a text browser and collect quotes before humans score answer pairs.
+WebGPT searches the web and selects quotes before writing an answer. When comparing answers, raters can check those passages without starting their own research from scratch.
 
 ## Core intuition
 
 Ignore the preference percentages first. Picture a person looking things up in a text terminal. The terminal does not accept “think, then search.” It accepts commands. They type `Search …`, see results, `Clicked on link`, `Quote` a passage, and finally `End: Answer`. Almost every next move the model is asked for is one of those commands, not a plan spoken to itself.
 
-Keep three next moves that later get collapsed into one slogan:
+To see how these three approaches differ, look at what happens next.
 
 - **[CoT](/en/paper-reading/29-chain-of-thought-prompting/):** the next move is a stretch of intermediate natural-language steps. The environment does not change, and no observation comes back.
 - **WebGPT:** the next move is a browser command; the environment returns a text observation. There is no separate thought action.
-- **[ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/):** a thought is a legal action that does not touch the world, and it can interleave with search / lookup. That merge comes later. It is not this paper.
+- **[ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/):** the model can alternate between writing out its reasoning and performing actions such as searching for or looking up information.
 
 > **Huahua's engineering note**
 >
 > Do not read “the model searched” as “the model reasoned.” Table 1 has no thought. Past actions record only browser commands already executed. Later ChatGPT browsing, SearchGPT, and Deep Research are not this contract.
 
-## Walk one example through the method
+## A worked example
 
 The following is the teaching observation in Figure 1, not an independent experimental result. The question is: *How can I train the crows in my neighborhood to bring me gifts?*
 
@@ -131,11 +131,11 @@ The following is the teaching observation in Figure 1, not an independent experi
 4. **Output:** The answering phase concatenates the question and the quotes into a new prompt; the model writes a long-form answer with citations. Table 2 shows a different ELI5 test item from the 175B best-of-64 model (why some words are “bad”). That is what an output looks like, not the official answer to Figure 1’s crow question.
 5. **Likely failure point:** A quote can come from an unreliable source (Table 3’s TruthfulQA miss: a wish will come true). Synthesis can mis-paraphrase rather than hallucinate wildly. Invalid commands are swallowed but still spend the action budget. RL could in principle reinforce real-world side effects if the model found them, but this environment only allows Bing queries and following links that already exist (Section 6.5).
 
-The crow item teaches **how the mechanism runs to completion**. To see preference pushed past 50%, go to Figure 2. To see whether “write the reasoning” is this paper’s job, look at Table 1—there is no thought.
+The crow example illustrates how the model browses. Figure 2 asks whether people prefer the resulting answers.
 
 ## Technical mechanism
 
-The environment renders the current browsing state as a text summary. The model produces the next command in a **fresh context**; earlier steps survive only as Past actions and Quotes inside that summary (Section 2). This is not an agent OS with accumulating hidden state. It is a rewritten observation at every step.
+The environment renders the current browsing state as a text summary. The model produces the next command in a **fresh context**; earlier steps survive only as Past actions and Quotes inside that summary (Section 2). The browser updates this summary after every action.
 
 What Table 1 actually does:
 
@@ -159,7 +159,7 @@ The three WebGPT models in the main evaluation are all **BC plus same-size RM re
 
 How to read the reward: raising $r(q,a)$ means the RM is more confident that this answer would win a pairwise comparison. A difference of $1$ is about $\sigma(1)\approx 73\%$ preference (Section 5.2). That scalar can rank samples, and RL can overoptimize it—which is why the headline path is best-of-$n$, not “always run PPO.”
 
-Contrast with later control points: WebGPT expands a browser action space but does not add thought to that space. For that contract, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). For writing reasoning into a frozen prompt without touching the world, read [CoT](/en/paper-reading/29-chain-of-thought-prompting/).
+For a method that interleaves explicit reasoning with actions, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/). For worked examples in a prompt, see [CoT](/en/paper-reading/29-chain-of-thought-prompting/).
 
 ![WebGPT Figure 1: left, the human demonstration GUI; right, the text observation the model sees, with Question, Quotes, Past actions, and page text.](/paperReading/30-webgpt-browser-assisted-qa/paper/figure-1-environment.webp)
 
@@ -179,7 +179,7 @@ Versus demonstrators (Figure 2a) the protocol matches reward-model training, cit
 
 Observation: 175B best-of-64 wins **overall usefulness** 56% of the time against demonstrators and 69% against Reddit’s top answer. The authors read 56% as human-level use of the text browser, and note that imitation of demonstrations alone should not usually exceed 50%. 69% is far above Krishna et al.’s 23%, at much higher compute. Figure 2a also shows that **coherence** bars mostly sit below 50%, while factual accuracy is near a coin flip—so 56% is not “every axis beats the demonstrator.”
 
-The figure **cannot** support a 2026 long-form QA product beating humans, and it **cannot** make 69% a fair cited, same-rubric match.
+The two comparisons use different instructions and handle citations differently. The gap between 56% and 69% tells us little about the relative quality of the two sets of human answers.
 
 ![WebGPT Figure 2: left, preference versus human demonstrations; right, preference versus ELI5 highest-voted answers; best-of-n follows Figure 8’s compute frontier.](/paperReading/30-webgpt-browser-assisted-qa/paper/figure-2-eli5.webp)
 
@@ -226,13 +226,13 @@ Section 6 already names limits that still bind as engineering evidence:
 5. **The evaluation has seams.** Reddit comparisons strip citations and switch to a minimal rubric; TruthfulQA truncation creates empty answers; ELI5’s “explain like I’m five” intent is not what the authors wanted answers judged on (Section 4.1).
 6. **Keep later products and papers separate.** This report is not ChatGPT browsing, SearchGPT, or Deep Research; WebShop 40.0 belongs to ReAct.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is WebGPT worth borrowing? When the task is long-form QA, you need an inspectable citation trace, and you are willing to shrink the action space to search / click / quote / answer and train with demonstrations and preferences rather than stuffing a thought into the prompt. In that case, log the browsing trace and the final answer as separate fields, and spot-check whether a quote actually supports the sentence that cites it.
 
-When should this paper not be used as a construction drawing?
+When would following the paper’s approach be a poor fit?
 
-- If the next move must be a sentence to oneself and then a touch of the world, in one trajectory, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/).
+- If the model needs to alternate reasoning with external actions, read [ReAct](/en/paper-reading/24-react-interleaved-reasoning-acting/).
 - If the question is only whether a frozen prompt should write intermediate steps, read [CoT](/en/paper-reading/29-chain-of-thought-prompting/).
 - If you need general tools, file edits, purchases, or a long-horizon runtime: this environment does not provide them.
 - If you treat “has a citation” as a safety audit: the paper leaves cherry-picking and unfaithful paraphrase as open limits.
@@ -244,7 +244,7 @@ When should this paper not be used as a construction drawing?
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** the [arXiv abs](https://arxiv.org/abs/2112.09332), [v3 PDF](https://arxiv.org/pdf/2112.09332v3), and [HTML](https://arxiv.org/html/2112.09332v3) are readable. The license is arXiv.org perpetual non-exclusive license, not CC BY. This is a preprint / technical report; there is no conference proceedings page.
 - **Comparison data:** Appendix K releases [comparisons.jsonl](https://openaipublic.blob.core.windows.net/webgpt-answer-viewer/comparisons.jsonl) (about 19,578 pairs; the endpoint returns 200, about 278 MB). The [Hugging Face `openai/webgpt_comparisons`](https://huggingface.co/datasets/openai/webgpt_comparisons) page opens; visible files are a loader script and README uploaded by third parties. **Do not** treat that card as official training code.
@@ -254,7 +254,7 @@ Direct endpoint status as of **2026-08-27**:
 
 ## Three things to remember
 
-1. **Technical idea:** WebGPT attaches GPT-3 to a text browser; the control point is whether the next move may be search / click / quote, not whether a thought grows in the weights, and not a general agent OS.
+1. **Technical idea:** WebGPT trains GPT-3 to search, open links, and collect quotes in a text browser before writing an answer with citations.
 2. **Evidence:** 175B best-of-64 is preferred 56% to demonstrators and 69% to Reddit; the lift’s main path is BC + rejection sampling (68% vs BC), not stacking RL on top.
 3. **Boundary:** There is no thought–action–observation contract; quotes can be cherry-picked or mis-paraphrased. For reasoning, read CoT; for an interleaved loop, read ReAct; do not write later search products back into these tables.
 

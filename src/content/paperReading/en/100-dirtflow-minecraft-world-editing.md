@@ -52,7 +52,7 @@ This reading follows the [arXiv v1](https://arxiv.org/html/2612.20237v1) preprin
 
 Section 3.1 defines the world grid W, observation mask O, and editable region E. Known air is an observation; an unobserved cell is not necessarily air. The selection and surroundings fit on a 64³ canvas, preserving block scale for smaller selections. The output contains changed cells inside E, and the procedure copies original states outside E exactly (Equation 1).
 
-For a damaged wall, the model can see surviving blocks inside the selection and replace them. A doorframe outside the selection remains unchanged, yet new blocks can still obstruct the entrance. Preserving source blocks and preserving passage are separate acceptance criteria.
+For example, suppose you select a damaged wall for repair. The model can replace surviving blocks inside the selection. It preserves the doorframe outside it, but the new wall could still block the entrance. Check both the frame and whether a player can walk through it.
 
 ## Choose locations, then block states
 
@@ -85,7 +85,7 @@ Table 1 uses 12 connection cases, four world variants each and two generations p
 | Materials only | 3/96 | 17.93% | 27.96% |
 | Neither | 0/96 | 10.84% | 13.15% |
 
-Completion and repair each use 32 schematics with two generations each. Correctness requires the type and all properties of a missing target block to match; blocks still missing count as incorrect. Equal connection pass counts suggest that structure conditioning dominates this test. With candidate geometry fixed, material conditioning still improves state choices. This comparison disables channels in one trained model; comparing architectures would require retraining.
+Completion and repair each use 32 schematics with two generations each. Correctness requires the type and all properties of a missing target block to match; blocks still missing count as incorrect. The identical pass counts for structure alone and both stages together suggest that structure conditioning dominates this test. With candidate geometry fixed, material conditioning still improves state choices. This comparison disables channels in one trained model; comparing architectures would require retraining.
 
 ## Geometry gaps affect other locations
 
@@ -94,7 +94,7 @@ Completion and repair each use 32 schematics with two generations each. Correctn
 
 Section 4.3 uses an internal Minecraft evaluation dataset of 16 completion and repair inputs, each generated twice, requiring 16,620 new blocks. In this comparison, structure omits 3,328 coordinates; materials remove another 20 by predicting air. The authors also delete about 20% of target additions from reference geometry, holding noise fixed at shared coordinates and comparing predictions only there. Across 24 completion and 24 repair inputs, random deletion reduces accuracy by 7.35 percentage points and 3.02 percentage points respectively. Concentrated deletion yields 3.74 percentage points and 1.66 percentage points higher accuracy than random deletion. The location of gaps affects material decisions elsewhere.
 
-Correct geometry also does not guarantee correct properties. On a fixed 360-cell roof, requests for north-facing and south-facing oak stairs each produce 120 stairs, with none facing the requested direction (Section 4.2). Functional orientation needs its own validation.
+Correct geometry also does not guarantee correct properties. On a fixed 360-cell roof, requests for north-facing and south-facing oak stairs each produce 120 stairs, with none facing the requested direction (Section 4.2). If gameplay depends on which way the stairs face, test their orientation separately.
 
 ## What longer training buys
 
@@ -115,12 +115,10 @@ Disabling a conditioning channel changes the information available to an already
 The comparison leaves open how a model trained from scratch with structure-only conditioning would behave. Its training distribution could differ from the distribution created by disabling a channel at inference. Comparing alternative architectures would require matched data, training budgets, and evaluation cases. The authors also report visual preferences separately from geometric metrics because closer reference shapes need not better match the text request.
 
 
-## Engineering use and reproduction boundaries
+## What to test in a building tool and how to reproduce the study
 
 For a local building tool, selection protection and state validation deserve separate implementations. Bloss0m's engineering judgment is to add game-rule and functional tests for passages, doors, or redstone mechanisms. The authors use internal datasets, few training seeds, and single edits. Errors could accumulate across edits. Tasks requiring precise orientation or reliable passage should not rely on model output alone.
 
 ### Primary sources and reproduction
 
 The [paper and Appendices A–I](https://arxiv.org/html/2612.20237v1) describe architecture, data processing, metrics, and sampling. The paper links the [Dirtflow project](https://github.com/IvanBanny/dirtflow-v0). Reproducing the numbers requires matching weights, data splits, and evaluation settings. As of December 17, 2026, the public [model card](https://huggingface.co/IvanBanny/dirtflow-v0) describes a 9.3 GB bundle with 340k EMA structure and 400k LIVE material weights; the training corpus is not distributed. Its corrected material inference policy sets normalized editable confidence to zero. The [browser demo](https://huggingface.co/spaces/IvanBanny/dirtflow-v0) is listed on Zero hardware. Device, precision and guidance modes can change outputs even with the same seed. Results here are author-reported; no independent training or evaluation was performed.
-
-For example, consider a roof with a missing corner. First select its coordinates, then predict block states at the selected positions. If the corner is absent from that selection, the material classifier cannot restore it.

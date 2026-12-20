@@ -1,7 +1,7 @@
 ---
 title: "Why can the amount be wrong when OCR reads every digit correctly?"
-mobileLead: "Digits need a field assignment. The receipt API identifies the layout and hospital, then applies format-specific rules to produce a common JSON structure."
-description: "Two identical amounts can hide an OCR error. Follow the crop, recognized text and field assignment in a receipt API."
+mobileLead: "Reading the digits is only half the job. The system also has to match each amount to its label. The receipt API identifies the layout and hospital, then applies format-specific rules to produce a common JSON structure."
+description: "Two identical amounts can hide a field assignment error even when OCR reads both correctly. Follow the crop, recognized text and field assignment in a receipt API."
 pubDate: 2026-12-12
 updatedDate: 2026-12-12
 revisionSummary: "Adds five runnable field tests, a reconciliation example and a debugging sequence from crop to JSON."
@@ -60,7 +60,7 @@ The last two cases force an API decision. In case four the charges add up to 500
 
 ## Put the image back and find the first wrong result
 
-The code was given a costly piece of information for free. It already knows which number belongs to the paid label. In a photo, the label might sit at the left edge and the amount at the right with a wide gap between them. Flattening the page into a text stream can put a number from another column next to the label.
+The example skips a tricky step. We’ve already matched each label to its amount. In a photo, the label might sit at the left edge and the amount at the right with a wide gap between them. Flattening the page into a text stream can put a number from another column next to the label.
 
 The [project walkthrough](/en/projects/ocr-automation/#case-explorer) starts with YOLOv7 region detection, image correction, full-text recognition with PaddleOCR and hospital identification by keywords. The amount received comes from a first-stage region. A second detection stage runs when a table is present to extract the line items. Each hospital’s `HospitalPipeline` maps the results into a common structure.
 
@@ -83,7 +83,7 @@ Suppose the API returns 300 and the paper says 500. I would look for the first i
 
 The de-identified National Taiwan University Hospital example on the project page lists 251 for medication, 520 for treatment, 69,006 for materials, 150 for certificates and 14,400 for room charges. Together they total 84,327, matching `receivedAmount`.
 
-Swap the medication and certificate amounts. The sum remains 84,327. The amount received is correct. Two fields are now wrong. A report grouped by expense category will be off by 101 in each category, in opposite directions. The overall total hides the discrepancy perfectly.
+Swap the medication and certificate amounts. The sum remains 84,327. The amount received is correct. Two fields are now wrong. A report would understate medication costs by 101 and overstate certificate fees by 101. The errors cancel out in the total.
 
 I would keep two independent checks. Compare each fee label and amount first, then reconcile totals according to the layout’s rules. The second check applies only when those rows account for the entire payment. Missing rows or separately listed adjustments require a decision about what belongs in the sum.
 

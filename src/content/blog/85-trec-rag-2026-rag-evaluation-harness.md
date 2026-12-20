@@ -4,9 +4,9 @@ description: "以 TREC RAG 2026 與 RAGDoll 為參考，設計可重播的企業
 pubDate: 2026-08-09
 updatedDate: 2026-08-28
 tldr:
-  - "一個可診斷的 RAG evaluation harness，應把 test case、candidate evidence、final context、answer sentence、citation 與 judgment 串成同一條 evidence lineage。"
-  - "Retrieval、nugget coverage、citation support、answer quality、abstention、safety 與 operations 必須分開量測，再用同一份 run manifest 做版本化比較。"
-  - "Agentic RAG 不應以『多走幾步』作為品質證明；只有在 evidence coverage 或 failure recovery 的改善大於延遲、成本與路徑不穩定時，才值得進入 production。"
+  - "一看到評分，就應該能查到原題、檢索結果、模型收到的段落、逐句引用和評分依據。"
+  - "分開評估檢索結果、必要資訊是否齊全、引文能否支持答案、回答品質、拒答時機、安全性與維運表現。比較不同版本時，先核對每次評測的設定。"
+  - "加入 Agent 後，系統能找到更多必要資料嗎？出錯時能自行補救嗎？先確認這些改善值得多花的時間與成本，也能接受執行路徑的變化，再考慮上線。"
 audience:
   - "需要建立 RAG evaluation harness、offline benchmark 或 LLM application regression suite 的工程師"
   - "負責企業知識助手品質、治理、成本與上線門檻的技術主管"
@@ -30,13 +30,13 @@ image: "/blog/85-trec-rag-2026-rag-evaluation-harness/title_image.webp"
 
 > **花花的判斷**
 >
-> 真正成熟的 RAG 評測，不是把所有東西壓成一個分數，而是讓每個分數都能沿著 evidence lineage 回到一次具體的檢索、閱讀、生成與判斷。
+> 評分下降時，能不能查出系統找到了哪些文件、模型讀到哪些段落、最後寫了什麼，以及評分模型為什麼扣分？
 
 ## 先把 harness 想成一個資料管線
 
-很多團隊把 evaluation 寫成一個批次 script：讀取問題、呼叫 RAG API、把答案交給 LLM judge、最後輸出 CSV。這樣很快，但不耐用。當 index、prompt、model 或 Agent tool 改變時，你很難知道分數變化來自哪裡；當單一答案出錯時，也無法重建當時模型到底看到了什麼。
+很多團隊一開始只寫了一支批次程式，讀入問題、呼叫 RAG API，再請另一個語言模型（LLM judge）評分，最後把結果寫進 CSV。這樣很快就能跑完一輪。可是，換了索引、提示詞、模型或 Agent 工具後，光看 CSV 很難知道分數為什麼變了。就算只想查一題，也可能無法還原模型當時讀到的內容。
 
-比較穩健的抽象，是把 harness 當成一條有版本的資料管線：
+要保留這些線索，可以把評測流程做成一條有版本紀錄的資料管線。
 
 ```mermaid
 flowchart TB
@@ -95,7 +95,7 @@ flowchart TB
 - 被 ACL、freshness 或 source policy 過濾掉的候選數量；
 - retrieval latency、error、timeout 與 retry。
 
-只留第一名文件，會讓很多診斷消失。若正確文件排在第 17 名，答案模型只拿到 top-5，那是 ranking 或 cutoff 問題；若正確文件根本不在候選集合，才是 ingestion、query 或 index 問題。兩者的修法不同。
+假設正確文件排第 17，模型卻只能讀到前 5 份。這時要查排序或截取門檻。如果正確文件根本沒進候選清單，才要回頭檢查資料匯入、查詢或索引。只留第一名，就分不出這兩種情況。
 
 ### Answer run 要保留句子與引用的關係
 
@@ -267,7 +267,7 @@ README 中的 support labels 包含 Full Support、Partial Support、No Support�
 
 Nugget 是比整段答案更細的評測單位。對每個 nugget，可以記錄 `support`、`partial_support`、`missing` 與 importance。這讓團隊可以區分：答案只漏掉一個次要背景，還是漏掉一個會改變決策的 vital condition。
 
-如果 nugget 是由模型自動產生，必須保存 generation prompt、model version 與人工抽樣。自動 gold generation 不是免費真相；它本身是需要 calibration 的 judge stage。RAGDoll README 同時提供 Nuggetizer create、agentic-create、assign 與 metrics 的不同步驟，這種分層正適合拿來做人工校準。
+若請模型列出答案必須涵蓋的要點（nuggets），請保存提示詞、模型版本和人工抽查結果。模型也可能漏列或誤判要點。RAGDoll 把 Nuggetizer 分成 create、agentic-create、assign 和 metrics 等步驟，方便逐步比對人工標註，找出偏差。
 
 ### Citation support：句子與來源是否真的對得上？
 
@@ -325,7 +325,7 @@ Nuggetizer path 讓回答需求變成一組資訊單位，再對 submitted answe
 
 ### Support：把引用解析成 sentence-level evidence
 
-Support assessment 的核心是先 resolve references，再判斷 sentence against citation。這個順序可以直接移植到企業系統：答案輸出的 citation 不只是一個 URL，而應該能解析到受控的 document version、passage 與 authorization check。
+先找出每個引用對應的原文，再逐句檢查原文能否支持該句。企業系統也可以沿用這個流程，讓每個引用都能查到文件版本、對應段落和存取權限。
 
 ### Arena comparison：只在輸入可比時比較
 
@@ -351,7 +351,7 @@ Judge prompt 應明確說明：它可以看到哪些 passage、是否可以使�
 
 ### 把不確定性留在結果裡
 
-Judge 輸出不是自然定律。報告中應保留 sample size、人工一致性、未解析比例、judge version 與未決 case。沒有這些 metadata，`0.86 support` 看起來很精確，卻不知道它是 10 筆還是 100,000 筆，也不知道有多少筆其實無法判斷。
+看到 `0.86 support`，你知道這是根據 10 筆還是 100,000 筆算出來的嗎？報告應列出樣本數、與人工判斷的一致率、無法解析的比例、評分模型版本和仍有爭議的案例。
 
 > **花花的工程提醒**
 >
@@ -386,7 +386,7 @@ answer sentence
   -> corpus and index snapshot
 ```
 
-這條路徑就是 evidence lineage。它能把「模型幻覺」拆成更精確的分類：檢索沒有找到、Agent 讀錯、context 丟失、citation builder 對錯，或生成自行擴張了結論。
+沿著這條路徑回查，就能分辨問題出在哪裡。可能是檢索漏了文件、Agent 讀錯段落、組合上下文時漏掉關鍵內容、引用指錯來源，或模型的結論超出了證據能支持的範圍。
 
 ### 設計明確的 Agent budget
 
@@ -437,7 +437,7 @@ Agent 進入 production 前，至少要有：最大步數、最大 wall-clock、
 
 ## 什麼時候不該使用這套方法？
 
-不是所有知識任務都需要完整的 Agent-first harness。若產品只是低風險、短答案、單一 authoritative database lookup，簡單的 deterministic tests、schema validation 與 latency checks 可能更適合。過度引入 LLM judge、nugget generation 與多步 trace，會增加成本與維護面積。
+若系統只需查詢一個權威資料庫，給出簡短、低風險的答案，可能只要比對預期結果、驗證資料格式和測量延遲就夠了。多加一套模型評分、要點生成和多步追蹤的流程，也要多付運算和維護成本。
 
 相反地，當系統具備長答案、多來源證據、版本衝突、工具呼叫、高風險權限或需要解釋「為什麼這樣回答」時，evidence lineage 與分層 metrics 就很值得投資。判斷標準不是「Agent 很新」，而是系統的錯誤是否已經無法由單一 end-to-end score 診斷。
 

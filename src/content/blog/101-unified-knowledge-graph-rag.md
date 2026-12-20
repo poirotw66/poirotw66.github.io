@@ -1,5 +1,5 @@
 ---
-title: "Unified Knowledge Graph RAG：GraphRAG 與 LightRAG 是 Query Policy，不是全域開關"
+title: "Unified Knowledge Graph RAG：如何按問題選用 GraphRAG 或 LightRAG"
 description: "拆解 AWS 的 Unified Knowledge Graph RAG 參考架構：GraphRAG 與 LightRAG 如何共用入庫、圖譜、Hybrid Retrieval 與 lineage，再按問題選擇查詢策略，並解讀品質、成本與延遲取捨。"
 pubDate: 2026-09-15
 updatedDate: 2026-09-15
@@ -26,11 +26,11 @@ image: "/blog/101-unified-knowledge-graph-rag/title_image.webp"
 
 > **花花的一句話**
 >
-> GraphRAG 與 LightRAG 應該是「針對問題選擇的 query policy」，不是一個替所有問題切換的全域開關。
+> 同一張知識圖譜可以同時支援 GraphRAG 和 LightRAG。每次提問時，再挑適合的檢索方法就好。
 
 本文以 AWS Open Source Blog、[awslabs/unified-kg-rag-on-aws repository](https://github.com/awslabs/unified-kg-rag-on-aws) 及其 [technical design document](https://github.com/awslabs/unified-kg-rag-on-aws/blob/main/docs/design.md) 為主要來源。文中的品質、成本與延遲是 AWS 在公開 benchmark 上執行的測量；架構與 lineage 說明則以公開 reference implementation 的程式與設計文件為準。最後提出的 provenance contract 是 Bloss0m 的工程建議，不是 AWS 宣稱已完成的企業治理產品。
 
-## 為什麼純向量 RAG 會在關係問題前失速？
+## 為什麼純向量搜尋容易漏掉跨文件的關聯？
 
 一般的 vector RAG 把文件切成 chunks，對問題與 chunks 做 embedding，再取回相似度最高的候選。它很適合回答「合約第 4 節的保固期限是多少？」這種答案集中在一段文字裡的問題。但以下三種問題，真正需要的不是鄰近文字，而是資料之間的結構：
 
@@ -40,7 +40,7 @@ image: "/blog/101-unified-knowledge-graph-rag/title_image.webp"
 
 知識圖譜把抽取出的 entity、relationship 與它們出現的 text unit 連在一起，因此可以表示「誰和誰有什麼關係、關係在哪些原文出現」。但這不代表建圖後就自動正確：LLM 可能漏抽、實體解析可能合併錯誤，graph traversal 也可能把不該一起看的內容帶進 context。GraphRAG 的價值是提供另一種可檢索結構，仍然需要資料品質、評估與來源治理。
 
-## 同一個 ingestion backbone，兩種查詢方法
+## 同一套資料匯入流程，兩種查詢方法
 
 [AWS 的 reference repository](https://github.com/awslabs/unified-kg-rag-on-aws) 以 clean-room 方式重實作兩種方法，並在 Apache-2.0 授權下公開。它們共用同一份 ingestion outputs：chunks、entities、relationships、communities、embeddings，以及用於快取與增量處理的狀態。查詢時才在 retrieval layer 分支。
 
@@ -90,11 +90,11 @@ Query 進來後，框架可先做語言處理、翻譯、entity／keyword extrac
 
 這個邊界也反映在 repository 的 hexagonal architecture：domain core 不依賴 boto3 或 LangChain，retrieval strategy 透過 registry 自我註冊，具體 backend 由 role-based injection 提供。增加一個策略不必在中央 `if/elif` 增加分支；但這仍是 reference implementation 的可擴充性設計，不等同於已完成的多租戶隔離或服務等級保證。
 
-## Strategy selection：先看問題形狀，再看預算
+## 如何依問題類型和預算選擇策略
 
 「GraphRAG 或 LightRAG 哪個比較好？」不是一個足夠好的上線問題。更好的做法是把 query policy 當成可觀測、可評測的路由決策：
 
-| 問題形狀 | 第一個要測的策略 | 判斷理由 |
+| 問題類型 | 第一個要測的策略 | 判斷理由 |
 | --- | --- | --- |
 | 單一事實、精確欄位或簡短 FAQ | `simple` 或 `naive`，並保留普通 vector／hybrid baseline | 圖譜的建置與 traversal 未必能增加價值 |
 | 圍繞一個 entity 的細節問題 | `local` 或 `mix` | 需要從 entity 找關聯，同時保留原文證據 |
@@ -104,7 +104,7 @@ Query 進來後，框架可先做語言處理、翻譯、entity／keyword extrac
 
 `auto` 可以讓 LLM router 在策略間選擇，但 AWS 文章明確指出 `auto` 沒有單獨 benchmark；表格中的數字是它可能路由到的策略，不是 `auto` 本身的品質保證。正式環境若採 router，至少要把 query class、router version、選擇理由、候選策略與 fallback 寫入 trace。否則看到答案退步時，團隊不知道是 router 分錯、graph 沒抽好，還是生成階段出了問題。
 
-## AWS-run benchmark：品質、成本與延遲不是同一條排名
+## AWS 測試結果：哪個策略最準、最省、最快？
 
 AWS 用 MuSiQue 與 2WikiMultihopQA 各 100 題，兩者都刻意要求從多份文件跳轉。每個策略在同一份 graph、同一模型與同一 scorer 上執行，token-F1 取三次 run 的平均。以下保留 AWS 公開表格的完整比較；`MuSiQue / 2Wiki` 兩欄都是 token-F1，成本是每 1,000 次 query 的估算，延遲是 median response。
 
@@ -112,17 +112,17 @@ AWS 用 MuSiQue 與 2WikiMultihopQA 各 100 題，兩者都刻意要求從多份
 | --- | --- | ---: | ---: | ---: | ---: |
 | `hybrid` | LightRAG | 0.634 | 0.628 | $42.29 | 19.8s |
 | `mix` | LightRAG | 0.602 | **0.654** | $38.67 | 23.6s |
-| `local` | GraphRAG | 0.519 | 0.577 | **$5.23** | **6.5s** |
+| `local` | GraphRAG | 0.519 | 0.577 | **$5.23** | 6.5s |
 | `drift` | GraphRAG | 0.379 | 0.541 | $7.99 | 12.0s |
 | `naive` | LightRAG、vector only | 0.354 | 0.424 | $8.56 | 7.3s |
 | `global` | GraphRAG | 0.231 | 0.396 | $66.22 | 17.3s |
-| `simple` | GraphRAG | 0.209 | 0.374 | $7.41 | 5.1s |
+| `simple` | GraphRAG | 0.209 | 0.374 | $7.41 | **5.1s** |
 
 這些數字應該這樣讀：
 
 1. `hybrid` 在 MuSiQue 得分最高，`mix` 在 2Wiki 得分最高；兩者差距只有 0.032 與 0.026，不應解讀成永久冠軍。AWS 也提醒，約 0.05 以下的差異應視為 noise。
 2. `local` 的成本是 \$5.23／1,000 次 query、median 6.5 秒；`hybrid` 的成本是 \$42.29、19.8 秒。這是約八倍成本與三倍延遲，換來兩個資料集約 0.12 與 0.05 的 F1 差距。高品質且流量不大的情境可能值得，十萬次月查詢則是完全不同的財務問題。
-3. `global` 在這兩個 extractive multi-hop benchmark 表現最差，不代表它不能做 global question；它的 context 是少數較長的 community summaries，會省略單一值的原文細節。AWS 另用 28 題 UltraDomain thematic set 做 LLM judge：`global` 只以 64% 勝過 plain vector，`local` 是 82%，`mix` 是 93%。這組結果也不是通用結論，因為 judge 與生成模型同屬一個 model family。
+3. `global` 在這兩個 extractive multi-hop benchmark 得分倒數第二，僅高於 `simple`，但仍可能適合回答全域問題；它的 context 是少數較長的 community summaries，會省略單一值的原文細節。AWS 另用 28 題 UltraDomain thematic set 做 LLM judge：`global` 只以 64% 勝過 plain vector，`local` 是 82%，`mix` 是 93%。這組結果也不是通用結論，因為 judge 與生成模型同屬一個 model family。
 4. 成本欄只涵蓋 query cost，不含完整的 infrastructure、embedding、圖抽取與索引成本。AWS 在一個 corpus 觀察到 community summarization 約佔 ingestion bill 的 7.6%，但主要成本仍是兩種方法都需要的 entity／relationship extraction。
 
 這是 AWS-run、特定設定下的實驗，不是獨立 production benchmark。成本使用 Claude Sonnet 4.5 與 Titan Text Embeddings V2 的 on-demand pricing，在 us-west-2、2026 年 8 月執行，且成本實驗以 20 題、嚴格一次一題的 runs 估算。你的 region、模型、快取、並行度、tokenization、query mix 與 corpus size 都會改變結果。
@@ -133,7 +133,7 @@ AWS 也把這個 clean-room implementation 與上游 GraphRAG／LightRAG referen
 
 因此，「重實作忠實」與「在此 benchmark 分數較高」是兩件事。採用這個 repository 是因為你要的是 AWS-native shared stack、某種方法的行為，或一個可以在自有 corpus 上做策略對照的基座，而不是因為表格證明它在所有資料上勝過上游。
 
-## Incremental indexing：改文件，不等於重付整個 corpus
+## 增量索引：如何只更新受影響的文件與圖譜資料
 
 Graph RAG 的難題常被說成「建圖很貴」，但正式環境更容易卡在「文件每天會變」。這個 repository 的增量設計把 document registry 當成資料生命週期的一部分：開啟 DynamoDB registry 後，系統以穩定的 document ID 與 content hash 判斷文件是 new、changed、unchanged 還是 deleted。
 
@@ -147,7 +147,7 @@ Graph RAG 的難題常被說成「建圖很貴」，但正式環境更容易卡�
 
 增量 indexing 不代表所有設定都能熱更新。改變 graph extraction prompt、chunking、entity resolution 或 embedding model，會改變既有輸出；這種情況不能只把新增文件跑一遍，應建立新 index generation 或安排完整 rebuild。若只使用 LightRAG，則可關閉 `graph.community_detection.enabled`，省掉 Leiden 與 community-report LLM calls；但要使用 GraphRAG `global` 或 `drift`，就必須保留這段 ingestion。
 
-## Provenance contract：讓「有引用」變成可追查
+## 如何從回答追溯到引用的原文
 
 GraphRAG 的回答可能來自 raw chunk、entity description、relationship description、community report 或它們的組合。只在 UI 顯示一個來源 URL，並不足以回答「這個結論是由哪個版本的哪段內容支持、經過哪個 graph artifact、用哪個策略找出來？」
 
@@ -169,9 +169,9 @@ GraphRAG 的回答可能來自 raw chunk、entity description、relationship des
 3. **摘要不能抹掉證據鏈**。如果 `global` 只提供 community report，系統應標出抽象層級與 report ID；對高風險回答，最好仍能展開支撐 report 的 chunks。
 4. **刪除要可驗證**。文件撤回後，不只刪 source record，也要確認 vector、relationship、entity、community 與 cache 不再被新的 query 使用；失敗時保留 tombstone 與重試狀態。
 
-這個 contract 是把 repository 的 document hash、artifact lineage、query sources 與 evaluation outputs 連成營運資料模型。它不是多加一個「來源」欄位，而是讓品質、權限、延遲、成本與資料新鮮度可以對同一個回答共同負責。
+這個 contract 是把 repository 的 document hash、artifact lineage、query sources 與 evaluation outputs 連成營運資料模型。有了這些紀錄，就能針對同一個回答核對品質、存取權限、延遲、成本，以及資料是否過期。
 
-## Production caveats：reference stack 不是 production sign-off
+## 正式上線前還要檢查哪些事？
 
 AWS blog 與 repository 都明確把這個專案定位為 reference framework／sample，要求使用者在 production 前自行做 security testing、threat modeling、hardening 與資料治理。可選 CDK app 提供 private VPC、KMS at-rest encryption、TLS、least-privilege IAM 與 optional Bedrock Guardrail 的起點，但這些 secure defaults 不會替你的租戶模型、資料分類、終端使用者驗證與 incident response 背書。
 
@@ -193,14 +193,14 @@ AWS blog 與 repository 都明確把這個專案定位為 reference framework／
 
 如果要把這個想法帶進企業 RAG，建議依序做以下事情：
 
-1. **先建立 baseline**：用 lexical、vector 與一般 Hybrid Retrieval 分別測量 single-fact、multi-hop、global、無答案與權限題，不要從 GraphRAG 的最佳故事開始。
+1. **先建立 baseline**：先用關鍵字、向量和一般混合檢索分別測試單一事實、多跳、全域、無答案和涉及權限的問題，才能看出導入圖譜後改善了多少。
 2. **固定資料身份**：為來源、版本、content hash、ACL、chunk、entity、relationship 與刪除事件建立穩定 ID；先驗證 lineage，再談更複雜的 query policy。
 3. **建一次 shared graph，跑多種策略**：在相同 ingestion generation 上比較 `local`、`mix`、`hybrid`；讓品質、延遲、token、成本與 citation coverage 進入同一份評測結果。
 4. **把 router 當成產品功能評測**：若使用 `auto`，另外評估 query classification、fallback、錯誤路由與成本上限，不要把 router 的決策藏在 trace 外。
 5. **用 delta 測試更新**：測試新增、修改、刪除、共享 entity、抽取失敗與部分 backend failure；確認 registry 不會過早把不完整寫入標為 processed。
 6. **最後才決定 production profile**：按 query volume 選策略，按風險決定人工審查與拒答，按資料敏感度設計 ACL、加密、網路與保存期限。
 
-這種設計最實用的實驗很簡單：對同一批真實問題，在同一份 graph 上各跑兩個策略，檢查 answer、引用、延遲、token 與成本。若你的 corpus 讓排名改變，這不是實驗失敗，而是證明 query policy 應該由 corpus 與問題形狀決定。
+這種設計最實用的實驗很簡單：對同一批真實問題，在同一份 graph 上各跑兩個策略，檢查 answer、引用、延遲、token 與成本。如果換成自己的資料後排名就變了，選擇檢索策略時，更該以實際文件和使用者常問的問題為準。
 
 ## 延伸閱讀與一手來源
 

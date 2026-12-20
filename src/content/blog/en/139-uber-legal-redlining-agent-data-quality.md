@@ -23,7 +23,7 @@ image: "/blog/139-uber-legal-redlining-agent-data-quality/title_image.webp"
 
 Uber’s Legal Redlining Agent evolved from a RAG prototype that retrieved legal playbooks into a contract-review tool that uses lawyer feedback, recent examples, negotiation rules, and an agentic modification workflow. Uber says the system reduced average contract review time by more than 20% and reached 91% accuracy on AI-generated decisions. The Legal Redlining Agent was also part of Uber Legal’s award-winning submission. These are figures reported by Uber; its engineering post does not provide the accuracy denominator, labeling method, baseline, or an independent evaluation, so they should be treated as company-reported results rather than a general benchmark.
 
-The useful story is not simply “RAG became an agent.” It is how data became decision evidence: how retrieval keys were aligned with the task, how historical decisions retained their time context, how positive and negative examples helped define boundaries, and which policies were kept out of open-ended model judgment.
+What information does a lawyer need to evaluate a proposed edit? Uber’s design shows how the system finds comparable clauses, weighs past decisions by age, and uses accepted and rejected edits to distinguish negotiable terms from firm policy.
 
 > **Huahua in one sentence**
 >
@@ -37,7 +37,7 @@ This is why a “relevant document” is not necessarily “decision evidence.�
 
 Uber later aligned data representation more closely with the work. Its rules index uses the original contract sentence as a stable search key; its historical feedback index uses the intent expressed by the counterparty’s change. The team notes that negotiations often start from the same template, making it possible to anchor later interactions to the original clause. Semantic search can still find similar cases when lawyers annotate the text or counterparties make small changes. The data-modeling task is to preserve what decision each record informs, not merely to store a text embedding.
 
-## A lawyer’s correction is the useful supervision signal
+## What should the system record when a lawyer rejects an edit?
 
 Early feedback stored choices such as accept, reject, or modify, along with the original text, the redline, and a negative rating. This could signal a poor result, but not necessarily explain what the lawyer wanted instead. Uber later captured the expected action, specific comments, and the final text the lawyer adopted. Feedback could then describe not only where the suggestion failed, but how a particular intent should be handled under a policy.
 
@@ -57,7 +57,7 @@ Uber also describes dynamic few-shot prompting that balances agree and disagree 
 
 Uber describes four stages of evolution: RAG, lawyer feedback, tone adjustment, and agentic modifications. When the system recommends MODIFY, the agent uses historical feedback and rules to draft compromise language, reducing the risk that generic text generation will depart from defined contract terms or add new provisions. Lawyers still review and decide whether to accept, reject, or change the suggestion.
 
-The rules database is a related path. Lawyers can select important or frequently edited sentences in a template and associate them with the company’s position, fallback positions, and an example response. When a rule matches with high confidence, the system injects it into the context and asks an LLM to check that the output follows the specification. Uber’s architecture description also says a deterministic Rules Engine handles non-negotiable policies, while a probabilistic feedback loop handles negotiable nuance in tone and strategy.
+Lawyers can also add rules to a dedicated database. Lawyers can select important or frequently edited sentences in a template and associate them with the company’s position, fallback positions, and an example response. When a rule matches with high confidence, the system injects it into the context and asks an LLM to check that the output follows the specification. Uber’s architecture description also says a deterministic Rules Engine handles non-negotiable policies, while a probabilistic feedback loop handles negotiable nuance in tone and strategy.
 
 That boundary matters. An LLM can help interpret intent, explain a rationale, or draft wording, but hard policies should be enforced through programmatic conditions, allowed values, and output validation. If compliance depends only on another model “checking again,” it remains a probabilistic judgment, not a deterministic guarantee. For high-stakes actions, a deterministic rule can block disallowed outcomes and route exceptions to a person.
 

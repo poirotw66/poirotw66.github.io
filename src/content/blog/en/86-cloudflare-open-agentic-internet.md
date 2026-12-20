@@ -21,9 +21,9 @@ image: "/blog/86-cloudflare-open-agentic-internet/title_image.webp"
 
 The `User-Agent` HTTP request header has been a fixture of the web since its early days. Yet with the rapid rise of autonomous AI agents, the term finally matches its literal definition: **a software program acting directly on behalf of a human user (the user's agent)**.
 
-According to Cloudflare's global telemetry, billions of requests from well-behaved AI bots re-fetch pages that have not changed at all. Servicing machine visitors with user interfaces designed for human eyeballs creates massive token waste and uncompensated edge compute load.
+Cloudflare reports billions of requests from AI bots for pages that have not changed. Fetching those pages repeatedly consumes bandwidth and computing resources, and agents may spend tokens processing the same content again.
 
-To bridge the growing divide between AI scrapers and web publishers, Cloudflare recently outlined its blueprint for an **Open Agentic Internet**. This article examines the open protocols, edge architecture, and economic primitives driving this transformation across four dimensions: Readable, Discoverable, Callable, and Payable.
+Cloudflare’s **Open Agentic Internet** proposal addresses four questions. How can agents read a site, discover resources, call tools, and pay for what they use?
 
 > **Huahua's take**
 >
@@ -33,9 +33,9 @@ To bridge the growing divide between AI scrapers and web publishers, Cloudflare 
 >
 > Frontend and platform teams should continue watching WebMCP. Using DOM scraping or browser automation such as Puppeteer is fragile and consumes context tokens. WebMCP lets a frontend register tools described by JSON Schema through `document.modelContext`, allowing an agent to call native JavaScript functions while reducing errors caused by DOM changes and excess context.
 
-## The Core Challenge: Machine Visitors in Human UI Spaces
+## What changes when an agent visits a website?
 
-AI agents represent a fundamentally new visitor persona. They bypass CSS layout, ignore tracking scripts, and never skim hero banners. However, behind every legitimate agent request sits a paying human user or enterprise customer.
+Suppose someone asks an agent when a restaurant closes. The agent may need only a few lines of text from the restaurant’s website and can skip the ads, images, and page layout.
 
 Blocking agents outright risks alienating valuable customers. Conversely, treating agents like legacy scrapers burns bandwidth and compute without traditional ad revenue or subscription conversion.
 
@@ -106,7 +106,7 @@ Agents arrive with user-configured digital wallets and budget boundaries. When a
 
 Differentiating legitimate customer agents from unauthorized scrapers requires robust cryptographic identity:
 
-1. **Web Bot Auth**: Cryptographically signs HTTP requests from AI agents, verifying agent identity and operator origin to prevent User-Agent spoofing.
+1. **Web Bot Auth** lets bots sign HTTP requests so sites can verify the sender’s identity without relying on a `User-Agent` string alone.
 2. **PACT (Private Access Control Tokens)**: Developed in collaboration with Mozilla, Google, Microsoft, and Shopify. PACT lets trusted origin sites issue anonymous proof-of-trust tokens, allowing agents to navigate secondary sites without exposing sensitive user identity.
 
 ## Strategic Roadmap for Engineering Teams

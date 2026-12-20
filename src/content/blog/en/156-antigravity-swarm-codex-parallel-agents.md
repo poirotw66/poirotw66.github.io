@@ -1,6 +1,6 @@
 ---
 title: "How Antigravity Swarm Works—and What Codex Can Do"
-mobileLead: "Yes. Codex can delegate to subagents, collect their reports, and assign verification. In Swarm, a coordinator assigns tasks, workers report on a shared board, and a verifier checks the results."
+mobileLead: "Codex can delegate tasks to subagents, collect their reports, and assign a reviewer. In Swarm, a coordinator assigns tasks, workers report on a shared board, and a verifier checks the results."
 description: "Break down Antigravity Swarm’s coordinator, shared board, and verifier, then compare them with Codex subagents, custom agents, and worktrees."
 pubDate: 2026-11-19
 updatedDate: 2026-12-02
@@ -28,11 +28,11 @@ imageAlt: "Huahua guides three parallel work paths toward one review checkpoint,
 
 Antigravity’s `/swarm` turns multi-agent work into a visible team: a coordinator divides the work, workers execute their assignments, everyone posts tasks and results to a shared board, and a verifier checks the changes. That naturally raises a question: can Codex subagents work the same way?
 
-**The working method can transfer, but the product interfaces and coordination mechanisms differ.** Codex already has parallel subagents, custom roles, and agent threads. In the Codex app, worktrees can isolate the working directories of separate chats. But Codex does not have Swarm’s live board where every member posts to a shared feed. Recreating reliable collaboration in Codex depends on task boundaries, reporting formats, file ownership, and verification responsibility—not simply adding more agents.
+**You can divide the work the same way in Codex, but you’ll need to plan how agents report and verify their work.** Codex already has parallel subagents, custom roles, and agent threads. In the Codex app, worktrees can isolate the working directories of separate chats. But Codex does not have Swarm’s live board where every member posts to a shared feed. Recreating reliable collaboration in Codex depends on task boundaries, reporting formats, file ownership, and verification responsibility—not simply adding more agents.
 
 > **Huahua in one sentence**
 >
-> Multi-agent work helps when tasks are independent and handoffs are checkable; the number of agents alone does not guarantee quality.
+> Before starting three agents, decide who edits each file, who reviews the changes, and how you’ll know the work is done.
 
 ## Swarm is built around explicit handoffs
 
@@ -40,7 +40,7 @@ According to [the official Antigravity Swarm documentation](https://antigravity.
 
 Alongside the workers, the coordinator typically adds a verifier to inspect diffs, run tests, and send problems back for fixes. The documentation gives one verifier for every two to four workers as a typical ratio. The coordinator assigns, judges, and reports work rather than doing the technical implementation itself. It also adds a monitor that speaks up only if the team goes quiet. Idle members can wait on the board without continuing to use tokens. A worker that runs out of quota pauses; it does not automatically retry when quota becomes available again.
 
-This design puts four things in one collaboration path: delegation, visible handoffs, independent checks, and stalled-work recovery. The Swarm guide recommends it for broad tasks that split across different files, packages, or investigation tracks. Tightly coupled hard problems fit an iterative reasoning and correction process better, while long-running multi-stage projects have a separate Teamwork workflow.
+The Swarm guide recommends it for broad tasks that split across different files, packages, or investigation tracks. Tightly coupled hard problems fit an iterative reasoning and correction process better, while long-running multi-stage projects have a separate Teamwork workflow.
 
 ## What Codex already has—and what differs
 

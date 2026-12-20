@@ -32,7 +32,7 @@ This article does not treat a release note as a claim that an upgrade is automat
 
 AG2 is an `ag2` top-level package built around async agents, tools, and multi-agent cooperation. The official repository README also notes that, after v1.0, it no longer ships the classic `autogen` import or classic agent classes. This article focuses on the v1.0.3 MCP and governance changes, but that context matters: upgrading a Classic application is not the same as changing one Python dependency.
 
-The release can be understood as two connected but distinct surfaces:
+Alongside the MCP upgrade and tool policies, the release includes several runtime fixes.
 
 | Surface | What AG2 v1.0.3 provides | What the team still has to verify |
 | --- | --- | --- |
@@ -44,11 +44,11 @@ The operational mistake is to collapse these rows into one “security upgrade�
 
 ## MCP 2.0 migration: more than changing a version string
 
-### Dependency and API breaking surfaces
+### Breaking changes to dependencies and APIs
 
 The release notes set the MCP dependency range to `mcp>=2.0.0,<3` and warn that applications pinning an older `mcp`, or depending on another package that does so, must update that pin first. Before upgrading, inspect the complete dependency graph rather than only running `pip install -U ag2`.
 
-The v1.0.3 tag's `pyproject.toml` shows that `ag2[mcp]` also requires `mcp-types>=2.0.0,<3` and `jsonschema` for tool-argument validation. The extra itself is an adoption boundary: MCP serving and consuming are explicit capabilities, not something every minimal AG2 install should be assumed to contain. The deployment manifest should say that it is using them.
+The v1.0.3 tag's `pyproject.toml` shows that `ag2[mcp]` also requires `mcp-types>=2.0.0,<3` and `jsonschema` for tool-argument validation. Declare the extra in the deployment manifest if you need MCP client or server support. A minimal AG2 installation may lack these dependencies.
 
 The handler contract is easier to miss. The [MCP server source at the v1.0.3 tag](https://github.com/ag2ai/ag2/blob/v1.0.3/ag2/mcp/server.py) notes that MCP 2.0 removed the 1.x decorator registration API. New handlers are registered through constructor callbacks, receive request context and typed parameters, and return a complete result model. MCP 2.0 also no longer supplies the same argument validation and error conversion that the 1.x decorator did, so AG2 explicitly preserves two compatibility responsibilities in its serving layer:
 
@@ -149,7 +149,7 @@ Rollback should not mean only “turn enforcement off.” Define thresholds for 
 
 ## The engineering judgment
 
-AG2 v1.0.3 matters not because it turns MCP or governance into a bigger agent story, but because it exposes two assumptions that runtimes often leave implicit: a protocol connection should not be treated as conversation identity, and a model-produced tool call should not automatically equal an executable action.
+The AG2 upgrade is a good time to revisit two assumptions. Reusing a connection may start a new conversation, and a model’s request to use a tool still needs authorization.
 
 For a platform team, the valuable path is to put MCP 2.0 migration, dependency locks, handle lifecycle, tool policy, receipts, evaluation, and rollback into one runtime contract. First prove request, state, and error semantics with tests. Then use deterministic governance to reduce uncertainty in policy decisions. Finally, let every service that changes data or external state keep ownership of authorization and approval.
 

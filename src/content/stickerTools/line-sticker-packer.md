@@ -1,6 +1,6 @@
 ---
 title: "LINE-Sticker-Packer"
-description: "貼圖打包工具：上傳多張貼圖圖片後，自動整理尺寸與順序，產出符合 LINE Creators Market 規格的 ZIP。支援選主圖、標籤圖與選用 AI 生成標題與說明。"
+description: "一次上傳整套貼圖，自動調整尺寸和順序。選好主圖與聊天室標籤圖後，就能下載用來送審的 ZIP。需要文案時，也可以請 Gemini 幫忙想標題、寫說明。"
 repoUrl: "https://github.com/poirotw66/LINE-Sticker-Packer"
 order: 3
 image: "/sticker-tools/line-sticker-packer.png"

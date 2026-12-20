@@ -65,8 +65,8 @@ series:
 
 - **Problem:** When autonomous agents execute complex, long-horizon tasks across hours or days, single-context prompts suffer from intent drift, context contamination, and premature declarations of completion; prompt histories alone provide no explicit task authority, auditable checkpoints, or atomic rollback boundaries.
 - **Core insight:** Argus redefines long-horizon reasoning as a control-plane engineering challenge. By coordinating four specialized roles—Manager, Planner, Engineer, and Reviewer—over durable project state, the runtime ensures that memories, skills, procedures, and routing rules persist only after rigorous, role-owned verification, with all failure paths protected by versioned rollbacks.
-- **Strongest evidence:** On a 731-task SWE-Bench Pro evaluation using a fixed GPT-5.5 backend, Argus achieved a 78% resolve rate compared to 59% for the Direct Copilot baseline at 1.41× aggregate tokens; across 466 independently reviewed tasks, structured revision loops rescued 34 tasks that would have otherwise failed (Figure 1, Figure 3, Section 5).
-- **Main boundary:** This article covers an arXiv v1 technical report. As of August 2026, the authors have not released the official runtime implementation, model checkpoints, benchmark packages, or inspectable execution traces; furthermore, reported outcomes bundle roles, prompt policies, and retry harnesses without clean single-component ablations.
+- **Key evidence:** On a 731-task SWE-Bench Pro evaluation using a fixed GPT-5.5 backend, Argus achieved a 78% resolve rate compared to 59% for the Direct Copilot baseline at 1.41× aggregate tokens; across 466 independently reviewed tasks, structured revision loops rescued 34 tasks that would have otherwise failed (Figure 1, Figure 3, Section 5).
+- **Main limitation:** This article covers an arXiv v1 technical report. As of August 2026, the authors have not released the official runtime implementation, model checkpoints, benchmark packages, or inspectable execution traces; furthermore, reported outcomes bundle roles, prompt policies, and retry harnesses without clean single-component ablations.
 
 > This reading follows the arXiv v1 technical report (2026-08-05); Figures 1 through 4 are reproduced from the original paper.
 
@@ -98,7 +98,7 @@ Argus captures the user's overarching objective as an immutable "standing intent
 >
 > A long-running agent's “self-evolution” should first be an auditable state transition, not a freely generated prompt. Every new skill, memory, tool route, or objective revision needs an approver, an evidence boundary, and a rollback path.
 
-## Walk one example through the method
+## A worked example
 
 To see how Argus operates in practice, consider a realistic software engineering workflow: "Fix a regression test failure in a large repository and update the release notes with an accurate summary."
 
@@ -107,13 +107,13 @@ To see how Argus operates in practice, consider a realistic software engineering
 3. **Decision or transformation:** The Engineer role is dispatched to execute subtask A inside an isolated sandbox. It searches the codebase, generates a Git diff artifact, and triggers the test harness in subtask B, creating structured event logs.
 4. **Output and review gating:** All generated artifacts (the code diff, test execution output, and release notes markdown) are submitted to the Reviewer. Rather than trusting the Engineer's summary, the Reviewer executes deterministic validation checks: running the compiler, linter, and PyTest harness against the patched workspace.
 5. **Likely failure point and rollback:**
-   - *Failure scenario:* The Engineer's patch successfully resolves `test_kv_cache_eviction` but inadvertently introduces a race condition in `test_distributed_backend`, or records an incorrect release date.
+   - *Failure scenario:* The Engineer's patch successfully resolves `test_kv_cache_eviction` but inadvertently introduces a deadlock in `test_distributed_backend`, or records an incorrect release date.
    - *Traditional behavior:* A standard chat agent appends "that caused another test to fail, please fix it," often producing increasingly tangled diffs or dropping earlier context.
-   - *Argus mechanism:* The Reviewer detects the regression, rejects the submission, and triggers an atomic snapshot rollback. The workspace is immediately reverted to the pre-mission clean state, while the failed patch, deadlock trace, and root cause are indexed as a "rejected route" in the project event log. When the Planner receives the task for a second iteration, it possesses explicit counter-evidence, allowing it to design an alternative strategy without repeating the same error.
+   - *Argus mechanism:* The Reviewer detects the regression, rejects the submission, and triggers an atomic snapshot rollback. The workspace is immediately reverted to the pre-mission clean state, while the failed patch, deadlock trace, and root cause are indexed as a "rejected route" in the project event log. The Planner can see which patch caused the deadlock and try another approach.
 
 ## Technical mechanism
 
-Argus's architecture rests on two complementary pillars: a four-role runtime topology and a review-gated evolutionary control cycle.
+Four roles share a project record. A review determines what carries over to the next session.
 
 ### Roles share durable project state, not chat history
 
@@ -155,7 +155,7 @@ Formally, let $S_t$ denote the project state at step $t$. The operational contra
 $$C_t = \langle I_{\text{standing}}, O_t, K_t, V_t \rangle$$
 where $I_{\text{standing}}$ is the immutable standing intent, $O_t$ is the operational objective, $K_t$ represents environmental and computational constraints, and $V_t$ denotes computable verification criteria. The Engineer produces an artifact $A_t = \text{Engineer}(S_t, C_t)$, and the Reviewer evaluates it:
 $$\mathcal{R}(A_t, V_t) \in \{\text{Accept}, \text{Revise}, \text{Reject}\}$$
-Upon an $\text{Accept}$ judgment, the state machine advances: $S_{t+1} = \mathcal{T}(S_t, A_t)$. Upon $\text{Reject}$, the rollback operator $\rho(S_t)$ restores the system to $S_{\text{last\_valid}}$, and the error trace $\Delta_{\text{rejected}}$ is recorded into the event log. This mechanism prevents erroneous trial-and-error from poisoning the primary context, transforming negative outcomes into defensive assets.
+Upon an $\text{Accept}$ judgment, the state machine advances: $S_{t+1} = \mathcal{T}(S_t, A_t)$. Upon $\text{Reject}$, the rollback operator $\rho(S_t)$ restores the system to $S_{\text{last\_valid}}$, and the error trace $\Delta_{\text{rejected}}$ is recorded into the event log. The next attempt starts from a working version, with a record of what went wrong.
 
 ## How to read the evidence
 
@@ -174,7 +174,7 @@ Rather than collapsing diverse capabilities into an arbitrary composite benchmar
 
 Each arena utilizes domain-specific, deterministic verification mechanisms—such as unit test runners, compilers, CUDA profilers, or formal proof checkers. Consequently, these experiments demonstrate the architectural breadth of runtime control across heterogeneous domains, rather than an aggregated leaderboard ranking.
 
-### 731-task SWE-Bench Pro and wave-level maturity gains
+### How efficiency changed across 731 SWE-Bench Pro tasks
 
 In the 731-task SWE-Bench Pro longitudinal evaluation (Section 5, using a uniform GPT-5.5 backend), Argus demonstrates substantial performance gains:
 
@@ -189,7 +189,7 @@ Key experimental dimensions include:
 
 **Controls and confounding factors:** Readers should approach longitudinal trends with appropriate caution. The report notes that two incomplete waves were omitted from final calculations. Furthermore, because the baseline Copilot did not record wave-by-wave longitudinal traces, the evaluation cannot definitively isolate the effects of accumulated runtime state from potential task ordering biases or operator familiarity gains.
 
-### Reviewers add token overhead, but provide genuine recovery boundaries
+### What did independent review cost, and how often did revisions work?
 
 **Figure 3** provides an ablation-style analysis of review routing across the 731 SWE-Bench Pro tasks, offering valuable operational insight into cost-benefit trade-offs (Section 4).
 
@@ -201,19 +201,19 @@ The routing policy partitioned the 731 tasks based on risk and complexity:
 - **466 tasks** were routed to an independent Reviewer agent.
 - **265 tasks** were evaluated via Engineer self-review.
 
-In terms of cost, routing to an independent Reviewer increased solve-input tokens by **2.75×** and active workflow time by **1.80×**. However, this overhead produced measurable recovery outcomes:
+Tasks sent to an independent Reviewer used **2.75×** as many input tokens and took **1.80×** as much time as self-reviewed tasks. The groups may also have differed in difficulty and risk.
 - Of the 466 reviewed tasks, **388** were accepted on the first pass.
 - **43 tasks** received revision requests from the Reviewer.
 - Among those 43 revised tasks, **34** subsequently passed the official benchmark verifier.
 - Crucially, **22 tasks** represented "strict review-loop rescues"—tasks that Engineer self-review would have falsely accepted, leading to benchmark failure.
 
-This evidence confirms that while independent review carries substantial token costs, it provides an indispensable safeguard against silent error propagation in high-stakes workflows.
+To decide whether independent review is worth the cost, consider the consequences of a missed error and how often existing tests catch it.
 
 ### Paper-production traces: valuable case studies, not standardized benchmarks
 
 Beyond standard datasets, the report documents six end-to-end paper production campaigns totaling **640 campaign hours, 576 Engineer rounds, 286 Reviewer revisions, 89 session rolls, and 16 stage rollbacks**.
 
-In one **163.6-hour** trajectory, the runtime made seven early no-go decisions, pivoting an unsupported positive methodology claim into a rigorous audit study, followed by two late-stage rollbacks.
+In one **163.6-hour** trajectory, the runtime made seven early no-go decisions, shifting from trying to prove a method effective to auditing it, followed by two late-stage rollbacks.
 
 **Contextualizing this evidence:** These longitudinal traces showcase essential operational resilience—pruning dead ends, retaining counter-evidence, and dynamically scoping work. However, these author-operated campaigns cannot be equated with blind academic peer review. They function as illustrative case studies rather than objective, standardized benchmark evaluations.
 
@@ -256,7 +256,7 @@ Bloss0m translates these findings into practical architectural recommendations:
 1. **Standardized state machine interfaces:** The primary transferable asset of Argus is not four persona prompts, but four distinct control-plane interfaces:
    $$\text{Standing Intent} \xrightarrow{\text{Manager}} \text{Contract} \xrightarrow{\text{Planner/Engineer}} \text{Artifact} \xrightarrow{\text{Reviewer}} \text{Verified State} \xrightarrow{\text{Engine}} \text{Admission / Rollback}$$
 2. **Risk-tiered review policies:** Treat the Reviewer as a selective safety valve. Reserve independent reviewer models for high-impact, irreversible, or weakly tested tasks, while routing routine steps to lightweight self-review to mitigate the 2.75× token cost.
-3. **First-class negative memory:** Persist rejected routes with explicit failure reasons, transforming unsuccessful paths into durable defensive constraints.
+3. **Record failed attempts:** Save rejected approaches and why they failed so the agent can avoid repeating the same mistake.
 
 ## Artifacts and reproducibility
 
@@ -266,7 +266,7 @@ Evaluating Argus for real-world adoption requires assessing artifact transparenc
 - **Downstream artifacts:** The referenced [flash-linear-attention PR #1045](https://github.com/fla-org/flash-linear-attention/pull/1045) is a verifiable, merged open-source pull request optimizing an RWKV6 Triton kernel. While this confirms that the runtime produced tangible engineering artifacts, the downstream PR does not make the underlying runtime reproducible.
 - **Empirical verification status:** All performance numbers in this article, including the 78% SWE-Bench Pro resolve rate, represent author-reported results that await independent reproduction by the wider research community.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 Based on this analysis, Bloss0m provides the following technical guidance for platform architects:
 
@@ -278,7 +278,7 @@ Based on this analysis, Bloss0m provides the following technical guidance for pl
 
 ### When not to use it (anti-patterns)
 
-1. **Subjective or unconstrained generative tasks:** For open-ended creative writing or marketing copy lacking deterministic verifiers, an independent Reviewer simply applies another model's arbitrary stylistic preferences, tripling token consumption without improving objective quality.
+1. **Subjective or unconstrained generative tasks:** Without clear criteria for judging creative writing or marketing copy, an independent Reviewer may spend more tokens imposing its own stylistic preferences. The software benchmark does not tell us whether this improves the writing.
 2. **Low-latency, interactive applications:** Single-turn assistants, chatbots, and real-time coding auto-completers cannot tolerate the multi-second latency and overhead imposed by multi-role coordination and verification gating.
 3. **Superficial prompt mimicry:** Copying the Manager, Planner, Engineer, and Reviewer persona prompts into an unmanaged conversational loop without underlying snapshot rollbacks, durable event logs, and contract boundaries will only increase conversational noise.
 

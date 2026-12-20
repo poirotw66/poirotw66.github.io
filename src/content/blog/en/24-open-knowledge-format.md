@@ -9,11 +9,11 @@ tldr:
   - "Provenance, verification, lifecycle and attestation metadata do not replace retrieval, access control, or review workflows."
 audience:
   - "Engineers and PMs tracking AI product and industry signals"
-  - "Readers who want a fast brief before deciding whether to go deeper"
+  - "Readers who want a quick overview before deciding what to explore further"
 category: "Cloud & Platform"
 tags: ["AI Agent","RAG","Google Cloud","Knowledge Graph"]
 image: "/blog/24-open-knowledge-format/title_image.webp"
-subtitle: "The format is portable; provenance and approval still need governance"
+subtitle: "How to preserve sources and review history when moving knowledge between systems"
 cluster: "enterprise-rag"
 clusterRole: "support"
 clusterOrder: 3
@@ -25,15 +25,15 @@ showToc: true
 
 An enterprise agent is asked, "How do we calculate weekly active users (WAU)?" The answer is scattered across table schemas, metric definitions, scheduled queries, and runbooks. Even after retrieval finds a related document, there is another question: **How can that knowledge move between systems while preserving its provenance, version, and trust signals?**
 
-[Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/open-knowledge-format) offers a small file-based contract for knowledge exchange. It is **not a database, a retriever, or an agent runtime**. It is a portable directory of Markdown concepts and YAML metadata, readable by humans and agents.
+[Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/open-knowledge-format) defines how to organize knowledge for exchange. People and agents can read the Markdown documents and YAML metadata, and teams can track changes in Git.
 
-This revision follows the official **v0.2 specification**. The original v0.1 description does not cover today's provenance, lifecycle, and computation-attestation fields. Treat versions explicitly.
+This revision follows the official **v0.2 specification**. The original v0.1 description does not cover today's provenance, lifecycle, and computation-attestation fields. Check which version a file uses before interpreting its fields.
 
 > **Huahua in one sentence**
 >
-> OKF describes how knowledge is packaged and exchanged. Correct retrieval, authorization, and approval remain separate engineering problems.
+> Reading the WAU definition is one thing. Getting permission to query user records is another.
 
-## 1. The minimal OKF contract
+## 1. What does an OKF file need?
 
 An OKF bundle is a portable directory. Each concept is a Markdown document with YAML frontmatter. The **only universally required frontmatter key is `type`**. Fields such as `title`, `description`, `resource`, and `tags` are recommended, not mandatory. Consumers should tolerate unknown types and extra producer-defined fields.
 
@@ -46,7 +46,7 @@ business-knowledge/
     account-recovery.md
 ```
 
-An `index.md` can aid progressive navigation and a `log.md` can record history. Both are **optional reserved filenames** under v0.2. Concept files can link to each other using ordinary Markdown; a graph database is not required.
+Use `index.md` for a table of contents and `log.md` for a change history. Both are **optional reserved filenames** under v0.2. Concept files can link to each other using ordinary Markdown; a graph database is not required.
 
 ### An illustrative metric
 
@@ -67,7 +67,7 @@ using the product reporting timezone.
 The dataset owner maintains the source query and event definition.
 ```
 
-The document is portable and diffable. Merely supplying `type` **does not validate whether the metric statement is true**.
+You can move this file between systems and compare versions. The `type` field alone tells you nothing about the accuracy of the definition.
 
 ## 2. What v0.2 adds
 
@@ -91,11 +91,11 @@ Section 13 of the specification describes two noteworthy replacements:
 - The older `timestamp` is superseded by `generated.at`; consumers may retain a legacy fallback.
 - A body-level `# Citations` list is superseded by the `sources` frontmatter family; consumers may still parse legacy citations.
 
-Most other field families are optional additions. **Do not reject a v0.2 concept solely because it lacks `verified` or `sources`**. The format deliberately preserves minimal conformance and extensibility.
+Most other new fields are optional. **Do not reject a v0.2 concept solely because it lacks `verified` or `sources`**.
 
 ## 3. How an enterprise agent should use it
 
-Return to the WAU question. Finding a concept that says "WAU is weekly logins" is not proof of a valid business definition. A more defensible query path is:
+Return to the WAU question. Finding a concept that says "WAU counts people who logged in during the week" is not proof of a valid business definition. The agent can check that definition in four steps.
 
 1. **Locate a candidate concept** using type, names, indexes, and search.
 2. **Inspect provenance and lifecycle** with `sources`, `generated`, `verified`, and `status`. Treat absent fields as unknown.
@@ -113,17 +113,17 @@ The v0.2 **Attested Computation** concept type declares an interface using `runt
 | LLM Wiki / knowledge compilation | Analyze changes, draft updates, review, regression-test | Replace the authority of primary documents |
 | Agent runtime | Plan searches, invoke tools, answer or refuse | Authorization merely because the input uses OKF |
 
-An OKF bundle can be **one output artifact** of a knowledge-compilation pipeline: review the changes, export a source-linked and versioned bundle, and then index the approved release. Draft-to-release approval and rollback are **team governance mechanisms**, not a publication service built into OKF.
+After reviewing a change, a team can export an OKF bundle with sources, version information, and status, then index the approved release. The team still decides who can approve a release and how to restore an earlier version.
 
 ## 5. Acceptance checks before adoption
 
 - **Compatibility:** Read legacy `timestamp` and `# Citations` when necessary, and tolerate unknown `type` values.
-- **Provenance:** Sample-check that source URIs exist and actually support each claim.
+- **Provenance:** Follow a sample of source links and check whether they support the claims.
 - **Freshness:** Distinguish stale, withdrawn, unverified, and formally published content.
 - **Permissions:** A readable bundle does not automatically grant access to the underlying source; source URIs may themselves be sensitive.
 - **Attestation:** If using Attested Computation, inspect execution receipts and deterministic attester behavior instead of trusting LLM self-evaluation.
 
-**Scope:** OKF can help when knowledge must cross tools, support version review, and remain readable by people and agents. For a tiny, stable FAQ set, evaluate its management overhead before adding a new format layer.
+**Scope:** OKF can help when knowledge must cross tools, support version review, and remain readable by people and agents. For a short FAQ that rarely changes, consider whether maintaining the extra metadata is worth the effort.
 
 ## Sources and further reading
 

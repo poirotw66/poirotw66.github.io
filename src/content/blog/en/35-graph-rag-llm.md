@@ -1,6 +1,6 @@
 ---
-title: "GraphRAG: Relationship Retrieval, Multi-Hop Queries, and Evidence Boundaries"
-description: "A grounded guide to QCon AI GraphRAG: graph traversal, community summaries, Cypher, provenance, graph ETL costs, and controlled evaluation."
+title: "How GraphRAG Connects Evidence Across Documents"
+description: "A supplier lookup illustrates multi-hop retrieval in Cypher, the limits of stored relationships, and the cost of keeping a graph current."
 pubDate: 2026-07-02
 updatedDate: 2026-10-19
 tldr:
@@ -8,7 +8,7 @@ tldr:
   - "Benchmark simpler hybrid retrieval and query decomposition before adding graph extraction and maintenance."
 audience:
   - "Engineers and product teams interested in AI Engineering, implementation patterns, and technical trade-offs."
-  - "Readers who want actionable notes rather than marketing summaries."
+  - "Readers tracing contracts, products, and ownership across documents."
 category: "AI Engineering"
 tags: ["RAG","Knowledge Graph","Enterprise AI","AI"]
 cluster: "enterprise-rag"
@@ -21,7 +21,7 @@ image: "/blog/35-graph-rag-llm/title_image.webp"
 
 A user asks: "Which products owned by this supplier's parent company are covered by the same contract?" A retriever that selects five semantically similar chunks might find the supplier but miss ownership and product relationships scattered across documents.
 
-In her [QCon AI talk on GraphRAG](https://www.infoq.com/presentations/graph-rag-llm/), Cassie Shum discusses the data foundations needed to make complex enterprise context usable. A graph can make relationships **explicit and queryable** instead of burying them inside prose. But it is not a certificate of factual accuracy, and Cypher does not make hallucinations impossible.
+In her [QCon AI talk on GraphRAG](https://www.infoq.com/presentations/graph-rag-llm/), Cassie Shum discusses how to organize enterprise data so a model can connect scattered evidence. A graph records ownership as a relationship you can query directly. To know whether it still holds, you need to check the source.
 
 > **Huahua in one sentence**
 >
@@ -35,11 +35,11 @@ In her [QCon AI talk on GraphRAG](https://www.infoq.com/presentations/graph-rag-
 | Multi-hop relations | A→B and B→C live in separate sources | Explicit entity and edge paths |
 | Evidence tracing | Unclear which passage supports a relation | Source IDs and versions attached to nodes and edges |
 
-These tasks are not impossible without a graph. Hierarchical retrieval, query decomposition, reranking, and carefully grounded citations can also help. GraphRAG adds **another representation and query strategy**, with extraction and lifecycle costs.
+Hierarchical search, splitting a question into smaller queries, reranking results, and citing specific passages may also solve these problems. Building a graph adds the cost of extracting and maintaining relationships.
 
 ## 2. Two different graph retrieval patterns
 
-"GraphRAG" does not name a single immutable architecture. Distinguish at least:
+Two common GraphRAG designs answer different questions.
 
 1. **Local relationship traversal:** Query a modeled graph to follow company, product, or contract relations across hops.
 2. **Community-based global synthesis:** Cluster entities and relations, summarize communities, and answer broader corpus-wide questions. Microsoft's GraphRAG is a well-known implementation of this direction.
@@ -58,16 +58,16 @@ RETURN parent.name AS ParentCompany,
        collect(DISTINCT product.name) AS Products
 ```
 
-The query traverses **stored** relations predictably. It does not establish:
+This query answers only part of the opening question. It lists the parent company's products. To learn which ones the contract covers, we still need to check its terms and effective dates. Even the product list raises questions.
 
 - Whether `Acme Corp` was resolved to the correct legal entity.
 - Whether the ownership relationship is still effective.
 - Whether `OWNS_PRODUCT` came from verified records, old documents, or a guessed extraction.
 - Whether missing edges caused an incomplete product list.
 
-**Execution determinism is not source correctness.** Graph traversal can reduce some open-ended reasoning steps but cannot provide "100% accurate context" or eliminate hallucinations.
+A query can return the same answer every time and still refer to the wrong company.
 
-## 4. The hard part is knowledge ETL, not drawing a network
+## 4. What it takes to maintain a graph
 
 Turning documents into a usable graph requires several distinct controls:
 
@@ -84,7 +84,7 @@ LLMs can propose entities and relations; they do not automatically produce an au
 
 Store fields such as `source_document_id`, `source_span`, `source_version`, `valid_from`, and `valid_to` at the relation level where appropriate. A consequential answer should link its claims back to **actual source passages**.
 
-An `extraction_confidence` score is a signal, not a proof. Auditability still requires identity, access control, approved edits, and query traces.
+A `confidence_score` tells you how certain the extractor was about a relationship. Auditability still requires identity, access control, approved edits, and query traces.
 
 ## 5. Decide with a controlled benchmark
 
@@ -100,13 +100,11 @@ Include cases with same-name companies, two/three-hop questions, historical owne
 
 ### A subtle example of graph drift
 
-A historical source states "A used to be owned by B." If the ETL permanently materializes `SUBSIDIARY_OF` without dates, a perfectly executed query can still deliver an **outdated** answer. This is a time-validity and knowledge-lifecycle problem, not something a graph database fixes by default.
+A historical source states "A used to be owned by B." If the extraction process records `SUBSIDIARY_OF` without dates, the query can treat a former owner as the current one. Store the period of ownership and apply it when querying.
 
-## 6. Conclusion: a relationship index, not a safety certificate
+## 6. When is a graph worth building?
 
-GraphRAG's value is making entities, connections, and context across documents **explicitly queryable**, not guaranteeing better results than every other RAG design. Its success depends on both the task and the maintenance quality of the underlying data.
-
-If a simpler hybrid retriever passes the same evaluation, avoid adding graph infrastructure for its own sake. If the task repeatedly fails on cross-document relations, global summaries, or temporal constraints, a controlled graph PoC can establish whether the benefit justifies the cost.
+If hybrid search already finds the relevant contracts and product records, keep it. If the same questions repeatedly trip over ownership links, themes across documents, or effective dates, try building a graph from a small sample. Count how many answers improve, then measure how many records need updating when a contract changes. Both figures matter when deciding whether to maintain the graph.
 
 ## Sources and further reading
 

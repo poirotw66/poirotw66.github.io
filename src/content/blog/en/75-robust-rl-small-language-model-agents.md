@@ -1,6 +1,6 @@
 ---
 title: "Why Reinforcement Learning Breaks Small Language Models"
-description: "Gradient freezing, numerical overflow, and policy collapse when aligning 70M–500M SLMs with PPO, and what the capacity-headroom hypothesis explains. This article covers failure modes—not a slogan about moving toward robustness."
+description: "Gradient freezing, numerical overflow, and policy collapse when aligning 70M–500M SLMs with PPO, and what the capacity-headroom hypothesis explains."
 pubDate: 2026-07-29
 updatedDate: 2026-08-29
 tldr:
@@ -75,7 +75,7 @@ Research demonstrates that PPO's effectiveness on small models is not strictly d
 ![Capacity-headroom hypothesis](/blog/75-robust-rl-small-language-model-agents/x3.webp)
 *Figure 3: The capacity-headroom hypothesis. The x-axis is SFT perplexity (log scale), and the y-axis is the PPO reward delta. PPO reliably improves models only when the SFT prior is highly fluent (PPL < 20).*
 
-### The Golden Threshold of PPL < 20
+### Why did the results change around a perplexity of 20?
 Experimental charts reveal a **strong negative correlation between the SFT model's perplexity (PPL) and the reward gain achieved via PPO**, with a clear inflection point around $\text{PPL} \approx 20$:
 - **$\text{PPL} < 20$**: The model possesses sufficient linguistic fluency to keep generated samples within the Reward Model's reliable training distribution. Here, PPO delivers significant performance and reward enhancements.
 - **$\text{PPL} \in [20, 50]$**: Expected gains are marginal, and regressions may occur. In this regime, compute resources are better spent cleaning the SFT dataset or increasing the LoRA rank rather than forcing PPO.
@@ -87,7 +87,7 @@ Ablation studies further prove that without the three-layer safety mechanism, ev
 
 *Towards Robust Reinforcement Learning for Small-Scale Language Model Agents* provides a highly actionable PPO playbook for teams developing Edge Agents. It teaches us that when building AI Agents for resource-constrained environments, instead of blindly scaling parameters or abandoning PPO for DPO, we should first evaluate if our SFT PPL meets the threshold, and meticulously enforce floating-point precision and safety mechanisms.
 
-Only on a foundation of robust engineering scaffolding can compact SLMs truly exhibit intelligence that punches above their weight class.
+For example, a changing loss in the training log can hide the fact that the LoRA weights never updated.
 
 > **Huahua in one sentence**
 >
@@ -95,7 +95,7 @@ Only on a foundation of robust engineering scaffolding can compact SLMs truly ex
 >
 > **Huahua's engineering note**
 >
-> If you are applying RLHF to Edge models under 500M parameters, make sure your SFT stage achieves a PPL < 20 before starting PPO! Also, it is highly recommended to disable bf16 and use float32 during the PPO Loop—this will save you countless sleepless nights hunting down NaN crash bugs.
+> Perplexity near 20 marked a turning point in these 15 experiments. Check whether it holds for your model and corpus. If NaNs appear in the first few PPO steps, try switching the core loop from bf16 to float32 and see whether the errors persist.
 
 ## Reading path
 

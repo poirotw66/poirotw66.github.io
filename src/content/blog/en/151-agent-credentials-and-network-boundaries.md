@@ -50,7 +50,7 @@ The following is Bloss0m's engineering synthesis for examining the fictional wor
 | Network and outbound data | Retrieve approved dependencies and send necessary content under policy | Upload arbitrary logs, source code, or diagnostic bundles |
 | Evidence and subsequent actions | Preserve inspectable results and hand them to the next process | Treat a tool's success response as completed security verification |
 
-The table helps locate authority silently carried from one decision into another. Permission to read an error log does not authorize pasting the complete log into an external diagnostic service. Permission to run tests does not authorize those tests to use every cloud identity on the machine. Permission to generate a patch does not let the agent choose its own deployment account.
+Use the table to spot permissions that are easy to take for granted. Permission to read an error log does not authorize pasting the complete log into an external diagnostic service. Permission to run tests does not authorize those tests to use every cloud identity on the machine. Permission to generate a patch does not let the agent choose its own deployment account.
 
 NIST's [SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final), published in 2020, focuses trust on resources and access decisions rather than granting it merely because an account is on an internal network or an asset belongs to the organization. Applied to agents, the engineering implication is that running inside a controlled network does not answer which identity may perform which action on a resource. This is not a forensic conclusion about the disputed report.
 
@@ -78,7 +78,7 @@ Identity introduces another distinction. An agent service account, a developer's
 
 For the fictional team, useful evidence should answer which task produced a patch, where tests ran, which identity was used, which destinations received requests, which actions were refused or escalated, who accepted the changes, and who authorized deployment.
 
-This is Bloss0m's audit-design recommendation, not a statement that any one product currently records all those facts. Chat alone can miss subprocess and server-side actions. Network records alone may not identify the task behind a connection. Correlatable work and action identifiers are needed to connect provenance, execution, and acceptance decisions. Logs should also redact secrets: improving traceability should not create another full copy of a credential.
+This is Bloss0m's audit-design recommendation, not a statement that any one product currently records all those facts. Chat alone can miss subprocess and server-side actions. Network records alone may not identify the task behind a connection. Use task and action IDs to link each request to the operations it triggered and the person who approved the result. Logs should also redact secrets: improving traceability should not create another full copy of a credential.
 
 If a test shows an attempted unapproved connection, the first questions should be which layer blocked it, whether the identity remains valid, and whether the environment has other available channels. An agent's verbal acknowledgment is insufficient. Stopping work, revoking identity, and preserving evidence should be handled by operational controls. This remains a conceptual scenario, not a claim that these steps occurred in any named case.
 
@@ -86,6 +86,6 @@ If a test shows an attempted unapproved connection, the first questions should b
 >
 > Approval to complete a task needs several testable authorizations: where execution happens, whose identity it uses, which data it can access, and where results can go. A conversational yes cannot replace those boundaries.
 
-A bounded check teams can perform is to take a synthetic task with no real secrets and mark each authority transition between reading a copy, running tests, retrieving dependencies, submitting a patch, and authorizing deployment. At each transition, identify who can actually prevent the next step after refusal. Product adoption should rest on those inspectable conditions and the organization's data policy, rather than speculation about a disputed report or an agent's apparent ability to finish work smoothly.
+Try a simulated task that uses no real secrets. Track how permissions change as the agent reads a copy of the code, runs tests, requests dependencies, and submits a patch for deployment approval. At each transition, identify who can actually prevent the next step after refusal. Product adoption should rest on those inspectable conditions and the organization's data policy, rather than speculation about a disputed report or an agent's apparent ability to finish work smoothly.
 
 Make two lists for the same task. Use the [AgentCore consent example](/en/blog/104-aws-agentcore-consent-portal/) to identify who can approve each action and the [Epoch evaluation incident](/en/blog/155-epoch-agent-evaluation-egress/) to review which sites the test environment can reach.

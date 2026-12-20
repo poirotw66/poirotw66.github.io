@@ -67,14 +67,14 @@ const activeProjectSpecs = isEn
       {
         slug: 'clubhouse-games',
         status: '進行中',
-        note: '把既有遊戲合集擴寫成 One-shot／Few-shot AI 遊戲開發實驗中心。',
-        next: '建立第一份可比較的實驗紀錄：Prompt、Shot 數、修正次數、耗時與可玩性。',
+        note: '用現有的遊戲規格做實驗，看看只給 AI 一次或幾次指令，它能把遊戲做到什麼程度。',
+        next: '記下每次實驗用的提示詞、下了幾次指令、修改幾次、花了多久，再比較遊戲的可玩性。',
       },
       {
         slug: 'agentic-ai-platform',
-        status: '參考系統持續演進',
+        status: '持續改進參考系統',
         note: '持續把 Agent 平台實驗整理成企業可以重複採用的架構模式。',
-        next: '串起協作、MCP、評測、可觀測性與治理，形成可查驗的交付路徑。',
+        next: '記錄 Agent 如何協作、透過 MCP 呼叫工具，以及如何評測、監控與管理系統，讓團隊交付前能逐項檢查。',
       },
     ];
 const activeProjects = activeProjectSpecs.flatMap((spec) => {
@@ -94,7 +94,7 @@ const researchQueue = isEn
       { status: 'Watching', title: 'Self-improving and computer-use agents', body: 'Track reliability, security boundaries, and where autonomous interaction becomes useful in enterprise workflows.' },
     ]
   : [
-      { status: '正在驗證', title: '企業 Agent 評測與可觀測性', body: '如何把任務成功率、Trace、成本、延遲與人工覆核連成同一套判斷？' },
+      { status: '正在驗證', title: '企業 Agent 評測與可觀測性', body: '評估 Agent 表現時，如何綜合考量任務成功率、執行紀錄、成本、延遲和人工複核結果？' },
       { status: '下一步', title: 'Agent Memory 與 Context Engineering', body: '比較長期記憶、檢索更新、遺忘風險與長任務 Context 策略。' },
       { status: '持續觀察', title: '自我改進與 Computer-use Agent', body: '追蹤可靠性、安全邊界，以及自主操作在企業工作流中真正有用的場景。' },
     ];
@@ -103,25 +103,25 @@ const researchQueue = isEn
 <Layout
   title={isEn ? 'Now: Research, Signals & Side Projects | Bloss0m' : 'Now｜研究、技術追蹤與 Side Projects'}
   description={isEn
-    ? 'What Bloss0m is tracking, researching, and building now: daily AI signals, active workstreams, side projects, and the research queue.'
-    : 'Bloss0m 現在正在追蹤、研究與建造的內容：每日 AI 技術訊號、工作方向、Side Project 與研究佇列。'}
+    ? 'See which AI developments Bloss0m is following, how current projects are going, and which questions are up next.'
+    : '看看 Bloss0m 最近關注的 AI 技術、進行中的研究與個人專案，以及接下來想驗證的問題。'}
   lang={lang}
 >
   <div class="content-region now-page">
     <HubHero
       kicker="NOW / BUILDING IN PUBLIC"
-      title={isEn ? 'What Bloss0m is tracking and building now' : 'Bloss0m 現在正在追蹤與建造什麼'}
+      title={isEn ? 'What Bloss0m is tracking and building now' : 'Bloss0m 最近在研究什麼、做哪些專案？'}
       lead={isEn
-        ? 'Daily AI signals, active research, and side-project progress, published as a living engineering log.'
+        ? 'Follow daily AI developments, current research, and progress on side projects.'
         : '每日追蹤 AI 技術發展，公開目前的研究方向與 Side Project 進度。'}
       meta={isEn
-        ? `Last updated ${formatDate(latestUpdateTime)} · Important signals are published as they emerge.`
-        : `最近更新：${formatDate(latestUpdateTime)} · 每日追蹤，有重要訊號即發布。`}
+        ? `Last updated ${formatDate(latestUpdateTime)} · I post updates when there’s significant news.`
+        : `最近更新：${formatDate(latestUpdateTime)} · 每天追蹤技術動態，有重要消息就更新。`}
       avatarSrc="/brand/bloom-mark-180.webp"
       avatarAlt=""
       stats={[
-        { value: dailySignals.length, label: isEn ? 'latest signals shown' : '則最新技術訊號' },
-        { value: roadmap.items.length, label: isEn ? 'active directions' : '條進行中方向' },
+        { value: dailySignals.length, label: isEn ? 'recent updates' : '則最新技術動態' },
+        { value: roadmap.items.length, label: isEn ? 'ongoing projects' : '項進行中的工作' },
         { value: activeProjects.length, label: isEn ? 'active side projects' : '個進行中專案' },
       ]}
     />
@@ -133,8 +133,8 @@ const researchQueue = isEn
       />
       <p class="now-section-lead">
         {isEn
-          ? 'Models, agents, MCP, developer tools, and enterprise adoption. Tracked daily; published when a signal deserves technical context.'
-          : '追蹤模型、Agent、MCP、開發工具與企業採用。每日觀察，有值得判讀的訊號就發布。'}
+          ? 'I follow models, agents, MCP, and developer tools daily and write about what changes mean for teams using them.'
+          : '每天追蹤模型、Agent、MCP 和開發工具的變化，也關注企業怎麼使用這些技術。'}
       </p>
       <ol class="now-radar-list">
         {dailySignals.map((post) => (
@@ -151,27 +151,27 @@ const researchQueue = isEn
               <p>{post.data.description}</p>
             </div>
             <a class="section-cta" href={toLocalizedPath(`/blog/${blogSlug(post)}/`, lang)}>
-              {isEn ? 'Read signal →' : '閱讀訊號 →'}
+              {isEn ? 'Read article →' : '閱讀文章 →'}
             </a>
           </li>
         ))}
       </ol>
       <p class="now-section-action">
         <a class="btn btn-secondary" href={toLocalizedPath('/blog/?lane=pulse', lang)}>
-          {isEn ? 'Browse all frontier signals' : '查看全部前沿觀測'}
+          {isEn ? 'Browse all updates' : '查看所有技術動態'}
         </a>
       </p>
     </section>
 
-    <section class="hub-section now-section" aria-label={isEn ? 'Current directions' : '目前努力方向'}>
+    <section class="hub-section now-section" aria-label={isEn ? 'Current directions' : '研究方向'}>
       <SectionHeading
-        kicker={isEn ? 'CURRENT DIRECTIONS' : '目前努力方向'}
-        title={isEn ? 'Long-term workstreams in motion' : '正在長期推進的工作線'}
+        kicker={isEn ? 'CURRENT DIRECTIONS' : '研究方向'}
+        title={isEn ? 'Ongoing work' : '我持續在做的事'}
       />
       <p class="now-section-lead">
         {isEn
-          ? 'Each direction has a current stage, concrete next step, and public evidence.'
-          : '每條方向都公開目前階段、近期進展與可查驗的延伸資源。'}
+          ? 'See the latest progress, next steps, and related resources for each topic.'
+          : '每個主題都列出目前進度、最近的成果和相關資料。'}
       </p>
       <ol class="now-direction-list">
         {roadmap.items.map((item, index) => (
@@ -207,12 +207,12 @@ const researchQueue = isEn
     <section class="hub-section now-section" aria-label={isEn ? 'Side projects' : 'Side Projects'}>
       <SectionHeading
         kicker="SIDE PROJECTS"
-        title={isEn ? 'Projects moving forward' : '正在往前推進的 Side Projects'}
+        title={isEn ? 'Active side projects' : '進行中的個人專案'}
       />
       <p class="now-section-lead">
         {isEn
-          ? 'Stage and next milestone are shown instead of arbitrary completion percentages.'
-          : '以目前階段與下一個里程碑呈現進度，不使用沒有依據的完成百分比。'}
+          ? 'See where each project stands and what comes next.'
+          : '看看每個專案做到哪裡，下一步打算完成什麼。'}
       </p>
       <div class="now-project-groups">
         <div>
@@ -246,9 +246,9 @@ const researchQueue = isEn
       </div>
     </section>
 
-    <section class="hub-section now-section" aria-label={isEn ? 'Research queue' : '研究佇列'}>
+    <section class="hub-section now-section" aria-label={isEn ? 'Research queue' : '待研究的問題'}>
       <SectionHeading
-        kicker={isEn ? 'RESEARCH QUEUE' : '研究佇列'}
+        kicker={isEn ? 'RESEARCH QUEUE' : '待研究的問題'}
         title={isEn ? 'Questions waiting to be tested' : '接下來要研究與驗證的問題'}
       />
       <ol class="now-research-list">
@@ -268,11 +268,11 @@ const researchQueue = isEn
     <section class="hub-section now-follow" aria-labelledby="now-follow-title">
       <div>
         <p class="section-kicker">{isEn ? 'FOLLOW THE WORK' : '持續追蹤'}</p>
-        <h2 id="now-follow-title">{isEn ? 'Choose the signal you want to follow' : '選擇你想持續追蹤的方式'}</h2>
+        <h2 id="now-follow-title">{isEn ? 'Choose how to follow updates' : '選擇你想持續追蹤的方式'}</h2>
         <p>
           {isEn
             ? 'Use RSS for new writing, GitHub for source changes, or email for the small digest pilot.'
-            : '透過 RSS 追蹤新文章、GitHub 查看程式變化，或加入小規模 Email 摘要測試。'}
+            : '用 RSS 訂閱新文章，到 GitHub 查看程式更新，或報名試閱電子報。'}
         </p>
       </div>
       <div class="btn-group">

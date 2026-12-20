@@ -30,7 +30,7 @@ image: "/blog/152-pstack-poteto-mode-usage-guide/title_image.webp"
 imageAlt: "花花操作銅製轉轍器，把載著空白任務紙的小車導向檢查拱門，象徵選擇工作流程與驗證交付。"
 ---
 
-安裝完 pstack，看到 `/how`、`/architect`、`/arena`、`/interrogate` 一長串名稱，很容易把第一個問題變成「我該照什麼順序使用它們？」[官方使用指南](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md)給的入口其實很集中：先用 `/poteto-mode` 說清楚任務，讓它選擇工作流程，再在需要特定產出時直接指定其他 skill。
+安裝完 pstack，看到 `/how`、`/architect`、`/arena`、`/interrogate` 一長串名稱，你可能會想：「我該照什麼順序用這些指令？」[官方使用指南](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-help/SKILL.md)建議先從一個指令開始：先用 `/poteto-mode` 說清楚任務，讓它選擇工作流程，再在需要特定產出時直接指定其他 skill。
 
 這篇文章寫給已安裝、卻還不知道怎麼開始的開發者。要解決的問題是：**如何把「幫我做好」改成 Agent 能執行、你也能驗收的任務？** pstack 提供任務分類、分工與驗證的做法；你仍需要定義什麼結果才算完成。
 
@@ -38,7 +38,7 @@ imageAlt: "花花操作銅製轉轍器，把載著空白任務紙的小車導向
 
 ## 先理解 skill、playbook 與 principle
 
-pstack 把工程習慣寫成可供 Agent 讀取的 instructions、參考文件與工作流程。[README](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/README.md)將目標放在程式碼品質與可驗證性；這是作者提出的設計方向，不能直接當成採用後必然改善品質的實測證據。
+pstack 把工程師常用的做法整理成指示、參考文件和工作流程，讓 Agent 能照著執行。[README](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/README.md)將目標放在程式碼品質與可驗證性；這是作者提出的設計方向，不能直接當成採用後必然改善品質的實測證據。
 
 實際使用時，三個層次分清楚就夠了：
 
@@ -50,7 +50,7 @@ pstack 把工程習慣寫成可供 Agent 讀取的 instructions、參考文件�
 
 > **花花的一句話**
 >
-> 交給 pstack 的第一件事，是定義一個能被證據判定完成的任務；skill 名稱可以之後再學。
+> 先說清楚要做什麼、怎麼檢查有沒有做對。至於每個 skill 叫什麼名字，可以慢慢學。
 
 ## 已經安裝，接下來做什麼？
 
@@ -72,7 +72,7 @@ pstack 把工程習慣寫成可供 Agent 讀取的 instructions、參考文件�
 4. 已經知道哪些重現步驟、檔案或錯誤？
 5. 這次可以改到哪裡，哪些動作要留給你？
 
-不必每次填滿五項，也不需要替 Agent 排定 `/how → /architect → /arena → /interrogate`。流程本來就會按情境選擇；手動加一長串技能，容易把注意力移到「有沒有跑完儀式」，反而模糊了交付目標。
+不必每次填滿五項，也不需要替 Agent 排定 `/how → /architect → /arena → /interrogate`。pstack 會根據任務挑選技能。若事先列了一長串步驟，很容易只顧著確認每一步都跑過，卻忘了檢查問題到底解決了沒。
 
 下面六個範例均為**示意任務**。請替換成專案實際的路徑、指令與資料；提示詞裡要求的證據，是你應向 Agent 索取的交付物，不是本文已取得的結果。
 
@@ -89,7 +89,7 @@ pstack 把工程習慣寫成可供 Agent 讀取的 instructions、參考文件�
 保留無關修改，不要 commit 或部署。
 ```
 
-這個要求把「看起來正常」拆成可檢查的行為。你要驗收的是實際頁面寬度、內容可讀性與變更範圍；build 通過只能證明部分建置條件成立。如果程式碼區塊需要自己橫向捲動，也應檢查它有沒有連帶撐寬整個頁面。這是本文對此示例提出的驗收設計。
+即使建置成功，也得打開頁面，確認內容看得清楚、整頁不會左右滑動，再檢查修改範圍。程式碼區塊可以有自己的橫向捲軸，只要它沒有把整個頁面撐寬就好。
 
 ## 範例二：新增輸出格式，保住既有 CLI 使用方式
 
@@ -117,7 +117,7 @@ JSON 要包含 id、status 與 message。
 列出比較方式、結果與尚未涵蓋的情境，不要 commit。
 ```
 
-這符合 [Refactoring 的定位](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-mode/SKILL.md)：改結構，同時保留行為。本文建議至少包含空內容、中文、英文與含程式碼的樣本；樣本一致是這些案例的證據，不能升級成「所有輸入都已證明等價」。
+這符合 [Refactoring 的定位](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/poteto-mode/SKILL.md)：改結構，同時保留行為。本文建議至少包含空內容、中文、英文與含程式碼的樣本；即使所有樣本的輸出都一樣，也只能確認這幾種情況沒有改變。
 
 ## 範例四：先調查，不讓疑問直接變成修改
 
@@ -145,7 +145,7 @@ JSON 要包含 id、status 與 message。
 無法驗證的疑慮另列為限制，不要當成已確認 bug。
 ```
 
-依 [interrogate 的規則](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/interrogate/SKILL.md)，審查者嘗試用實際執行證明失敗，主流程再重跑並篩選發現；它的交付是報告，不是自動套用修正。「沒有驗證成立的發現」也是有效結果，不應為了湊清單硬列風險。
+依 [interrogate 的規則](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/interrogate/SKILL.md)，審查者嘗試用實際執行證明失敗，主流程再逐一重跑，只把能確認的問題寫進報告，不會自動修改程式。如果沒有重現任何問題，就照實說明。
 
 若問題是「這個小改動會不會影響 diff 之外的其他地方」，[blast-radius](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/blast-radius/SKILL.md)更貼近需求。它會追查外部依賴、資料格式與呼叫關係，並嘗試執行程式來證明關鍵安全假設。兩者回答的問題不同，無須每次全部啟動。
 
@@ -162,7 +162,7 @@ JSON 要包含 id、status 與 message。
 先停在設計檢查點，等我看過再填入實作；不要 commit。
 ```
 
-官方 [architect skill](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/architect/SKILL.md)包含理解現有系統、比較草圖、整合設計與實作；人工檢查點是明確選入的行為。這個示例適用於遠端來源已是已知需求的情況；若只是模糊的未來可能性，本文建議先評估是否值得增加抽象層。
+官方 [architect skill](https://github.com/cursor/plugins/blob/c742dd61706fbacc1b95f1a20b7b988cf096ce6c/pstack/skills/architect/SKILL.md)包含理解現有系統、比較草圖、整合設計與實作；如果想先看設計，就要明確要求它暫停。這個例子假設專案已確定需要遠端來源。若只是模糊的未來可能性，本文建議先評估是否值得增加抽象層。
 
 ## 什麼時候直接點名其他 skill？
 
@@ -187,7 +187,7 @@ Skill 文件可以被不同工具閱讀，但文件裡的工具名稱、模型�
 
 <!-- role-comparison -->
 
-| 環境 | 任務入口 | 模型設定與編排 | 應核對的邊界 |
+| 環境 | 任務入口 | 模型設定與編排 | 使用前要確認什麼 |
 | --- | --- | --- | --- |
 | Cursor | `/poteto-mode` | `/setup-pstack` 寫入 Cursor 規則 | Custom Mode、子代理與 `/loop` 的實際可用性 |
 | Claude Code | `/pstack:poteto-mode` | 官方 adapter 將模型規則映射到 `~/.claude/rules/pstack-models.md` | 非 Claude 模型與 Cursor 專屬功能的替代或略過 |

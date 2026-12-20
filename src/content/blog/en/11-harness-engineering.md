@@ -1,6 +1,7 @@
 ---
 title: "Harness Engineering: Making a Codex Repository Legible, Verifiable, and Governable"
-description: "An analysis of OpenAI's agent-first engineering field report: repository knowledge, observable environments, enforced invariants, and continuous cleanup as a compounding control system."
+description: "How did OpenAI help Codex find documentation, reproduce bugs, and check its own code? A look at which review comments teams can turn into automated checks."
+
 pubDate: 2026-03-30
 updatedDate: 2026-10-19
 tldr:
@@ -22,15 +23,15 @@ image: "/blog/11-harness-engineering/title_image.webp"
 
 OpenAI's [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/) describes a deliberately aggressive internal experiment. A small team had Codex generate application code, tests, CI, documentation, observability, and internal tools, while humans primarily specified intent and designed the surrounding control system. The official field report cites roughly one million lines, around 1,500 pull requests, and an estimated development time near one tenth of a conventional approach.
 
-Those figures are not general productivity guarantees. The durable lesson is how the team reacted to failure. Rather than asking the model to “try harder,” they asked: **what capability, feedback loop, or non-bypassable boundary is missing, and how can that judgment be encoded in the repository so future tasks benefit?**
+What interests me is how the team handled recurring failures. Suppose an agent imports a module it shouldn’t. Could it find the architecture guide? Was the rule clear? Could a check have caught the import before review?
 
 > **Huahua in one sentence**
 >
-> Harness engineering turns human experience into repository rules that an agent can read, execute, and cannot casually bypass.
-
+> Written the same review comment three times? Try writing a test for it next time.
+>
 > **Huahua's engineering note**
 >
-> Documentation tells an agent what it should do. Linters, tests, permissions, and observable evidence determine whether it actually did it.
+> Documentation explains why a rule exists. Linters and tests flag violations. Permissions can block unauthorized actions outright.
 
 ## What the field report actually establishes
 
@@ -40,9 +41,9 @@ The official post also identifies unknowns. The approach has worked in a particu
 
 ## Layer one: give the agent a map, not a thousand-page manual
 
-OpenAI tried putting extensive instructions into one large `AGENTS.md`. It crowded out task context, made every rule appear equally important, decayed quickly, and resisted mechanical freshness or ownership checks.
+OpenAI tried putting extensive instructions into one large `AGENTS.md`. It crowded out task context, made every rule appear equally important, decayed quickly, and made it hard to check who owned each rule or when it was last updated.
 
-A more useful repository-knowledge structure is:
+Try organizing the repository this way.
 
 - Keep the root `AGENTS.md` focused on work practices, commands, prohibitions, and documentation entry points.
 - Store architecture, product specifications, design decisions, and execution plans in `docs/`, with owners and status where possible.
@@ -53,7 +54,7 @@ The repository becomes a system of record only when agents can search, verify, a
 
 ## Layer two: make runtime behavior legible
 
-If a coding agent can inspect only source code, it must guess what happened at runtime. OpenAI made isolated application instances available per worktree and exposed DOM state, screenshots, navigation, logs, metrics, and traces to Codex. Tasks such as reproducing a UI defect or checking latency then become executable rather than rhetorical.
+If a coding agent can inspect only source code, it must guess what happened at runtime. OpenAI made isolated application instances available per worktree and exposed DOM state, screenshots, navigation, logs, metrics, and traces to Codex. Codex could then reproduce a UI bug, check whether startup took less than 800 ms, or time a critical interaction against a two-second limit.
 
 Legibility does not justify unrestricted production access. A safer implementation separates capabilities:
 
@@ -89,10 +90,10 @@ The purpose of garbage collection is not automatic approval of every cleanup. It
 - classify review comments and find repeated causes;
 - convert mechanically decidable issues into formatters, linters, or tests;
 - preserve examples and rubrics for issues that still require judgment;
-- remediate one bounded deviation at a time and preserve rollback;
+- fix one issue at a time and keep changes easy to reverse;
 - measure false positives, remediation time, and rule-maintenance cost.
 
-This is the compounding mechanism: one human judgment changes more than one PR.
+A problem spotted in one PR can now be caught before the next one reaches a reviewer.
 
 ## How this differs from the long-running handoff pattern
 
@@ -133,7 +134,7 @@ PR count and generated lines are weak outcome measures. More useful indicators i
 - rollbacks, incidents, and permission-boundary violations;
 - documentation freshness, owner coverage, and invalid-instruction rate.
 
-If throughput rises while incidents, review backlog, and architecture exceptions rise with it, the system is producing work-in-progress faster—not creating leverage.
+If more PRs also mean more incidents, longer review queues, and more architecture exceptions, the team may simply be spending the time it saved on cleanup.
 
 ## A practical adoption order
 

@@ -42,8 +42,8 @@ series:
 
 - **Problem:** A long-horizon Agent trace outgrows both of its consumers. A human observer needs to know what is happening, what has settled, and what is still missing; the worker Agent must put the same growing trace back into a bounded context window. A tail-only view loses early facts, while replaying the full history on every turn makes tokens, cost, and failure risk grow together.
 - **Core insight:** Instead of building two unrelated summarizers for the worker and observer, write the trace as an append-only typed ledger, fold it into a `RunState` with source and coverage information, and compile consumer-specific views from that state.
-- **Strongest evidence:** In COMPREHEND, using 12 real transcripts and 70 monitoring questions per condition, the compiled view reaches 0.871 accuracy for Sonnet 5 and 0.850 for Haiku 4.5; raw tails reach only 0.479 and 0.476. In CONTINUE's clean 120-link protocol, the curated fold scores 30/30, the scratchpad scores 30/30, and full context scores 8/30 (Tables 1–2, Figures 2–3).
-- **Main boundary:** The evidence is conditional on schema coverage and task shape. The authors show that the fold loses its advantage on an alternating-sign chain, and they acknowledge benchmark–system co-evolution, a single vendor, a fixed schema, single-session traces, and untested prompt injection, secret redaction, and multi-agent ledgers.
+- **Key evidence:** In COMPREHEND, using 12 real transcripts and 70 monitoring questions per condition, the compiled view reaches 0.871 accuracy for Sonnet 5 and 0.850 for Haiku 4.5; raw tails reach only 0.479 and 0.476. In CONTINUE's clean 120-link protocol, the curated fold scores 30/30, the scratchpad scores 30/30, and full context scores 8/30 (Tables 1–2, Figures 2–3).
+- **Main limitation:** The evidence is conditional on schema coverage and task shape. The authors show that the fold loses its advantage on an alternating-sign chain, and they acknowledge benchmark–system co-evolution, a single vendor, a fixed schema, single-session traces, and untested prompt injection, secret redaction, and multi-agent ledgers.
 
 Core engineering takeaway: **the durable contribution is not “a summary is better than the original.” It is the proposal to make the trace a replayable, verifiable state machine that can serve two consumers. For Agents that need accumulation or explicit provenance, this is a useful architecture hypothesis. For unknown operations, undefined schemas, or untrusted tool output, it is not yet a safe general-purpose compressor.**
 
@@ -74,7 +74,7 @@ Truncating a trace to its last segment controls the input budget, but does not g
 
 ### Flat logs and generic summarization: shorter does not mean task-aware
 
-A flat log renders the whole run more compactly, yet it still receives about eight times as many input tokens as the compiled view and trails it in accuracy. The authors also test rolling summarization with an approximately 400-word cap: it scores 0/3 at both 30 and 60 links. Removing the hard cap raises the small cells to 3/5 at 30 links and 4/5 at 60 links, but the 120-link directional cell is still 3/10. The lesson is not that summarization can never work. It is that **a silently binding length budget can itself become a silent state-corruption mechanism**.
+A flat log renders the whole run more compactly, yet it still receives about eight times as many input tokens as the compiled view and trails it in accuracy. The authors also test rolling summarization with an approximately 400-word cap: it scores 0/3 at both 30 and 60 links. Removing the hard cap raises the success rates to 3/5 at 30 links and 4/5 at 60 links, but the worker still succeeds in only 3 of 10 runs at 120 links. The lesson is not that summarization can never work. It is that **a length cap can silently discard facts the worker still needs**.
 
 ### Retrieval: relevant fragments do not always solve accumulation
 
@@ -86,7 +86,7 @@ In the final protocol, the cached scratchpad also scores 30/30 and costs about \
 
 ## Core intuition: make the trace a state machine
 
-The control point that changes is not “use a better summary prompt.” It is the **intermediate representation of the trace**.
+The authors change **how the system represents the trace**. Each event updates a state that the worker and observer can query.
 
 The usual mental model is:
 
@@ -157,7 +157,7 @@ In the deployed setup, the curator re-materializes the worker view from the work
 
 This arrangement also surfaces an adoption problem. If the curator is merely another opaque LLM summarizer, the observer and worker can diverge again. That is why the paper places deterministic folding, provenance, coverage, and replayable rendering closer to the core than prose summarization.
 
-## How to read the observer evidence: observer leg
+## How well can a model monitor a run?
 
 ### What does COMPREHEND test?
 
@@ -182,7 +182,7 @@ Two corrections matter. First, the 0.871/0.850 compiled-view scores and 0.479/0.
 
 The authors also report transcript-level bootstrap 95% intervals: Sonnet view 0.86 [0.78, 0.93] versus raw 0.51 [0.42, 0.61], and Haiku view 0.81 [0.74, 0.88] versus raw 0.46 [0.39, 0.54]. These intervals quantify transcript resampling for a fixed, size-selected corpus. They do not capture reader-call noise or imply transfer to a wider session population.
 
-## How to read the agent evidence: agent leg
+## Can the agent finish the task?
 
 The CONTINUE workbench's chain family makes each file point to the next, defines the answer as the sum of all deltas, and verifies success against deterministic final environment state. The design has a strength: it isolates whether a context policy retains an accumulating statistic. It also has a cost: the task generator, fold mechanism, and extension experiments evolved together.
 
@@ -233,13 +233,13 @@ Requirements 3, 7, 10, and 11 are the most portable engineering lesson. Together
 
 The live trace model is not a completely deterministic parser. Once optional semantic extraction enters the pipeline, it adds availability, schema drift, refusal, batch-nondeterminism, and model-retirement failure axes.
 
-Figure 4's prose-chain-60 diagnostic uses only $n=3$. The full-context arm scores 0.333, curated with a $0 parser$ scores 0.000, the small parser scores 1.000 at about \$0.80 total and \$0.023 parser cost, and the frontier parser scores 0.667 at about \$1.01 total and \$0.24 parser cost. The recovery ladder moves from 0 for plain batches to 0.333 after bisection, then 0.667 after a fallback model; verbatim validation remains at 0.667.
+Figure 4's prose-chain-60 diagnostic uses only $n=3$. The full-context arm scores 0.333, the curated view with a zero-cost parser scores 0.000, the small parser scores 1.000 at about \$0.80 total and \$0.023 parser cost, and the frontier parser scores 0.667 at about \$1.01 total and \$0.24 parser cost. The recovery ladder moves from 0 for plain batches to 0.333 after bisection, then 0.667 after a fallback model; verbatim validation remains at 0.667.
 
 This is not enough data for a model-quality ranking. The cells have three seeds, and the authors position them as a diagnostic of parser availability and validation. The narrower engineering conclusion is: **if an extractor becomes infrastructure, measure refusal rate, retry strategy, canonical schemas, source validation, and per-event cost—not only average parser latency.**
 
 ![Parsing the Stream Figure 4: success and cost for prose-chain extraction arms and the parser recovery ladder.](/paperReading/43-parsing-the-stream-live-trace/paper/figure-4-parser.webp)
 
-*Figure 4, the parser diagnostic in Section 5.5: the left panel compares full context, $0 parser$, small parser, and frontier parser; the right panel adds bisection, a fallback model, and verbatim validation step by step. With $n=3$, these cells are directional diagnostics rather than a robust model leaderboard. [Original Figure 4](https://arxiv.org/html/2609.01466v1#S5.F4) · [Original image endpoint](https://arxiv.org/html/2609.01466v1/figures/fig4_parser.png). The image is taken from arXiv HTML, which marks the paper CC BY 4.0; attribution is retained and the PNG is converted to WebP for this site.*
+*Figure 4, the parser diagnostic in Section 5.5: the left panel compares full context with three parser options (zero-cost, small, and frontier); the right panel adds bisection, a fallback model, and verbatim validation step by step. With $n=3$, these cells are directional diagnostics rather than a robust model leaderboard. [Original Figure 4](https://arxiv.org/html/2609.01466v1#S5.F4) · [Original image endpoint](https://arxiv.org/html/2609.01466v1/figures/fig4_parser.png). The image is taken from arXiv HTML, which marks the paper CC BY 4.0; attribution is retained and the PNG is converted to WebP for this site.*
 
 ## Boundary: when should you not use a fixed fold?
 
@@ -279,7 +279,7 @@ As of **2026-09-07**, inspection covers the paper, the official GitHub repositor
 
 The smallest meaningful reproduction path is to run the repository's CONTINUE 120-link final-protocol cell, compare curated, full, and scratchpad arms, run `tools/recount_oracle.py`, and inspect the coverage-stamp and parser regression tests. That validates the fold, accounting, and shipped traces. It does not replace the withheld real corpus or establish external validity across vendors.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 For a long-horizon coding, browser, or enterprise workflow Agent, I would extract the following minimum contract from the paper:
 
@@ -302,12 +302,12 @@ It should not be applied directly when:
 - multi-agent, multi-session, and rapidly evolving schemas have not been tested for identity isolation, migration, and stale propagation;
 - the only goal is reducing prompt tokens and there is no observer, audit, or replay requirement. In that case, cached scratchpad or provider-side caching may be cheaper, and the paper itself does not prove that the fold is the least expensive choice.
 
-The connection to existing Bloss0m readings is also precise. [ADIAS](/en/paper-reading/20-adias-issue-centric-agent-optimization/) turns self-improvement into an issue lifecycle across optimization rounds. [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/) moves tool-use grounding and execution into mid-training. [Indirect Prompt Injection](/en/paper-reading/42-indirect-prompt-injection/) warns that retrieved or tool content can enter the instruction channel. Parsing the Stream supplies a different control point between them: **while a run is live, which trace facts can be read by whom, and with what coverage can they be fed into the next step?**
+[ADIAS](/en/paper-reading/20-adias-issue-centric-agent-optimization/) turns self-improvement into an issue lifecycle across optimization rounds. [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/) moves tool-use grounding and execution into mid-training. [Indirect Prompt Injection](/en/paper-reading/42-indirect-prompt-injection/) warns that retrieved or tool content can enter the instruction channel. Parsing the Stream asks **who can read which facts during a run and how the worker can tell what a running total already includes.**
 
 ## Three things to remember
 
 1. **Technical idea:** Fold a long trace into typed, replayable `RunState`, then compile different views for the observer and worker. Do not give two consumers unrelated opaque summary prompts.
-2. **Strongest evidence:** On 12 real sessions, compiled-view observer accuracy is 0.850–0.871 versus 0.476–0.479 for raw tails. On the clean 120-link protocol, curated fold and scratchpad are both 30/30, but the fold adds deterministic provenance and one shared state for both consumers.
+2. **Key evidence:** On 12 real sessions, compiled-view observer accuracy is 0.850–0.871 versus 0.476–0.479 for raw tails. On the clean 120-link protocol, curated fold and scratchpad are both 30/30, but the fold adds deterministic provenance and one shared state for both consumers.
 3. **Adoption boundary:** An aggregate is reliable only when its preserved statistic matches the task operation. Order-sensitive chains, untrusted tool output, multi-agent ledgers, schema evolution, and transfer to independent real corpora still require external validation.
 
 ## Primary sources

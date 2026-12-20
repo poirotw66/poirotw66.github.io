@@ -22,7 +22,7 @@ wideHeader: true
 image: "/blog/115-anthropic-ai-led-rd-measurements/title_image.webp"
 ---
 
-When AI does more than help humans write code or run experiments—when it starts participating in building the next generation of AI—the hard question is no longer only “How capable is the model?” We also need to know: how much AI leads AI R&D, whether agent actions are visible and reviewable, and how much compute a lab assigns to safety work.
+When AI does more than help humans write code or run experiments—when it starts participating in building the next generation of AI—the hard question is no longer only “How capable is the model?” We also need to know: how much AI research is led by AI, whether agent actions are visible and reviewable, and how much compute a lab assigns to safety work.
 
 In [Measurements for understanding the pace of AI development inside frontier labs](https://www.anthropic.com/institute/measuring-pace-of-ai-development), Anthropic proposes three measurement families and publishes an internal snapshot from its own systems. This is not a benchmark that compresses frontier progress into one score, nor is it an already-completed cross-lab comparison. It is closer to a set of dashboards that turns “AI is accelerating AI” into questions with explicit denominators, evidence trails, and possible external checks.
 
@@ -80,7 +80,7 @@ More importantly, 100% coverage means that activity entered a monitor. It does n
 >
 > Coverage is an entry condition, not a conclusion about oversight quality; production systems still need review latency, escalation outcomes, and independent tests for known misbehavior.
 
-For teams operating research agents, this is more actionable than saying “we have logs.” Which actions must be intercepted before execution? How quickly must an event enter review? Which events go to a human? Anthropic argues that other AI developers could publish the same metrics and points to third-party verification as a next step. That is the missing bridge from an internal control plane to a comparable regime.
+For teams operating research agents, this is more actionable than saying “we have logs.” Which actions must be intercepted before execution? How quickly must an event enter review? Which events go to a human? Anthropic argues that other AI developers could publish the same metrics and points to third-party verification as a next step. Independent checks would help labs determine whether their measurements are comparable.
 
 ## 3. Safety compute: measure an input without mistaking it for an outcome
 
@@ -96,7 +96,7 @@ Anthropic joined existing capacity-planning tools, accelerator usage, workload m
 
 Many underlying labels came from automated rules or users and were best effort rather than verified one by one. When an agent transcript was inaccessible because of compartmentalization, the pipeline used the user’s team or conservatively defaulted to AI R&D. Anthropic reports that extensive written definitions and boundary cases brought classifier and human-reviewer results within one or two percentage points, but some cases remained hard to determine even after hours of human review. The time window is another limitation: one week is enough to show that the measurement can be made, not enough to establish a meaningful trend.
 
-If a company adopts a safety-compute share, it needs to put category definitions, gray areas, sampling, weighting, label provenance, and rechecks into a measurement contract. The number is not a safety guarantee. A rerunnable classification pipeline and a contestable evidence trail are the real engineering artifacts.
+If a company adopts a safety-compute share, it needs to put category definitions, gray areas, sampling, weighting, label provenance, and rechecks into a measurement contract. The number is not a safety guarantee. Other reviewers need to be able to repeat the classification and challenge individual decisions.
 
 ## Can these dashboards be compared across labs? Not directly yet
 
@@ -119,7 +119,7 @@ This sequence also explains why the state, tools, evaluation, observability, and
 
 > **Huahua's take**
 >
-> Once AI participates in AI R&D, the smallest useful unit of transparency is not model capability; it is a rerunnable task definition, a traceable agent action, and an explainable resource classification.
+> To show how AI contributes to research, define the tasks clearly enough to repeat the measurement, keep a record of agent actions, and explain how you classified compute use.
 
 ## Sources
 

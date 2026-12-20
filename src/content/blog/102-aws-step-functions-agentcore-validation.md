@@ -1,5 +1,5 @@
 ---
-title: "AWS Step Functions × Bedrock AgentCore：讓 Agent 提案先過驗證，再碰關鍵狀態"
+title: "AWS Step Functions × Bedrock AgentCore：Agent 提出改簽方案後，誰來核對和訂位？"
 description: "用 AWS Step Functions 編排 Bedrock AgentCore 多代理流程，把提案、確定性驗證、人工核准與執行拆成可重試、可稽核的控制邊界。"
 pubDate: 2026-09-15
 updatedDate: 2026-09-15
@@ -21,9 +21,9 @@ showToc: true
 image: "/blog/102-aws-step-functions-agentcore-validation/title_image.webp"
 ---
 
-多代理系統最危險的瞬間，不是它回答得不夠像人，而是它把一個看似合理的回答直接變成訂位、付款、退款或其他不可逆的狀態變更。AWS Compute Blog 在 2026 年 9 月 14 日提出的 [Step Functions 與 Bedrock AgentCore 參考流程](https://aws.amazon.com/blogs/compute/validating-multi-agent-decisions-with-step-functions-and-bedrock-agentcore/) ，正好把問題改寫成一個工程邊界：**Agent 可以提案，但不能直接寫入關鍵系統；提案必須先經過確定性驗證，必要時再等待人工核准，最後才由受控的執行步驟產生副作用。**
+航班取消後，Agent 推薦的替代航班看起來很合適，但如果最後一個座位剛被訂走，系統還會替乘客開票、扣款嗎？AWS Compute Blog 在 2026 年 9 月 14 日提出的 [Step Functions 與 Bedrock AgentCore 參考流程](https://aws.amazon.com/blogs/compute/validating-multi-agent-decisions-with-step-functions-and-bedrock-agentcore/) 把權責分得很清楚：**Agent 可以提案，但不能直接寫入關鍵系統；提案必須先經過確定性驗證，必要時再等待人工核准，最後才由受控的執行步驟產生副作用。**
 
-本文不把這個航空改簽案例當成已證明的生產系統，也不補寫不存在的公開 demo repository 或 benchmark。重點是拆解一個可測試的控制流：哪些工作交給非確定性的 Agent，哪些工作必須留在可重播的 workflow 與程式規則裡，以及這些邊界如何處理平行規模、等待、超時、重試、冪等與稽核。
+AWS 提供的是參考架構。以下就用這個改簽案例，看看哪些事適合交給 Agent，哪些事一定要用程式逐條核對，以及同時處理數百名乘客時，怎麼安排人工覆核、處理逾時、避免重複扣款，並留下稽核紀錄。
 
 > **花花的一句話**
 >
@@ -40,7 +40,7 @@ AWS 的參考案例以航班取消後的乘客改簽為例。每位乘客的偏�
 - **Approval**：Choice state 先判斷哪些驗證通過的個案可自動確認；例外則送人工佇列，workflow 以 task token 暫停。
 - **Execution**：只有通過驗證與核准的結構化命令，才交給訂位、退款或通知 API；執行時仍需使用與 decision 綁定的 idempotency key。
 
-這個拆分的價值不是宣稱 deterministic code 永遠正確，而是讓錯誤可以被定位：是提案不合理、驗證器漏規則、人工沒有核准、還是外部 API 的 side effect 沒有正確去重。
+這樣分工，出錯時就能逐步追查。是提案本身有問題、驗證程式漏了一條規則、還沒有人核准，還是外部 API 重複執行了同一筆交易？
 
 ## 一條可讀、可測試的控制流
 
@@ -76,7 +76,7 @@ sequenceDiagram
 
 這裡有一個容易被忽略的 AgentCore 整合限制：AWS 的 [AgentCore harness integration](https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrockagentcore.html) 目前是 request-response pattern；AgentCore Task 不支援 `.sync` 或 `.waitForTaskToken`，而且 Step Functions Task 最長是 15 分鐘（900 秒）。因此人工等待不能塞在 Agent Task 裡，必須由另一個支援 callback 的 Task 負責。若 Step Functions Task 先超時，harness 仍可能繼續跑到自己的 timeout；兩邊的 timeout 要對齊，否則會留下不再被 workflow 使用、卻仍消耗資源的推理。
 
-## 合約表：每一段都要有責任、輸出與失敗邊界
+## 誰負責每一步，失敗時怎麼處理？
 
 下表是把參考流程轉成實作前可以審查的 contract。它不是 AWS 服務的正式術語，而是方便團隊把「誰能做什麼」寫清楚的工程分界。
 
@@ -91,7 +91,7 @@ sequenceDiagram
 | Catch | 不可恢復錯誤 → human queue / compensating path | Workflow owner 與 on-call | Agent、Lambda、Map 都應有可觀測的 `Catch`；不要讓單一乘客拖垮整批流程 |
 | Idempotency | passenger ID + decision ID / validated option-set hash → stable key | 執行 API 與資料擁有者 | Standard Workflow 的 exactly-once 不等於外部 API 不會重複；重試、redrive、client replay 都要是 no-op |
 
-## Distributed Map：平行不是無限放大
+## Distributed Map 可以同時處理多少位乘客？
 
 當一次取消事件影響數百或數千名乘客，逐一處理會讓人工佇列與回應時間一起惡化。AWS 的 [Distributed Map](https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html) 把每個 item 執行成獨立的 child workflow，讓同一套「Agent → validator → routing → execution」在個案層級平行展開。每個 child 有自己的 execution history，也能把大量輸入交給 Map Run 管理。
 
@@ -105,7 +105,7 @@ sequenceDiagram
 
 ## waitForTaskToken：把人放在例外路徑，而不是 Agent 迴圈裡
 
-人工審核的正確抽象不是讓 Agent 不斷輪詢「人有沒有按同意」，而是把一個可識別的 task token 交給通知或任務系統，讓 Step Functions 暫停，直到外部程序呼叫 `SendTaskSuccess` 或 `SendTaskFailure`。AWS 的 [callback integration pattern](https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html) 可以搭配 SQS、SNS 或 Lambda 等傳遞審核工作；token 必須由同一 AWS account 的 principal 回傳。
+人工審核時，Agent 不必一直查詢有沒有人按下「同意」。把 task token 交給通知或任務系統後，Step Functions 就會暫停，直到外部程序呼叫 `SendTaskSuccess` 或 `SendTaskFailure`。AWS 的 [callback integration pattern](https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html) 可以搭配 SQS、SNS 或 Lambda 等傳遞審核工作；token 必須由同一 AWS account 的 principal 回傳。
 
 參考文章以四小時作為人工 review timeout，這是案例中的政策設定，不是通用的服務保證。正式設計要回答：四小時後是拒絕、轉人工佇列、重新產生提案，還是取消整筆交易？審核畫面要看到原始 proposal、validator 的證據與版本、將要執行的 command、風險差異與 decision ID；不能只給一個沒有上下文的 Approve 按鈕。
 
@@ -129,7 +129,7 @@ Step Functions 的 [`Retry` 與 `Catch`](https://docs.aws.amazon.com/step-functi
 
 但「workflow 不重跑」和「reservation API 永遠只收到一次請求」是不同命題。Retry、redrive、網路斷線後的未知結果、使用者重送事件，以及下游 provider 的 timeout，都可能讓 client 不知道 side effect 到底有沒有成功。執行步驟應使用 `passengerId + decisionId`，或通過驗證的 option set hash，產生穩定的 idempotency key；訂位與付款 API 必須把它當成正式契約，重複請求回傳既有結果，而不是再次扣款或開票。
 
-## Durable history 是稽核材料，不是完整真相
+## 執行紀錄能還原哪些決策？
 
 Standard Workflow 會記錄 state transitions，讓團隊可以回看輸入、輸出、哪個 validator 通過、誰完成 approval，以及最後送了哪個 command。Distributed Map 的 child history 也讓每位乘客的決策脈絡可分開檢查。這比只保存最後一段自然語言答案更接近「為什麼這樣做」的稽核需求。
 
@@ -140,7 +140,7 @@ Standard Workflow 會記錄 state transitions，讓團隊可以回看輸入、�
 - AgentCore 整合只回傳最後的 assistant message；若需要調查工具使用與推理步驟，還要依照官方文件開啟 CloudWatch 等觀測能力，並設計敏感資料 redaction。
 - durable execution 不是資料治理。乘客資料、付款資訊、token 與外部回應都需要最小權限、加密、保留期限與誰能回放的政策。
 
-## Reference architecture 與 production proof 的界線
+## 正式上線前還需要驗證什麼？
 
 這篇 AWS 文章的證據是可讀、可實作的 workflow pattern：它示範 EventBridge trigger、enrichment、Distributed Map、AgentCore proposal、Lambda validation、Choice routing、human callback、execution、aggregation，以及每一段應放的 timeout、retry、catch 與 idempotency。這足以支持一個設計判斷：**把 Agent 限制在 proposal boundary，能讓關鍵 side effect 進入可測試的 deterministic gate。**
 
@@ -153,7 +153,7 @@ Standard Workflow 會記錄 state transitions，讓團隊可以回看輸入、�
 3. **副作用測試**：重送相同事件、redrive、API timeout 後重試、人工重複按核准，確認 idempotency key 只產生一個訂位或付款。
 4. **營運測試**：以真實下游 quota 建立 concurrency 上限，量測 state transitions、token usage、延遲、人工 backlog、資料留存與回放權限。
 
-## 工程上的落點
+## 把驗證流程接進現有系統
 
 如果你正在把 Agent 接進任何會改變關鍵狀態的流程，可以先採用這個最小邊界：
 

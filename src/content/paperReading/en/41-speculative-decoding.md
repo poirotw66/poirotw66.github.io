@@ -1,15 +1,15 @@
 ---
-title: "Speculative Decoding: Draft with a Small Model, Verify in Parallel, but T5 Speedups Do Not Represent Every Serving Stack"
-description: "A source-grounded reading of Leviathan et al., ICML 2023 / arXiv:2211.17192: a cheap draft model M_q proposes tokens, the target model M_p verifies a chunk in parallel, and speculative sampling keeps the output distribution identical to target-only decoding. T5-XXL 11B reaches 2.3X-3.4X wall-clock speedup on T5X; this is 2023 lossless inference-algorithm evidence, not a GPTQ, FlashAttention, vLLM, Medusa, or EAGLE contract."
+title: "Speculative Decoding: How a Small Model Helps a Larger One Generate Text Faster"
+description: "How does speculative decoding speed up generation while preserving the target model’s output distribution? We examine the sampling rule and the T5 experiments behind the reported 2.3× to 3.4× speedups."
 pubDate: 2026-08-28
 updatedDate: 2026-10-30
 tldr:
-  - "Speculative Decoding changes the control point: a cheap M_q autoregressively drafts gamma tokens, then M_p evaluates gamma+1 forward positions in parallel and speculative sampling (rejection sampling) decides how many drafts to accept; the output distribution matches M_p alone, not distillation or quantization."
+  - "A small model drafts several tokens. The target model checks them in parallel. A correction at the first rejected token preserves the target model’s output distribution."
   - "Algorithm 1 plus Theorem 3.8: acceptance rate alpha and draft length gamma set how many tokens each target call produces. Table 2: T5-XXL 11B plus T5-small 77M on WMT EnDe reaches 3.4X (temp=0) and 2.6X (temp=1); CNN/DM reaches 3.1X and 2.3X; batch=1, single TPU-v4, versus the T5X baseline."
-  - "This is an inference algorithm, not a new architecture, not alignment, and not weight quantization. It needs a usable draft model and spare parallel compute; it helps most when memory bandwidth dominates. vLLM tokens/s, GPTQ perplexity, and Medusa/EAGLE numbers are outside this PDF."
+  - "The method needs a suitable draft model and spare computing capacity. It helps most when the processor spends time waiting for data from memory."
 audience:
   - "ML practitioners who finished InstructGPT and need to separate training alignment from lossless inference acceleration."
-  - "Technical leads deciding whether T5-era 2X-3X wall-clock numbers transfer to 2026 serving-stack SLAs."
+  - "Technical leads assessing whether their own systems could reproduce the two- to threefold speedups reported for T5."
 tags: ["Paper Reading", "Speculative Decoding", "Inference", "Transformer", "NLP", "Deep Learning"]
 image: "/paperReading/41-speculative-decoding/title_image.webp"
 field: "NLP"
@@ -45,8 +45,8 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 - **Problem:** Decoding K tokens from a large autoregressive Transformer takes K **serial** forward passes; each step is often limited by **memory bandwidth** rather than raw arithmetic throughput, leaving spare parallel capacity idle (Section 1).
 - **Core insight:** **Speculative Decoding** lets a small model M_q autoregressively draft gamma tokens, then runs the target model M_p **in parallel** on the prefix through each draft position to obtain distributions p_1 through p_{gamma+1}. **Speculative sampling** (accept/reject testing plus a residual-distribution correction) decides how many drafts to accept: after the first rejection it samples a correction from a residual distribution; if all pass, it samples an extra token from the next target distribution. The control point is **lossless parallel verification** versus **step-by-step target-only decoding**; the output distribution is **identical** to M_p alone (Algorithm 1, Appendix A.1).
-- **Strongest evidence:** T5-XXL **11B** as M_p and off-the-shelf T5-small **77M** as M_q versus the T5X baseline, **batch=1**, **single TPU-v4** (Table 2): WMT EnDe **3.4X** (temp=0, gamma=7, alpha=0.75) and **2.6X** (temp=1, alpha=0.62); CNN/DM **3.1X** and **2.3X**. The abstract and Section 4 also report a **2X-3X** band relative to T5X.
-- **Main boundary:** You need a **task-aligned draft model** and **hardware that can evaluate the draft positions concurrently**; total **arithmetic operations can rise** (Sections 3.4 and 6). This is a **2023 Google T5X experimental contract**, not a vLLM or TensorRT-LLM product SLA, not GPTQ bitwidth, and not Medusa or EAGLE draft heads. InstructGPT 85±3% win rates, Transformer WMT BLEU, and YOLO mAP are not in this PDF.
+- **Key evidence:** T5-XXL **11B** as M_p and off-the-shelf T5-small **77M** as M_q versus the T5X baseline, **batch=1**, **single TPU-v4** (Table 2): WMT EnDe **3.4X** (temp=0, gamma=7, alpha=0.75) and **2.6X** (temp=1, alpha=0.62); CNN/DM **3.1X** and **2.3X**. The abstract and Section 4 also report a **2X-3X** band relative to T5X.
+- **Main limitation:** You need a **task-aligned draft model** and **hardware that can evaluate the draft positions concurrently**; total **arithmetic operations can rise** (Sections 3.4 and 6). The authors measured speed on Google’s T5X. Other frameworks and hardware require their own tests.
 
 Core engineering takeaway: **Speculative Decoding's lasting contribution is using a draft model to reduce wall-clock decoding time without changing the target distribution. Table 2's 3.4X applies to the paper's setup and cannot guarantee performance for every 2026 LLM serving stack.**
 
@@ -64,7 +64,7 @@ Beyond the abstract, this reading examines Section 2 (algorithm and speculative 
 
 When you already have a trained large autoregressive model M_p and decoding latency is the product bottleneck, should you keep **sampling M_p one token at a time**, or let a smaller M_q draft and have M_p **verify in parallel**? Leviathan et al. choose the latter and report both a **distribution-equivalence proof** and **T5-XXL wall-clock tables**.
 
-The precise read is not "this is the fastest 2026 LLM inference stack." The real question is: **how speculative sampling preserves the target distribution, how alpha and gamma translate into tokens per target call, what Table 2 actually contracts for hardware, and which later serving, quantization, or learned-draft numbers must not be copied into this paper's tables.**
+**Why does drafting with a smaller model preserve the larger model’s output distribution?** Start with the sampling rule. Then use the acceptance rate, draft length, and drafting cost to estimate how much time each round saves.
 
 ## Evidence map
 
@@ -106,7 +106,7 @@ Three easy confusions:
 - **Speculative Decoding (this paper):** still correct (Appendix A.1), wall-clock depends on **how many drafts survive each round**.
 - **Deploy a distilled small model alone:** may be faster, but **no longer M_p's distribution**; a different problem statement.
 
-## Walk one example through the method
+## A worked example
 
 The following walks **one Algorithm 1 round** on a simplified **T5 English-to-German** fragment (a Bloss0m teaching example, not a Table 2 row).
 
@@ -163,7 +163,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 
 ### Table 2: T5-XXL wall-clock (Section 4.1)
 
-**Question:** versus the **T5X baseline**, can off-the-shelf small T5 models as M_q deliver **2X-3X** speedup with identical outputs? **Controls:** M_p=T5-XXL **11B**; tasks WMT EnDe and CNN/DM summarization; **batch=1**; **single TPU-v4**; existing checkpoints; argmax (temp=0) and standard sampling (temp=1). **Observation:** T5-small (77M) wins overall: EnDe **3.4X** (gamma=7, alpha=0.75) and **2.6X** (gamma=7, alpha=0.62); CNN/DM **3.1X** (gamma=5, alpha=0.65) and **2.3X** (gamma=5, alpha=0.53). T5-large shows higher alpha but larger c, so speedup falls to **1.4X-2.2X** across the two tasks and temperatures. **Boundary:** **Google-internal T5X implementation**; not default open-source vLLM; LaMDA 137B reports alpha only (Table 3), not Table 2 wall-clock.
+**Question:** versus the **T5X baseline**, can off-the-shelf small T5 models as M_q deliver **2X-3X** speedup while preserving the output distribution? **Controls:** M_p=T5-XXL **11B**; tasks WMT EnDe and CNN/DM summarization; **batch=1**; **single TPU-v4**; existing checkpoints; argmax (temp=0) and standard sampling (temp=1). **Observation:** T5-small (77M) wins overall: EnDe **3.4X** (gamma=7, alpha=0.75) and **2.6X** (gamma=7, alpha=0.62); CNN/DM **3.1X** (gamma=5, alpha=0.65) and **2.3X** (gamma=5, alpha=0.53). T5-large shows higher alpha but larger c, so speedup falls to **1.4X-2.2X** across the two tasks and temperatures. **Boundary:** **Google-internal T5X implementation**; not default open-source vLLM; LaMDA 137B reports alpha only (Table 3), not Table 2 wall-clock.
 
 ![Speculative Decoding Table 2: measured T5-XXL 11B speedups (excerpt).](/paperReading/41-speculative-decoding/paper/table-2-t5-xxl-speedups.webp)
 
@@ -201,7 +201,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 5. **Do not mix in later results:** vLLM, TensorRT-LLM, GPTQ, Medusa, EAGLE, and FlashAttention benchmarks **are outside this PDF**.
 6. **Keep alignment and CV separate:** InstructGPT win rates, Transformer WMT BLEU, and YOLO mAP **must not** enter Table 2.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **When to borrow this paper:** when **(a)** you must preserve M_p's **exact sampling distribution**, **(b)** decoding is **memory-bandwidth bound** with spare compute, **(c)** you have a **same-family small checkpoint** as M_q, and latency is a product metric (echoing [YOLO](/en/paper-reading/38-yolo-you-only-look-once/) putting cost on the same table).
 
@@ -215,7 +215,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 
 > **Huahua's judgment**
 >
-> From YOLO, keep "latency is a first-class metric." From InstructGPT, keep "distinguish architecture from the training procedure." From Speculative Decoding, add one more line: **losslessness comes from speculative sampling; T5X 2X-3X is a 2023 experimental contract, not a 2026 serving product warranty.**
+> Preserving the distribution means each possible output retains its original probability. **Two random draws can still produce different sentences.**
 
 ## Artifacts and reproducibility
 

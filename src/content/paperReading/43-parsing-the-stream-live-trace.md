@@ -4,10 +4,10 @@ description: "Parsing the Stream 如何把 append-only trace 摺疊成 typed Run
 pubDate: 2026-09-07
 updatedDate: 2026-09-07
 tldr:
-  - "這篇論文把 Agent trace 當成兩個消費者共用的系統資產：人類 observer 需要看懂執行進度，worker 也需要把長 trace 折回有限 context。"
-  - "核心方法是 append-only typed event ledger → deterministic RunState → versioned derived nodes → observer／worker compiled views；同一份 state 同時提供可觀測性、上下文控制與 provenance。"
-  - "作者在 12 份真實 session 的 observer proxy 評估中報告 compiled view accuracy 0.850–0.871，相對 raw tail 0.476–0.479；在無注入錯誤的 120-link chain 中，curated 與 scratchpad 都是 30/30，而 full context 是 8/30。"
-  - "這不是普遍的 context compression 勝利：任務需要的統計若不在 fold 裡，或 trace 涉及多 Agent、prompt injection、secret redaction 與 schema 演化，論文都還沒有證據。"
+  - "Agent 執行得越久，紀錄就越長。人要從中看出任務進度，Agent 也要在有限的上下文裡找回下一步所需的資訊。"
+  - "系統逐筆記錄事件，更新同一份執行狀態（RunState），再分別產生給人看的監控頁面和給 Agent 讀的摘要。"
+  - "模型讀取整理過的執行狀態後，回答監控問題的正確率從 0.476–0.479 升至 0.850–0.871。在 120 步的加總任務中，整理狀態和逐步做筆記都成功了 30 次，直接讀取完整紀錄只成功 8 次。"
+  - "若計算結果取決於讀取順序，只保留總和就不夠。論文也未測試多個 Agent 共用紀錄、提示注入、機密遮蔽或資料格式變更的情境。"
 audience:
   - "正在設計長程 Agent、context management、trace observability 或 agent evaluation harness 的 AI 工程師"
   - "需要把執行狀態、成本、coverage、provenance 與失敗邊界接成可審計控制面的技術負責人"
@@ -40,12 +40,12 @@ series:
 
 ## 90 秒掌握論文 / The paper in 90 seconds
 
-- **問題**：長程 Agent 的 trace 會同時超過兩個消費者的能力。人類 observer 需要在執行中知道「現在做什麼、哪些事情已經確定、還缺什麼」；Agent worker 則必須把同一條不斷變長的 trace 放回有限的 context。只保留尾端會丟掉早期事實，直接把整條歷史塞回每一回合又會讓 token、成本與錯誤一起增長。
-- **核心洞見**：不要為 worker 與 observer 各自做一個彼此不一致的摘要器，而是把 trace 先寫成 append-only typed ledger，折疊成帶有來源與 coverage 的 `RunState`，再從這個 state 編譯出不同消費者需要的 view。
-- **最強證據**：在 12 份真實 transcript、每個 condition 70 個監控問題的 COMPREHEND 評估中，compiled view 的 Sonnet 5 accuracy 為 0.871、Haiku 4.5 為 0.850；raw tail 分別只有 0.479 與 0.476。CONTINUE 的 120-link clean protocol 則是 curated fold 30/30、scratchpad 30/30、full context 8/30（Table 1–2、Figure 2–3）。
-- **主要邊界**：這些結果是 schema coverage 與任務形狀的條件式證據。作者自己在 alternating-sign chain 上展示 fold 會失去優勢，也承認 benchmark–system co-evolution、單一 vendor、固定 schema、單 session，以及 prompt injection、secret redaction、多 Agent ledger 尚未被測試。
+- **問題**：Agent 執行久了，人很難從紀錄中看出哪些工作已完成、哪些還在等結果。Agent 也有同樣的困擾。只看最近幾步會漏掉早期資訊，每回合都讀取完整紀錄又很花錢，還可能算錯。
+- **核心洞見**：系統依序記下每個事件，再逐筆更新執行狀態（RunState），註明每筆資料的來源和統計範圍。監控任務的人和執行任務的 Agent 各自看到需要的資訊，兩邊的數字都來自同一份紀錄。
+- **關鍵證據**：在 12 份真實 transcript、每個 condition 70 個監控問題的 COMPREHEND 評估中，compiled view 的 Sonnet 5 accuracy 為 0.871、Haiku 4.5 為 0.850；raw tail 分別只有 0.479 與 0.476。CONTINUE 的 120-link clean protocol 則是 curated fold 30/30、scratchpad 30/30、full context 8/30（Table 1–2、Figure 2–3）。
+- **主要限制**：能否保留關鍵資訊，取決於事先定義的欄位。當任務要求依序交替加減，光記總和就失去了優勢。作者也只測了單一供應商、單次工作階段與固定欄位，且測試題和系統是一起開發的。提示注入、機密遮蔽和多個 Agent 共用紀錄的問題仍待驗證。
 
-核心工程判斷：**Parsing the Stream 最值得帶走的不是「摘要比原文好」，而是把 trace 變成一個可重播、可驗證、可為兩個消費者服務的 state machine。對需要累積統計或清楚 provenance 的 Agent，這是很實用的架構假說；對未知操作、未定義 schema 或不受信工具輸出，它還不是安全的通用壓縮器。**
+**如果 Agent 算出總和 5281，你能查到它加了哪些檔案、最後一筆有沒有算進去嗎？** Parsing the Stream 讓人和 Agent 都能從同一份執行紀錄查到答案，也能重播事件，核對每一步的計算。
 
 > **花花的工程提醒**
 >
@@ -59,10 +59,10 @@ series:
 
 一個 Agent run 不只產生最後答案，還會產生一條會持續增長的 trace：user turn、模型訊息、thinking、tool call、tool result、檔案變更、錯誤、retry、compaction summary 與成本欄位。這條 trace 有兩個不同但互相牽動的消費者：
 
-1. **Human observer** 要在途中監控 run。它想知道目前 goal、frontier、pending call、已觸碰的檔案、錯誤與成本，而不是閱讀一個可能已經被截斷的 JSONL 尾巴。
-2. **Worker LLM** 要在下一個 turn 繼續做事。它不能無限保留全部歷史，因此必須把早期觀察折回一個小而不會遺失關鍵狀態的 context。
+1. **負責監控的人**想知道任務目標、目前進度、哪些工具還沒回應、哪些檔案改過、出了什麼錯，還有花了多少錢。只看 JSONL 最後幾行，很可能找不到這些資訊。
+2. **接著執行任務的模型**需要記住先前的發現。上下文空間有限，如何精簡紀錄，又能保留下一步要用的資訊？
 
-論文 Section 1 用兩個尺度說明 raw trace 的問題：12 份真實 session 合計 112 MB；在 observer 端，frontier model 讀取 raw tail 的 accuracy 只有 0.479，12 個 panel calls 的 input 約 779K tokens。在 agent 端，120-link sequential-dependency workbench 讓 full-context worker 的累計 billed input 到 2.37M tokens，開發期的成功率落到 7/30；final clean protocol 的 full context 也只有 8/30。這些數字不是「所有長 context 都會失敗」的定理，而是作者用來建立控制問題的實驗設定。
+論文第 1 節舉了兩個例子。首先，12 份真實工作紀錄合計 112 MB。負責監控的模型即使只讀最後一段，12 次呼叫仍用了約 77.9 萬個輸入 token，回答監控問題的正確率只有 47.9%。其次，在 120 步的連鎖任務中，每回合都讀取完整紀錄的模型累計花了 237 萬個計費輸入 token。開發階段只成功 7 次，最後排除人為錯誤的測試也只成功 8 次，兩次測試各跑了 30 回。
 
 ## 既有做法為什麼不夠 / Why the obvious approaches are insufficient
 
@@ -82,11 +82,11 @@ flat log 把整個 run 做成較緊湊的文字，輸入比 compiled view 多約
 
 ### Worker scratchpad：成功，但不等於 trace model 的全部價值
 
-在 final protocol 中，cached scratchpad 也是 30/30，而且每 run 約 \$0.97，比 curated fold 的 \$1.59 便宜。這是重要的負面或競爭證據：paper 沒有證明 deterministic fold 在 chain accuracy 上勝過一個寫得好的 worker note。它把 fold 的額外價值放在三件事：不用依賴 worker 自己記得寫 note、state 的計算可重播與可稽核，以及 observer 可以和 worker 共用同一份 fold。若只看 task success，scratchpad 可能已經足夠；若還要問「這個數字從哪裡來」，比較就不一樣了。
+最後一輪測試裡，讓模型逐步做筆記並使用快取，同樣 30 次全對，每次約 0.97 美元，比系統自動彙整的 1.59 美元還便宜。若只要求算對答案，做筆記可能就夠了。自動彙整的好處是不用靠模型記得做筆記，人和模型可以共用同一份紀錄。事後若有人問「這個數字從哪裡來」，還能重播整個計算過程。
 
 ## 核心直覺：把 trace 從文字歷史改成 state machine / Core intuition: make the trace a state machine
 
-這篇真正改變的控制點不是「使用更好的摘要 prompt」，而是 **trace 的中間表示**。
+作者改變了**執行紀錄的儲存方式**。系統每收到一筆事件，就更新一份可查詢的狀態。
 
 以前的心智模型通常是：
 
@@ -112,11 +112,11 @@ $\operatorname{Compile}_{observer}$ 可以輸出 HTML page、anomaly badge、sta
 
 以下是依照論文 CONTINUE chain family 做的忠實、簡化 walkthrough；它用來說明資料流，不是另一組實驗結果。
 
-1. **Input**：第一個檔案指向下一個檔案，每個檔案帶有一個 delta；目標是沿著 120 個 dependency links 走完，將全部 delta 加總並寫出 `total = <sum>`。這個 chain protocol 會關閉 search，避免 Agent 只用外部搜尋繞過依賴。
-2. **Intermediate representation**：agent run 寫出 append-only JSONL。adapter 把每個 content block 轉成 typed event，保存 tool-call／result correlation、byte offset、cache-aware usage 與原始內容的 SHA-256 fingerprint；payload 多半以 reference 保存，malformed line 被 quarantine，unknown record type 也不被靜默丟掉。
-3. **State transformation**：fold 將 `node/<id>:delta` 以 source-scoped identity 放入 facts。當 bounded store 必須 eviction 時，早期 numeric values 不會消失，而是折入 per-key running count 與 sum；重新讀取同一事件不應重複計算。Renderer 另外把 coverage 寫進 aggregate，告訴 worker aggregate 已經包含到哪一個 source。
-4. **Decision and output**：worker 每五個 step 由 curator 從自己的 trace 重新 materialize compact view，再搭配最後五個 raw steps。它不是每次把 120 個檔案重新放入 context，而是看到目前 frontier、錯誤、工具計數與 `[aggregate] delta: 120 values total, sum = 5281` 這類帶 coverage 的狀態，最後寫出答案。
-5. **Likely failure point**：如果 aggregate 已涵蓋最後一個檔案，但 view 沒有明確說明涵蓋範圍，worker 可能又把該檔案加一次。論文分析的五個 curated misses 都是這種 last-mile ambiguity：fold 顯示的 total 其實正確，worker 卻多加了最後一個已包含的 delta；加入 coverage stamp 後，五個 motivating failures 都被重新跑回成功。
+1. **輸入**：每個檔案記載一個增量（delta），並指向下一個檔案。Agent 要沿著 120 個連結逐一讀檔，加總所有增量，最後寫出 `total = <sum>`。實驗關閉搜尋功能，讓 Agent 必須照順序讀檔。
+2. **記錄事件**：Agent 將新紀錄逐行附加到 JSONL 檔尾。轉接器為每筆事件標示類型，將工具呼叫和回傳結果配對，並記下位元組位置、計入快取的用量和原文的 SHA-256 指紋。大部分內容只存參照。格式錯誤的行會被隔離，無法辨識的紀錄則保留。
+3. **更新狀態**：系統依來源記下每筆 `node/<id>:delta`。空間不足時，即使移除早期的個別數字，仍保留每一類的筆數和總和。重讀同一事件不應再加一次。系統也會註明總和已經算到哪個檔案。
+4. **輸出答案**：每五步，系統就整理一次執行紀錄，連同最近五步的原文交給模型。模型能看到目前進度、錯誤、工具使用次數和累計結果，例如 `[aggregate] delta: 120 values total, sum = 5281`。這樣就能寫出答案，無須重讀 120 份檔案。
+5. **可能出錯的地方**：若畫面沒標明總和是否已包含最後一份檔案，模型可能多加一次。論文分析的五次失敗都出在這裡。系統算對了總和，模型卻重複計算最後一筆。補上統計範圍後，這五個案例重跑都答對了。
 
 這個 walkthrough 的重點不是 `sum` 這個算術，而是 intermediate representation 改變了。raw history 只是一串事件；`RunState` 把它變成可查詢、可限制大小、可指出涵蓋邊界的物件。
 
@@ -128,8 +128,8 @@ $\operatorname{Compile}_{observer}$ 可以輸出 HTML page、anomaly badge、sta
 
 parser 同時有幾個工程防線：
 
-- 在觀察到的 append-at-tail、沒有 rotation／truncation／replacement 的 writer discipline 下，byte offset 可作為 resume token；parser 不會消費半行。
-- malformed lines 會被 quarantine 並計數，unknown record types 則保留；這讓 observer page 可以誠實標示 materialization point 與 malformed count。
+- 只要程式一直在檔尾追加資料，沒有輪替、截斷或替換檔案，解析器就能記下上次讀到的位元組位置，從那裡繼續讀。若最後一行還沒寫完，解析器就先等下一次更新。
+- 解析器會隔離並統計格式錯誤的行，也會保留無法辨識的紀錄。監控頁面會標明資料更新到哪裡、有幾行解析失敗。
 - block-exploded transcript 若不依 API message id 去重，token accounting 在驗證 session 中最多膨脹 3.49 倍；這不是 cosmetic bug，因為成本與 token ratio 會一起被算錯。
 - 十個最大 transcript 共 104 MB、16,737 events，在一顆 Apple silicon performance core 上 warm-cache、single-threaded parse 約 0.4 秒；作者特別說這是 indicative timing，不含 optional LLM extraction 與 view materialization，不能當成完整 benchmark。
 
@@ -143,13 +143,13 @@ bounded store 的關鍵是 **aggregate-preserving eviction**：當 in-view facts
 
 ### 3. Derived nodes：修正過去，但不覆寫過去
 
-live run 可能產生跨 turn 才能辨識的狀態。例如 interrupted turn 只有等下一個 user turn 抵達、發現 calls dangling 時才看得出來；late result 也必須掛回原來發出它的 episode。為了處理這類 hindsight re-parsing，derived node 不是被新結果直接改寫，而是保存 versioned episode digest，並有 `current`、`suspected-stale`、`invalidated/superseded` 等 validity lifecycle。
+有些狀態要到下一回合才看得出來。例如，使用者再次發話時，上回合的工具呼叫仍懸而未決，這時才知道上回合可能被中斷了。若工具稍後才回傳結果，還要把它歸回發出呼叫的那一回合。系統因此保留每一版摘要，並標示目前有效（`current`）、疑似過期（`suspected-stale`）或已失效、已被取代（`invalidated/superseded`）。
 
 這個設計把「現在的最佳解讀」與「當時曾經產生過的解讀」分開。對 incident review 或 audit 而言，這比一份永遠只剩最新摘要的 log 更有價值；對 production 而言，也代表 schema version、staleness propagation 與 terminal-state guard 都要成為真正的 migration contract，而不只是 prompt 裡的一句話。
 
 ### 4. Compiled views 與 curator：同一份 state，兩個讀法
 
-observer view 是 HTML page，包含 goal、live frontier、anomaly badges、stat cards、episode drill-down、provenance links，以及 materialization point 與 malformed count 的 honesty watermark。worker view 是 compact text，將 key facts、running aggregates、files、counters 與最後幾步排成模型比較容易讀的格式。
+監控人員看到的是 HTML 頁面，上面列出目標、進度、異常警示與統計資料，也能展開各回合、查閱原始紀錄。頁面會註明資料更新到哪裡、幾筆紀錄格式有誤。執行任務的模型則收到精簡文字，包含關鍵資訊、累計數字、相關檔案、計數器和最近幾步的紀錄。
 
 curator 在 deployed setup 中每 $K=5$ steps 從 worker 自己的 recorded trace 重新 materialize worker view。這讓 worker 的 actions 會回到它所依賴的同一個 substrate，形成一個 closed loop：
 
@@ -157,7 +157,7 @@ curator 在 deployed setup 中每 $K=5$ steps 從 worker 自己的 recorded trac
 
 它也暴露一個採用上的問題：如果 curator 只是另一個「偷偷摘要」的 LLM，observer 看到的 view 與 worker 讀到的 view 可能再次分叉。因此 paper 將 deterministic fold、provenance、coverage 與可重播的 renderer 放在比 prose summary 更核心的位置。
 
-## 實驗如何讀：observer leg / How to read the observer evidence
+## 如何解讀實驗結果：觀察者的表現 / How to read the observer evidence
 
 ### COMPREHEND 問了什麼？
 
@@ -172,7 +172,7 @@ COMPREHEND 使用 12 份真實 transcript，總量 112 MB；每個 condition 有
 | Sonnet 5 panel cost | \$2.37 | \$1.59 | **\$0.42** |
 | Haiku 4.5 panel cost | \$0.53 | \$0.32 | **\$0.08** |
 
-**這個實驗測什麼？** 它測一個沒有直接 API access、只能讀文字 rendering 的 consumer，在固定 budget 下是否能從 view 找到 run state。**控制了什麼？** transcript、question builder、reader、讀取 budget 與 grading rules；改變的是 raw tail、flat log 或 compiled view 的表示。**觀察到什麼？** view 對兩種 reader 都把 accuracy 拉高約 0.37–0.39，並讓同一 reader 的 input tokens 降低約 14–15 倍。**合理解釋是什麼？** aggregation 把超出 budget 的 whole-run facts 保存下來，而不是只讓最近文字變短。**不能推出什麼？** 不能推出 LLM 是必要的，也不能推出任何未被 schema 覆蓋的監控問題都會改善。
+研究者讓模型在固定的閱讀預算內回答執行進度問題。模型只能看文字，不能直接查 API。實驗固定紀錄、出題方式、模型和評分規則，只改變紀錄的呈現方式。相較於只看最後一段，改讀整理過的狀態後，兩個模型的正確率提高了約 37–39 個百分點，輸入量降到原本的約 1/14 至 1/15。這可能是因為統計值保留了早期的資訊。但實驗無法證明一定要用語言模型來監控，也無法保證欄位之外的問題會更容易回答。
 
 ![Parsing the Stream 論文 Figure 2：COMPREHEND 中 raw tail、flat log 與 compiled view 的 observer accuracy，以及各條件的 input tokens。](/paperReading/43-parsing-the-stream-live-trace/paper/figure-2-comprehend.webp)
 
@@ -182,7 +182,7 @@ COMPREHEND 使用 12 份真實 transcript，總量 112 MB；每個 condition 有
 
 作者也提供 transcript-level bootstrap 95% intervals：Sonnet view 0.86 [0.78, 0.93] 對 raw 0.51 [0.42, 0.61]；Haiku view 0.81 [0.74, 0.88] 對 raw 0.46 [0.39, 0.54]。這些區間只量測固定、size-selected corpus 的 transcript resampling，沒有量測 reader-call noise，也不代表更廣泛的 session population。
 
-## 實驗如何讀：agent leg / How to read the agent evidence
+## 如何解讀實驗結果：Agent 的表現 / How to read the agent evidence
 
 CONTINUE workbench 的 chain family 讓每個 file 指向下一個 file，答案是所有 delta 的 sum，並以 deterministic final environment state 判定 success。這個設計有一個優點：它把「context policy 是否能保留累積統計」拆出來；也有一個代價：task generator、fold mechanism 與延伸實驗是共同發展的。
 
@@ -209,7 +209,7 @@ Figure 3 與 Table 3 的 development-era grid 把結果拆得更完整：120 lin
 
 *Figure 3，論文 Section 5.2 的 development-era grid：左側是 success by horizon，右側是 cost by horizon；120-link 的 primary clean comparison 在 Table 2，不應把圖內不同 cell size 與 injected-error protocol 混成同一個排行榜。[原始 Figure 3](https://arxiv.org/html/2609.01466v1#S5.F3) · [原始圖片端點](https://arxiv.org/html/2609.01466v1/figures/fig3_crossover.png)。圖像取自 arXiv HTML，頁面標示 CC BY 4.0；本文保留 attribution，並將 PNG 轉為 WebP。*
 
-## 十一條 requirement：哪些失敗迫使 state 變得更嚴謹？ / Eleven requirements surfaced by failure
+## 從失敗案例整理出的十一項設計要求 / Eleven requirements surfaced by failure
 
 論文沒有把 11 條規則宣稱成一個預先設計、已被 factorial ablation 證明的普遍定律。它們是 sequential development ladder 中「某個變體失敗 → 找到缺少的 property → 加入實作與 regression test」的結果。這種寫法很適合工程讀者，因為它把資料模型的每一個欄位和一個曾經真的出錯的 failure mode 連起來；同時也提醒我們，這些是針對目前任務類型的 hypotheses。
 
@@ -229,17 +229,17 @@ Figure 3 與 Table 3 的 development-era grid 把結果拆得更完整：120 lin
 
 這張表裡最值得帶回產品的規則是 3、7、10、11。它們共同指出：**資料被保留，不代表消費者知道資料的邊界；資料被抽取，也不代表抽取結果已被原文驗證。** 如果只做一個看起來很漂亮的 summary card，卻不顯示 materialization point、source range、extraction validity 與 coverage，系統仍然可能在最後一步產生一個無法追溯的錯誤。
 
-## Figure 4：parser 自己也有 failure boundary / The parser has its own failure boundary
+## 圖 4 的解析器在哪些情況下會失敗？ / The parser has its own failure boundary
 
-一個容易被忽略的地方是：live trace model 不是「完全 deterministic 的 parser」。只要 optional semantic extraction 進入 pipeline，就多了一個 LLM 的 availability、schema drift、refusal、batch nondeterminism 與 model-retirement failure axis。
+系統一旦使用語言模型抽取資訊，就可能遇到服務中斷、模型停用、拒答或輸出格式改變。同一批文字重跑兩次，也可能得到不同的結果。
 
-Figure 4 的 prose-chain-60 小樣本（$n=3$）把 extraction arms 放在一起：plain full context 成功率 0.333、curated with a $0 parser$ 是 0.000；small parser 達到 1.000，總成本約 \$0.80、parser 成本 \$0.023；frontier parser 是 0.667，總成本約 \$1.01、parser 成本 \$0.24。右側 recovery ladder 也顯示，plain batches 為 0，加入 bisection 到 0.333，再加 fallback model 到 0.667，最後 verbatim validation 仍是 0.667。
+圖 4 的 prose-chain-60 實驗每組只測三次。讀完整上下文的成功率是 0.333，搭配零成本解析器整理紀錄則為 0。小型解析模型的成功率為 1.000，總成本約 0.80 美元，其中解析費用為 0.023 美元。較大的前沿模型成功率為 0.667，總成本約 1.01 美元，其中解析費用為 0.24 美元。右圖顯示，直接批次處理時成功率為 0，失敗後把批次拆成兩半重試，成功率升至 0.333，再加入備用模型後升至 0.667。逐字核對原文後，成功率仍為 0.667。
 
 這不是一個足以排出 model quality 的 benchmark：cell 只有三個 seed，且作者將它定位成 parser availability 與 validation 的 diagnostic。它支持的工程結論比較窄：**如果把抽取器當成基礎設施，就必須測量拒絕率、重試策略、canonical schema、原文驗證與每 event 成本，而不能只報 parser 平均 latency。**
 
 ![Parsing the Stream 論文 Figure 4：prose-chain extraction arms 與 parser recovery ladder 的成功率和成本。](/paperReading/43-parsing-the-stream-live-trace/paper/figure-4-parser.webp)
 
-*Figure 4，論文 Section 5.5 的 parser diagnostic：左圖比較 full context、$0 parser$、small parser 與 frontier parser；右圖逐步加入 bisection、fallback model、verbatim validation。$n=3$ 的 cell 只能作方向性診斷，不是穩健的模型排行榜。[原始 Figure 4](https://arxiv.org/html/2609.01466v1#S5.F4) · [原始圖片端點](https://arxiv.org/html/2609.01466v1/figures/fig4_parser.png)。圖像取自 arXiv HTML，頁面標示 CC BY 4.0；本文保留 attribution，並將 PNG 轉為 WebP。*
+*Figure 4，論文 Section 5.5 的 parser diagnostic：左圖比較 full context、零成本解析器、small parser 與 frontier parser；右圖逐步加入 bisection、fallback model、verbatim validation。$n=3$ 的 cell 只能作方向性診斷，不是穩健的模型排行榜。[原始 Figure 4](https://arxiv.org/html/2609.01466v1#S5.F4) · [原始圖片端點](https://arxiv.org/html/2609.01466v1/figures/fig4_parser.png)。圖像取自 arXiv HTML，頁面標示 CC BY 4.0；本文保留 attribution，並將 PNG 轉為 WebP。*
 
 ## 失敗邊界：什麼時候 curated fold 反而不該用？ / Boundary: when should you not use a fixed fold?
 
@@ -279,7 +279,7 @@ curator 會把 trace-derived content（包含 tool outputs）送回 worker conte
 
 最小而有意義的 reproduction path 是：先執行 repo 提供的 CONTINUE 120-link final-protocol cell，並比較 curated、full、scratchpad 三臂；接著執行 `tools/recount_oracle.py`，檢查五條 chain-120 traces 的零 mismatch；最後讀 coverage-stamp 與 parser regression tests。這條路徑能驗證 fold、帳務與 shipped traces，不能替代 withheld real corpus，也不能驗證跨 vendor 的外部有效性。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 如果你正在做一個長程 coding agent、browser agent 或 enterprise workflow agent，我會把這篇的可移植部分整理成一個最小 contract：
 
@@ -302,12 +302,12 @@ curator 會把 trace-derived content（包含 tool outputs）送回 worker conte
 - 多 Agent、跨 session、schema 版本快速演化，而 identity isolation、migration 與 stale propagation 還未被驗證；
 - 你只想降低 prompt token，卻沒有 observer、audit 或 replay 需求。這種情況下，cached scratchpad 或 provider-side cache 可能更便宜，paper 本身也沒有證明 fold 是成本最低方案。
 
-與本站既有文章的關係也很清楚：[ADIAS](/paper-reading/20-adias-issue-centric-agent-optimization/) 把跨回合的自我改良整理成 issue lifecycle；[MidTool](/paper-reading/23-midtool-agentic-tool-use/) 把 tool-use grounding 與 execution 提前放進 mid-training；[Indirect Prompt Injection](/paper-reading/42-indirect-prompt-injection/) 則提醒 retrieved／tool content 可能進入 instruction channel。Parsing the Stream 位在它們之間的另一個控制點：**run 正在進行時，哪些 trace facts 可以被誰讀、以什麼 coverage 被餵回下一步。**
+[ADIAS](/paper-reading/20-adias-issue-centric-agent-optimization/) 把跨回合的自我改良整理成 issue lifecycle；[MidTool](/paper-reading/23-midtool-agentic-tool-use/) 把 tool-use grounding 與 execution 提前放進 mid-training；[Indirect Prompt Injection](/paper-reading/42-indirect-prompt-injection/) 則提醒 retrieved／tool content 可能進入 instruction channel。Parsing the Stream 則問：**任務還在進行時，誰能讀取哪些紀錄？Agent 要怎麼知道下一步用到的總和已經算到哪裡？**
 
-## 讀完後的三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
 1. **技術想法**：先把長 trace 折成 typed、可重播的 `RunState`，再針對 observer 與 worker 編譯不同 view；不要把兩個消費者各自丟給一個不透明 summary prompt。
-2. **最強證據**：12 份真實 session 的 compiled view observer accuracy 0.850–0.871，高於 raw tail 的 0.476–0.479；120-link clean protocol 中 curated fold 與 scratchpad 都是 30/30，但 fold 多提供 deterministic provenance 與雙消費者共用 state。
+2. **關鍵證據**：12 份真實 session 的 compiled view observer accuracy 0.850–0.871，高於 raw tail 的 0.476–0.479；120-link clean protocol 中 curated fold 與 scratchpad 都是 30/30，但 fold 多提供 deterministic provenance 與雙消費者共用 state。
 3. **採用邊界**：aggregate 只有在它保留的統計符合任務運算時才可靠；order-sensitive chain、未受信 tool output、多 Agent ledger、schema evolution 與真實 corpus transfer 仍需要外部驗證。
 
 ## Primary sources

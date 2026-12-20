@@ -51,7 +51,7 @@ Application: thresholds, authorization, and failures
 FAQ search / generated answer / human review / other controlled flow
 ```
 
-This is an architectural option, not the only deployment Google guarantees. Selecting a path is one step: retrieving data, extracting fields, writing a response, and executing tools still require other components. For open-ended outcomes, external lookups, or multi-step reasoning, compare a generative model rather than forcing the task into a fixed set of options.
+This diagram shows one possible design. Selecting a path is one step: retrieving data, extracting fields, writing a response, and executing tools still require other components. For open-ended outcomes, external lookups, or multi-step reasoning, compare a generative model rather than forcing the task into a fixed set of options.
 
 ## Three question types over shared input
 
@@ -71,7 +71,7 @@ Unlike a generative model asked to produce JSON, Decisions API directly scores c
 
 Use `noul` for a specific yes/no condition, such as whether a photo shows damage to a device case. When “defect” could be confused with customer preference or shipping problems, optional `true_description` and `false_description` criteria can define the boundary. Keep each question focused: “Is it damaged and should we refund immediately?” combines a factual judgment with business policy.
 
-Use `choice` to allocate a queue or select a next step from a bounded list. Describe when each option applies rather than providing only short labels such as `network` or `device`. Probabilities compare the specified candidates; they are not a guarantee about the open world. One option can still win when none fits, which is why an `other` option, an independent scope check, and review policy matter.
+Use `choice` to allocate a queue or select a next step from a bounded list. Describe when each option applies rather than providing only short labels such as `network` or `device`. The model only compares the options you provide. It will pick a winner even when none fits, which is why an `other` option, an independent scope check, and review policy matter.
 
 Use `score` for an ordered rubric, such as levels from “cosmetic only” to “work fully blocked with no workaround.” Google recommends 2–10 levels for most rubrics. Do not rely on the expected score alone: `[0, 1, 0]` and `[0.5, 0, 0.5]` both average to 1, but the first is concentrated in the middle while the second is split between extremes. If a discrete level is needed, Google's documentation recommends the highest-probability level rather than simply rounding the average. [Score documentation](https://aistudio.google.com/docs/decisions-api#score)
 
@@ -194,7 +194,7 @@ Google describes the values as calibrated probabilities, but 0.9 does not guaran
 
 ## Keep workflow dependencies in application code
 
-Questions cannot see one another's answers. In the example, `queue` does not know the outcome of `in_scope`, so the application must check scope before using the route. If a second question truly needs the first result, make a second request after reading it; alternatively, ask both together and ignore an answer that does not apply. [Google's multiple-question guidance](https://aistudio.google.com/docs/decisions-api#multiple-questions) explains this behavior.
+Questions cannot see one another's answers. In the example, `queue` does not know the outcome of `in_scope`, so the application must check scope before using the route. If you need the first answer to write the second question, make two requests. If the first answer only determines whether to use the second, ask both together and ignore the second answer when it doesn’t apply. [Google's multiple-question guidance](https://aistudio.google.com/docs/decisions-api#multiple-questions) explains this behavior.
 
 A `choice` question picks a provided option even when none fits. Include a clear `other` option or a separate scope check, and send low-confidence cases to review. The model does not see question keys, so put the complete question in `instructions` and describe each option and rubric level. Leave precise comparisons of numbers and dates to deterministic code.
 
@@ -271,7 +271,7 @@ A safety filter can return HTTP 400 instead of answers; network errors, timeouts
 
 Turn the evaluation into four practical decisions:
 
-1. **Data and labels:** have domain owners define categories, out-of-scope cases, and correct routing. Keep a test set separate from threshold tuning, including near-duplicate versions of the same case.
+1. **Data and labels:** have domain owners define categories, out-of-scope cases, and correct routing. Reserve a test set for evaluation. Keep near-duplicates of each case together so none appear in both the tuning and test sets.
 2. **Baselines:** compare existing rules, the current model, and Decisions API on the same cases, including calls, retries, subsequent generation, and review in end-to-end cost.
 3. **Thresholds:** inspect confusion, error costs, and review volume by category. A higher threshold generally reduces automatic coverage; it does not guarantee that every rare category becomes safer. Verify that on held-out data.
 4. **Monitoring and rollback:** record model and question versions, outcomes, and reviewer corrections while minimizing retained data. Watch for distribution changes, failures, and review backlogs, and provide a way to disable automatic routing.

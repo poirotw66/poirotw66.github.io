@@ -1,12 +1,12 @@
 ---
 title: "Agent 回歸測試論文精讀：依執行軌跡挑選評測子集"
-description: "深讀 Trajectory-Aware Benchmark Subset Selection：解析歷史 outcome 分層、軌跡去洩漏與幾何選樣，檢視 76 種配置、時間交叉驗證、成本與跨任務邊界。"
+description: "只跑一成測試，能估準 Coding Agent 的問題解決率嗎？這篇論文比較 76 種選題方式，檢查依歷史通過次數和執行軌跡選題，能省下多少成本、承擔多大誤差。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "這篇研究想用較小、但仍代表完整 SWE-agent benchmark 的固定子集，降低每次 agent 更新都重跑全套任務的成本；它結合歷史 pass-count 分層與經過 outcome-leakage 清理的執行軌跡 embedding。"
-  - "作者在 31,779 條軌跡、58 次 run、五種 agent framework 上評估 76 種配置。10% Centroid Pooled 子集的 median resolve-rate estimation RMSE 在 Multi-model 為 4.31%、Multi-agent 為 4.00%；成本實驗估計平均 token 成本約降 90%。"
-  - "一致性分層是最強隨機基線；移除 outcome grouping、改用行為 clustering，或先縮候選池再隨機抽，都會變差。不同幾何方法的改善並非每種資料與子集大小都成立。"
+  - "為了降低每次更新後的回歸測試成本，作者先依歷史通過次數分組，再從各組挑出執行過程最有代表性的題目。"
+  - "作者比較 76 種設定，涵蓋五種 Agent 框架、58 次執行和 31,779 條軌跡。用 Centroid Pooled 選一成題目，換模型和換框架時的均方根誤差中位數分別是 4.31 和 4.00 個百分點，平均約省九成 token。"
+  - "隨機抽樣方法中，以歷史通過次數分層的表現最好。只按行為分群，或先縮小候選範圍再隨機抽題，效果都較差。採用哪種幾何選樣法，還得看資料集和抽樣比例。"
   - "證據只涵蓋 SWE-Rebench 與 SWE-Bench Verified 的軟體修復任務。這個 2026 arXiv v1 是預印本；跨到瀏覽器、工具使用等其他 agent 任務仍未驗證。"
 audience:
   - "維護 Coding Agent、需要以回歸測試監控模型或框架更新的工程團隊"
@@ -45,28 +45,28 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：改模型、prompt 或 agent framework 後，團隊想知道回歸測試表現是否變好或變差；完整 SWE benchmark 對每次迭代太貴。隨機抽少量 issue 雖省執行成本，卻可能抽到偏難或偏易的子集，讓 resolve rate 估計不穩。
-- **核心洞見**：先依 agent 在過去完整 run 的 pass count 分層，固定子集中各難度層的比例；再只在每層內，以去除明確結果洩漏的過往 agent trajectory embedding 做幾何選樣。outcome strata 守住難度組成，embedding 幫忙挑行為較具代表性的實例。
-- **最強證據**：論文比較 76 種 subset-selection 配置，在三種回歸情境共 31,779 條 trajectory、58 runs、五個 framework 上做時間交叉驗證。10% Centroid Pooled 在 Multi-model 與 Multi-agent 的 median RMSE 為 0.0431 與 0.0400；成本實驗測得每次平均 token cost 約按樣本數比例縮減，10% 子集估計可由 3.44B 降至約 345M tokens。
-- **主要邊界**：這是 SWE-Rebench 與 SWE-Bench Verified 上的軟體修復 agent 回歸估計，不是任意 agent task 的縮小版 benchmark。多數結果在不同配置間不完全一致；過時軌跡、任務分布改變、清理不完全或跨任務 transfer 都可能使選樣失準。
+- **問題**：改了模型、提示詞或 Agent 框架後，團隊想知道修復程式的能力有沒有退步。每次都跑完整套測試太貴，隨機抽幾題又可能剛好都很容易，或特別難。
+- **核心洞見**：先按每題過去通過了幾次分組，按比例保留各組名額。再從執行紀錄中移除會直接洩漏測試結果的字詞，把操作步驟轉成向量，從各組挑出解題過程最具代表性的題目。
+- **關鍵證據**：論文比較 76 種 subset-selection 配置，在三種回歸情境共 31,779 條 trajectory、58 runs、五個 framework 上做時間交叉驗證。10% Centroid Pooled 在 Multi-model 與 Multi-agent 的 median RMSE 為 0.0431 與 0.0400；成本實驗測得每次平均 token cost 約按樣本數比例縮減，10% 子集估計可由 3.44B 降至約 345M tokens。
+- **主要限制**：實驗只涵蓋 SWE-Rebench 和 SWE-Bench Verified 的程式修復任務。換了測試題型、Agent 行為改變，或舊紀錄清理不完全，都可能讓選出的題目失去代表性。
 
-核心工程判斷：**這篇研究最有說服力的訊息不是「10% 永遠足夠」，而是隨機抽樣的不穩定性可以拆成兩個不同問題：保住歷史難度組成，再減少層內選樣的行為代表性誤差。作者的 trajectory signal 在特定 SWE regression 設定中提供增益，但全文也顯示結果依 subset size、run history 和 scenario 而變；小子集可作快速預警，不能取代定期 full evaluation。**
+我會用小規模測試快速找出可能的退步，並定期重跑全套測試來核對。**一成題目夠不夠，取決於這些題目的難度分布和解題過程，能否代表更新後的 Agent 在整套測試中的表現。**
 
 > **花花的工程提醒**
 >
-> 抽樣器要保留兩種資訊：任務本身歷來多難，以及 agent 過去如何處理它。若把它們混成同一個 embedding clustering，行為相似的題目仍可能有完全不同的通過率；若只保留 pass/fail，則看不到相同 outcome 背後不同的操作軌跡。這不是只換一種抽樣方法，而是把 benchmark 的代表性拆成兩個需各自檢查的條件。
+> 同樣是修好一個問題，有時改一行就能通過，有時得反覆除錯、修改、測試。只看成敗，這兩題沒有差別。反過來，兩題的操作過程很像，通過率卻可能相差很大。選題時兩種資訊都值得保留。
 
-## 既有方法為什麼不夠：子集要估計哪個 full-run 數字？
+## 跑完一部分測試，想估算的是哪個數字？
 
-在 SWE-agent benchmark 中，每個 instance 通常是一個既有 repository 的 GitHub issue。agent 讀取程式碼、呼叫工具、修改檔案並測試，最後以 issue 是否解決計為 pass 或 fail。resolve rate 是成功 instance 的比例。開發者每次更新 agent 都想重新量一次，但一個 instance 會經過完整的 LLM 與工具循環，因此把全 benchmark 放進每個 CI iteration 會花掉大量時間與 token。
+在軟體工程 Agent 的測試中，一道題通常對應某個專案的 GitHub issue。Agent 得讀程式碼、呼叫工具、修改檔案並執行測試。評分看它有沒有解決問題，解決的題數除以總題數就是問題解決率（resolve rate）。每題都要反覆呼叫模型和工具，若每次持續整合（CI）都跑全套測試，就得花上大量時間和 token。
 
-這篇論文的目標是：根據既有 full runs 建出固定子集，在未來 run 只跑該子集，再以子集 resolve rate 估計同一 benchmark 全體 instance 的 resolve rate。它不是要找「最快暴露新 bug 的測試排序」，也不是維持一組適合比較多個模型排名的靜態問題。作者關注單一 agent 在多次更新間的回歸訊號，因此 target quantity 是當次全套 benchmark 的 resolve rate。
+作者想根據過去的完整測試紀錄，挑出一組固定題目。日後每次更新 Agent，團隊只跑這組題目，就能估計這一版 Agent 在整套測試中的問題解決率。至於先測哪幾題最容易找出新錯誤，或不同模型的排名是否改變，則是另外的研究問題。
 
 單純隨機抽樣的問題不只是平均誤差。小子集可能偶然漏掉重要的難題行為，帶來長尾的大幅誤估。只看 repository 分布則把 repo identity 當 difficulty proxy，但同 repo issue 對 agent 可能差異極大。以歷史通過與否分層能先控制 outcome composition；然而同一 pass/fail 組仍可能包含不同的除錯、編輯、測試與錯誤處理方式。作者於是加入歷史 trajectory 作第二種訊號（[Introduction Section 1](https://arxiv.org/html/2609.24928#S1)；[Background Section 2.2](https://arxiv.org/html/2609.24928#S2.SS2)）。
 
 ## 核心直覺：先保留難度比例，再找層內的典型行為
 
-歷史 pass count 與軌跡向量扮演不同角色。若某 benchmark 中 60% 的 issue 歷史上總是通過，子集也應大約保留該比例；不然子集 resolve rate 會偏向困難或容易題。接著，在同樣的 outcome 組內選擇 trajectory embedding 空間裡較典型的 instance，盡可能避免隨機抽樣偶然挑中一群相似但不具代表性的任務。
+假設整套測試裡有 60% 的題目過去每次都能通過，那麼挑出的子集裡也應該有約六成屬於這一組。接下來才看各組的解題紀錄，利用向量之間的距離挑出典型案例，降低剛好抽到一批少見解題方式的風險。
 
 這個分解能說明常見替代方法為何有限：
 
@@ -77,21 +77,20 @@ series:
 
 所以論文的主張是「outcome grouping + trajectory geometry」互補，不是 embedding 單獨取代傳統 outcome stratification（[Approach Sections 4.3–4.4](https://arxiv.org/html/2609.24928#S4.SS3)）。
 
-## 用一個具體例子走完整個方法：從三次 full run 到未來估計
+## 用一個例子看懂選題流程：從三次完整測試中挑出 100 題
 
-以下是依方法描述構造的解釋例子，不是額外實驗資料。想像 benchmark 有 1,000 個 issue，先前已完成三次相同 benchmark 的 full run，agent 分別解決每題 1 次、2 次或 3 次。
+假設有 1,000 道題，先前已完整測過三次。現在要挑出 100 題，留給下次更新時使用。下面是依論文方法設計的例子。
 
-1. **輸入**：三份有時間先後的 full-run 結果，以及每題每次執行的 agent trajectory（思考記錄、工具動作和觀察）。
+1. **準備紀錄**。依時間排列三次測試結果，保留 Agent 每次解題時的推理紀錄、工具操作和觀察結果。
 2. **統一表示**：解析不同 framework 的記錄形式，例如 OpenHands 扁平訊息序列、Moatless 搜尋樹，轉為共用 JSON 結構，保留 step、action、observation 等可比較欄位（[Figure 3 / Section 4.1](https://arxiv.org/html/2609.24928#S4.F3)）。
-3. **去洩漏與向量化**：移除或遮罩「tests passed」、exit code、repository／test harness token 等會讓模型直接猜 outcome 或 task identity 的線索；再把每一步的 sanitized action 與 observation 嵌入向量空間。
-4. **分組與選樣**：按每題過去 0、1、2、3 次 pass 分四組，子集名額依原 benchmark 比例配置；在各組選擇距離該組 embedding centroid 最近的 issue，直到湊滿目標大小。
-5. **未來測試與誤差**：模型或設定更新後，測試該 subset。把 subset resolve rate 與同一個未來 run 的 full-suite resolve rate 比較，量化估計誤差。若過去軌跡已不代表新 agent，或者 agent 行為大幅改變，這個 subset 仍可能漏掉新失敗模式；它必須以之後的 full run 更新。
+3. **清理紀錄並轉成向量**。移除或遮蔽「tests passed」、結束代碼、專案名稱和測試工具特有的字串，避免直接洩漏測試結果或題目身分。再把每一步的操作和觀察結果轉為向量。
+4. **分配名額**。把過去通過 0、1、2、3 次的題目分成四組。如果有 600 題三次都通過，這組就分到 60 個名額。以質心法為例，先算出這組的平均向量，再選出距離它最近的 60 題。其他三組也按同樣方式選題。
+5. **核對誤差**。更新模型或設定後，先跑這 100 題，再和同一版 Agent 跑完 1,000 題的結果比較。如果 Agent 的解題方式已經大幅改變，舊題組可能漏掉新錯誤，這時就得根據新的完整測試紀錄重新選題。
 
-這條路徑是 `past full-run outcomes + sanitized trajectories → historical strata + embeddings → fixed subset → later unseen run → subset/full resolve-rate gap`。資料洩漏清理是有效比較的前提，不是選樣後的附加美化。
 
-## 方法機制：trajectory 如何被去洩漏與嵌入
+## 如何清理執行紀錄並轉成向量？
 
-### 四階段 trajectory sanitization
+### 清理軌跡的四個步驟
 
 論文先把各 framework 的原始 log 解析為共同格式，再做四階段清理（[Approach Section 4.2](https://arxiv.org/html/2609.24928#S4.SS2)）：
 
@@ -100,7 +99,7 @@ series:
 3. **清理與遮罩**：移除通用 boilerplate 與明確洩漏詞；將 identifier 遮成具型別 placeholder（例如 `[PATH]`、`[RANDOM_SEED]`），保留「有路徑／隨機值」這一結構訊息，但消除其實際身分。
 4. **驗證清理效果**：用 TF-IDF 加 logistic regression 檢查 outcome 分類器改依賴哪些詞。分類準確度沒有大幅下降（例如 Single-setup raw 68.9%、sanitized 65.7%；其他兩組甚至小幅上升），但最高係數詞從 `passed`、repo token 轉為 `scope`、`hypothesis` 等任務語詞。再從每個 dataset 抽 200 條清理後軌跡掃描已標記詞，未見殘留。
 
-這組檢查支持「明確 outcome/repository 線索已被處理」，但不能說 outcome 完全不可預測：sanitized corpus 仍可憑 task-related words 以 65.7–80.3% 準確率預測 pass/fail。作者在 Threats to Validity 明確承認結果與任務本身仍可能相關。Sanitization 候選詞需按 dataset 校準，也意味著移到新 benchmark 前不能照抄同一組停用詞。
+檢查結果顯示，明顯透露測試結果和專案名稱的字詞已經移除。不過，光看任務相關詞彙，分類器仍能以 65.7–80.3% 的準確率預測是否通過。作者也在討論研究限制時承認，任務內容本身可能和成敗相關。換資料集時，還得重新判斷哪些詞該排除。
 
 ### 兩種 embedding 與五種幾何選樣
 
@@ -135,15 +134,15 @@ Temporal cross-validation 將 run 按時間排序。對每個窗口大小 $W$，
 
 作者主要用 **RMSE** 看 subset resolve rate 與完整 instance pool 實際 resolve rate 的整體差距；**MaxErr** 是該 subset 在某一次 unseen run 上最大的差距，專門看最糟失準，而非平均。隨機 baseline 每個 synthetic distribution 和 temporal split 跑 500 個 seeds，報 median、P95、worst per-seed MaxErr。結果比較使用配對 Wilcoxon signed-rank，對同一 comparison family 作 Holm–Bonferroni 校正，並報 Cliff’s delta；不把 p-value 單獨當作實務效果。1000 個 synthetic distributions 彼此重疊，作者承認相依性使 Wilcoxon p-values 可能偏樂觀，並以效應量與 difficulty-level robustness checks 補充解讀（[Sections 5.3–5.4、8.4](https://arxiv.org/html/2609.24928#S5.SS3)）。
 
-## 結果一：歷史 outcome 是好的 baseline，但隨機層內抽樣仍有長尾
+## 結果一：按通過次數分組，仍有少數抽樣會嚴重失準
 
 六種 baseline 中，一致性分層（Consist-Strat）整體最強：依不同過往 run 的確切 pass count 分層，再按原始比例隨機抽。相較 Uniform Random，它將 median RMSE 降低 51%（Single-setup）、31–32%（Multi-model）、40–42%（Multi-agent）；repository stratification 的提升很小，多數情況不足 2%。歷史結果因此比 repository 名稱更接近本研究所需的難度訊號（[Table 3 / Section 6.1](https://arxiv.org/html/2609.24928#S6.T3)）。
 
-但是平均誤差之外仍有大風險：5% 子集下，Consist-Strat 的典型 draw MaxErr 約 14%，最差 seed 可達 31–35%；即使 30% subset，最差 seed 仍約 10–11%。這解釋了作者為何不是只說「分層抽樣已經夠好」：開發者如果以低估的 subset resolve rate 錯誤回退有效更新，或高估而漏掉真 regression，長尾估計誤差會直接改變決策。
+只抽 5% 的題目時，Consist-Strat 一般抽樣的最大誤差約為 14 個百分點，運氣最差時可達 31–35 個百分點。即使抽到 30%，最差情況仍會差 10–11 個百分點。低估解決率，團隊可能撤回原本有效的改動。高估解決率，又可能錯過真正的退步。
 
-## 結果二：trajectory geometry 改善部分情境，不能把最佳方法說成到處贏
+## 結果二：加入執行軌跡，哪些情況下估得更準？
 
-在多個 subset sizes 與資料組合中，Centroid Pooled 是表現最好的 trajectory-aware 組態之一，但改善幅度依 scenario 變化。Multi-model 的 10% subset 中，它相較 Consist-Strat 的 median RMSE 由 0.0498 降到 0.0431（相對減少 11.4%，$p<0.001$、Cliff’s $\delta=0.492$）；Multi-agent 則由 0.0422 降到 0.0400（減少 3.1%）。兩者都不是同樣幅度。5% 時 Centroid Pooled 在兩組均有提升；到了 20% 或 30%，若干方法在某些資料集反而不及 baseline，顯示「trajectory-aware」這個總標籤不能替代逐格讀表（[Table 5 / Section 6.2](https://arxiv.org/html/2609.24928#S6.T5)）。
+在多個 subset sizes 與資料組合中，Centroid Pooled 是表現最好的 trajectory-aware 組態之一，但改善幅度依 scenario 變化。Multi-model 的 10% subset 中，它相較 Consist-Strat 的 median RMSE 由 0.0498 降到 0.0431（依這兩個中位數計算，約減少 13.5%，$p<0.001$、Cliff’s $\delta=0.492$）；Multi-agent 則由 0.0422 降到 0.0400（依中位數計算，約減少 5.2%）。直接比較中位數算出的降幅與原先列出的 11.4% 和 3.1% 不同，兩種算法的差異仍待核對。5% 時 Centroid Pooled 在兩組均有提升；到了 20% 或 30%，若干方法在某些資料集反而不及 baseline，顯示「trajectory-aware」這個總標籤不能替代逐格讀表（[Table 5 / Section 6.2](https://arxiv.org/html/2609.24928#S6.T5)）。
 
 ![原創解釋圖：outcome mix、embedding geometry 與 unseen-run error 的評估路徑。](/paperReading/67-trajectory-aware-benchmark-subset-selection/figures/trajectory-pipeline.svg)
 
@@ -151,7 +150,7 @@ Temporal cross-validation 將 run 按時間排序。對每個窗口大小 $W$，
 
 Worst-case 指標也有增益但比較基準要說清楚：5% 與 10% 子集下，Centroid Pooled 的 MaxErr 相較強 baseline 的典型 draw 降低約 4–11%，相較其 P95 draw 降低 38–46%；在 10% 時，強 baseline 典型 draw 最差誤差約 10 個百分點，P95 draw 約 15–16 點，Centroid Pooled 約 9 點。這個比較不是把所有 500 個 baseline seed 中最高的值都拿來對 deterministic 方法，而是按 paper 明定的 median／P95／worst per-seed 統計層級比較（[Table 6 / Figure 6](https://arxiv.org/html/2609.24928#S6.F6)）。
 
-### 為什麼 outcome grouping 和 geometry 都重要？
+### 為什麼要同時看歷史成績和解題過程？
 
 76 種配置的分析同時測不同設計決策：六種 random／stratified baselines、兩種 trajectory embedding（pooled、time-series）、多種幾何選樣、候選 shortlist 與 clustering family，以及 outcome grouping 有無。作者指出 outcome grouping 是必要的：移除後，純 embedding 方法 RMSE 在 Multi-model 增加 36.7%，Multi-agent 增加 30.5%。用 K-means／HDBSCAN 依行為相似性分群也不能取代 outcome grouping，最好的 clustering 配置仍比 Centroid Pooled 高 15.7%（Multi-model）與 9.0%（Multi-agent）RMSE。原因是行為相似不等於 pass probability 相同，聚類可能混合難易不同的 issue。
 
@@ -163,7 +162,7 @@ Worst-case 指標也有增益但比較基準要說清楚：5% 與 10% 子集下�
 
 成本分析使用 Multi-model 的六次 OpenHands runs、3,000 條 trajectories，對每次 run 抽 10,000 組隨機子集，計算 token 消耗占 full run 的比例。各 instance token 成本差異最高達 492 倍，因此任一抽樣可能明顯高於或低於比例預期；10% subset 隨機抽樣的最寬 95% range 為 5.7%–15.0%。Centroid Pooled 10% 在所有 temporal splits 平均消耗 full-run tokens 的 10.48%，處於該隨機範圍內，未顯示偏好便宜或昂貴 instance。作者以約 3.44B 降到 345M tokens 表達 90% 平均節省（[Table 9 / Section 6.4](https://arxiv.org/html/2609.24928#S6.T9)）。
 
-這是選了 10% 的 benchmark instances 後，agent 執行 token 成本約按比例下降；它沒有計入一次性 dataset 清理、embedding 建置、下載向量或維護完整 benchmark 的所有組織成本，也沒有宣稱整個研發流程成本必然下降 90%。而且若抽中的任務恰好特別昂貴，單次 run 的實際節省會不同。
+省下的九成指的是 Agent 執行測試所用的 token。清理資料、產生或下載向量、維護整套測試都要另計。若某次剛好選中幾道特別昂貴的題目，實際節省也會少一些。
 
 ## 76 種配置與主要失敗模式
 
@@ -194,13 +193,13 @@ Worst-case 指標也有增益但比較基準要說清楚：5% 與 10% 子集下�
 | **Bloss0m engineering synthesis** | 將小子集視為頻繁、低成本的 regression signal，同時排程較慢的 full run；以 error budget 決定哪些更新可先合併、哪些結果必須等待 full suite。這是部署建議，不是本文測得的 CI policy。 |
 | **尚未建立** | 跨出程式修復任務的有效性、任意 agent framework／benchmark 的 10% 充分性、所有 config 下的普遍優越性、對新失敗類型的 recall、subset selection 替代 full evaluation。 |
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **Bloss0m 工程化整理（非作者提出的額外流程）**：若團隊考慮把類似方法放入 CI，可先確認三項條件。其一，每次 subset 的歷史 full-run outcome、trajectory 和 benchmark version 可對齊，且只用時間上已存在的資料建 subset。其二，執行資料已依該 benchmark 具體移除顯式結果 token、repo identity 和 log boilerplate，並以分類器／抽樣檢查確認清理。其三，subset 與 full suite 定期做同 run 對照，監看 RMSE 之外的最大偏差、未涵蓋 task categories 和重大 regression；當模型／框架大改或偏差超過團隊門檻時重建子集。這些是實務化檢核，不是 paper 評估過的完整 production protocol。
 
 適用條件是：有歷史完整 run、instance 集合可跨 run 對齊、未來目標仍是同一 benchmark 的 resolve rate，而且每個變更無法承受頻繁 full evaluation。相反地，如果 agent 已換成新工具／新框架、benchmark task domain 變化、資料沒有足夠的歷史 run、清理程序無法確認 outcome leakage，或目標是找罕見安全／品質失敗而非估計平均 resolve rate，就不要只依賴此 subset。可以把它當早期訊號，但應搭配 full run、任務分層 coverage、targeted regression tests 與明確 rollback 門檻。
 
-## Artifact 與可重現性（截至 2026-09-24）
+## 公開資料與重現條件（截至 2026-09-24）
 
 作者連結的 GitHub [replication package](https://github.com/SAILResearch/swe-agent-subset-selection) 公開可瀏覽。當日檢視 README 與 repository root：可見 `results/`、四個 RQ reproduction script、共用分析程式、`pipeline/`、entry-point `reproduce.py` 和 requirements；README 說明可直接從已提供 results 重製多數表格、圖與數值（`python reproduce.py results`），這不需下載原始 trajectories。這是可用的分析與 results artifact，但該 repository 的 `LICENSE` 目前寫明 replication package 尚未選定授權，因此不得假設可以自由再散布程式碼或資料。
 

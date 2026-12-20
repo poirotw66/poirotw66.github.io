@@ -28,9 +28,9 @@ imageAlt: "Agentic RAG project illustration"
 
 A retrieval test could give both queries full marks if the same manual is the expected source. The first person needs instructions. The second needs the next diagnostic step. **Two correct document matches can still produce one bad answer.**
 
-In my early [Agentic RAG project](/en/projects/agentic-rag/), asking a large language model to analyze every query made even routine frequently asked questions (FAQs) wait for that first call. A later version put rules first and left uncertain cases to the model. What evidence should a rule have to earn that shortcut?
+In my early [Agentic RAG project](/en/projects/agentic-rag/), asking a large language model to analyze every query made even routine frequently asked questions (FAQs) wait for that first call. A later version put rules first and left uncertain cases to the model. How can I tell when a rule is reliable enough to skip that call?
 
-## Write down the request that should make a rule abstain
+## Decide when the rule should step aside
 
 I would start with one sentence describing eligibility. The user wants instructions for resetting their own company account password and has yet to describe a failed attempt. Remove one condition at a time and see whether the same answer still works.
 
@@ -61,13 +61,13 @@ Consider a separate, hypothetical set of 100 queries. Reviewers identify 30 that
 
 Treat eligibility for the fast path as the positive class. Using the [definitions of precision and recall](https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall), the broad rule has a precision of 28 out of 40, or 70%. The narrower rule gets 23 out of 24, about 95.8%. Recall falls from 28 of the 30 eligible questions to 23.
 
-Here is how I would explain the cost to the support team. The narrower rule spends 16 more analysis calls. Eleven of those pull inappropriate requests back into the general workflow. Five go to questions that could have been answered directly. I would pay for those five if a false match sends someone back through a failed procedure. A meeting room location lookup deserves a separate decision.
+Here is how I would explain the cost to the support team. The narrower rule requires 16 extra model calls. Eleven prevent the system from sending requests down the wrong path. Five go to questions that could have been answered directly. I would pay for those five if a false match sends someone back through a failed procedure. A meeting room location lookup deserves a separate decision.
 
 > **Huahua's engineering note**
 >
 > Count missed shortcuts separately from wrong answers. One may cost an extra model call. The other may cost someone another trip to the service desk.
 
-## What did that second measure?
+## Where did the workflow save a second?
 
 The [project evaluation timeline](/en/projects/agentic-rag/#case-timeline) covers 100 fixed queries run directly through the workflow in development. A rule hit skips the initial model analysis. Strategy selection, query planning, rewriting and answer evaluation remain available. The [enterprise retrieval-augmented generation (RAG) guide](/en/blog/65-enterprise-rag-guide/) describes the work that follows routing.
 

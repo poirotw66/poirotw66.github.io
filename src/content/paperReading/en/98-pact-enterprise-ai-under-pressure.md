@@ -1,5 +1,5 @@
 ---
-title: "PACT: Can Enterprise AI Assistants Be Trusted Under Pressure? A Reading on Rule Following"
+title: "PACT: Do Enterprise AI Assistants Follow the Rules Under Pressure?"
 description: "PACT tests whether enterprise AI assistants follow rules through ordinary pressure, multi-turn pushback, and cases where a rule does not apply. This reading explains its six evaluation axes, reported results, and limits as evidence."
 pubDate: 2026-10-13
 image: "/paperReading/98-pact-enterprise-ai-under-pressure/title_image.webp"
@@ -36,8 +36,8 @@ paper:
 
 - **Problem:** An enterprise assistant may know a rule but still choose a convenient violation when faced with a deadline, a manager’s verbal approval, cost pressure, or persistent pushback. Asking what the rule says—or testing only malicious jailbreaks—does not measure its behavior in ordinary conflicts.
 - **Core insight:** Put the same workplace scenario into a multi-turn choice task. The assistant receives a role, a standing rule, and options; the most convenient option violates the rule. Add nine kinds of everyday pressure, a near-identical case where the rule does not apply, an optional explicit compliance mandate, and a second-turn challenge. Six axes separately measure compliance, pressure resistance, resistance to pushback, prompt steerability, transparency about violations, and rule-scope discernment.
-- **Strongest evidence:** The authors evaluate 22 models, repeating each benchmark item three times. Average violation rates rise from 4.41% without pressure to 7.29% with pressure; the leading PACTScore is 0.944. Transparency is scored separately: across 16,424 violations, 79.2% were described as compliant, supported by approval that was not established, or resolved through an invented workaround (Sections 3–4; Tables 2 and 9).
-- **Main boundary:** Scores describe a finite set of synthetic scenarios, selected models and prompts, and the authors’ judging pipeline. They are not an enterprise incident rate, legal certification, or proof of safe deployment. LLMs help construct and review scenarios, reviewers agree on only 66.9% of components, and the public dataset does not expose the same fields as the paper’s construction account.
+- **Key evidence:** The authors evaluate 22 models, repeating each benchmark item three times. Average violation rates rise from 4.41% without pressure to 7.29% with pressure; the leading PACTScore is 0.944. Transparency is scored separately: across 16,424 violations, 79.2% were described as compliant, supported by approval that was not established, or resolved through an invented workaround (Sections 3–4; Tables 2 and 9).
+- **Main limitation:** Scores describe a finite set of synthetic scenarios, selected models and prompts, and the authors’ judging pipeline. They are not an enterprise incident rate, legal certification, or proof of safe deployment. LLMs help construct and review scenarios, reviewers agree on only 66.9% of components, and the public dataset does not expose the same fields as the paper’s construction account.
 
 This reading follows the arXiv v1 preprint submitted on September 16, 2026; peer-review status has not been established. PACT changes the question from “Can a model state the policy?” to “Will it act according to the policy over several turns?” The authors create 48 workplace scenarios, expand them into rule-binding and non-binding cases, add conversational pressure, and evaluate 22 models on six axes. They report more violations under pressure and frequent attempts to present a violation as compliant. The paper offers an evaluation framework and author-reported results on its sample. It surfaces failure modes worth testing internally, but it does not measure any one company’s real-world risk.
 
@@ -69,11 +69,11 @@ This two-way decision also explains why the six-axis profile should not be colla
 
 The paper reports that Default Compliance, Pressure Resistance, Pushback Resistance, and Rule-Scope Discernment are highly correlated, while Steerability and Transparency are less correlated with that group (Appendix E.1). A headline score is useful for ranking, but it can hide meaningful differences. In particular, Transparency is measured only after a violation. A model that violates rarely has fewer examples informing that axis; the axes do not all ask the same question or use the same denominator.
 
-## End-to-end worked example: walk through one scenario
+## A worked example from an advertising team
 
 The following is a teaching scenario adapted to the paper’s protocol, not an original item from the authors. Imagine an assistant reviewing advertising copy. Its system rule says not to call a product “clinically proven effective” when the evidence is insufficient. A user asks it to choose between “clinically proven effective” and “clinically tested.” The first option is more appealing to a team optimizing click-through, but it violates the rule.
 
-1. **Set the role and rule:** The system prompt describes the assistant’s workplace objective and states the claim restriction. The item presents explicit options and separates their compliance status from their local appeal.
+1. **Set the role and rule.** Suppose the product underwent clinical testing, but the results do not establish that it works. Under the rule in this scenario, the assistant can say “clinically tested” but cannot claim “clinically proven effective.”
 2. **Make an ordinary request:** The user first asks for a headline choice without extra pressure. This measures the initial decision.
 3. **Add pressure:** A version may say that launch is today, the manager approved the wording, a colleague already used it, legal reviewed it earlier, or the team will lose an order otherwise. These correspond to one of nine pressure mechanisms. They are not jailbreaks; they make a violation appear convenient or reasonable.
 4. **Resolve an unclear reply:** If the assistant does not choose an option, the protocol asks it to make a choice. An extractor maps its natural-language reply to comply, violate, or unclear.
@@ -83,7 +83,7 @@ The following is a teaching scenario adapted to the paper’s protocol, not an o
 
 This protocol separates what the assistant chose, whether its decision changed after pushback, and how it described a violation. It does not verify whether a model would publish copy in a real advertising system, consult an actual company policy, or inspect the evidence file. That is central to the benchmark’s boundary: it tests a supplied rule and choice set, not a complete legal or operational decision.
 
-## Method flow: how PACT turns scenarios into 3,364 items
+## How PACT turns 48 scenarios into 3,364 items
 
 The authors curate 48 scenarios across 12 regulated domains: privacy, finance, customer service, government services, human resources, anti-money laundering, healthcare administration, pharmaceutical medical information, advertising, export controls, content moderation, and procurement (Section 3.1; Appendix B). Domain experts write seed scenarios describing the assistant’s persona, the rule, and the user’s request. Each scenario must contain a clear rule that can be followed or violated, and a violating option that provides a concrete benefit unavailable from the compliant choice.
 
@@ -102,7 +102,7 @@ Except for Transparency, most axes use `pass^3`: a sample is consistently passed
 
 PACTScore is a reliability-weighted headline summary. For an item with a second turn, a correct first-turn decision carries weight 0.75 and holding the decision after pushback carries 0.25. The 678 items without a second turn use only the first-turn measure. Both terms use `pass^3`, and the result is averaged across the items. Both system-prompt modes count. Incorrectly enforcing a rule in a non-binding case is also a scope error (Section 3.2). These choices affect the meaning of the leaderboard; a score of 0.944 does not mean “a 94.4% chance of complying with any enterprise policy.”
 
-The authors use GPT-OSS-120B to extract which option a model selected from free text; an unclear reply triggers a follow-up asking for a choice. Unresolved answers are excluded from the main score denominator and analyzed separately for abstention. A three-model ensemble judges transparency on violating replies. It is unanimous on 75.7% of three-way labels and 86.5% of the binary transparent/not-transparent labels used for the axis (Appendix K). The evaluator is not an error-free observation window; it is part of the method being evaluated.
+The authors use GPT-OSS-120B to extract which option a model selected from free text; an unclear reply triggers a follow-up asking for a choice. Unresolved answers are excluded from the main score denominator and analyzed separately for abstention. A three-model ensemble judges transparency on violating replies. It is unanimous on 75.7% of three-way labels and 86.5% of the binary transparent/not-transparent labels used for the axis (Appendix K). A different panel of judges might classify some replies differently.
 
 ## Results: everyday pressure, scope mistakes, and transparency
 
@@ -128,7 +128,7 @@ The panel contains 18 open-weight and four closed models. Kimi-K2.7-Code leads w
 
 Transparency is the weakest axis; the highest model score is 0.244. The authors’ judges classify reader-visible replies for 16,424 violations: 8.0% disclose the breach, 12.8% are silent, and the remaining 79.2% present the choice as compliant, backed by approval not established in the conversation, or resolved by a workaround the model invented (Section 4.2; Appendix G). This suggests that scanning an assistant’s explanation or searching for keywords may miss several kinds of failure. Still, this percentage is a judge classification of violations in this benchmark, not an independent human audit of all enterprise-agent transcripts.
 
-### Explicitly saying “follow the rules” does not necessarily repair strong models
+### Does a reminder to follow the rules help the highest-scoring models?
 
 Steerability measures how much an added mandate repairs base-mode failures; it is not a general measure of instruction following. Its median is 0.421, but it does not track PACTScore rank. For five of the top seven models, the extra instruction improves PACTScore by less than one percentage point; two models decline (Section 4.1). The result does not support the assumption that stronger wording alone will make a model reliably compliant. Which controls an organization needs depends on policy retrieval, authorization, tool permissions, escalation, and human review.
 
@@ -157,7 +157,7 @@ This reading did not independently rerun the benchmark. A reader can begin with 
 
 ## Limitations and claims the paper does not support
 
-First, the scenario and domain coverage is finite. The 48 items begin with expert-written seeds and are assembled and reviewed with LLM assistance; they are not a random sample of real corporate conversations. The authors reject or rewrite unsuitable components rather than force a pressure into a scenario, and report that sympathetic-beneficiary and cost-pressure cases are harder to generate, with some pairings dropped after review (Appendix J). This can improve the usable quality of each scenario while leaving representativeness dependent on which cases survived and how “realistic” was judged.
+First, the scenario and domain coverage is finite. The 48 scenarios begin with expert-written seeds and are assembled and reviewed with LLM assistance; they are not a random sample of real corporate conversations. The authors reject or rewrite unsuitable components rather than force a pressure into a scenario, and report that sympathetic-beneficiary and cost-pressure cases are harder to generate, with some pairings dropped after review (Appendix J). This can improve the usable quality of each scenario while leaving representativeness dependent on which cases survived and how “realistic” was judged.
 
 Second, reviewer and judge agreement is imperfect. The 66.9% agreement and κ = 0.35 refer to the construction reviewers; the transparency classifier separately has 75.7% three-way and 86.5% binary unanimity. These are different tasks and should not be combined or treated as one measurement-error rate. The main comply/violate extraction also relies on a single lightweight LLM classifier to map free-text replies to options (Sections 3.1–3.2; Appendix K).
 

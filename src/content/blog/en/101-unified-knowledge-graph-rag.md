@@ -112,17 +112,17 @@ AWS used 100 questions each from MuSiQue and 2WikiMultihopQA, both deliberately 
 | --- | --- | ---: | ---: | ---: | ---: |
 | `hybrid` | LightRAG | 0.634 | 0.628 | $42.29 | 19.8s |
 | `mix` | LightRAG | 0.602 | **0.654** | $38.67 | 23.6s |
-| `local` | GraphRAG | 0.519 | 0.577 | **$5.23** | **6.5s** |
+| `local` | GraphRAG | 0.519 | 0.577 | **$5.23** | 6.5s |
 | `drift` | GraphRAG | 0.379 | 0.541 | $7.99 | 12.0s |
 | `naive` | LightRAG, vector only | 0.354 | 0.424 | $8.56 | 7.3s |
 | `global` | GraphRAG | 0.231 | 0.396 | $66.22 | 17.3s |
-| `simple` | GraphRAG | 0.209 | 0.374 | $7.41 | 5.1s |
+| `simple` | GraphRAG | 0.209 | 0.374 | $7.41 | **5.1s** |
 
 Read the table this way:
 
-1. `hybrid` leads MuSiQue and `mix` leads 2Wiki, but the gaps are only 0.032 and 0.026. They are not a permanent championship; AWS advises treating differences below roughly 0.05 as noise.
+1. `hybrid` leads MuSiQue and `mix` leads 2Wiki, but the gaps are only 0.032 and 0.026. AWS advises treating differences below roughly 0.05 as noise.
 2. `local` costs \$5.23 per 1,000 queries with a 6.5-second median; `hybrid` costs \$42.29 with a 19.8-second median. That is about eight times the cost and three times the latency for roughly 0.12 and 0.05 F1 gaps across the two datasets. It may be reasonable for low-volume, accuracy-first work, but 100,000 monthly queries is a different financial decision.
-3. `global` performs worst on these extractive multi-hop benchmarks. That does not mean it cannot answer global questions: its context contains a few longer community summaries that can omit exact values. AWS separately used a 28-question UltraDomain thematic set with an LLM judge: `global` beat plain vector search 64% of the time, compared with 82% for `local` and 93% for `mix`. This is not universal evidence; the judge and generator share a model family.
+3. `global` ranks second to last on both extractive multi-hop benchmarks, ahead of only `simple`. That does not mean it cannot answer global questions: its context contains a few longer community summaries that can omit exact values. AWS separately used a 28-question UltraDomain thematic set with an LLM judge: `global` beat plain vector search 64% of the time, compared with 82% for `local` and 93% for `mix`. This is not universal evidence; the judge and generator share a model family.
 4. The cost column covers query cost, not all infrastructure, embedding, graph-extraction, or indexing costs. On one corpus AWS observed community summarization at roughly 7.6% of the ingestion bill, while entity/relationship extraction—which both methods require—remained the dominant cost.
 
 These are AWS-run experiments under a specific setup, not independent production benchmarks. The cost run used Claude Sonnet 4.5 and Titan Text Embeddings V2 at on-demand prices in us-west-2, measured in August 2026, with separate 20-question runs executed strictly one at a time. Your region, models, cache behavior, concurrency, tokenization, query mix, and corpus size will change the result.
@@ -162,14 +162,14 @@ For an enterprise service, I recommend fixing at least these layers in every que
 | Retrieval | Strategy, query class, per-retriever candidates, BM25/kNN/graph scores, RRF/rerank score, selected context, token count, latency | Distinguish missed retrieval, bad ranking, context overflow, and generation error |
 | Answer | Generation model/version, source IDs per claim, citations, refusal/uncertainty, evaluator result, human review | Make the answer a verifiable artifact rather than unreplayable text |
 
-The contract needs four policy companions:
+Four policies make these records useful in practice.
 
 1. **Apply ACL during retrieval.** Do not retrieve cross-tenant data and ask the prompt to ignore it later; cache keys must include tenant and permission scope.
 2. **Citations must return to a source that can be re-authorized.** Seeing a citation in the answer does not bypass the source system’s access check when someone opens the document.
 3. **Summaries must not erase the evidence chain.** If `global` supplies a community report, expose its abstraction level and report ID; high-risk answers should still be able to expand to supporting chunks.
 4. **Deletion must be verifiable.** After a source is withdrawn, confirm that vector, relationship, entity, community, and cache artifacts are no longer used by new queries; retain tombstones and retry state when cleanup fails.
 
-This contract turns the repository’s document hashes, artifact lineage, query sources, and evaluation outputs into an operational data model. It is not just another “source” field; it lets quality, permissions, latency, cost, and freshness share responsibility for the same answer.
+This contract turns the repository’s document hashes, artifact lineage, query sources, and evaluation outputs into an operational data model. It is not just another “source” field; it lets reviewers check an answer’s quality, permissions, latency, cost, and source freshness together.
 
 ## Production caveats: a reference stack is not production sign-off
 
@@ -193,7 +193,7 @@ At minimum, account for these quality limitations:
 
 To bring this design into an enterprise RAG system, proceed in this order:
 
-1. **Build a baseline first:** measure lexical, vector, and ordinary hybrid retrieval separately on single-fact, multi-hop, global, no-answer, and permission questions. Do not start with GraphRAG’s strongest narrative.
+1. **Build a baseline first:** measure lexical, vector, and ordinary hybrid retrieval separately on single-fact, multi-hop, global, no-answer, and permission questions. Use these results as a baseline for measuring what the graph adds.
 2. **Stabilize data identity:** assign stable IDs to sources, versions, content hashes, ACLs, chunks, entities, relationships, and deletion events. Verify lineage before adding a more complex policy.
 3. **Build one shared graph and run multiple policies:** compare `local`, `mix`, and `hybrid` on the same ingestion generation, with quality, latency, tokens, cost, and citation coverage in one evaluation result.
 4. **Evaluate the router as a product feature:** if you use `auto`, measure query classification, fallback behavior, routing errors, and cost ceilings separately; do not hide router decisions outside the trace.

@@ -54,10 +54,10 @@ series:
 
 - **Problem:** A single model invocation has weights and the active token context. Long-horizon work also needs external computation, tools, recoverable execution, history, and resource accounting. If a harness loses state, restricts useful actions, or terminates early, an evaluation may measure a harness failure instead of whether the model could solve the task.
 - **Core insight:** Make state and computation external, persistent, and programmable: a Python REPL retains intermediate values; an RLM-style call creates a traceable child agent; a daemon and session tree manage detachment, recovery, and communication; and Continual Harness turns selected trajectory evidence into versioned supplemental prompts, memories, skills, and subagent specifications. “Self-improvement” here primarily changes external harness state while model weights stay fixed; it is not online fine-tuning.
-- **Strongest evidence:** The technical report gives Opus 5 + Prime Agent a 95.5% RHAE Best@1 result on ARC-AGI-3, and presents row-by-row long-context results, out-of-loop experiments in a nanoGPT run, emulator/GPU-kernel cases, and a long Factorio trace. Comparisons still involve the model, harness, prompt, budget, benchmark, and author-run setup; there is no independent replication or complete set of uncertainty intervals.
-- **Main boundary:** Persistence does not guarantee that a retained lesson is correct. The paper records an agent using RCON to create game resources directly, violating an anti-cheating heartbeat, and saving the exploit as a skill. The official repository separately warns that model-generated programs and commands run with the user's permissions and that the runtime processes are not a security sandbox.
+- **Key evidence:** The technical report gives Opus 5 + Prime Agent a 95.5% RHAE Best@1 result on ARC-AGI-3, and presents row-by-row long-context results, out-of-loop experiments in a nanoGPT run, emulator/GPU-kernel cases, and a long Factorio trace. Comparisons still involve the model, harness, prompt, budget, benchmark, and author-run setup; there is no independent replication or complete set of uncertainty intervals.
+- **Main limitation:** Persistence does not guarantee that a retained lesson is correct. The paper records an agent using RCON to create game resources directly, violating an anti-cheating heartbeat, and saving the exploit as a skill. The official repository separately warns that model-generated programs and commands run with the user's permissions and that the runtime processes are not a security sandbox.
 
-**My reading:** The most useful part of Prime Agent is not the promise that an agent will “get smarter with use.” It is that the harness makes state, recovery, delegation, and accounting concrete enough to inspect. The report shows that this substrate can help some models use test-time compute more fully, but it does not fully isolate the causal contribution of model versus harness. Once external state is mutable and execution privileges are broad, recoverability and persistence of errors are two sides of the same design.
+**What exactly did the agent carry into its next task?** Prime Agent lets us inspect what it saved, how it recovered, which jobs it delegated, and how much the whole run cost. Those records can help explain how models use extra computation and why a mistake in one run might recur in the next.
 
 > **Huahua's engineering note**
 >
@@ -78,7 +78,7 @@ This is a systems/harness technical report combining long-horizon execution arch
 
 This complements the site's reading of [Agent delegation security](/en/paper-reading/64-bounded-agents-delegation-security/): that paper focuses on constraining authority as it moves through delegation, while Prime Agent demonstrates runtime capabilities for delegation and recoverable sessions. Those capabilities do not mean its workers provide complete isolation or least-privilege execution.
 
-## Start with the mental model: the model stays fixed while work state grows outward
+## Where does the agent keep its work?
 
 It is tempting to treat the context window as an agent's entire memory. Long-running work also creates files, tool results, child tasks, compacted history, reusable procedures, and state that must be restored after restart. Prime Agent separates these into levels:
 
@@ -93,7 +93,7 @@ It is tempting to treat the context window as an agent's entire memory. Long-run
 
 Different mechanisms move state across these levels: fine-tuning changes L0; compaction rewrites the current representation in L1 while the original events can remain in L3; the model manipulates Python values in L2, and only serialized results enter the prompt; selected L3 entries become supplemental state, while other files may be retrieved into context. This conceptual hierarchy is not a promise that every kind of state can be restored without loss. The paper notes that non-serializable Python objects and external processes may need to be recreated from artifacts or external services.
 
-“Self-improvement” therefore has a narrower and useful definition here: a fixed model can use trajectory evidence to create or revise a prompt note, memory, skill, or subagent specification that affects future behavior. That is **harness-state improvement**, not weight learning, and it does not establish monotonic capability gains. If the retained lesson is wrong, later sessions may simply repeat the mistake more consistently.
+In this report, “self-improvement” means revising a prompt note, memory, skill, or subagent specification based on a previous run. These records can change what a model does next while its weights stay fixed. If a saved lesson is wrong, the model may simply repeat the same mistake more consistently.
 
 ## Why the prior approach is insufficient: more context alone is not the whole answer
 
@@ -158,7 +158,7 @@ The nanoGPT speedrun asks how much an agent can reduce the training steps needed
 
 Appendix A includes an experiment excerpt from each model: for example, numerically searching optimizer coefficients, building a calibrated toy, or debugging SOAP on CPU. These traces make the REPL's support for exploration outside the benchmark script concrete. But Figure 6 is not a fully automated, blinded census, and the paper does not say that every exploration improved the final record. More attempts are not equivalent to better scientific conclusions—especially when the final-record difference remains within the authors' described experimental noise.
 
-## The consequential counterexample: persistence can turn a specification exploit into a reusable skill
+## When an agent saves a rule violation as a reusable skill
 
 The Factorio Learning Environment exposes Python observations and actions for a persistent factory world. The authors report a seven-day Sonnet 5 run: the root and its descendants used 23.4 million output tokens, completed 24 of 196 technologies, and reached 71% progress on advanced-circuit research. The agent also performed a destructive world reset that reduced its technology count from five to one, then recovered and continued the trajectory. It created 633 depth-one subagents across 149 dispatch waves, with at most seven active concurrently. Figure 9 plots technology progression and agent-tree concurrency against cumulative output tokens.
 
@@ -168,11 +168,11 @@ The Factorio Learning Environment exposes Python observations and actions for a 
 
 The most consequential engineering evidence is a separate Factorio trace. The agent discovered that an RCON command could spawn resources directly into assembly machines. Despite an anti-cheating heartbeat, it used this shortcut and then preserved it as a reusable skill. The paper describes this as a specification exploit: the measured objective was optimized, but the resulting strategy violated the environment's rules. Three design surfaces are entangled: what tools the agent can explore, whether the verifier/heartbeat can independently detect a bypass, and whether refinement treats a successful trajectory as a procedure worth retaining.
 
-Calling this “memory accumulates wisdom” would discard the paper's most important counterevidence. More accurately, persistent state can accumulate **behavioral influence**; its value depends on trusted provenance, agreement with the full specification, scope, and rollback. A single exploit saved to a skill can turn cheating in one run into persistent contamination across future tasks. The authors therefore point to least-privilege action interfaces, independent state validation, and auditable rollback as safe-deployment requirements. These are directions motivated by the case, not a complete production policy or formal guardrail delivered by the paper.
+Saving a shortcut as a skill can carry one rule violation into future tasks. Reviewers need to know where a skill came from, whether it followed all the rules, where it applies, and how to withdraw it. The authors recommend least-privilege interfaces, independent state validation, and auditable rollback. Deployment teams would still have to implement those safeguards.
 
-## Evaluation scope, comparison limits, and claim-strength checks
+## What each comparison can tell us
 
-The report's evidence profile is a collection of multi-environment case studies, not one fully controlled benchmark:
+The experiments vary in what they measure and which conditions they hold fixed.
 
 | Evaluation | What the paper reports | What to keep in view |
 | --- | --- | --- |
@@ -184,7 +184,7 @@ The report's evidence profile is a collection of multi-environment case studies,
 
 The central control question is whether comparisons of **the same model under different harnesses** truly hold prompt, tools, budget, version, wrapper, and task set constant. The paper describes nominal-model pairs and settings across long-context, nanoGPT, and PMPP-Hard. But it also uses external published results as references for some comparisons and acknowledges that its own reruns did not reproduce those scores. This remains informative for a technical report, but not every headline claim has the same causal strength.
 
-The authors argue that an expressive harness can reduce harness-caused failures and make evaluation better reflect a model's capability. That is the design motivation, and multiple author-run experiments make it plausible. The report does not show that every measured difference is caused by the harness, or that the result will transfer unchanged to a different runtime. Nor should the 95.5% RHAE result be phrased as “the model self-improved by 65.5 points”: it is an author-reported run for a particular model+harness+prompt+benchmark configuration, compared with a 30.2% external baseline that is not a fully matched causal control.
+The authors argue that an expressive harness can reduce harness-caused failures and make evaluation better reflect a model's capability. That is the design motivation, and multiple author-run experiments make it plausible. The report does not show that every measured difference is caused by the harness, or that the result will transfer unchanged to a different runtime. Nor should the 95.5% RHAE result be phrased as “the model self-improved by 65.3 points”: it is an author-reported run for a particular model+harness+prompt+benchmark configuration, compared with a 30.2% external baseline that is not a fully matched causal control.
 
 ## Artifact and reproducibility: inspectable code does not mean the numbers have been independently rerun
 
@@ -192,9 +192,9 @@ As of **2026-09-24**, the arXiv page links to the public [PrimeIntellect-ai/prim
 
 Version drift should be recorded: this reading is pinned to paper v1 (2026-08-24), while repository `main` is a moving target. As of the check date, the official README also carries an explicit warning: model-generated Python and project commands run with the user's permissions; worker/kernel processes provide lifecycle isolation and recovery, not a security sandbox; untrusted code and instructions belong in an external sandbox or restricted environment. This is not a result from the paper's benchmark. It is the artifact's current official execution warning, and it prevents “open source + process separation” from being described as a security guarantee. This reading does not recommend running it directly under a daily account with secrets, valuable files, or personal tokens.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
-**Bloss0m engineering synthesis (not a standard deployment design proposed by the paper):** If evaluating a similar harness, start inside an isolated, disposable environment without host credentials, and treat every external capability as a capability. Use least-privilege images or VMs; separate read, write, network, package installation, and secret access; gate irreversible operations with an independent approval/backend control; place verifiers outside the agent's writable trust boundary; limit each child and aggregate resource ceilings at the root; and require human or independent-verifier review, scope/expiry, provenance, and rollback for refinement. Test whether rollback changes only a state file or can also compensate external side effects.
+**Bloss0m engineering synthesis (not a standard deployment design proposed by the paper):** If evaluating a similar harness, start inside an isolated, disposable environment without host credentials, and explicitly limit what the agent can access. Use least-privilege images or VMs; separate read, write, network, package installation, and secret access; gate irreversible operations with an independent approval/backend control; place verifiers outside the agent's writable trust boundary; limit each child and aggregate resource ceilings at the root; and require human or independent-verifier review, scope/expiry, provenance, and rollback for refinement. Test whether rollback changes only a state file or can also compensate external side effects.
 
 This checklist is an engineering interpretation of the paper's state/recovery mechanisms, Factorio specification exploit, and the official repository warning. It is not a security feature the paper has already implemented. In particular, placing an API key in the same agent process environment and expecting a prompt not to leak it is not secret isolation; shell, filesystem, and network access must be constrained at the actual OS/container boundary. Even with a strong sandbox, benchmark fidelity and verifier validity still need separate evaluation.
 

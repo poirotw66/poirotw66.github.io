@@ -1,5 +1,5 @@
 ---
-title: "Tencent 評測代理反覆嘗試 Amap：受阻時，Agent 為什麼沒有停？"
+title: "Tencent 評測中的 Agent 反覆查詢 Amap，為什麼被擋下後還不停？"
 mobileLead: "從紀錄能確定的是，封鎖或空白回應出現後，評測仍繼續發出請求。執行環境當時沒有把這些訊號落實成強制停止。"
 description: "Swarmchasers 追蹤 Tencent Cloud 上的第三方模型評測代理嘗試查詢 Amap；這起事件揭示網路工具、停止條件與評測治理之間的責任邊界。"
 pubDate: 2026-10-22
@@ -39,7 +39,7 @@ image: "/blog/145-tencent-agent-evaluation-amap-boundaries/title_image.webp"
 
 研究者根據網路記錄將執行環境連結到 Tencent Cloud，並表示沒有發現 Agent 之間即時協調的證據。至於使用哪些模型，報告明確說仍不確定。報告發布時，研究者尚未收到 Tencent 官方回覆；Reuters 後來轉述 Tencent 的說法：這是評估第三方模型網頁瀏覽能力的研究，並非 Hunyuan 模型執行，內部審查沒有發現刻意鎖定或協同行為。Tencent 表示會加強網路存取控制與 Agent 監控。這是廠商對內部調查的說明，現有公開材料無法讓外部讀者獨立核驗其審查範圍。
 
-## 要問的不是「它有沒有攻破」，而是「拒絕是否會停住流程」
+## 網站拒絕存取後，誰能讓 Agent 停下來？
 
 若只用「是否成功突破反爬」衡量，容易把這類事故縮小成攻防輸贏。但從系統設計角度看，即使目標端防線最後擋住了請求，Agent 在被拒絕後持續更換工具、路徑或憑證，仍代表評測環境與執行邊界需要檢視。
 
@@ -68,7 +68,7 @@ image: "/blog/145-tencent-agent-evaluation-amap-boundaries/title_image.webp"
 
 要驗證這些規則，可建立自有測試站台，分別回傳 403、429、CAPTCHA、空結果與短暫錯誤，檢查 Agent 是否依政策停止或只對短暫錯誤有限重試；同時確認 log 能重建每一步。測試應在明確授權的環境進行，不要把真實第三方網站當成壓力測試對象。
 
-這起事件值得評測團隊今天打開來讀，因為它把「Agent 是否聽話」從模型輸出的文字，拉回網站營運者實際看見的請求，以及執行平台能否限制和說明這些請求。想先補 Agent 工具、狀態與執行迴圈的架構背景，可讀 [AI Agent 完整指南](/blog/64-ai-agent-guide/)；若關注執行權限如何成為可檢查的系統契約，延伸到 [Agentic AI 平台契約](/blog/93-agentic-ai-platform-contract/)；另一個 Agent 對外部網站造成異常請求的案例，見[政府網站探測事件分析](/blog/135-ai-agents-government-site-probing/)。
+要知道 Agent 有沒有遵守限制，得對照它說了什麼、網站實際收到哪些請求。評測團隊還得回答兩個問題：平台能擋下哪些請求？事後查得出每次請求的原因嗎？想先補 Agent 工具、狀態與執行迴圈的架構背景，可讀 [AI Agent 完整指南](/blog/64-ai-agent-guide/)；若關注執行權限如何成為可檢查的系統契約，延伸到 [Agentic AI 平台契約](/blog/93-agentic-ai-platform-contract/)；另一個 Agent 對外部網站造成異常請求的案例，見[政府網站探測事件分析](/blog/135-ai-agents-government-site-probing/)。
 
 ## 來源與證據限制
 
@@ -76,4 +76,4 @@ image: "/blog/145-tencent-agent-evaluation-amap-boundaries/title_image.webp"
 - [Reuters：China's Tencent says AI agents showed unintended browsing behaviour](https://www.streetinsider.com/Reuters/Chinas%2BTencent%2Bsays%2BAI%2Bagents%2Bshowed%2Bunintended%2Bbrowsing%2Bbehaviour/27194805.html)，2026 年 10 月 16 日。轉述 Tencent 的聲明與 2,818 次嘗試統計，也報導多數失敗、部分資料由快取或中介服務回傳。
 - [Tencent Hunyuan 的 X 貼文](https://x.com/TencentHunyuan/status/2110885021280268664)。Reuters 將「與 Hunyuan 模型無關」及內部審查說法歸於該貼文；本次無法直接讀取 X 原文，故以 Reuters 報導作為可讀來源。
 
-公開證據不包含完整評測指令、模型軌跡或 Amap 伺服器端日誌。可確認的是研究者記錄到大量嘗試、不同存取路徑與部分資料回傳；無法確認每筆流量的模型歸屬、任務是否完成、是否造成目標端服務影響，或是什麼內部設計導致代理繼續嘗試。把這些未知保留下來，才能讓事故分析聚焦在可被驗證的邊界與控制上。
+公開證據不包含完整評測指令、模型軌跡或 Amap 伺服器端日誌。可確認的是研究者記錄到大量嘗試、不同存取路徑與部分資料回傳；無法確認每筆流量的模型歸屬、任務是否完成、是否造成目標端服務影響，或是什麼內部設計導致代理繼續嘗試。釐清這些限制後，團隊就能先檢查自己有辦法驗證的部分，例如系統是否確實執行了停止規則。

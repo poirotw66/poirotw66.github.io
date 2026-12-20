@@ -1,12 +1,12 @@
 ---
-title: "Gemini Antigravity Agent 09-2026：一次 Agent Runtime 的 Protocol Migration"
+title: "Gemini Antigravity Agent 09-2026：升級時，哪些工具呼叫要跟著改？"
 description: "拆解 Antigravity Agent 09-2026 的 remote/local 相容性邊界、內建工具契約變更、adapter 設計與 contract tests，並整理 05-2026 在 2026-10-05 退場前的遷移風險。"
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
   - "`antigravity-preview-09-2026` 不是只換一個 model string：remote sandbox 且只讀 `output_text`／`model_output` 的整合，主要是改 agent ID；local execution 或解析 `function_call` 的整合則面對完整的工具契約遷移。"
   - "05-2026 到 09-2026 的內建工具變更包括 PascalCase 參數、行號範圍檔案編輯，以及 `list_files`／`read_file`／`write_file` 等名稱映射；shell execution 與 web search 契約維持不變。"
-  - "最穩定的做法是把 vendor protocol 收斂在 adapter，對外維持自己的 canonical operation，再用 fixture、golden trace 與 negative cases 驗證兩個 runtime path。"
+  - "透過轉接器處理供應商的協定差異，讓內部沿用同一套操作格式。再用固定測試資料、已核對的執行紀錄和錯誤案例，分別驗證遠端和本機流程。"
   - "Google 宣布 05-2026 將於 2026-10-05 shutdown；preview schema 仍可能變動，所以遷移完成不等於可以停止監控。"
 audience:
   - "維護 AI agent runtime、tool broker 或 coding-agent harness 的工程師"
@@ -24,7 +24,7 @@ image: "/blog/gemini-antigravity-agent-09-2026/title_image.webp"
 
 Google 在 2026 年 9 月 17 日的 [Gemini API release notes](https://ai.google.dev/gemini-api/docs/changelog) 宣布 `antigravity-preview-09-2026`，取代並淘汰 `antigravity-preview-05-2026`。表面上看，這像是一次 preview model ID 更新；但 release note 同時把整合者分成兩條完全不同的路徑：在 `environment: "remote"` 的 sandbox 中，只讀 `output_text` 或 `model_output` steps 的 client，更新 agent string 後主要不必改其他東西；使用 `local_environment` 或解析 `function_call` steps 的 client，則必須處理內建工具的名稱、參數與檔案編輯語意變更。
 
-這個差異值得被稱為 **protocol migration**。它不是在宣稱 09-2026 的模型品質全面提升，也不是把所有程式碼做一次字串取代就結束。真正的問題是：你的 runtime 依賴的是最終文字，還是依賴 agent loop 中可執行、可重播、可稽核的 tool contract？答案會決定遷移範圍、測試方法與 10 月 5 日之後的故障模式。
+先問自己一個問題。你的程式只讀最終文字，還是也會解析、重播或稽核 Agent 的工具呼叫？如果是後者，這次升級就涉及**通訊協定遷移（protocol migration）**。答案會決定遷移範圍、測試方法與 10 月 5 日之後的故障模式。
 
 > **花花的一句話**
 >
@@ -32,11 +32,11 @@ Google 在 2026 年 9 月 17 日的 [Gemini API release notes](https://ai.google
 
 ## 先把相容性切成兩條路徑
 
-Release note 給出的第一個重要訊號，是不要用「有沒有使用 Antigravity」來估算影響面，而要用 runtime 觀察的資料型別來分流：
+盤點升級影響時，先確認各個用戶端實際讀取了哪些資料：
 
 | 整合路徑 | 09-2026 的必要變更 | 主要風險 |
 | --- | --- | --- |
-| Remote sandbox，僅消費 `output_text`／`model_output` | 將 agent 更新為 `antigravity-preview-09-2026` | 低估整合面；日後若開始讀 steps，會突然進入另一個契約 |
+| 遠端沙箱，僅讀取 `output_text`／`model_output` | 將 agent 更新為 `antigravity-preview-09-2026` | 低估整合面；日後若開始讀 steps，會突然進入另一個契約 |
 | `local_environment`，或解析 `function_call` steps | 更新內建工具名稱、PascalCase 參數與 file-edit 語意 | 舊 dispatcher 可能得到未知工具、錯誤參數或不可重播的編輯結果 |
 | Remote sandbox，但保留完整 steps／trace | 至少驗證 step parser 與 built-in function-call fixtures | 以為 remote 等於免遷移，卻在 observability 或 replay pipeline 中解析了舊 schema |
 | Custom function calling | 保留 stateful continuation，檢查 call/result 對應與 environment ID | 把 built-in filesystem calls 和自家 function calls 混成同一套處理規則 |
@@ -45,11 +45,11 @@ Release note 給出的第一個重要訊號，是不要用「有沒有使用 Ant
 
 [AI Agent 完整指南](/blog/64-ai-agent-guide/)把工具、狀態、控制迴圈與評測視為同一個 production contract；這次更新正好示範為什麼「模型回了什麼」和「runtime 做了什麼」必須分開觀察。
 
-## 09-2026 改的是工具契約，不是品質排行榜
+## 升級 09-2026 要檢查哪些相容性問題？
 
 Antigravity guide 把它描述為 Gemini API 上的 managed agent：一次 interaction 會在 Google-hosted Linux sandbox 中進行推理、執行程式、管理檔案與瀏覽網路；文件並指出 09-2026 預設使用 Gemini 3.8 Flash，底層 model 可以透過 `agent_config` 設定。這些是產品定位與執行方式，不足以推出「所有 agent task 都更準」或「遷移後不需要重新評測」的結論。
 
-對工程團隊來說，更可操作的觀察是：同一個高階任務，現在需要被拆成兩種相容性問題。
+即使任務目標沒變，工程團隊仍要分開檢查兩件事。
 
 1. **Semantic output compatibility**：remote client 只依賴 `output_text`／`model_output`，回答呈現與上層業務 schema 是否仍符合預期？
 2. **Execution protocol compatibility**：runtime 是否能辨認新的 function-call name、參數 key、檔案編輯範圍與後續 result？
@@ -74,7 +74,7 @@ Release notes 列出的內建工具變更如下。這張表應該直接成為 ad
 
 同樣地，`read_file` 的 byte offsets 和 `view_file` 的 line ranges 不是等價座標系。若你的 trace 只留下「讀了第幾個 byte」而沒有保存當時的檔案 snapshot 或 hash，遷移後的 replay 可能看似成功，實際上讀到的是另一段文字。
 
-## Adapter 的責任邊界：內部 canonical，外部 versioned
+## 用轉接器統一內部操作，分別支援不同版本的協定
 
 不要讓每一個 planner、policy engine、trace viewer 和 test helper 都知道 `write_to_file` 的 PascalCase 欄位。比較穩定的做法，是在 runtime 中建立一個與 vendor 無關的 canonical operation，例如：
 
@@ -87,7 +87,7 @@ find_name   { searchDirectory, pattern, maxDepth? }
 grep        { searchPath, query, isRegex? }
 ```
 
-這個 canonical layer 不代表把所有版本硬壓成一個「最小公分母」。它應該保留會影響安全與重播的語意：line range、overwrite intent、description、search regex，以及原始 `call_id` 和 interaction/environment ID。對外再由 versioned serializer 產出 05-2026 或 09-2026 的 wire contract。
+統一格式時，要保留會影響安全與重播的資訊，例如行號範圍、是否允許覆寫、操作說明、搜尋用的正規表示式，以及原始 `call_id`、互動 ID 和環境 ID。對外傳送時，再依 05-2026 或 09-2026 的協定將資料序列化。
 
 一個可維護的 adapter 至少應有四個步驟：
 
@@ -98,7 +98,7 @@ grep        { searchPath, query, isRegex? }
 
 若仍需支援 05-2026，保留雙 serializer 的時間應由 shutdown date 和測試覆蓋率決定，而不是由「兩套名稱看起來很像」決定。adapter 的目標是隔離變動，不是永久替供應商維護舊 preview。
 
-## Contract tests 要測的是邊界，不只是 happy path
+## 契約測試要包含哪些成功和失敗案例？
 
 一套有用的測試可以分成四層。這些是本文建議的工程做法，不是 Google 宣布的官方測試套件。
 
@@ -138,7 +138,7 @@ negative case 的價值在於把「未知工具」和「工具執行失敗」分
 
 Antigravity guide 也提醒，這仍是 preview：schema 可能改變；background execution 需要 `store=True`；remote MCP 使用 Streamable HTTP，不支援 SSE，server name 必須嚴格符合小寫字母、數字、底線或連字號的限制。這些不是本次 mapping 的直接替換項，卻是同一個 runtime contract 的營運面，應在 compatibility matrix 中獨立標記。
 
-## 10 月 5 日前的 migration runbook
+## 10 月 5 日前的遷移步驟
 
 Google 已標明 `antigravity-preview-05-2026` 將在 2026 年 10 月 5 日 shutdown。倒數期間最重要的不是一次性改完，而是讓每一步都能回答「目前哪一類 client 還依賴舊契約」：
 
@@ -162,9 +162,9 @@ Google 已標明 `antigravity-preview-05-2026` 將在 2026 年 10 月 5 日 shut
 
 最值得保留的抽象不是某一組 Google tool names，而是三個可觀測邊界：模型提出什麼、adapter 正規化什麼、broker 最後允許什麼。這也呼應 [Agentic AI 平台契約](/blog/93-agentic-ai-platform-contract/)：狀態、權限、評測與 trace 必須一起接上，否則相容性問題只會在副作用發生後才被看見。
 
-## 結語：把 preview 升級當成 interface lifecycle
+## 什麼時候才算遷移完成？
 
-Antigravity 09-2026 的重要性，不在於我們能不能替它寫一個更大的「支援新模型」標籤，而在於它提醒所有 agent runtime 團隊：provider 的 agent ID、step schema、tool name、argument casing、file-edit semantics 與 environment state，都是會演進的介面。
+Antigravity 09-2026 提醒我們，除了 Agent ID，執行步驟的格式、工具名稱、參數大小寫、檔案編輯方式和環境狀態也可能隨版本改變。
 
 因此，遷移的完成定義不應是「production request 成功一次」，而是：每條相容性路徑都有明確 owner；每個內建工具都有成功與拒絕 fixture；每次副作用都能從 raw call 還原到 authorized operation；舊 preview 退場後，系統仍有可驗證的人工、停用與自有 adapter rollback 路徑。
 

@@ -1,6 +1,6 @@
 ---
 title: "FinRank: Hard-Negative Retrieval Evaluation for Financial-Document RAG"
-description: "A deep reading of FinRank: how company, year, and disclosure boundaries create deceptively plausible evidence, and why pooled retrieval, hard negatives, and metadata filters must be evaluated together."
+description: "Can a retriever tell two similar filings apart? FinRank tests what happens when companies, years, and notes share the same vocabulary."
 pubDate: 2026-08-11
 updatedDate: 2026-08-11
 tldr:
@@ -42,8 +42,8 @@ series:
 
 - **Problem:** Financial-document QA fails for more than one reason. The same term can appear in different companies, filing years, and notes, while a metadata filter can remove the true supporting passage. FinRank asks whether a retriever can preserve the right evidence among these plausible but wrong alternatives.
 - **Core insight:** The authors build 1,185 human-authored financial QA records, a 5,230-passage pooled corpus, and 6,021 curated hard negatives, then test generalization across multiple splits, query rewrites, and provenance boundaries.
-- **Strongest evidence:** On the pooled corpus, the reported Recall@10 is 44.8 for e5-mistral-7b-instruct and 32.1 for BM25. Metadata-filtered BM25 reaches 55.0, but Section 7.1 notes that first-occurrence metadata can exclude the gold passage. In Section 7.3, curated hard negatives lower pairwise accuracy by 13.0–20.5 percentage points versus random negatives.
-- **Main boundary:** The paper does not measure answer generation, citation correctness, or faithfulness. The data is concentrated in U.S. 10-K/10-Q filings from 2024–2025, with annotation and distribution caveats. This is a strong retrieval-evaluation starting point, not proof of safe financial RAG deployment.
+- **Key evidence:** On the pooled corpus, the reported Recall@10 is 44.8 for e5-mistral-7b-instruct and 32.1 for BM25. Metadata-filtered BM25 reaches 55.0, but Section 7.1 notes that first-occurrence metadata can exclude the gold passage. In Section 7.3, curated hard negatives lower pairwise accuracy by 13.0–20.5 percentage points versus random negatives.
+- **Main limitation:** The paper does not measure answer generation, citation correctness, or faithfulness. The data is concentrated in U.S. 10-K/10-Q filings from 2024–2025, with annotation and distribution caveats. This is a strong retrieval-evaluation starting point, not proof of safe financial RAG deployment.
 
 ## What to know first
 
@@ -63,7 +63,7 @@ Random negatives or one small document collection can make a retriever look comp
 
 ## Core intuition
 
-The ordinary similarity-retrieval rule is simple: the more similar a passage is to the query, the more likely it is to answer the question. FinRank pushes that rule toward its failure boundary:
+A passage that sounds like the question may still come from the wrong filing. Watch for four ways this can happen.
 
 - **Company boundary:** “operating segments” may appear in many 10-Ks, but a JNJ question is not answered by an LLY passage.
 - **Time boundary:** Two years of the same company's financial numbers can both look plausible, while only one matches the question.
@@ -74,9 +74,9 @@ The engineering decision rule is therefore not “dense always beats BM25.” Fi
 
 > **Huahua's engineering note**
 >
-> A hard negative is not an unrelated paragraph. It is an opponent that can make a finance-aware retriever fail. Without entity, year, document, and passage provenance, a good Recall@10 number may mostly reflect the dataset distribution.
+> Try giving the retriever last year’s report for the same company. Can it tell the difference? Check the company, year, document, and source passage before interpreting a high Recall@10 score.
 
-## Walk one example through the method
+## A worked example
 
 Appendix E includes a sanitized JNJ example. The question asks about J&J's segments in FY2024. The supporting passage comes from JNJ's company overview, while the hard negative comes from LLY Note 19. The point is not to memorize the filing; it is to follow the decision path:
 
@@ -107,7 +107,7 @@ FinRank's data and evaluation flow can be read as four steps:
 3. **Retriever comparison:** Section 6.1 compares TF-IDF, BM25, all-mpnet-base-v2, a cross-encoder, bge-large, a finance-adapted embedder, and e5-mistral-7b-instruct. The paper also fixes 512-token truncation so models do not see different input lengths.
 4. **Splits and contrasts:** Five generalization splits, query-rewrite comparisons, metadata-filtered BM25, and hard-versus-random negative contrasts isolate distribution shift, filtering, and negative-example difficulty.
 
-There is no need to mystify this as a new loss function. The value is decomposition: how the data is built, how candidates are mixed, whether negatives are genuinely difficult, and whether a metadata policy changes the task before ranking.
+These comparisons help identify where errors arise. Did the candidate pool change, did the distractors get harder, or did a filter remove the right passage before ranking?
 
 ## How to read the evidence
 
@@ -121,7 +121,7 @@ There is no need to mystify this as a new loss function. The value is decomposit
 
 ### Metadata filtering: when can a higher score be a risk signal?
 
-**Question and control:** Section 7.1 compares ordinary BM25 with metadata-filtered BM25. **Observation:** The filtered version reports 55.0 Recall@10. **Interpretation:** If metadata removes many unlikely passages in advance, the ranker sees an easier problem. **Boundary:** The paper warns that a first-occurrence metadata rule can remove a gold passage. The 55.0 score is therefore not free accuracy; it must be paired with metadata coverage and a false-exclusion rate. This is the classic case of an offline score improving while the task boundary changes.
+**Question and control:** Section 7.1 compares ordinary BM25 with metadata-filtered BM25. **Observation:** The filtered version reports 55.0 Recall@10. **Interpretation:** If metadata removes many unlikely passages in advance, the ranker sees an easier problem. **Boundary:** The paper warns that a first-occurrence metadata rule can remove a gold passage. To interpret 55.0, check how many passages have complete metadata and how often the filter drops the right passage.
 
 ### Hard negatives: a production-like pressure test
 
@@ -146,9 +146,9 @@ These limitations are part of the conclusion, not footnotes. The FinRank preprin
 
 As of **2026-08-11**, the author's [FinRank repository](https://github.com/datanxt/FinRank) is directly reachable. It contains `FinRank.jsonl`, `baselines/`, split files, validation scripts, a repair log, a hard-negative taxonomy, and a summary. The README describes a CC BY-NC 4.0 dataset release and does not redistribute complete SEC filings. The repository is therefore useful for schema inspection, smoke-level validation, and understanding reported results; it is not an unconditional reproduction bundle containing every external source document.
 
-A serious rerun should pin the repository commit, `FinRank.jsonl` version, five splits, model checkpoints, 512-token truncation, query-rewrite state, metadata rules, and the raw-filing acquisition path. If the SEC documents, model weights, or preprocessing are not identical, report a partial reproduction rather than “reproduced.”
+To rerun the experiment, you should pin the repository commit, `FinRank.jsonl` version, five splits, model checkpoints, 512-token truncation, query-rewrite state, metadata rules, and the raw-filing acquisition path. If the SEC documents, model weights, or preprocessing are not identical, report a partial reproduction rather than “reproduced.”
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Use it when:**
 
@@ -163,7 +163,7 @@ A serious rerun should pin the repository commit, `FinRank.jsonl` version, five 
 - Your system depends on strict metadata filters without a false-exclusion audit. The filtered 55.0 result should trigger a risk review, not automatic adoption.
 - You need production latency, API cost, or financial safety evidence. This v1 preprint does not provide a complete operational study.
 
-A practical rollout is to adapt the FinRank schema to your document provenance, add a company/year/document-type hard-negative matrix, and then send top-k evidence into an answer-and-citation audit. Do not tune only on final-answer scores while ignoring candidate-pool coverage.
+Adapt FinRank’s fields to track where your documents came from. Include distractors from different companies, years, and filing types. Check whether the candidate list contains the right passage before reviewing the answer and its citations.
 
 ## Three things to remember
 

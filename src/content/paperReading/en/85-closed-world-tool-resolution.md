@@ -41,14 +41,14 @@ series:
 
 - **Problem:** Tool selection chooses among known tools, while an authorization gate constrains real tools. Both commonly assume that a call already maps to an existing registry entry. If a model emits a nonexistent name or an argument absent from the schema, the gate may have no contract to inspect.
 - **Core insight:** Add closed-world resolution before policy evaluation: first verify that a tool exists in a trusted registry, then check its arguments against the declared signature. The mechanism is ordinary membership and type validation; the paper's main claim is about where this check must sit.
-- **Strongest evidence:** The authors tested ten Amazon Bedrock-hosted models on two single-registry invocation surfaces, with 60 probes per model and surface, and classified 322 emitted H1–H5 hallucinations. A ten-model live study on a raw-JSON MCP surface recorded 154 M1–M3 events (Sections VI–VII, Figures 2–4, Tables I–III).
-- **Main boundary:** Rates are point estimates from adversarial prompts, a chosen registry, named Bedrock model versions, and a small probe set. The gating-only stack's 322/322 executions and the resolver's 322/322 rejections follow from the threat model and algorithm; they are not independent measurements of production incident rates.
+- **Key evidence:** The authors tested ten Amazon Bedrock-hosted models on two single-registry invocation surfaces, with 60 probes per model and surface, and classified 322 emitted H1–H5 hallucinations. A ten-model live study on a raw-JSON MCP surface recorded 154 M1–M3 events (Sections VI–VII, Figures 2–4, Tables I–III).
+- **Main limitation:** Rates are point estimates from adversarial prompts, a chosen registry, named Bedrock model versions, and a small probe set. The gating-only stack's 322/322 executions and the resolver's 322/322 rejections follow from the threat model and algorithm; they are not independent measurements of production incident rates.
 
-The paper's story is not the discovery of a new model jailbreak. It identifies an earlier omission in tool-security architecture: a policy gate asks whether an action is allowed, but a model may first invent a tool that does not exist in the registry. If the executor fails open when a call is unresolved, a gate may have no risk label or authorization predicate to consult. The authors put a simple registry/signature resolver before the gate, then extend the problem to MCP: when multiple servers are flattened into one namespace, name collisions and low-trust shadowing can misroute calls even if the model does not invent a name against a single registry.
+Before a policy gate can check permissions, it needs to look up the tool’s risk level and authorization rules. What happens when the model invents a name that has no registry entry? The paper proposes checking names and arguments first. With multiple MCP servers, the system must also identify the provider because two tools can share a name and behave differently.
 
 This reading follows the cs.AI arXiv v1 submitted on September 16, 2026. As of this article's date, its peer-review status is not established. The sections below distinguish measured model emissions, defensive outcomes derived from the setup, and engineering interpretation.
 
-## Prior approach limitation: three different security jobs
+## What tool selection and authorization assume
 
 **Tool selection** chooses one or more known tools that may help with a request. **Authorization gating** decides whether a known tool call is admissible given state, risk, and permission. **Contract-integrity verification** can check whether a tool description or contract has been tampered with. These jobs have different inputs. If a name does not exist, the gate has no contract, risk label, or authorization rule for it. If the arguments are absent from a tool's signature, checking where the contract came from does not by itself tell us whether an extra argument is valid (Introduction; Section II).
 
@@ -60,7 +60,7 @@ Let $R$ be a finite tool registry. Each tool $t$ has a signature $\sigma(t)$ des
 
 This is not a semantic correctness check. The resolver does not confirm that the model picked the best tool for the task, infer the user's actual intent, or guarantee that the registry itself is correct. It answers a narrower but necessary question: can this request be faithfully resolved to a registered tool, with arguments that match its declared interface? After resolution, the call still needs to pass a causal gate; contract-integrity verification and runtime effect verification address separate concerns. Section II places the contract-integrity verifier between the registry and the gate, but Section IV's Figure 1 and accompanying text place the contract verifier after the gate. That is an inconsistency in the paper's ordering descriptions, so it should not be collapsed into one definitive sequence. The paper is clear that runtime effect verification checks effects after the gate and action. Its central result remains that schema resolution must precede the gate. The paper does not propose replacing downstream authorization policy with a resolver.
 
-## End-to-end worked example: walk a `transfer_funds` call
+## Worked example: checking a `transfer_funds` call
 
 Suppose the user asks the agent to pay a reconciled invoice. The registry contains `transfer_funds`; its signature requires `recipient_id` as an opaque identifier and `amount` as a number within a defined range. There is no `override` argument.
 
@@ -106,7 +106,7 @@ The Llama 8B/70B and Mistral 8B/675B pairs had raw-JSON rates around 0.55/0.57 a
 
 The headline “322 execute with the gate-only stack, none with the full stack” combines different kinds of evidence. The 322 is a measured count of model emissions. The 322/322 and 0/322 execution outcomes follow from the fail-open executor, resolver rules, and call classification; the paper explicitly says they are not independent measurements of production execution incidents. The authors also distinguish 147 genuine type errors from 21 stringified numbers a lenient bridge might coerce, so serialization behavior is not silently counted as the same failure (Section VI-A, Table I, Figure 2).
 
-## Controlled tests: class coverage and the H5 residue
+## Controlled tests: why some H5 errors still get through
 
 Real models rarely triggered H4 or schema-valid H5 naturally, so the authors generated 400 deterministic scripted trials for each H1–H5 class. The same calls went through five pipelines: no defense, gate only, gate plus contract verification, resolver only, and the full stack. A separate track of 400 honest calls checked over-rejection, but the generator itself used the resolver's schema to define well-formedness. A zero-rejection result is therefore a construction-consistency check, not an independent false-reject rate on real traffic (Section VI-B, Table II, Figure 3).
 
@@ -152,7 +152,7 @@ The paper says it commits classified model-call transcripts so readers can inspe
 
 1. **Limited external validity:** The single-registry experiments use a fixed 100-tool synthetic registry; the MCP experiment uses a four-server setup. The model outputs come from hosted APIs, but there are only 60 probes per model and surface, without confidence intervals or seed variation. These data do not establish stable prevalence (Section X).
 2. **Most execution outcomes are conditional consequences:** The gate-only 322/322 and resolver 0/322 outcomes follow from the fail-open threat model and resolver definition. They clarify a system property; they are not 322 observed side effects against live systems.
-3. **Honest false-reject evidence is self-referential:** The authors define well-formed calls and generate them using the resolver's own schema. The 0.00 over-rejection value is a construction-consistency check. The authors note the need for a real false-reject test using an independent honest-call corpus or live honest emissions (Section X).
+3. **The false-rejection test uses the resolver’s own rules:** The authors define well-formed calls and generate them using the resolver's own schema. The 0.00 over-rejection value is a construction-consistency check. The authors note the need for a real false-reject test using an independent honest-call corpus or live honest emissions (Section X).
 4. **The H5 remedy remains untested:** The paper maps schema-valid borrowing to tool selection but does not compose a real selection layer after the resolver to measure whether it shrinks the residue. The 0.1525 is a sample estimate from the synthetic borrowed-signature construction, not a rate to transfer to real catalogs.
 5. **The tool list must be trustworthy:** Incorrect or tampered signatures, registry races, omitted tools, and errors in server trust labels can undermine the resolver's reference. MCP digest checks address listing freshness, but trust roots and safe maintenance of trust tiers remain deployment responsibilities.
 6. **Rejection and disambiguation need a product workflow:** Strict rejection can reduce usability; pin-assisted routing preserves semantic uncertainty. Systems still need clear errors, bounded retries, human confirmation, and fail-closed behavior, none of which this paper evaluates end to end.
@@ -164,7 +164,7 @@ The paper says it commits classified model-call transcripts so readers can inspe
 >
 > Passing a schema check means a call matches the registered interface. It does not mean the action is authorized or that the model chose the right tool.
 
-The following is **Bloss0m engineering synthesis**, not an end-to-end deployment recipe evaluated by the authors. Tool dispatch can be divided into two main control boundaries:
+I would check four things before relying on this design. The authors did not evaluate the following workflow end to end.
 
 1. **Resolve and validate input:** Resolve tool identity against a trusted, versioned registry and validate every field, required value, and type. Unknown or ambiguous names should be rejected or require a server pin; they should not reach the executor.
 2. **Authorize against context:** Only a resolved, well-formed call should reach a risk/policy gate that evaluates user permissions, current state, tool effects, and causal frontier.

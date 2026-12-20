@@ -18,9 +18,9 @@ showToc: true
 image: "/blog/79-openai-gpt-5-6-frontier-intelligence-efficiency/title_image.webp"
 ---
 
-OpenAI officially introduced its flagship model family **GPT-5.6** alongside its paper titled [Frontier Intelligence & Efficiency on OpenAI](https://openai.com/index/gpt-5-6-frontier-intelligence-efficiency/). This milestone signals a fundamental paradigm shift across the generative AI landscape: **moving away from blindly scaling raw parameter counts and token volume toward maximizing "Intelligence per Token" and inference efficiency**.
+OpenAI officially introduced its flagship model family **GPT-5.6** alongside its paper titled [Frontier Intelligence & Efficiency on OpenAI](https://openai.com/index/gpt-5-6-frontier-intelligence-efficiency/). One way to think about **intelligence per token** is to ask how many tokens a model needs to complete the same task to the same standard.
 
-Prior to 2026, model evaluation was dominated by the "Bigger is Better" scaling narrative. However, as enterprise agentic workflows heavily permeate software refactoring, financial modeling, and automated operations, a single multi-step task can consume hundreds of thousands or millions of tokens. Consequently, Total Cost of Ownership (TCO) and Time-To-First-Token (TTFT) latency have emerged as the primary bottlenecks governing the commercial viability of AI products.
+An agent can consume hundreds of thousands or even millions of tokens on a single refactoring or financial modeling task. Teams evaluating a model also need to estimate total cost of ownership (TCO) and measure how long users wait for the first token (TTFT).
 
 Based on OpenAI's official release details, this article provides a technical breakdown of GPT-5.6's capability tiering, pricing matrix, benchmark results, self-optimized GPU kernels, and actionable Agentic Harness routing strategies.
 
@@ -137,6 +137,6 @@ Official documentation and technical announcements:
 * [OpenAI Official Post: Frontier Intelligence & Efficiency](https://openai.com/index/gpt-5-6-frontier-intelligence-efficiency/)
 * [OpenAI GPT-5.6 Sol model specifications and pricing](https://developers.openai.com/api/docs/models/gpt-5.6-sol)
 
-OpenAI's GPT-5.6 release confirms that frontier AI has evolved from a pure "scaling race" into an "efficiency and intelligence density race." The introduction of Sol, Terra, and Luna capability tiers across a 5× price gradient provides developers with highly granular compute choices.
+At the rates in the table, one million output tokens cost \$6 with Luna, \$15 with Terra, and \$30 with Sol.
 
 For AI infrastructure architects, success is no longer defined merely by deploying the largest model, but by building responsive Agentic Harnesses and dynamic routing systems that optimize across performance, latency, and cost.

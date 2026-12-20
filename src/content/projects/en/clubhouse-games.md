@@ -9,8 +9,8 @@ tldr:
   - "Publishes successful paths, failure analysis, playable demos, and source code"
   - "Unified game menu · single development service · GitHub Pages"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: lab
 subtitle: "One-shot / Few-shot Game Lab · 22 Game Specs · TypeScript"
 repoUrl: "https://github.com/poirotw66/Clubhouse-Games"
@@ -22,7 +22,7 @@ impact: "22 game specifications and multiple playable builds, expanding into an 
 image: "https://raw.githubusercontent.com/poirotw66/Clubhouse-Games/main/title-image.jpg"
 ---
 
-This project features specifications and web-based implementations of several **Clubhouse Games (51 Worldwide Games)**. We have standardized the specifications for various classic games and implemented them as independent web pages. Through a unified "Games Overview Menu", we integrate the entry points, allowing users to experience multiple mini-games directly in their browsers.
+We collected the rules for games from **Clubhouse Games (51 Worldwide Games)** and built browser versions of several of them. Each game has its own page, accessible from a shared menu.
 
 The project contains specifications for over 20 games ranging from cards and boards to puzzle and sports games. It includes implementations for classic titles such as Blackjack, Othello, and Klondike.
 
@@ -60,7 +60,7 @@ For ease of management, the games are divided into multiple categories. The sour
 
 ## 2. System Architecture and Overview Menu
 
-The core architecture of this project uses a single `index.html` site homepage as the "Overview Menu", while all game implementations are independently placed under the `Games/` directory.
+The home page (`index.html`) lists the games. Each game has its own folder under `Games/`.
 
 ![Game Console](https://raw.githubusercontent.com/poirotw66/Clubhouse-Games/main/title-image.jpg)
 
@@ -72,7 +72,7 @@ The core architecture of this project uses a single `index.html` site homepage a
 
 ## 3. Implemented Game Examples
 
-The game examples that are currently built and integrated into the system include:
+You can launch these games from the menu.
 
 - **Blackjack** (`Games/Blackjack-main/`)
 - **FreeCell** (`Games/FreeCell/`)
@@ -96,7 +96,7 @@ The project adopts frontend technologies such as TypeScript, and each game can b
    ```bash
    cd Games/Blackjack-main && npm install && cd ../..
    ```
-3. **Build the specified game** (compile the sub-game output and make it ready):
+3. **Build the specified game** (Blackjack in this example):
    ```bash
    npm run build:game Blackjack-main
    ```
@@ -110,7 +110,7 @@ The project adopts frontend technologies such as TypeScript, and each game can b
 
 ## 5. Deployment to GitHub Pages
 
-The project supports bundling the menu and all built sub-games, and publishing them to GitHub Pages. The related build processes, CI scripts, and the local `build:pages` task are documented in `docs/DEPLOYMENT.md`, ensuring the consistency and convenience of automated deployment.
+The build bundles the menu and all compiled games for GitHub Pages. See `docs/DEPLOYMENT.md` for the CI scripts and the local `build:pages` task.
 
 ## Related reading
 

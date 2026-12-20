@@ -1,13 +1,13 @@
 ---
 title: "VikingRAG 論文精讀：結構化文件檢索與 Token 效率"
-description: "深讀 VikingRAG：把文件階層保留在 URI 可定位的外部 storage，以 Search、List、Grep、Read 支援 evidence-gap retrieval，再用 experience edges 與 adaptive escalation 降低重複探索的 token 與延遲。"
+description: "VikingRAG 如何保留文件的章節結構，讓模型只查需要的段落？從課綱查詢看它如何重用過去的搜尋路徑，以及太早停止搜尋有哪些風險。"
 pubDate: 2026-09-15
 updatedDate: 2026-09-15
 tldr:
-  - "VikingRAG 的關鍵不是再做一個向量 index，而是讓每個 chunk、section abstract 與 directory node 共用一個保留階層關係的 URI namespace：Search 找到語意入口，List／Grep／Read 再在局部 subtree 內取證。"
-  - "VikingRAG-E 把成功的多回合 retrieval trace 物化成 query-conditioned experience edges；VikingRAG-E+ 先走一回合 experience-enhanced retrieval，只有 evidence sufficiency checker 判斷不足時才升級到 agentic retrieval。"
+  - "VikingRAG 讓每個章節、摘要和段落都有自己的位址（URI）。模型找到相關段落後，就能在同一章裡列出小節、搜尋關鍵字或查閱原文。"
+  - "VikingRAG-E 記下過去找到證據的路徑，留給相似問題重用。E+ 先查一輪，如果證據不足，再讓 Agent 繼續找。"
   - "在六個結構化文件資料集上，作者報告基礎 VikingRAG 使用高準確率 baseline 的 11.6%–51.9% token；加上兩種優化後為 5.1%–32.5%，但這不是所有 production RAG 的總成本保證。"
-  - "最大的採用風險是 false-no-escalation：精心設計的 checker 在多數資料集仍超過 5%，而且 warm-up 問題與測試問題來自同一份文件語料。"
+  - "最大的風險是搜尋提早結束。多數資料集都有超過 5% 的問題在證據不足時被誤判為可以作答。用來累積搜尋經驗的題目和測試題也取自同一批文件。"
 audience:
   - "設計大型文件知識庫、agentic RAG 或多回合 evidence retrieval 的 AI 工程師"
   - "需要同時治理 token、延遲、索引更新、retrieval trace 與證據充分性的 RAG 平台負責人"
@@ -48,40 +48,31 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：企業手冊、課程 syllabus、論文、合約與財報不是一袋互不相干的 chunks。答案常需要先定位哪一份文件，再沿著 chapter、section 或 subsection 找到分散的事實。若把所有 directory 都序列化進 prompt，結構線索會很貴；若只做一次 flat top-k，又可能在第一輪就漏掉跨 section 的依賴。
-- **核心洞見**：把 hierarchy 從 prompt 移到可查詢的外部 semantic storage。每個 directory node、chunk 與多層 abstract 都有 URI，且 URI prefix 保留 ancestor–descendant 關係；向量結果因此不只是文字片段，也是一個可以繼續 List、Grep、Read 的 navigation handle（論文 Section 2.2、3.1）。
-- **最強證據**：六個結構化文件資料集、八個 baseline、固定的 K=10、L=1,000、B=15 設定下，作者以 end-to-end accuracy、latency、LLM token、ingestion 與 deletion 評估。Figure 3／Table 3 報告 VikingRAG 的 token ratio 為 11.6%–51.9%，VikingRAG-E+ 為 5.1%–32.5%；Figure 7 也在 VersionQA 上換用 GPT-5.5、Seed-2.0 與 GLM-4.7 做 robustness check。
-- **主要邊界**：accuracy 是 LLM-as-a-judge 加 expert verification 的 semantic consistency proxy，不是 retrieval recall 或獨立人工重做的 correctness proof。Experience edges 用同一文件語料產生的 1,000 個 synthetic historical questions warm up；evidence checker 的 false-no-escalation 在 QASPER 仍為 14.4%，FinanceBench 為 6.7%（Table 7）。
+- **問題**：查「這門課一定要買課本嗎？」時，搜尋可能只找到課綱首頁，規定卻寫在後面的教材說明裡。只查一次容易漏掉答案，每次又把所有文件的目錄都放進提示詞，成本就會很高。
+- **核心洞見**：文件的章節結構保留在外部儲存系統中。每個目錄、段落和摘要都有自己的 URI，從位址就能看出它屬於哪一章、哪一節。模型找到相關片段後，可以沿著位址繼續查附近的原文（第 2.2、3.1 節）。
+- **關鍵證據**：六個結構化文件資料集、八個 baseline、固定的 K=10、L=1,000、B=15 設定下，作者以 end-to-end accuracy、latency、LLM token、ingestion 與 deletion 評估。Figure 3／Table 3 報告 VikingRAG 的 token ratio 為 11.6%–51.9%，VikingRAG-E+ 為 5.1%–32.5%；Figure 7 也在 VersionQA 上換用 GPT-5.5、Seed-2.0 與 GLM-4.7 做 robustness check。
+- **主要限制**：accuracy 是 LLM-as-a-judge 加 expert verification 的 semantic consistency proxy，不是 retrieval recall 或獨立人工重做的 correctness proof。Experience edges 用同一文件語料產生的 1,000 個 synthetic historical questions warm up；evidence checker 的 false-no-escalation 在 QASPER 仍為 14.4%，FinanceBench 為 6.7%（Table 7）。
 
-核心工程判斷：**VikingRAG 把「文件階層、agent navigation、歷史 retrieval reuse、必要時升級」接成一個很值得採用的 serving architecture。它最適合 query 會重複、文件有原生階層、跨段取證的知識庫；但它不是把任意文件轉成可靠證據的保證，也不能把 token ratio 直接當成完整 TCO 或 end-user latency。**
+**文件章節清楚、答案分散在不同段落，而且讀者常問相似的問題時，VikingRAG 尤其值得一試。** 評估成本時，除了每次查詢消耗的 token，還要算進建立索引、更新搜尋路徑的成本，並實測讀者要等多久才能看到答案。
 
 > **花花的工程提醒**
 >
-> 一個 experience edge 不是「這兩個 URI 永遠相關」的知識圖譜邊，而是「在某個歷史問題與 tool trace 下，從這個來源走到那個證據曾經有用」的 shortcut。文件更新、ACL 改變、query intent 漂移或歷史答案錯誤，都會把 shortcut 變成污染來源；production 必須為 edge 做版本、權限、TTL 與反查驗證。
+> 過去有人從課綱首頁一路查到選購教材的規定，系統就記下這條路徑。下學期如果課綱改版，捷徑可能把人帶到舊規定。重用路徑前，別忘了核對文件版本、使用者權限和資料是否過期。
 
 ## 版本、來源與讀法
 
 本文讀的是 [VikingRAG](https://arxiv.org/abs/2609.11390) v1，arXiv 顯示於 2026-09-10 提交，作者為 Peiyuan Gao、Gaoyuan Zhang、Haojie Qin、Yahui Sun、Qianyi Zhang、Yunhao Zhang、Zeyu Wang 與 Wei Lu。它是 arXiv preprint，沒有把它當成已經通過 peer review 的 conference 或 journal result。本文核對了 [完整 arXiv HTML](https://arxiv.org/html/2609.11390)、[PDF](https://arxiv.org/pdf/2609.11390v1)、全部七張 figure、Tables 1–7、Algorithms 1–3、Section 3–6，以及作者的 [VikingRAG repository](https://github.com/rucdatascience/VikingRAG)。
 
-這篇文章的讀者問題是：**如何讓結構化文件的 RAG Agent 保留多回合找證據的能力，卻不把每份 directory、每次 tool call 和上一輪歷史都無限堆進 prompt？** 這個問題接在 [RAG-MCP 的工具介面與路由](/paper-reading/04-rag-mcp/)、[DocMemo 的動態 evidence discovery](/paper-reading/21-docmemo-dynamic-evidence-discovery/) 與 [BM25 at scale 的成本曲線](/paper-reading/13-bm25-wins-at-scale/) 後面讀很合適：VikingRAG 不是只換 retriever，而是重新安排 storage、tool loop、trace reuse 與 escalation 的控制點。
+**本文想釐清的是**，**如何讓結構化文件的 RAG Agent 保留多回合找證據的能力，卻不把每份 directory、每次 tool call 和上一輪歷史都無限堆進 prompt？** 這個問題接在 [RAG-MCP 的工具介面與路由](/paper-reading/04-rag-mcp/)、[DocMemo 的動態 evidence discovery](/paper-reading/21-docmemo-dynamic-evidence-discovery/) 與 [BM25 at scale 的成本曲線](/paper-reading/13-bm25-wins-at-scale/) 後面讀很合適：VikingRAG 把文件結構留在外部，讓模型逐步查閱，並把查過的路徑留給下次使用。
 
 ## 證據地圖：哪些是 Paper，哪些是判斷
 
-| 層次 | 本文採用的說法 |
+| 分類 | 這篇論文能告訴我們什麼？ |
 | --- | --- |
 | **Paper 直接支持** | Prompt-decoupled hierarchy-preserving semantic storage；URI namespace 與 subtree scope；Search、List、Grep、Read；evidence-gap-driven multi-round retrieval；query-conditioned experience edges；adaptive retrieval escalation；六資料集的 accuracy、latency、token、ingestion、deletion 與參數結果。 |
 | **作者主張** | VikingRAG 保留 structure-aware RAG 的高 accuracy，同時用 selective directory exposure 降低 structural-context token；VikingRAG-E 與 E+ 將成功路徑重用並把不必要的 agentic rounds 移除。 |
 | **證據沒有建立** | 沒有建立所有 enterprise workload 的總成本優勢、文件更新或 ACL 變動後 experience edge 的安全性、evidence checker 的 correctness guarantee、實際 provider queue 下的 latency SLA，或 end-to-end citation faithfulness。 |
 | **Bloss0m 工程判斷** | 把 URI 當成一個同時連接 semantic index、structural navigator 與權限／版本邊界的 control-plane primitive；把 edge 與 escalation 視為需要監控的 cache／policy，而不是無條件相信的記憶。 |
-
-### Paper Essence Contract
-
-1. **它解決什麼問題？** 解決 structured-document RAG 在 accuracy 與 context cost 之間的兩難：flat chunk 丟掉階層線索，完整 directory prompt 與多回合 history 又會膨脹。
-2. **為什麼既有做法不夠？** MoDora、BookRAG、KohakuRAG 等方法雖然使用 hierarchy，仍不一定能把任意 semantic hit 轉成可定位的局部 navigation；DeepRead 可以多回合找證據，但把完整 directories 與歷史互動暴露給 LLM，結構成本會隨候選文件與回合數增加（Section 1.1、2.3）。
-3. **核心技術想法是什麼？** 讓 semantic lookup 回傳 URI，讓 URI 又能 scope 後續 structural 與 lexical operation；再把曾經成功的多回合 path 物化成有 query context 的 directed edge，最後由 sufficiency check 決定是否需要完整 agentic path。
-4. **一個 input 怎麼走？** `question → Search 找語意入口 → Read／List／Grep 在 URI subtree 內找缺口 → 必要時追加 tool round → sufficient evidence → answer`；warm 的 E+ 則是 `question → vector + edge augmentation → constraint-aware sufficiency check → answer 或 escalation`。
-5. **什麼證據支持 headline claim？** Figure 3／Table 3 測端到端 accuracy、latency、token ratio；Figure 4 測 insert、delete、internal／external update；Figure 5 測 M、γ、K、L、B 的 trade-off；Table 7 直接量 false-no-escalation。
-6. **claim 在哪裡停止？** 結果停在作者選的六個資料集、LLM judge、合成 warm-up、24 小時 ingestion budget 與 provider API。工程後果是：要以自己的 workload、freshness、ACL、edge invalidation 與 checker calibration 做 canary，不能只複製論文的 default。
 
 ## 既有方法為什麼不夠
 
@@ -136,17 +127,17 @@ $$\mathcal{S}[D]=\langle\mathcal{H}_{D},\phi_D,\mathcal{I}_D\rangle$$
 
 這四個工具的分工形成一個小型 reader loop：Search 先找 handle，List 確認局部地圖，Grep 找精確線索，Read 讀完整證據。重要的是 scope 由 URI 帶著走，因此「semantic 結果」和「structural navigation」共用同一個 address space。
 
-## 一個 syllabus 問題怎麼走完整個方法
+## 查課綱時，怎麼確認教科書是不是必買？
 
-以下依照論文 Section 3.2、Algorithm 1 與 Figure 2 的 `cs466_syllabus` case study 重述；它是論文提供的 retrieval trace，不是我額外捏造的實驗。
+論文第 3.2 節、演算法 1 和圖 2 記錄了查閱課綱的完整過程。
 
-問題是：「根據 `cs466_syllabus`，這門課是否要求我購買 textbook？」正確答案是 No，但第一個 semantic hit 只會找到 syllabus header，包含課名、term、instructor、schedule 與 teaching assistants，沒有 textbook policy。
+學生想問：「這門課一定要買教科書嗎？」第一次搜尋只找到課綱首頁，上面有課名、學期、授課老師、上課時間與助教名單，沒提到教科書。
 
 1. **Input**：使用者問題 $Q$ 加上 retrieval prompt $M_0$。系統設定 $K=10$，並把可用的 `Search`、`List`、`Grep`、`Read` 與 round budget $B$ 告訴 Agent。
-2. **URI-level intermediate representation**：第一輪 `Search` 命中 `cs466_syllabus` 下的 chunk，雖然還不是答案，卻把 corpus-level uncertainty 轉成一個可定位的 URI handle。這是 VikingRAG 與「top-k 命中就直接生成」的關鍵差別。
-3. **Evidence-gap decision**：`Read` 讀到 header 後，Agent 發現缺口不是「找不到 syllabus」，而是「需要在這一份 syllabus 裡驗證 textbook policy」。因此它用 `List` 取 immediate neighboring chunks，而不是把所有文件 directory 重送給 LLM。
-4. **Scoped exact lookup**：Agent 在 `cs466_syllabus` scope 內以 `Grep` 搜尋 `textbook`、`book`、`required`、`purchase` 等詞。它找到提到 “optional accompanying textbook” 的候選 chunk；因為 search 被 scope 限住，exact match 不必掃整個 corpus。
-5. **Verification and output**：最後 `Read` 讀完整 matched chunk，確認 textbook 是 optional，才生成 No。若只看高分 vector hit 或單行 keyword，容易把「提到 textbook」誤讀成「必須購買」。
+2. **定位文件**：第一次搜尋找到了正確的課綱。雖然還不知道答案，Agent 已經可以從 URI 確認接下來要查哪份文件。
+3. **找出缺少的資訊**：Agent 讀完首頁，發現還需要教材規定，於是用 List 列出這份課綱裡鄰近的段落。
+4. **搜尋關鍵字**：Agent 用 Grep 在這份課綱裡找 textbook、book、required 和 purchase，找到一段提及「optional accompanying textbook」的文字。
+5. **核對原文**：Agent 用 Read 讀完整段，確認教科書是選購的，才回答「不用」。只看關鍵字，很容易把「提到教科書」誤讀為「必須購買」。
 6. **Likely failure point**：若 chunking 把 policy 的否定句切開、Grep pattern 漏掉同義詞，或 Agent 在 `Read` 前誤判 evidence sufficient，答案仍會錯；如果 $B$ 耗盡，Algorithm 1 只會用累積的 $M^{(B)}$ finalize，不代表證據已完整。
 
 ![VikingRAG Figure 2：以 syllabus 問題展示 Search、Read、List、Grep、Read 的 evidence-gap-driven retrieval trace。](/paperReading/48-vikingrag-structured-document-retrieval/paper/figure-2-retrieval-trace.svg)
@@ -192,7 +183,7 @@ $$\operatorname{sim}(\mathbf{z}_{Q'},r_\varepsilon.\mathbf{z}_Q)\geq\gamma$$
 
 ## Adaptive escalation：先便宜驗證，再決定是否叫 Agent
 
-VikingRAG-E+ 把 E 的 edge-augmented search 放在一個 policy gate 前面：
+VikingRAG-E+ 先利用過去的搜尋路徑查一次，再決定要不要繼續找。
 
 ```text
 one-round vector + experience-edge retrieval
@@ -204,7 +195,7 @@ candidate answer + evidence-sufficiency check
 
 Checker 不是只問「這段 context 看起來相關嗎？」論文 Section 5 說它先要求 LLM 列出答案必須被支援的 constraints，例如 entity、time、scope，再挑出 direct evidence，最後判斷這些 evidence 是否足以回答。這個順序的直覺是把 semantic relatedness 和 answer sufficiency 分開：一段提到同一家公司但年份不同的財報，不應因為相似就通過 no-escalation。
 
-它改變的 control point 是 **是否要付出完整 agentic retrieval 成本**，不是把 checker 當成 correctness oracle。Table 7 的 `false-NoEscalation` 定義很重要：one-round evidence 明明不足，系統卻錯誤決定不升級。作者的 checker 相較 naive prompt 的數值如下：VersionQA 5% vs 13%、SyllabusQA 8.3% vs 24.3%、QASPER 14.4% vs 29.7%、HotpotQA 3% vs 8%、LegalBench-cuad 7.5% vs 20.7%、FinanceBench 6.7% vs 22.7%。它確實降低錯誤，但 QASPER、LegalBench-cuad、FinanceBench 仍不是可以忽略的風險。
+檢查器負責決定要不要繼續查。要看它是否太早停下來，可以看表 7。Table 7 的 `false-NoEscalation` 定義很重要：one-round evidence 明明不足，系統卻錯誤決定不升級。作者的 checker 相較 naive prompt 的數值如下：VersionQA 5% vs 13%、SyllabusQA 8.3% vs 24.3%、QASPER 14.4% vs 29.7%、HotpotQA 3% vs 8%、LegalBench-cuad 7.5% vs 20.7%、FinanceBench 6.7% vs 22.7%。它確實降低錯誤，但 QASPER、LegalBench-cuad、FinanceBench 仍不是可以忽略的風險。
 
 更微妙的是，false-no-escalation 不會一比一轉成 end-to-end accuracy loss。論文的解釋是：有些 one-round insufficient 的題目，即使升級做 multi-round，也仍然很難找到完整 evidence；因此「沒有升級」沒有改變原本就會錯的結果。這個解釋合理，卻不能被倒讀成 checker 安全：若升級後本來能答對，而 checker 恰好跳過，accuracy 就會真的下降。Production 應額外記錄 checker verdict、被列出的 constraints、實際 evidence、是否 escalation、最終 judge／human review，以及抽樣重跑的 disagreement。
 
@@ -292,7 +283,7 @@ Query token ratio 不含把 1,000 個 historical questions 生成並回答的成
 
 最小 reproduction 的目的不是宣稱重現 Table 3 的每個數字，而是回答自己的 break-even 問題：歷史 trace 何時足以抵銷 edge build cost？文件修改後要重建哪些 object？checker 誤判一次的代價是否高於多走一輪？如果答案未知，先把 E+ 當成 shadow mode，讓它產生 verdict 與建議 path，仍由完整 agentic route 產生正式答案。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 ### 值得用的情境
 
@@ -314,7 +305,7 @@ Query token ratio 不含把 1,000 個 historical questions 生成並回答的成
 ## 如果只記得三件事
 
 1. **技術想法**：VikingRAG 的核心是 shared URI address space。Hierarchy 不必常駐 prompt，但每個 semantic hit 都能回到可 scope 的 structural object；Search、List、Grep、Read 因此組成 evidence navigation，而不是四個孤立 API。
-2. **最強證據**：六個異質 structured-document datasets 與多種 backbone 下，作者報告接近高 accuracy baseline 的結果，同時把 token ratio 壓到 11.6%–51.9%，E+ 進一步到 5.1%–32.5%；Figure 3、Table 3、Figure 4、Figure 5 共同說明這是 accuracy、history、ingestion、storage 與 parameter 的系統 trade-off。
+2. **關鍵證據**：六個異質 structured-document datasets 與多種 backbone 下，作者報告接近高 accuracy baseline 的結果，同時把 token ratio 壓到 11.6%–51.9%，E+ 進一步到 5.1%–32.5%；Figure 3、Table 3、Figure 4、Figure 5 共同說明這是 accuracy、history、ingestion、storage 與 parameter 的系統 trade-off。
 3. **採用邊界**：Experience edges 是帶 query context 的歷史 shortcut，E+ 的 no-escalation 是 LLM checker 的 policy decision；checker 仍有 5% 以上的錯誤區間，artifact 也需要外部資料與 model provider。把 edge、ACL、freshness、checker calibration 與 full-path fallback 治理好，才有資格把 token savings 帶進 production。
 
 ## 原始出處
@@ -323,5 +314,3 @@ Query token ratio 不含把 1,000 個 historical questions 生成並回答的成
 - [VikingRAG full paper HTML](https://arxiv.org/html/2609.11390) — Sections 2–6、Figures 1–7、Tables 1–7、Algorithms 1–3。
 - [VikingRAG GitHub artifact](https://github.com/rucdatascience/VikingRAG) — AGPL-3.0 code、Docker workflow、benchmark adapters、configs 與 Supplement.pdf。
 - [VikingRAG DATA_LICENSE.md](https://github.com/rucdatascience/VikingRAG/blob/main/DATA_LICENSE.md) — upstream datasets 的下載與 license 責任說明。
-
-本文沒有修改 Paper Radar ledger；文章中的 artifact 狀態以 2026-09-15 的獨立 endpoint 核驗為準。

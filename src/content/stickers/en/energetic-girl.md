@@ -1,6 +1,6 @@
 ---
-title: "Energetic Girl: Unstoppable Youth Daily Life"
-description: "The energetic girl's daily stickers are here! Featuring go-getter enthusiasm, lovesick sweetness, and all kinds of humorous little expressions. Let this cute and relatable girl keep you company through every youthful day!"
+title: "Energetic Girl: Everyday Adventures"
+description: "Rally your friends, gush about a crush, or reply with a silly face. Energetic Girl has a sticker for each of those moments."
 lineStoreUrl: "https://store.line.me/stickershop/product/33274578/zh-Hant"
 image: "preview.webp"
 spriteImages:

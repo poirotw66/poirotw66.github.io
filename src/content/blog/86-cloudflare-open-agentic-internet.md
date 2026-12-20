@@ -1,6 +1,6 @@
 ---
 title: "Cloudflare 發布 Open Agentic Internet 藍圖：可讀、可搜尋、可呼叫、可付費的 Agent Web 架構"
-description: "深度剖析 Cloudflare 提出的 Agentic Internet 基礎架構。從 Web Bot Auth 身份驗證、Markdown for Agents、WebMCP 前端工具暴露到 x402 微支付協定，全方位解析網頁如何從人類 UI 轉型為 AI Agent 友善的開放網路。"
+description: "網站如何讓 AI Agent 讀取內容、搜尋資料、呼叫工具並按次付費？從 Cloudflare 的提案看 Markdown for Agents、WebMCP、Web Bot Auth 與 x402 各自負責什麼。"
 pubDate: 2026-08-07
 updatedDate: 2026-08-07
 tldr:
@@ -21,9 +21,9 @@ image: "/blog/86-cloudflare-open-agentic-internet/title_image.webp"
 
 網頁瀏覽器的 `User-Agent` 請求標頭自網際網路誕生以來就一直存在，但直到 AI Agent 爆發的今天，這個詞才真正回歸字面含義：**一個代表人類使用者在網頁上自主執行任務的代理程式（User's Agent）**。
 
-根據 Cloudflare 的網路流量監測資料，目前網路上有數以億計的自動化 Request 來自合規的 AI Bot，但高達數十億次的請求只是在重複抓取根本沒有更新的網頁。這種「用人類網頁介面接待 AI 訪客」的模式，造成了龐大的 Token 浪費與無效益的邊緣運算成本。
+Cloudflare 的流量資料顯示，AI Bot 發出的請求中，有數十億次是在重新抓取內容未變的頁面。網站得重複支付頻寬和運算成本，Agent 也可能花費大量 Token 處理重複內容。
 
-為了打破 AI 抓取者與網站出版商之間的對立，Cloudflare 於近期提出了 **Open Agentic Internet（開放 Agent 網際網路）** 藍圖。本文將從系統架構、開放標準與商業模式的角度，深度解析 Cloudflare 如何推動網頁走向「可讀、可搜尋、可呼叫、可付費」的四維轉型。
+Cloudflare 提出的 **Open Agentic Internet** 藍圖，試著回答一個問題：網站如何讓 Agent 讀取內容、找到資源、使用功能，並按次付費？
 
 > **花花的判斷**
 >
@@ -33,9 +33,9 @@ image: "/blog/86-cloudflare-open-agentic-internet/title_image.webp"
 >
 > 前端與平台工程團隊應持續關注 WebMCP。過去 Agent 透過 DOM 爬取與 UI 模擬（如 Puppeteer）操作網頁，不只脆弱，也耗費 Token。WebMCP 讓前端透過 `document.modelContext` 註冊以 JSON Schema 描述的工具介面，Agent 因而可以直接呼叫原生 JavaScript 函數，減少 DOM 變動造成的錯誤與上下文負擔。
 
-## 核心痛點：當新型訪客踏入人類的 Web 空間
+## 當 Agent 代替使用者造訪網站
 
-AI Agent 是一種全新形態的網站訪客。它們不渲染 CSS、不載入廣告指令碼、也不會在 Hero Header 停留。然而，每一個 Agent 請求背後都有一個正在付費的人類使用者或企業。
+例如，使用者請 Agent 查詢一間餐廳的營業時間，Agent 可能只需要讀取一小段文字，無須載入廣告、圖片或整頁樣式。
 
 如果網站直接封鎖 Agent，等於將潛在客戶拒之門外；但如果將 Agent 視為普通爬蟲，網站主將承受高昂的頻寬與 Compute 成本，卻無法透過傳統廣告或訂閱模式獲得補償。
 
@@ -64,9 +64,9 @@ Agent 的探索不依賴人類點擊關鍵字與瀏覽搜尋結果頁。
 
 ### 3. Callable：WebMCP 與 Code Mode 工具暴露
 
-過去 Agent 要在網頁上執行動作（如加入購物車或預訂餐廳），必須依賴電腦視覺或爬蟲解析 DOM。一旦網站更新 HTML 類別名稱，Agent 便會崩潰。
+如果 Agent 靠截圖或解析 DOM 來尋找「加入購物車」或「預訂餐廳」按鈕，網站只要調整版面或更改 HTML 類別名稱，就可能讓原來的操作失效。
 
-Cloudflare 推出的 **WebMCP** 讓網站可以直接透過 JavaScript 在瀏覽器情境中註冊 MCP 工具：
+Cloudflare 介紹的 **WebMCP** 提供另一種做法，讓網站透過 JavaScript 在瀏覽器中註冊工具。
 
 ```javascript
 document.modelContext.registerTool({
@@ -108,7 +108,7 @@ Agent 攜帶使用者授權的數位錢包（Wallets）與預算上限造訪網�
 
 在開放網路中，如何區分「善意授權的 Agent」與「惡意抓取的 Scraper」是安全治理的核心。Cloudflare 聯合業界標準推動兩大信任機制：
 
-1. **Web Bot Auth**：允許 Bot 在發起 HTTP 請求時進行密碼學數位簽名，驗證其身份與所屬機構，徹底杜絕 User-Agent 偽造問題。
+1. **Web Bot Auth**：Bot 可為 HTTP 請求加上數位簽章，讓網站驗證它的身分與所屬機構，降低單靠 `User-Agent` 字串辨識訪客的風險。
 2. **PACT (Private Access Control Tokens)**：Cloudflare 與 Mozilla、Google、Microsoft 及 Shopify 合作開發的隱私優先協定。當使用者在某一信任網站登入後，網站可簽發 PACT 憑證，讓 Agent 能夠在保護使用者個人隱私的前提下，向第三方網站證明其合規身份。
 
 ## 架構實施與營運建議

@@ -50,11 +50,11 @@ Yet beneath this enthusiasm lies a widespread "motivational crisis" among learne
 
 *Code in Place* operates with a 1:10 ratio—17,000 students paired with over 1,000 volunteer section leaders. By experimenting with varying "dosages" of AI over six years, the Stanford team uncovered surprising dynamics:
 
-### Dumping AI Chatbots Increases Student Dropouts
+### Students dropped out more often when left to learn with a chatbot
 Simply handing learners an AI chatbot and saying "use this to learn" predictably leads to higher dropout rates and frustration. Receiving AI assistance at the wrong moment in a learning journey is demotivating.
 
-### A 10-Minute Human Connection Boosts Completion by 10%
-Conversely, when students struggling with a problem received a pop-up offering a 10-minute session with a live section leader, opting in **increased course completion by 10 percentage points**.
+### Students who accepted a 10-minute chat with a tutor had a 10-percentage-point higher completion rate
+A pop-up invited students who were stuck to spend ten minutes with a section leader. Those who accepted the invitation were more likely to finish the course.
 
 Crucially, transcript analysis revealed that **the AI chatbot was 100% technically accurate and free of hallucinations, while human tutors occasionally made minor syntax errors.** Why did human tutors win?
 
@@ -101,7 +101,7 @@ Calculators have performed multiplication for decades, yet children still learn 
 Why is coding uniquely suited for training higher-order problem-solving?
 
 ### Immediate Falsifiable Feedback
-Making decisions in everyday life involves slow feedback loops taking months or years. In coding, if your logic is flawed, your program immediately breaks. This instant, falsifiable feedback loop allows learners to rapidly iterate and refine their logical reasoning.
+It can take months or years to see the effects of an everyday decision. In programming, you can predict the output for a particular input and run the code immediately. Even if the program never crashes, a result that contradicts your prediction gives you a reason to revisit your logic.
 
 ### Effective AI-Augmented Learning
 For junior engineers navigating the AI landscape:
@@ -110,11 +110,10 @@ For junior engineers navigating the AI landscape:
 
 After the explanation, can you apply the method to a new problem on your own? The [AI Cosmos programming study](/en/blog/150-ai-cosmos-performance-and-learning/) assessed test scores and mastery of the target algorithm separately.
 
-### The New High-Order Skill for Engineers
-With entry barriers lowered, an 18-year-old duo can build impressive codebases and startups. As syntax barriers dissolve, the most valuable skill shifts upward:
+### Learn to understand users early
+An 18-year-old and a friend can now build a substantial application together. But who needs it, and what problem does it solve?
 
-> **The New Engineering Standard:**
-> The top engineer is no longer the person who knows every line of syntax. The top engineer is the person who can bridge real-world human problems into software, data science, and algorithm design. Junior engineers should cultivate product empathy and problem-definition skills from day one.
+> Engineers need to understand what users struggle with and decide which software, data, or algorithms could help. You can practice that skill from your first day on the job.
 
 ## 5. Three Axioms for Engineers in the AI Era
 

@@ -1,15 +1,17 @@
 ---
 title: "Harness Engineering Explained: Birgitta Böckeler's AI Coding Workflow"
-description: "Harness Engineering, in Birgitta Böckeler's terms, means outer control loops around coding agents—feedforward guides plus feedback sensors—so trust is designed control, not a feeling."
+description: "When a coding agent repeats a mistake, should you update the docs or add a test? Birgitta Böckeler’s framework helps teams decide where to intervene."
+
 pubDate: 2026-05-29
 updatedDate: 2026-12-12
 reviewedDate: 2026-12-12
 tldr:
-  - "Harness Engineering means outer control loops around coding agents: feedforward guides plus feedback sensors"
-  - "Trust is designed control, not a feeling—Böckeler's taxonomy for guides, sensors, and regulation targets"
+  - "Guides explain the rules before an agent acts. Sensors flag problems after a change."
+  - "Tests written by the same agent can pass while sharing the implementation’s misunderstanding of the requirements."
+
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Harness Engineering","Architecture Patterns","Anthropic"]
 cluster: "ai-agent"
@@ -18,42 +20,25 @@ clusterOrder: 11
 image: "/blog/14-martin-fowler-harness-engineering-review/title_image.webp"
 showToc: true
 ---
-**Harness Engineering**, as Birgitta Böckeler frames it for coding agents, is the **outer control loop** around the model: **feedforward guides** that steer behavior before the agent acts, and **feedback sensors** that observe results and trigger correction afterward. Trust is not a feeling—it is **designed control**.
+Suppose your team prohibits direct database queries from the UI, but a coding agent keeps adding them. Should you put the rule in `AGENTS.md` or add an architecture test?
 
-This note unpacks Böckeler's April 2026 article on martinfowler.com [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html): guides vs sensors, computational vs inferential checks, three regulation targets, and where behavior harnesses still fall short.
-
-> **Boundaries**: The industry often broadly defines "Harness" as "everything in the Agent except the model." Böckeler intentionally focuses on the **outer harness**—beyond the product's built-in system prompts, retrieval, and orchestration, this is the code, configuration, and execution logic **that you add to your own system**.
+In her April 2026 article [Harness Engineering](https://martinfowler.com/articles/harness-engineering.html), Birgitta Böckeler distinguishes a **guide**, which steers the agent before it acts, from a **sensor**, which checks the result afterward. She focuses on the **outer harness**. That includes code, configuration, and rules your team adds around the product. The product’s built-in system prompts, retrieval, and orchestration fall outside her scope.
 
 > **Huahua in one sentence**
 >
-> Meow~ How can we trust the code written by AI? Trust is not based on feelings, but on designing "sensors" and "control loops" so that they can catch errors before we review them!
+> Meow! If I’ve taken a wrong turn, show me how to get back on track.
 >
 > **Huahua's engineering note**
 >
-> Building trust in the Coding Agent relies on designable feedforward and feedback mechanisms (guides/sensors). Implementing control logic in the outer harness can effectively improve first-time accuracy and allow the system to self-correct before manual review.
+> Make a test fail on purpose. Can an agent locate and correct the violation using the error message alone?
 
-## Background: Why Engineers Inherently Distrust AI-Generated Code
+## Why use both guides and sensors?
 
-LLMs are **non-deterministic**, **unaware of your context**, and **do not operate on "understanding code" in a human sense** (Böckeler describes this using token thinking). Under this premise, the outer Harness must simultaneously achieve:
+A model can generate different code for the same request. It may also lack the context to understand why the team isolates database access. The outer harness aims to improve first attempts and help the agent fix mistakes before review.
 
-1. **Increase the probability of getting it right the first time**—waste fewer tokens, reduce rework.
-2. **Self-correct as much as possible before human review**—lower review toil, improve system quality.
+With only a test, the agent may have to rediscover the rule every time the build fails. With only documentation, a violation can go unnoticed.
 
-This aligns with OpenAI's "observable, verifiable, and enforceable architectural boundaries"; the difference is that Böckeler provides a **taxonomy**, allowing you to audit "what controls we already have, and which categories we lack."
-
-## Core Framework 1: Guides (Feedforward) and Sensors (Feedback)
-
-A Harness simultaneously needs **prevention** and **detection for correction**:
-
-| Type | English | Timing | Purpose |
-|------|---------|--------|---------|
-| Guide | Guides | **Before** Agent action | Anticipate unwanted output, steer behavior |
-| Sensor | Sensors | **After** Agent action | Observe results, trigger self-correction |
-
-Typical symptom of **only feedback**: The Agent repeatedly makes the same mistakes—the linter fails every time, but it is never "taught" the rules.
-Typical symptom of **only feedforward**: AGENTS.md is very long, but adherence is never verified, turning rules into prayers.
-
-A mature approach uses both, and feedback signals are ideally **designed for LLM consumption**: for example, linter output embedding "Please fix Y according to project X conventions"—Böckeler calls this a positive prompt injection, making the correction loop **machine-readable and auto-iterative**.
+Combine both, and the error message itself can guide the next change. For example, “This screen queries the database directly. Use the order service instead. See the order lookup page for an example.” Böckeler describes this as a positive use of prompt injection.
 
 ### Comparison Examples from the Original Text
 
@@ -77,40 +62,24 @@ A mature approach uses both, and feedback signals are ideally **designed for LLM
 
 Böckeler cites the intuition from **Ashby's Law of Requisite Variety**: The complexity of the controller must match that of the controlled system; for Agents, this means you cannot rely on just one type of sensor for everything.
 
-## Steering Loop: The Human's Job is to Modify the Harness
+## Where to intervene when a mistake recurs
 
-When the same problem **reappears repeatedly**, the engineering response should be:
+Check what guidance the agent saw before acting and how soon it learned of the mistake. Böckeler calls this the steering loop. Agents can also help improve both steps by extracting examples from the codebase or writing structural tests for module dependencies.
 
-- Strengthen the **guide** (so it doesn't do that again next time), or
-- Strengthen the **sensor** (so it is corrected immediately after doing it wrong), or do both.
+## When should each check run?
 
-Coding Agents have also lowered the cost of "writing Harness": using Agents to generate structural tests, draft rules from observed patterns, or write how-tos through codebase archaeology—this shares the same spirit as OpenAI using Agents for "garbage collection" drift cleanup, but Böckeler formulates it as a habit adoptable by **teams of any scale**.
+- **Before commit**, run linters, quick tests, and lightweight agent reviews.
+- **After integration**, run slower mutation tests or reviews that require a view of the whole repository.
+- **On a schedule**, look for dead code, gaps in test coverage, and vulnerable dependencies.
+- **In production**, track service-level objectives and unusual log entries. A model could also review a sample of responses.
 
-## Shift Left on Quality: Paving Sensors Across the Lifecycle
+Making every PR wait for every model review adds cost and delay. Decide which checks must pass before merging based on the consequences of failure.
 
-The old problem of continuous integration is magnified in the Agent era: **Where on the timeline should checks be placed?**
+## Three goals for a harness
 
-**Within the change lifecycle (feedforward + feedback on change)**
+### 1. Is the code maintainable?
 
-- Pre-integration, or even pre-commit: Shift left if it's fast enough—linters, fast tests, lightweight review agents.
-- Post-integration pipeline: Run the more expensive ones again—mutation testing, code reviews requiring a global perspective.
-
-**Continuous drift and health sensing (continuous sensors)**
-
-- Gradually accumulating problems: Dead code, coverage quality, dependency vulnerability scanning.
-- Runtime feedback: SLO degradation, log anomalies, sampled response quality from AI judges.
-
-Inferential sensors **cannot all be piled onto PR gates**—cost and latency will crush throughput; they must be allocated by **criticality**. This point can be juxtaposed with OpenAI's narrative of shortening PR lifecycles and reducing blocking gates: it's not about not checking, but about **reconfiguring checks**.
-
-## Three Types of Regulation: Maintainability, Architecture Fitness, Behavior
-
-Böckeler uses "regulation targets" to slice Harness, preventing the term "Harness" from being too hollow.
-
-### 1. Maintainability harness (Currently the most mature)
-
-Most examples in this article fall into this category: internal quality, maintainability, style, structure. Existing toolchains can be hooked up directly.
-
-He maps **common Coding Agent failure modes** against the coverage of this type of Harness (summarized below):
+This is where tools are most mature. Böckeler compares the kinds of problems conventional checks and models can catch.
 
 | Failure Mode | Computational Sensors | Inferential Sensors | Notes |
 |--------------|-----------------------|---------------------|-------|
@@ -118,65 +87,33 @@ He maps **common Coding Agent failure modes** against the coverage of this type 
 | Semantic duplication, redundant tests, brute-force patches, over-engineering | Partially | Partially possible, expensive and unstable | Not suitable for every commit |
 | Misdiagnosed problems, excessive features, misunderstood requirements | — | Occasionally | **If humans haven't clearly defined what is needed, correctness cannot be guaranteed** |
 
-The last row is crucial: Harness cannot replace **requirements and intent**; it can only maintain "defined goodness."
+The last row matters. If the team hasn’t established what users need, a test suite can’t settle that question.
 
-### 2. Architecture fitness harness
+### 2. Can the architecture meet operational requirements?
 
-Corresponds to **Fitness Functions** (evolutionary architecture vocabulary):
+Architectural fitness functions help track whether a system continues to meet its goals. For example, document performance targets and logging conventions in a skill. After a change, run a performance test and check whether the logs are detailed enough to diagnose failures.
 
-- Feedforward: Writing performance goals in Skills, observability conventions (logging standards).
-- Feedback: Performance testing, asking the Agent to reflect on whether "the logs at hand are sufficient for debugging."
+### 3. Does the software behave as required?
 
-This bridges "writing elegant code" and "the system performing acceptably in production."
+Suppose guests should be able to view orders but never change them. An agent that assumes guests can edit orders may write both the implementation and its tests around that assumption. Every test could pass while the feature still violates the requirement.
 
-### 3. Behaviour harness (The elephant in the room)
+Böckeler describes how Thoughtworks tried **approved fixtures**, where people confirm the test data and expected results first. That works in some projects. Compare [OpenAI’s repository rules](/en/blog/11-harness-engineering/) and [Anthropic’s feature lists and browser tests](/en/blog/10-effective-harnesses-for-long-running-agents/) to see which requirements still need human judgment.
 
-**Does the functional behavior meet the requirements?** The status quo for most high-autonomy teams is:
+## Why is it harder to add checks to an existing project?
 
-- **Feedforward**: Functional specifications (from a single sentence to multi-file descriptions).
-- **Feedback**: AI-generated tests are all green, coverage is fine, someone adds mutation testing, and finally manual testing.
+New projects can choose tools that make verification easier. Strong typing supplies a type checker. Clear module boundaries make ArchUnit rules feasible. Frameworks such as Spring take care of some implementation details for the agent.
 
-Böckeler believes that **over-trusting AI self-generated tests** is still insufficient to reduce supervision. Thoughtworks' internal **approved fixtures** pattern has shown results, but it **cannot be applied universally to all domains**—it is not a wholesale solution.
+An older system may lack clear module boundaries. Even projects built from a shared template can drift as later template updates fail to reach existing services. Instructions that depend on model interpretation are harder to regression-test because the same guidance can produce different results across runs.
 
-This directly fills the gap between [OpenAI 11](/en/blog/11-harness-engineering/) and [Anthropic Long-Running 10](/en/blog/10-effective-harnesses-for-long-running-agents/): the former emphasizes repo and E2E reproducibility, while the latter emphasizes feature lists and browser automation, but **a "universal solution for behavior harness"** is still awaiting industry consensus.
+## Which decisions still need people?
 
-## Harnessability: Greenfield vs Legacy
+An engineer looking at a 300-line function might remember how long it took to debug and know when the team would accept that debt to meet a deadline. From code alone, an agent may struggle to distinguish a habit from a convention that protects compatibility. Writing down shared rules frees people to make these calls.
 
-Not every codebase is equally easy to "harness":
+## How other teams use these checks
 
-- Strong typing → Type checkers are naturally sensors.
-- Clear module boundaries → ArchUnit-like rules can be written.
-- Frameworks like Spring → Abstract away details the Agent doesn't need to touch, **implicitly improving success rates**.
-
-**Greenfield** allows choosing the tech stack and architecture from day one, determining future governability.
-**Legacy, tech-debt-heavy** systems are often **the most in need of a Harness, yet the hardest to build**—this is a reality in investment prioritization.
-
-**Harness templates** (corresponding to common enterprise service templates): Packaging guides + sensors for API services, event processing, dashboards, etc. The risks are the same as with templates: detachment from upstream after instantiation; non-deterministic guides are harder to version and regression-test.
-
-## The Human Role: Implicit Harness Cannot Be Fully Explicit
-
-Human engineers naturally bring:
-
-- Conventions learned from pain and an aversion to complexity;
-- Social accountability from commit signatures;
-- Organizational intuition on tech debt tolerance and "we don't do that here";
-- The thinking space left by taking small steps.
-
-Agents **do not** have an aesthetic aversion to 300-line functions, cannot distinguish if a convention is load-bearing or just a habit, and do not know what debt the business should tolerate right now.
-
-Harness attempts to make experience **explicit**, but Böckeler clearly states: the goal is not to eliminate human input, but to direct input toward **intent, trade-offs, and exceptions**—consistent with the distinction between Harness vs Prompt / Context in [Reading Map 13](/en/blog/13-harness-engineering-reading-map/).
-
-## Industry Dynamics (Practical signals cited in the original text)
-
-At the end of the article, several "already happening" Harness engineering efforts are listed, making it easy to compare with your own practices:
-
-- **OpenAI Team**: Layered architecture + custom linters/structural tests + periodic GC for drift scanning; concluding that the difficulties lie in "environment, feedback loops, control systems"—echoing [blog 11](/en/blog/11-harness-engineering/).
-- **Stripe minions**: Pre-push running relevant linters via heuristics, emphasizing shift feedback left, and blueprints embedding sensors into workflows.
-- **Mutation / Structural Testing**: Previously underused computational feedback, seeing a revival in the Agent era.
-- **LSP / Code Intelligence**: Discussions on computational feedforward guides are heating up.
-- **Thoughtworks Projects**: API quality (Agent + custom linters), a "janitor army" to improve code quality, etc.
-
-These are not checklists to copy, but to illustrate: **Harness engineering is an ongoing engineering practice**, not a one-time configuration file.
+- **OpenAI** uses custom linters and structural tests to enforce layers and periodically cleans up code that drifts from those rules.
+- **Stripe Minions** selects relevant linters before pushing so the agent can address problems early.
+- **Thoughtworks** combines agents and custom linters to check API quality.
 
 ## How to Read Alongside OpenAI and LangChain
 
@@ -184,13 +121,13 @@ These are not checklists to copy, but to illustrate: **Harness engineering is an
 |-----------|-----------|-----------|--------------|
 | Question | How to govern a million-line agentic repo? | How to design trust and control? | What primitives make up a Harness? |
 | Keywords | AGENTS.md, layering, GC, merge culture | guides, sensors, regulation types | files, bash, sandbox, compaction |
-| Honest Gap | Human attention | behaviour harness, harness quality metrics | Behavior verification still relies on test stacks |
+| Open problem | Human attention | behaviour harness, harness quality metrics | Behavior verification still relies on test stacks |
 
 ## Pending Questions to Clarify (Research and Tool Opportunities)
 
 Böckeler intentionally leaves open questions for teams and tool vendors to align on:
 
-1. As a Harness grows, how to ensure guides and sensors **remain consistent and don't fight each other**?
+1. As a Harness grows, how can teams ensure guides and sensors **remain consistent and don't fight each other**?
 2. Sensors **never triggering**—does this mean good quality, or insufficient detection?
 3. How should an Agent make **trade-offs** when instructions and feedback conflict?
 4. Can we evaluate **the coverage and quality of the harness itself**, just like coverage / mutation?
@@ -198,7 +135,7 @@ Böckeler intentionally leaves open questions for teams and tool vendors to alig
 
 ## Takeaways and Recommendations: An Audit Checklist for Teams
 
-If you can only do one thing this week, it is recommended to do a **Harness Audit Checklist** (you don't have to finish it all at once):
+If you can only do one thing this week, start with these questions.
 
 1. List the **same type of repeated errors** the Agent has made in its last 10 runs → map each to whether a guide or a sensor needs to be added.
 2. Tag whether each control is **computational** or **inferential** → inferential ones should be forbidden from defaulting to "run on every commit."
@@ -206,9 +143,7 @@ If you can only do one thing this week, it is recommended to do a **Harness Audi
 4. Open a separate column for **behaviour**: What are "definition of done" and "verification" right now? Are you overly relying on AI-written tests?
 5. Ask every quarter: Are we **steering** the Harness, or just steering prompts?
 
-## Summary
-
-Böckeler converges Harness Engineering from a buzzword into: **A control system composed of feedforward guides and feedback sensors within the boundaries of a Coding Agent**, while using three types of regulation to highlight that **behavior verification** remains a weak point. Paired with OpenAI's scale narrative and LangChain's component map, you will get a more complete "Theory + Product + Organizational Practice" triangle.
+Return to the database example. Ask the agent to build a similar feature and see whether it picks the right module. Then deliberately add a forbidden query and check that the test fails. The first exercise tests the guide. The second tests the sensor.
 
 ## Series Guide
 

@@ -5,12 +5,12 @@ pubDate: 2026-10-29
 updatedDate: 2026-10-29
 essence:
   - ["Problem", "Revise one persistent score while preserving material outside the authorized change."]
-  - ["Core idea", "Adapt an instruction model with before-and-after supervision over ABC state, operation scope and preservation requirements."]
-  - ["Evidence", "In fixed IrishMan operation tests, the authors report improved admission and conditional compliance, not musical-quality ratings."]
+  - ["Core idea", "Show the model an instruction and the ABC score before and after the edit so it can learn which parts to keep."]
+  - ["Evidence", "After fine-tuning, more IrishMan scores could be checked. Those scores also followed the requested changes more closely."]
   - ["Boundary", "Evidence is limited to in-domain lead sheets and chords; musician studies and confirmed paper-specific asset versions remain missing."]
 tldr:
-  - "Each returned score becomes the next state; operations specify both authorized changes and required preservation."
-  - "LoRA improves author-reported admission and conditional compliance within the tested IrishMan operations."
+  - "Each edit starts from the previous score. The instruction specifies what to change and what to preserve."
+  - "LoRA improved both the share of outputs the checker could read and how closely those outputs followed instructions. The tests did not rate musical quality."
 audience:
   - "Engineers interested in controllable creative tools and symbolic music"
 tags: ["Paper Reading", "Research"]
@@ -36,7 +36,7 @@ paper:
     arxiv: "https://arxiv.org/abs/2609.34994v1"
 ---
 
-When a composer asks for chords, the melody usually needs to survive. When they request a replacement for bars three through five, the rest of the piece should remain their existing work. An assistant that produces a different piece after every request makes earlier decisions difficult to accumulate. This September 2026 preprint asks whether a general-purpose instruction model can learn successive, differentiated edits over one inspectable symbolic score. Its base-versus-adapted comparison tests that interaction contract, rather than which model produces better-sounding music. [Sections 1 and 6](https://arxiv.org/html/2609.34994v1#S1)
+When a composer asks for chords, the melody usually needs to survive. When they request a replacement for bars three through five, the rest of the piece should remain their existing work. An assistant that produces a different piece after every request makes it hard to build on earlier choices. This September 2026 preprint asks whether a general-purpose instruction model can learn successive, differentiated edits over one inspectable symbolic score. Its base-versus-adapted comparison tests that interaction contract, rather than which model produces better-sounding music. [Sections 1 and 6](https://arxiv.org/html/2609.34994v1#S1)
 
 ## Start with a score that can be edited again
 
@@ -89,7 +89,7 @@ The checkpoint is Llama 3.1 8B Instruct. LoRA freezes its base weights and learn
 
 Each model receives 500 dialogues. The 250 melody-only dialogues produce generation, inpainting, and transposition responses. Another 250 produce melody generation before harmonization, chord addition, inpainting with chords, and transposition with chords. This gives seven output states, 250 attempts each, or 1,750 attempts per model. The trained Create a melody with chords operation is not a separate evaluated state. [Section 3.5](https://arxiv.org/html/2609.34994v1#S3.SS5)
 
-The authors report extractable ABC in 1,234 base-model attempts, of which 514 reach an operation checker. For the adapted model those counts are 1,750 and 1,739. Admission therefore rises from 29.37% to 99.37% of all attempts. Conditional compliance rises from 0.7205 to 0.9798, but its population comprises each model's admitted responses. It cannot be rewritten as “97.98% of all 1,750 attempts perfectly completed the operation,” or as a human quality rating. [Section 4.1, Table 1](https://arxiv.org/html/2609.34994v1#S4.T1)
+The authors report extractable ABC in 1,234 base-model attempts, of which 514 reach an operation checker. For the adapted model those counts are 1,750 and 1,739. Admission therefore rises from 29.37% to 99.37% of all attempts. Conditional compliance rises from 0.7205 to 0.9798, but that score covers only the 514 and 1,739 responses that reached the checker. It cannot be rewritten as “97.98% of all 1,750 attempts perfectly completed the operation,” or as a human quality rating. [Section 4.1, Table 1](https://arxiv.org/html/2609.34994v1#S4.T1)
 
 ![Original per-state admission and compliance figure](/paperReading/105-persistent-symbolic-music-editing/per_operation_reliability.svg)
 Figure 6, Section 4.1: the seven-state decomposition of Table 1. The base model retains some conditional transposition competence while losing many attempts before checking. Source: [Fernandes et al., v1](https://arxiv.org/html/2609.34994v1#S4.F6), CC BY 4.0; original image, unchanged.
@@ -107,7 +107,7 @@ Feature analysis uses pairwise Euclidean distances, KLD, and overlap area (OA). 
 
 The memorization analysis instead uses tonic-relative LCS encoding, retaining durations and event order while making consistent global transposition irrelevant. Candidate-to-training overlap is compared with held-out validation-to-training overlap. Under the strict `copy > 0.8` flag, all seven state rates fall below corresponding held-out baselines: 15.60% for chord-bearing references and 27.60% for melody-only references. Add chords has an unadjusted $p=0.0072$, but its flagged rate is lower, at 14.47%; the other six $p$ values range from 0.0622 to 0.5852. The authors find no systematic increase in high overlap under this protocol. Neither low overlap nor nonsignificance establishes absence of memorization, and this is not a plagiarism detector. [Sections 3.5.3 and 4.3](https://arxiv.org/html/2609.34994v1#S4.SS3)
 
-## The prototype supplies an interface path, not musician evidence
+## How would musicians use the prototype?
 
 The experimental NONOTO extension lets a user inspect a score, request an operation in natural language, receive ABC, view notation, and audition the result. It connects to existing playback and MIDI facilities. Figure 9 illustrates integration rather than a professional composition environment or an HCI evaluation. [Section 5](https://arxiv.org/html/2609.34994v1#S5)
 
@@ -120,7 +120,7 @@ The evidence is bounded by predominantly monophonic melody with chord annotation
 
 ## Bloss0m engineering judgment: make preservation explicit
 
-The authors support learnability of an operation contract under the tested conditions. Bloss0m's further interpretation is to specify artifact state, authorized scope, and preservation conditions before choosing which steps need generation. This gives “change only this passage” a concrete before-and-after reference. It remains an engineering interpretation, without cross-media validation in this study.
+I’d show the original score alongside the bars open for editing and the melody to preserve. Then I’d decide which steps need a generative model. That gives the user a way to verify a request like “change only this passage.” This is my design suggestion. The study did not test it in other creative media.
 
 For exact transposition alone, the authors themselves prefer a deterministic symbolic algorithm. The interesting design point arises when heterogeneous operations share a natural-language interface and an evolving artifact. Adding difference views, scope checks, and verification before accepting changes is Bloss0m's recommendation, not an evaluated reliability mechanism from the paper.
 

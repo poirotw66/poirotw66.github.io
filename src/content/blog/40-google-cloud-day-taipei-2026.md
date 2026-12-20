@@ -18,34 +18,34 @@ kind: "article"
 showToc: true
 image: "/blog/40-google-cloud-day-taipei-2026/title_image.webp"
 ---
-這篇文章整理 2026 Google Cloud Day Taipei 開發者場的現場筆記，重點不是逐頁重述簡報，而是回答一個工程問題：Google 如何把模型、工具與資料，接成可部署、可治理的 Agent 平台？
+在 2026 Google Cloud Day Taipei 的開發者場，我最想弄清楚一件事。選好模型、接上工具和資料後，Google Cloud 還能幫團隊處理哪些部署、授權和監控工作？
 
 本文已於 2026 年 8 月 29 日用 Google Cloud 官方文件重新查核。現場提及、但無法從公開文件確認的數字與實作細節不再當成既定事實；產品介面與支援範圍仍可能持續變動。
 
 > **花花的判斷**
 >
-> 真正值得追蹤的不是單一 Gemini 型號，而是開發、執行、身分、政策、評估與觀測能否形成同一條可治理的交付鏈。
+> 挑一筆失敗的工具呼叫，看看能不能查到是哪個 Agent 用誰的身分呼叫、為什麼失敗，以及花了多少錢。
 
 > **花花的工程提醒**
 >
 > 會議簡報適合判斷方向，不適合直接當 API 文件。實作前應再次確認模型名稱、套件版本、區域與預覽狀態。
 
-## 從模型清單轉向完整生命週期
+## 一個 Agent 從開發到上線，需要哪些服務？
 
-[Gemini Enterprise Agent Platform 官方總覽](https://docs.cloud.google.com/gemini-enterprise-agent-platform?hl=en)把平台能力分成四個面向：Build、Scale、Govern 與 Optimize。這比「選哪個模型」更接近正式環境真正要解的問題：
+[Gemini Enterprise Agent Platform 官方總覽](https://docs.cloud.google.com/gemini-enterprise-agent-platform?hl=en)把平台能力分成四個面向：Build、Scale、Govern 與 Optimize。這四項分別對應團隊日常要做的工作。
 
 - **Build**：以 Agent Development Kit（ADK）或其他框架定義 Agent、工具與協作流程。
-- **Scale**：把 Agent 部署到受管 Runtime，並管理 session 與 memory。
+- **Scale**：把 Agent 部署到代管的執行環境，管理工作階段與記憶。
 - **Govern**：使用 Agent Identity、Registry、Gateway 與政策控制存取邊界。
-- **Optimize**：透過評估與可觀測性理解品質、成本及失敗路徑。
+- **Optimize**：用評測結果和執行紀錄追蹤品質、成本，找出失敗的步驟。
 
 模型仍然重要，但只是這條鏈上的一個可替換元件。平台團隊更該先確認資料權限、工具副作用、追蹤紀錄與回滾方式。
 
-## ADK 的正確定位：框架，不是魔法層
+## 用 ADK 定義 Agent 和工具
 
-[ADK 官方文件](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/adk?hl=en)將它描述為開源、code-first 的 Agent 開發框架，支援 Python、TypeScript、Go 與 Java。它可組合工具、workflow agent 與多 Agent 協作，也能接到評估及部署流程。
+[ADK 官方文件](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/adk?hl=en)將 ADK 定義為以程式碼建立 Agent 的開源框架，支援 Python、TypeScript、Go 與 Java。它可組合工具、workflow agent 與多 Agent 協作，也能接到評估及部署流程。
 
-以下是依照官方 Python 介面縮小後的示意；工具函式與資料皆為教學用途，不代表 Google Cloud Day 的實際展示系統：
+以下依官方 Python 介面寫了一個簡化範例。工具函式和資料僅供教學，與會場展示的程式不同。
 
 ```python
 from google.adk.agents import Agent
@@ -79,11 +79,11 @@ MCP 與 A2A 解決的是互通方式；它們不會自動決定「誰可以做�
 3. **執行與隔離**：程式在哪裡跑，如何限制網路、檔案與憑證。
 4. **評估與觀測**：輸出是否正確，工具軌跡與成本是否可追溯。
 
-## 會議訊號如何轉成採用判斷
+## 會後怎麼試用？
 
-如果團隊正評估 Google Cloud Agent 技術棧，建議不要從產品展示直接跳到正式上線。先做一個可驗證的最小切片：
+如果團隊正在評估 Google Cloud，可以先挑一項日常工作，從本機一路測到雲端。
 
-- 選擇一個唯讀、低副作用工具。
+- 選擇一個只查資料、不會改動紀錄的工具。
 - 定義成功條件、拒答條件與人工接手點。
 - 在本地測試後，再驗證 Runtime 的身分、session、記錄與區域限制。
 - 最後才擴充到多工具、多 Agent 或具有寫入權限的流程。

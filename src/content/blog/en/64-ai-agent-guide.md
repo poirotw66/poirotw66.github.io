@@ -21,13 +21,13 @@ showToc: true
 guideVersion: "2026.07"
 image: "/blog/64-ai-agent-guide/title_image.webp"
 ---
-An AI agent is not merely a chatbot with tools. It is a control system that reads state, chooses an action, observes the result, and adjusts its next step. The hard part is not making the first successful tool call. It is producing verifiable, recoverable outcomes when information is incomplete, permissions are constrained, or an external system fails.
+“I can’t sign in” could mean a locked account, an expired one-time password, or a disconnected VPN. An AI agent can check the account first and use the result to decide what to ask, what to inspect next, or when to involve a person. If that check times out, the team needs to know which actions already ran and whether it is safe to retry.
 
-This hub guide provides a decision map: establish whether the task needs an agent, then design architecture, tools, memory, evaluation, and governance layer by layer. The reading path at the end connects each topic to a deeper article and a working case study.
+This guide starts with the choice between a workflow and an agent, then covers architecture, tools, memory, evaluation, and governance. The reading list links to detailed guides and case studies.
 
 > **Huahua in one sentence**
 >
-> An agent is not a smarter chatbot. It is a system that keeps acting against a goal by using state, tools, and observable results.
+> Before choosing an agent, ask whether you could write down every step before seeing what the tools return.
 
 ## 1. What is an AI agent?
 
@@ -43,7 +43,7 @@ The goal is not maximum autonomy. It is to place model flexibility where it help
 
 ## 2. Agent or deterministic workflow?
 
-Start with one question: **Can the execution path be fully described before the task runs?**
+If each sign-in error code has a fixed remedy, a workflow can handle it. If the user only says “I can’t get in” and every lookup may change what you need to investigate next, an agent may help.
 
 | Task characteristic | Recommended approach | Why |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Start with one question: **Can the execution path be fully described before the 
 
 An agent is justified when inputs vary widely, paths cannot be enumerated, and each step can still be observed or verified. Otherwise it commonly adds latency, cost, and debugging complexity without improving the outcome.
 
-**IT versus high-risk business boundaries:** Internal IT and process Q&A (OTP issues, account lockouts, VPN, and similar) can be a controlled agent runtime when success criteria are clear and evidence can be frozen for evaluation—the site’s first-party case uses a frozen 100-question IT bank. Wealth-advisor suitability, credit, and compliance decisions remain **evidence preparation plus human boundaries**, not full automation. Wiring and production protocol are in the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/).
+**How much should you delegate?** Internal IT support is a useful starting point when the reference material is stable and answers can be checked. Our case study uses a fixed set of 100 questions on issues such as one-time passwords, account lockouts, and VPN access. For investment suitability, credit, and compliance decisions, I would have the agent gather evidence and leave the final decision to a person. The review process is detailed in the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/).
 
 ## 3. The six layers of an enterprise agent
 
@@ -117,7 +117,9 @@ Offline evaluation compares versions quickly. Online monitoring captures real di
 >
 > Accuracy belongs to the entire workflow. E·P·J·T stands for Evidence, Policy, Judge (evaluation), and Trace (auditability); a larger model cannot substitute for missing controls.
 
-**Production gate (IT runtime example):** The first-party case uses a frozen 100-question set with four levels (correct, partially correct, correct refusal, incorrect/unsafe). It reports **96 fully correct, four partially correct, zero incorrect or unsafe** responses: **96% strict accuracy and 98% weighted accuracy**. Weighted 98% does not mean 98 fully correct questions. Reported ablations are Naive RAG 87%, Hybrid-only 83.5%, and full Agentic 98%; retain the original scoring protocol and task scope when comparing them. See [platform engineering](/en/blog/38-financial-genai-platform-engineering/) and the [case](/en/projects/agentic-rag/). This is not evidence for fully automating high-risk business decisions.
+**Why did the same IT test yield both 96% and 98%?** We classified answers to 100 fixed questions as correct, partially correct, a correct refusal, or incorrect or unsafe. There were **96 fully correct answers, four partially correct answers, and zero incorrect or unsafe answers**. Counting only full credit gives 96%. Awarding half a point for each partial answer brings the weighted score to 98%.
+
+Under the same scoring rules, Naive RAG scored 87%, Hybrid-only scored 83.5%, and the full agentic system scored 98%. See [platform engineering](/en/blog/38-financial-genai-platform-engineering/) and the [case](/en/projects/agentic-rag/). This is not evidence for fully automating high-risk business decisions.
 
 ## 6. A minimum path from PoC to production
 
@@ -128,7 +130,7 @@ Offline evaluation compares versions quickly. Online monitoring captures real di
 5. Add step, time, and cost limits plus human approval points.
 6. Launch to limited traffic, classify failures, then decide whether memory or multiple agents are justified.
 
-Moving to production, the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/) requires **all four E·P·J·T layers wired**; these **fail production review**: a ten-question live demo, swapping in a larger model only, or linear RAG (Retrieve → Generate with no “is evidence sufficient?” step). The seven non-bypass rules and review protocol are in 93—this guide does not duplicate them.
+In this case study, the [Agentic AI platform contract](/en/blog/93-agentic-ai-platform-contract/) sets out seven rules for production review. Teams must show how the system collects evidence, enforces policy, evaluates outcomes, and records each step (E·P·J·T). A ten-question demo or a model upgrade alone won’t pass. Neither will a RAG system that generates answers without checking whether the retrieved evidence is sufficient.
 
 Production readiness means the team can explain a failure, intervene, detect authorization breaches and regressions, and keep cost within budget—not merely run a demo.
 

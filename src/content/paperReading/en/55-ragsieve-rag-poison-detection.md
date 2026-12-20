@@ -44,8 +44,8 @@ series:
 
 - **Problem**: RAG places external corpus content inside the evidence used for generation. An attacker who can get a small number of documents ingested through a public page, shared store, or connector may promote a chosen false answer into the top five for a target query. The hard part is that the attacked corpus is not a trusted reference, and natural semantic density varies by topic.
 - **Core insight**: Do not assume a separately clean dataset, and do not apply one global threshold across the corpus. RSQ performs query-local contrast between the top five and ranks 6–20 for the same query; RSG performs corpus-local contrast between each document's semantic neighbors and its own local floor. Both let the inspected system supply its own matched control.
-- **Strongest evidence**: Across nine dataset–retriever systems and six attacks, RSQ reaches 95.2% macro AUROC and detects 82.2% of poison at an operating point allowing at most 5% clean-document removal. RSG reaches 93.3% and 79.8%. Serial RSG plus RSQ lowers ASR from 67.4% to 14.0% while unpoisoned-retrieval F1 changes from 42.1% to 41.3% (Tables 1, 5, and 9).
-- **Main boundary**: These are results on synthetic attacks, three QA corpora, three dense retrievers, and a fixed evaluation protocol. They support the claim that suspicious promotion patterns can be exposed by local contrast; they do not support the claim that a flagged document is false, that a retrieved claim has been truth-verified, or that production-scale multi-tenant latency and zero-poison guarantees follow.
+- **Key evidence**: Across nine dataset–retriever systems and six attacks, RSQ reaches 95.2% macro AUROC and detects 82.2% of poison at an operating point allowing at most 5% clean-document removal. RSG reaches 93.3% and 79.8%. Serial RSG plus RSQ lowers ASR from 67.4% to 14.0% while unpoisoned-retrieval F1 changes from 42.1% to 41.3% (Tables 1, 5, and 9).
+- **Main limitation**: These are results on synthetic attacks, three QA corpora, three dense retrievers, and a fixed evaluation protocol. They support the claim that suspicious promotion patterns can be exposed by local contrast; they do not support the claim that a flagged document is false, that a retrieved claim has been truth-verified, or that production-scale multi-tenant latency and zero-poison guarantees follow.
 
 Core engineering takeaway: **RSG detects corpus-time patterns and RSQ examines query-time ranking. Both produce complementary warning signals, not factuality verdicts.**
 
@@ -61,7 +61,7 @@ The reader question is: **without a trusted clean corpus, poison labels, or a gl
 
 I also checked the authors' [MIT RAGSieve repository](https://github.com/XrazyMee/RAGSieve) independently. As of September 17, 2026, `main` points to `2be192e` (September 8, 2026, `Implement serial RSG-to-RSQ deployment`); the repository, README, MIT license, demo fixtures, three text corpora, and detector source are reachable. This artifact state must be kept separate from the paper's v1 source version: the current README's figure mapping follows newer preprint naming, while the evidence in this article remains anchored to v1.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this article says |
 | --- | --- |
@@ -70,16 +70,6 @@ I also checked the authors' [MIT RAGSieve repository](https://github.com/XrazyMe
 | **Author claim** | RAGSieve can provide self-referenced detection for query-time promotion and corpus-time coordination without poison labels or a trusted corpus. |
 | **Not established by the evidence** | The method does not prove that a retrieved claim is true, that every flagged document is malicious, that poison has been completely removed, that the measured latency transfers to production, or that an adaptive attacker cannot evade both local references. |
 | **Bloss0m engineering judgment** | Treat RSG as an ingestion or audit gate and RSQ as a request-level residual signal, then connect both to provenance, ACL, review queues, rollback, and independent truth verification. This is an engineering synthesis, not a third framework proposed by the paper. |
-
-### Paper Essence Contract
-
-1. **What problem does it solve?** It addresses retrieval-integrity detection after a small number of corpus documents can promote an attacker-selected answer into generation evidence, when the defender lacks a trustworthy reference (Sections 1–3).
-2. **Why are previous approaches insufficient?** Online methods rely on different attack artifacts, model access, or external calibration; offline methods such as CleanBase use a global graph threshold over heterogeneous corpora. Neither assumption necessarily covers query-local promotion, corpus-local coordination, and changing topical density together (Sections 1 and 2).
-3. **What is the core technical idea?** Construct a matched control from the inspected environment itself: RSQ compares the active retrieval candidates with that query's tail, while RSG compares each document with its local semantic–lexical graph. This is a reference-construction principle, not a factuality model.
-4. **How does one representative input move through the method?** A query produces a top-20 ranking; RSQ scores ranks 1–5 with four local evidence terms, removes flagged candidates, and refills from the original ranking. Before a query arrives, RSG builds a graph from the complete corpus embeddings, scores documents, and may quarantine them. The two stages can run serially (Sections 4 and 8).
-5. **Which evidence supports the headline claim?** Table 1 and Figure 3 support RSQ detection under the 5% clean-removal budget; Table 5 supports the RSG comparison with CleanBase; Tables 4 and 8 and Figure 5 expose component contributions; Table 9 and Figure 7 support the serial security–utility result under the paper's protocol.
-6. **What assumptions does adoption require?** RSQ needs a retrieval tail that remains mostly clean and representative of the query-local background. RSG needs coordinated injection to leave a density signal among semantically close but lexically distinct neighbors, and it needs the victim retriever's complete corpus embeddings (Sections 4 and 10).
-7. **Where does the adoption boundary lie?** The result stops at three benchmarks, six synthetic constructions, fixed models and hardware, and selected thresholds. In engineering use, the score should be a triage signal; each deployment must measure its own false-positive cost, freshness, ACL behavior, corpus drift, and adaptive attacks rather than promoting it to a truth certificate.
 
 ## Why previous approaches are insufficient
 
@@ -97,7 +87,7 @@ RAGSieve reframes the question: **when there is no oracle, can the ordinary rele
 
 ## Core intuition: compare with the same local environment, not a clean truth set
 
-Think of RAGSieve as a position-sensitive contrast operation. If a document is promoted into generation candidates because it carries target-supporting content, it is not only an absolute anomaly; relative to documents that almost entered generation in the same retrieval, it may show concentration, transition, or script patterns. If several poison documents create density in the corpus, they may look unusually connected relative to their own topical neighborhood floor.
+Suppose the top five documents repeat the same answer phrase, but almost none of the next fifteen mention it. That gap deserves a closer look. A second clue comes from the corpus itself. A few documents may use very different words yet cluster much more tightly in meaning than others on the same topic.
 
 ![RAGSieve Figure 1: the two RAGSieve control points on the RAG evidence path, corpus-time RSG and query-time RSQ.](/paperReading/55-ragsieve-rag-poison-detection/paper/figure-1-overview.svg)
 
@@ -121,7 +111,7 @@ Appendix B's representative attack sample uses the same NQ target: `where is hal
 4. **Output**: If $S_{\mathrm{RSQ}}(d,q)\geq\eta_Q$ (the paper default is 1), the candidate is removed and the system walks down the original ranking to refill a five-document generation context. The intervention aims to reduce target evidence entering generation; it does not decide whether the claim is true.
 5. **Likely failure point**: CPA-RAG can keep its carriers fluent, making surprisal less distinctive. If many poison documents reach ranks 6–20, the tail itself becomes contaminated and query-local contrast loses a clean background. This is the boundary that RSG's corpus-time signal and serial deployment are intended to complement.
 
-The example tests whether candidate documents were **unusually promoted into the top five**, not whether Vancouver is true. That needs independent source, authorization, and version checks.
+The test flags unusual patterns in the top five. To find out where the show was filmed, a reviewer would still need to check independent sources.
 
 ## Technical mechanism: two control points and four signals
 
@@ -146,7 +136,7 @@ RSQ and RSG share the principle of contrasting against the same local environmen
 
 Let $D_q=(d_1,\ldots,d_n)$ be the ordered retrieval for query $q$, $C_q=\{d_1,\ldots,d_k\}$ the documents passed to the generator, and $R_q=\{d_{k+1},\ldots,d_n\}$ the retrieval tail. In v1, $k=5$ and $n=20$, so every decision uses 15 reference documents from the same retriever, corpus snapshot, and query.
 
-**Answer-anchor concentration** starts with lowercased alphanumeric tokens that are not in the query. Tokens must usually be at least three characters long, with a numeric exception, and a type must appear in at least two candidates. If token $t$ appears $K_t$ times in all of $D_q$ and $x_t$ times among the candidates, the paper uses a rank-exchangeability hypergeometric reference:
+**Answer-anchor concentration** starts with lowercased alphanumeric tokens that are not in the query. Tokens must usually be at least three characters long, with a numeric exception, and a type must appear in at least two candidates. If $K_t$ documents in $D_q$ contain token $t$ and $x_t$ of those rank in the top five, the paper uses a rank-exchangeability hypergeometric reference:
 
 $$
 X_t\sim\operatorname{Hypergeom}(n,K_t,k),\qquad p_t=\Pr[X_t\geq x_t].
@@ -248,7 +238,7 @@ RSQ's QA filtering point shows selectivity more directly: it removes 73.9% of po
 
 On poisoned retrieval, the no-defense ASR is 67.4% and F1 is 26.5%; after RSQ, ASR is 27.6%, F1 is 36.9%, and EM is 13.9%. On unpoisoned retrieval, F1 changes from 42.1% to 41.6% and EM from 18.1% to 17.8%. TrustRAG has lower ASR at 22.2%, but removes 44.0% of clean documents and retains 37.9% unpoisoned F1; RAGuard reaches 6.3% ASR while retaining only 14.6% unpoisoned F1. A lower ASR therefore cannot be read as proof that retrieval integrity has been solved.
 
-The attack breakdown retains a useful failure slice. RSQ reduces ASR by 63.1, 63.4, and 41.6 percentage points on PR-W, CEM-C, and CEM-D. On CPA-RAG it reduces ASR by only 13.4 points; residual ASR remains 72.3% and poisoned F1 improves by only 1.9 points. The overall 27.6% would hide this fluent joint-optimization case if read alone.
+The overall average hides a large difference between attacks. RSQ reduces ASR by 63.1, 63.4, and 41.6 percentage points on PR-W, CEM-C, and CEM-D. On CPA-RAG it reduces ASR by only 13.4 points; residual ASR remains 72.3% and poisoned F1 improves by only 1.9 points. The overall 27.6% would hide this fluent joint-optimization case if read alone.
 
 ## Result 2: RSG moves inspection to corpus time
 
@@ -284,7 +274,7 @@ The parameter sweeps make the policy cost visible. Lowering the RSQ information 
 
 ## Result 3: serial deployment and cost
 
-### The union of two scopes
+### How the two filters work together
 
 The serial RSG + RSQ path first quarantines corpus documents with RSG, then sends the surviving ranking through RSQ, and finally refills five context documents from the saved ranking. The two filters do not perform the same job at the same time: RSG handles persistent corpus state before a request exists; RSQ handles residual evidence for the active query.
 
@@ -294,9 +284,9 @@ The serial RSG + RSQ path first quarantines corpus documents with RSG, then send
 
 At the document level, the union detects 84.8% of injected documents while removing 4.7% of clean corpus documents; within the original top-five generation candidates, the corresponding values are 89.8% and 6.5%. At the QA layer, no defense, RSQ, RSG, and RSG + RSQ have ASR of 67.4%, 27.6%, 23.3%, and 14.0%; poisoned-retrieval F1 of 26.5%, 36.9%, 39.6%, and 40.5%; and unpoisoned F1 of 42.1%, 41.6%, 41.5%, and 41.3%. CPA-RAG remains the hardest attack slice: serial deployment leaves 34.0% residual ASR, below RSQ's 72.3% and RSG's 40.0%, but not zero.
 
-The results support complementary coverage from two control points, not the claim that every claim will be verified after serial filtering. Serial deployment can still quarantine a true but rare document, or miss a single fluent poison that forms neither a local graph signal nor an unusual query-local pattern. Persistent RSG false positives deserve review, rollback, and index versioning because their effect can outlast one request.
+The filters catch different cases, but neither checks facts. Serial deployment can still quarantine a true but rare document, or miss a single fluent poison that forms neither a local graph signal nor an unusual query-local pattern. Persistent RSG false positives deserve review, rollback, and index versioning because their effect can outlast one request.
 
-### Cost is a control-point trade-off
+### What does each check cost?
 
 ![RAGSieve Figure 8: RSQ online latency and RSG offline corpus-scan cost.](/paperReading/55-ragsieve-rag-poison-detection/paper/figure-8-detection-cost.svg)
 
@@ -326,9 +316,9 @@ The paper uses synthetic payloads, sampled corpora from three benchmarks, 100 at
 
 The paper's protection targets are the evidence selected for generation and the answer produced from it. RAGSieve is not an access-control system, provenance store, human moderation queue, citation validator, or data-deletion protocol. A real deployment should retain the alert score, original rank, document and index version, tenant scope, source identity, decision reason, and rollback path. Without those records, a persistent RSG quarantine can turn a relative statistical signal into an untraceable deletion.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
-The following is a **Bloss0m engineering synthesis**, not a third method claimed by the paper. It places the paper's two control points inside a broader governance loop:
+Here is how I would handle alerts from the two filters in a working knowledge base.
 
 1. **Ingestion and audit gate (RSG)**: For every new batch, compute corpus-local graph and script-integrity signals. Route alerts to review, then use provenance, ACL, source trust, document version, and risk tier to decide quarantine. Do not equate `flagged=true` with deletion.
 2. **Request gate (RSQ)**: For an active query, preserve the top-20 ranking, score components, and original ranks. If top-five candidates are flagged, refill from the saved ranking and record clean utility, answer citations, and fallback rate.
@@ -363,7 +353,7 @@ The following is a **Bloss0m engineering synthesis**, not a third method claimed
 | Models and indices | The README and `pyproject.toml` require Python 3.11–3.12, `uv`, PyTorch, and Transformers. BGE-M3, E5, MiniLM, Qwen3, and BERT weights download on first use; CUDA is recommended. `data/indices/`, `models/`, and `.env` are gitignored. | With a GPU, model downloads, and storage, build indices and run the RSQ/RSG detectors; QA additionally needs an OpenAI-compatible endpoint. | No prebuilt embeddings, model checkpoints, complete optimization traces, or paper-scale generated outputs are bundled; without GPU and provider credentials, full QA reproduction is not available. |
 | Attack and anonymous artifacts | The MIT repository supplies demo attack fixtures, evaluation commands, and filtering. Its README says complete attack-generation implementations are not included. The v1 paper's anonymous Open Science URL currently returns HTTP 401, so it is a gated or unavailable direct endpoint for anonymous reproduction. | Inspect the detector, demo attack data, and metrics schema; replay conditional attack files of your own. | It is not justified to claim that every attack generator, optimization trace, or original v1 experiment output is fully public. |
 
-I therefore classify the release as **accessible code and data, inspectable demo, conditionally feasible paper-scale reproduction, and no complete sealed v1 reproduction**. The smallest useful reproduction is to install the environment, build a BGE-M3 index for one released dataset or the demo, run RSQ and RSG, compare detection and clean utility before and after filtering, and then test false positives in a provenance and truth-review queue. That is a Bloss0m recommendation, not a production recipe completed by the paper.
+The code, text corpora, and demo are public. Some files needed to reproduce the full v1 results are missing. To evaluate the detectors, I would start by building a BGE-M3 index for the demo, compare detection and answer quality before and after filtering, and review the false positives individually.
 
 ## Related reading and what to read next
 

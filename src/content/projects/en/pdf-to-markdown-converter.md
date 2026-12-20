@@ -6,11 +6,11 @@ updatedDate: 2026-10-23
 tldr:
   - "Converts PDF into structured Markdown"
   - "Features a frontend interface and a FastAPI backend"
-  - "Employs a hybrid parsing strategy (PyMuPDF + Gemini Vision) and supports RAG and AI parsing preprocessing"
+  - "Each page goes through PyMuPDF or Gemini Vision before indexing for retrieval."
   - "FastAPI · PyMuPDF · Gemini Vision · Hybrid Parsing · Document Structuring"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: main
 subtitle: "FastAPI · PyMuPDF · Gemini Vision · Hybrid Parsing · Document Structuring"
 repoUrl: "https://github.com/poirotw66/pdf-to-markdown-converter"
@@ -24,18 +24,18 @@ image: "/projects/pdf-to-markdown/title_image.webp"
 
 ## Overview
 
-This project provides a complete solution for **PDF to Markdown** conversion. It comes with a built-in web frontend and a FastAPI backend API, allowing you to upload PDFs, preview them in real-time, compare the conversion results side-by-side, and download the Markdown with a single click. It adopts a **hybrid parsing strategy** (PyMuPDF fast path + Gemini Vision), automatically selecting the most suitable method based on the text density of the page. The generated Markdown can serve as prerequisite input for RAG, knowledge bases, and LLM parsing.
+Upload a PDF and compare each original page with the Markdown preview before downloading the file. The FastAPI backend uses the text density of each page to choose between PyMuPDF and Gemini Vision.
 
 ## Why Markdown? The Role of Document Structuring
 
-In document processing workflows, converting unstructured documents like PDF, Word, PPT, and images to **Markdown** is not traditional "data cleaning", but rather a preliminary engineering step to **standardize unstructured content and make it parsable**.
+Imagine a PDF page with two tables and a heading between them. If you extract all the text as one long string, it’s hard to tell which table the heading belongs to. I want the conversion to preserve that relationship.
 
 - **Markdown Preserves Structure** — Lightweight representations such as headings, paragraphs, lists, tables, and links strike a balance between token costs and parsing convenience.
-- **LLMs Natively Understand Markdown** — Mainstream models (like GPT and Gemini) are exposed to massive amounts of Markdown during training, enabling them to naturally parse its structure and semantics. It is suitable as an intermediate format for "Document → LLM".
+- **Context for the model** — Passing a heading and its table together gives GPT or Gemini context for the numbers.
 - **High Token Efficiency** — It has fewer tags compared to PDF/XML/HTML, which is beneficial for RAG, summarization, and QA.
 - **Structured but Not Complex** — Heading levels, tables, and paragraph semantics are clear, facilitating RAG pipelines, embeddings, and index creation.
 
-Therefore, **the core of document structuring is to convert unstructured documents into the format that LLMs can best understand and parse most efficiently—Markdown.**
+After conversion, check that each heading still belongs to the right table before splitting the text into passages for indexing.
 
 ## Key Features
 

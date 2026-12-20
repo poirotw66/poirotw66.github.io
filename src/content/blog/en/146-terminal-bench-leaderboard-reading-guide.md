@@ -56,7 +56,7 @@ Resolution rate describes the proportion of evaluated tasks passing verification
 
 The [official leaderboard](https://www.tbench.ai/leaderboard/terminal-bench/4.0) says its error bars show 95% confidence intervals. These express uncertainty in an estimate, not a range for the probability of the next task succeeding, and they do not automatically cover every source of evaluation bias. As a hypothetical illustration, 60% ± 3 percentage points gives approximately 57%–63%; this is not an interval quoted from a row.
 
-When scores are close, don't decide from rank and decimal places alone. **Overlapping confidence intervals do not by themselves prove a difference is insignificant or that the systems are equivalent.** To assess a difference, obtain task-level or trial-level results, use a suitable paired comparison on shared tasks, and check the number of runs and method. If those data are unavailable, retain the uncertainty.
+When scores are close, don't decide from rank and decimal places alone. **Overlapping confidence intervals do not by themselves prove a difference is insignificant or that the systems are equivalent.** To assess a difference, obtain task-level or trial-level results, use a suitable paired comparison on shared tasks, and check the number of runs and method. Without those data, it may be too early to declare a winner.
 
 ## 4. Consider cost and tokens with the score
 
@@ -85,7 +85,7 @@ More tokens do not necessarily mean higher cost: input, output, and cached token
 
 > **Huahua's engineering note**
 >
-> The top row can be a capability candidate. Choosing a system also requires success rate, waiting time, cost, control, and human review.
+> Try the top-ranked system on your own project. How much work does it finish, how long does it take, and what does it cost? Check which actions you can control and how much human review the results need.
 
 ## When a new model is absent from an older snapshot: GPT-6.1 Terra
 
@@ -107,8 +107,8 @@ For example, the [Grok 4.5 evaluation notes](/en/blog/47-spacexai-grok-4-5/) cit
 
 1. **Shortlist candidates.** Record the source, snapshot date, benchmark version, model, agent, reasoning setting, and score. Keep results from different sources separate.
 2. **Choose representative work.** Sample bug fixes, cross-file changes, tests, and environment operations, including hard cases that require judgment. Keep some test tasks private.
-3. **Control comparable conditions.** Use the same tasks, environment, permissions, time, and budget limits; record model and agent versions, repeat runs, and retain per-task outcomes. If product capabilities differ, say explicitly that the comparison is between complete products.
+3. **Keep test conditions consistent.** Use the same tasks, environment, permissions, time, and budget limits; record model and agent versions, repeat runs, and retain per-task outcomes. If product capabilities differ, say explicitly that the comparison is between complete products.
 4. **Define acceptance.** Check requirements, code quality, security, and regressions alongside test results. Have someone familiar with the project review the work and record failure causes and repair time.
-5. **Choose against your priorities.** Compare pass rate, latency, actual bills, and human intervention. Treat small samples as exploratory; expand the sample before major procurement or release decisions.
+5. **Choose based on your priorities.** Compare pass rate, latency, actual bills, and human intervention. Treat small samples as exploratory; expand the sample before major procurement or release decisions.
 
 A leaderboard narrows the search. Running your own tasks tells you whether its advantages transfer to your work. For more on tools and context, see the [AI Agent guide](/en/blog/64-ai-agent-guide/); for testing whether an agent follows repository requirements, see [SWE-CC and coding agent evaluation](/en/blog/137-swe-cc-repository-policy-compliance/).

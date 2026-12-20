@@ -1,6 +1,6 @@
 ---
 title: "ACE: Let a Canvas Agent Understand Structure Before It Corrects Itself"
-description: "A deep reading of ACE (arXiv:2608.24103 v1): hierarchical scene graphs, CARE routing, and an instruction-following judge turn multi-slide editing into a scoped, diffable, rollback-aware loop, with explicit limits around benchmarks, human raters, mock mode, and live reproduction."
+description: "How ACE identifies the right objects to edit, checks its changes, and restores a better version. We compare instruction following, visual quality, and human preferences."
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
 tldr:
@@ -46,20 +46,20 @@ This article reads [ACE: A Self-Correcting Agentic Canvas Editor for Multi-Slide
 
 I read the full paper HTML, PDF, and source: Sections 1–6, every table, Figures 1–7, Appendices A–Q, limitations, and ethics. I also inspected the repository orchestrator, CARE router, self-correction runner, evaluator, public execution logs, and the [Hugging Face Figma Slide Editing Benchmark](https://huggingface.co/datasets/BloomBerry/figma-slide-benchmark) card. I ran the repository’s mock path, so this reading separates direct paper and artifact evidence, author interpretation, and **Bloss0m synthesis**.
 
-The useful question is not simply “can an LLM draw slides?” It is: **when an edit has no unique ground-truth deck, how can an agent understand structure, select the right context, know whether an edit is complete, and return to a better state when the next attempt gets worse?**
+Ask an agent to move a chart legend to the right, and several layouts could work. **Without a single correct slide to compare against, how can the agent tell when it has finished? What if the next edit makes things worse?**
 
 ## The paper in 90 seconds
 
 - **Problem:** PowerPoint- and HTML-like flat, absolute-positioned documents encode objects as many coordinates. Adding one element can force an agent to recompute other positions, while a valid alternative design can be penalized by reference-diff metrics.
 - **Core insight:** ACE uses a hierarchical scene graph with parent–child relations, relative transforms, and auto-layout, then maps intent to structured operations through 98 specialized tools. CARE exposes only a relevant slide, node structure, or design token. After an edit, JsonDiff compares the original and current state, and a ground-truth-free instruction-following judge supplies the next critique.
-- **Strongest evidence:** On the full 94-task benchmark, GPT IF is 4.23 for ACE versus 3.81 for the HTML baseline, with paired p=.010; reported speed is about 1.75x and cost about 44% lower. On that same full set, VQ is 3.66 versus 3.57 with p=.56, so the headline is not universal visual-quality improvement.
-- **Main boundary:** Twenty-six blind raters give ACE versus HTML a 58.7% decisive overall win rate; self-corrected output versus single-pass is 81.5%. The panel is small, ties are common, agreement is low to moderate, and judge circularity remains. The paper does not show universal creative-editing improvement or that a judge can replace a designer.
+- **Key evidence:** On the full 94-task benchmark, GPT IF is 4.23 for ACE versus 3.81 for the HTML baseline, with paired p=.010; reported speed is about 1.75x and cost about 44% lower. On that same full set, VQ is 3.66 versus 3.57 with p=.56, so the headline is not universal visual-quality improvement.
+- **Main limitation:** Twenty-six blind raters give ACE versus HTML a 58.7% decisive overall win rate; self-corrected output versus single-pass is 81.5%. The panel is small, ties are common, agreement is low to moderate, and judge circularity remains. The paper does not show universal creative-editing improvement or that a judge can replace a designer.
 
-Core engineering takeaway: **ACE’s most credible contribution is moving the canvas agent’s control unit from “generate a flat document” to “perform local, diffable, rollback-aware operations on a structured scene graph.”** That workflow is worth borrowing for structured, observable, multi-slide Figma tasks. For brand art direction, open-ended composition, or another canvas platform, ACE remains a research system that needs human review and fresh calibration.
+**ACE lets an agent edit part of a slide, inspect the changes, and undo them if necessary.** That’s useful for structured edits across a Figma deck. Open-ended design, brand work, and other platforms still need human review and fresh tests.
 
 > **Huahua's engineering note**
 >
-> A judge saying “IF=4” does not make a canvas correct. It is a next-step signal under a particular diff, prompt, threshold, and judge family; production still needs the render, origin state, current state, tool result, and human override.
+> An IF score of 4 means the judge thinks the instruction was followed. To see whether the legend covers a curve, check the rendered slide. Keep both versions, the preview, and tool results, and let a human reviewer override the score.
 
 ## Paper identity, reader question, and evidence map
 
@@ -76,7 +76,7 @@ Here are the three voices separately:
 | **Not established by the Evidence** | Universal creative-editing improvement, transfer to every style or platform, judge replacement of a human designer, complete paper-metric reproduction from the public logs, or any production cost or quality guarantee. |
 | **Bloss0m engineering synthesis** | If you borrow ACE, write scene graph, context scope, origin→current diff, IF/VQ/human review, rollback policy, and artifact version into a replayable workflow contract. |
 
-### Paper Essence Contract
+### Six questions about ACE
 
 1. **What problem does it solve?** Flat canvas representations make local edits propagate through many coordinates, while reference-free tasks have no unique correct deck. ACE proposes a structured, self-correcting path for multi-slide editing.
 2. **Why are previous approaches insufficient?** HTML and OpenXML agents can produce pages but lack scene-level semantics, local context routing, and diff-driven feedback; screenshot-only evaluation cannot distinguish a reasonable structural change from a missing edit.
@@ -152,7 +152,7 @@ Case 54 is the paper’s example of judge-guided iteration:
 
 ## Technical mechanism: Scene Graph, CARE, and self-correction
 
-### 1. The scene graph becomes the action surface
+### 1. How the agent identifies which objects to edit
 
 ACE’s core state is a hierarchical scene graph. Nodes carry parent and child links, stable source IDs, relative positions, and auto-layout constraints such as fill, hug, and fixed. The render engine is Figma. Instead of returning only a new HTML file, the agent uses MCP tools to inspect and change addressable canvas state.
 
@@ -164,7 +164,7 @@ Semantic tools are the other half of the representation. Appendix O compares 22 
 
 *Figure 2, original paper Section 3, ACE closed-loop architecture: [Original Figure 2](https://arxiv.org/html/2608.24103v1#S3.F2). The diagram connects user intent, CARE Router, ACE Agent, MCP, the Figma scene graph, and a ground-truth-free IF judge. The original arXiv HTML/source marks the paper CC BY 4.0; this author-provided PNG is transcoded to WebP and reused here under that license for teaching.*
 
-### 2. CARE makes context scope a diagnosable route
+### 2. How CARE decides which slides to read
 
 CARE (Context-Aware Routing and Extraction) has three modes:
 
@@ -256,7 +256,7 @@ Eighty-five of 97 tasks are adapted from PPTArena; only 12 are new, nine lack a 
 - “The judge replaces a human designer”: not established; judge–human agreement is imperfect and the judge sees a restricted diff, render, and prompt.
 - “The mock run reproduces the paper”: not established; mock mode does not call the model, Figma, or the complete benchmark, while live mode requires credentials, services, and user-owned decks.
 
-## Artifacts and reproducibility: mock runnable does not mean live reproduction
+## What I could verify with the public code and mock run
 
 This is the public artifact status I observed as of 2026-09-17:
 
@@ -271,7 +271,7 @@ The mock output has six steps: load the benchmark, list modules, skip unavailabl
 
 The full live path needs a Socket Server (`ws://localhost:3055`), an MCP Server, an HTTP MCP client (`localhost:3001`), and the Figma desktop plugin, plus a Figma access token, model API keys, and an IF-judge key. It uses the operator’s own Figma files. The defensible artifact conclusion is therefore: **the code is readable, the mock is runnable, and public artifacts are inspectable; full paper reproduction remains a conditional setup path, not an independent live rerun completed in this reading.** The log-count discrepancy is recorded as a blocker/risk rather than silently inventing a missing case.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 The following is **Bloss0m engineering synthesis**, not a new experiment by the paper’s authors.
 

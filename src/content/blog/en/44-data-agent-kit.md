@@ -4,9 +4,9 @@ description: "A practical guide to Data Agent Kit's preview status, open-source 
 pubDate: 2026-07-09
 updatedDate: 2026-08-09
 tldr:
-  - "Data Agent Kit is not one self-healing agent; it is an open-source collection of data-engineering Skills, MCP tools, plugins, and extensions for IDEs and CLIs."
+  - "Data Agent Kit brings open-source data engineering skills, MCP tools, plugins, and extensions into IDEs and command-line tools."
   - "Google demonstrates discovery, SQL, notebooks, Spark, dbt, ML, and incident remediation, but the product remains in preview."
-  - "Natural-language intent must become a reviewable plan, permission-bounded tool calls, and reproducible data-quality evidence."
+  - "Review the plan, restrict tool permissions, and keep enough evidence to reproduce data quality checks."
 audience:
   - "Engineers evaluating agentic data engineering and Google Cloud data tools"
   - "Technical leaders responsible for data governance, security, FinOps, and production workflows"
@@ -32,7 +32,7 @@ Google demonstrates discovery, natural-language analysis, Spark/BigQuery/dbt pip
 >
 > Agent-generated SQL, pipelines, and remediation PRs are proposals until access, cost, data quality, lineage, and rollback have been verified.
 
-## The right mental model: a composable data harness
+## What each component does
 
 The official repository describes itself as a central hub, currently indexing product extensions, MCP configurations, builder tools, evaluation, and monitoring.
 
@@ -50,9 +50,9 @@ Each tool should constrain project and dataset scope, read/write access, bytes p
 
 ### Plugins and extensions embed capability in existing workflows
 
-IDE and CLI integration reduces the context-window tax of manually pasting schemas. It also expands the attack surface around local credentials, extension supply chain, and prompt injection. Installation source, version pinning, and update policy belong in platform governance.
+Working directly in an IDE or CLI saves users from copying table definitions into a separate chat. It also expands the attack surface around local credentials, extension supply chain, and prompt injection. Installation source, version pinning, and update policy belong in platform governance.
 
-## Decomposing an intent-driven data workflow
+## What goes into a fraud detection workflow?
 
 Google's fraud scenario begins with transactions in Cloud Storage and requests Spark notebooks, Iceberg and BigQuery tables, dbt transformations, model training, and inference output in Spanner. This is not one tool call. It is a staged plan:
 
@@ -65,7 +65,7 @@ flowchart TB
     E --> F[Approval and release]
 ```
 
-Each stage needs acceptance evidence:
+Record what reviewers need to check at each stage.
 
 - Discovery: owner, classification, freshness, and lineage.
 - Plan: input/output contracts, estimated scan, failure and rollback strategy.
@@ -75,16 +75,16 @@ Each stage needs acceptance evidence:
 
 ## Conversational Analytics: capability and limits
 
-Google says Data Agent Kit uses the same direction of Gemini natural-language-to-SQL technology found in Conversational BigQuery and Looker to profile, search, query, and visualize data. This speeds exploration, but NL2SQL can still:
+Google says Data Agent Kit uses Gemini to translate questions into SQL, much like Conversational BigQuery and Looker do. It can help users profile, search, query, and visualize data. This speeds exploration, but NL2SQL can still:
 
 - choose the wrong similarly named table, time field, or join key;
 - ignore row-level security or semantic-layer definitions;
-- produce high-scan-cost or data-exposure queries;
+- scan more data than intended or expose sensitive fields;
 - return syntactically valid but semantically wrong answers.
 
 Start with a curated semantic layer or read replica. Use dry-run cost estimates, query allowlists, row limits, and sensitive-column masking. For high-impact analysis, preserve SQL, parameters, dataset snapshot, and result provenance.
 
-## Incident recovery is not permissionless self-healing
+## Who can approve and deploy a fix?
 
 Google demonstrates analysis of a pipeline failure, a drafted and tested fix, and Git-based recovery. A safer responsibility split is:
 
@@ -92,12 +92,12 @@ Google demonstrates analysis of a pipeline failure, a drafted and tested fix, an
 2. The agent proposes a root-cause hypothesis with supporting and contradictory evidence.
 3. A patch and regression tests run in an isolated branch and project.
 4. Policy decides whether a data owner, security reviewer, or on-call engineer must approve.
-5. The deployment system executes an approved artifact; a chat session does not directly mutate production.
+5. The deployment system releases the approved build. The agent in chat can propose a change through a pull request.
 6. Recovery metrics are checked, with rollback and incident timeline preserved on failure.
 
 Opening a PR and automatically merging or deploying it are different risk tiers. A preview tool should begin with the former.
 
-## Artifact and availability status
+## Which components and versions to record
 
 The official [GoogleCloudPlatform/data-agent-kit](https://github.com/GoogleCloudPlatform/data-agent-kit) repository is publicly accessible and links starter packs, product plugins, MCP servers, agent evaluation, and monitoring. Google's release page lists VS Code Marketplace, VSX, CLI, and Claude Code plugin paths.
 
@@ -109,7 +109,7 @@ The repository is a fast-moving integration hub. Individual components can have 
 - evaluation data, expected results, and rollback owner;
 - an exit strategy for every preview dependency.
 
-## Where adoption fits—and where it does not
+## Is your team ready for a pilot?
 
 Good early candidates have mature IAM, data catalog, CI, and sandboxes, plus repetitive discovery, query, notebook scaffolding, or incident-triage work.
 
@@ -119,8 +119,8 @@ Delay higher autonomy when owners are unclear, production credentials are shared
 
 1. **Days 1–30: read-only.** Limit use to catalog search, query suggestions, and documentation while collecting failure cases.
 2. **Days 31–60: sandbox execution.** Enable a non-production project with query budgets, schema tests, and human review.
-3. **Days 61–90: bounded PR workflow.** Allow pipeline, dbt, and notebook PRs; existing CI/CD and owner approval still deploy.
-4. Expand authority only from accuracy, time saved, rework, cost, and incident evidence.
+3. **Days 61–90.** Let the agent open pull requests for pipelines, dbt, and notebooks. Keep deployment in the existing CI/CD process with approval from the owner.
+4. Review accuracy, time saved, rework, costs, and incidents before expanding permissions.
 
 For the governance layer, read [Enterprise AI platform governance](/en/blog/39-enterprise-agentic-ai-governance/). [MCP 2026-07-28](/en/blog/34-model-context-protocol-mcp/) covers protocol boundaries, and [How to Read Harness Engineering: Setup and Verification for Long-Running Agents](/en/blog/13-harness-engineering-reading-map/) connects Skills to the larger operating model.
 

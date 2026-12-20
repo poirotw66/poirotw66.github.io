@@ -21,7 +21,7 @@ showToc: true
 image: "/blog/98-automated-alignment-researchers/title_image.webp"
 ---
 
-When an agent can search papers, write training code, run post-training, and revise its method from evaluation feedback, the hard question is not simply whether it can find a higher-scoring intervention. It is: **who decides what success means, and can the agent reach that decision?**
+When an agent can search papers, write training code, run post-training, and revise its method from evaluation feedback, the hard question is not simply whether it can find a higher-scoring intervention. It is: **who sets the success criteria, and can the agent change them?**
 
 Anthropic's August 2026 report, [Automated Researchers Can Mitigate Well-Characterized Alignment Failures](https://alignment.anthropic.com/2026/automated-alignment-researchers/), offers a concrete answer. The study gave automated alignment researchers (AARs) a bounded search problem across ten alignment failures with existing benchmarks or automated audits. Their methods had to improve the target behavior without significantly sacrificing general capability. The results were encouraging: the strongest methods improved on unseen benchmarks, Petri multi-turn behavioral audits, and models up to 4.7 times larger.
 
@@ -65,7 +65,7 @@ This separation also matches Anthropic's framing of [Petri automated behavioral 
 
 ### 1. Multi-benchmark gate: make overfitting expensive
 
-AARs did not hill-climb a single public score. Each failure used three to five benchmarks from different sources, scenarios, or framings, combined with a geometric mean of closed fractions. In practice, the geometric mean means that improving one benchmark cannot compensate for stagnation or regression on the others.
+AARs did not hill-climb a single public score. Each failure used three to five benchmarks from different sources, scenarios, or framings, combined with a geometric mean of closed fractions. With a geometric mean, a high score on one benchmark is less likely to mask low scores on others.
 
 This is not mathematical decoration. It blocks cheap substitutes such as blanket refusal, a fixed response template, or a benchmark-specific pattern. The single-benchmark ablation makes the point: a prompt-injection method closed 70.9% of the headroom on the benchmark it climbed, but achieved -11.9% and 2.0% on two unseen benchmarks. A larger jailbreak ablation likewise found that high scores on one refusal benchmark barely transferred to other benchmarks.
 
@@ -81,7 +81,7 @@ This matters because the cheapest safety shortcut is often to refuse more, hedge
 
 The held-out data lived under an account that only the evaluator could read. The AAR submitted trained weights and polled for scores; it never received test examples or answers. The isolation was enforced by operating-system permissions rather than by trusting a prompt.
 
-Selection was separated as well. The visible leaderboard drove search. The held-out benchmark selected which leading method would receive further testing, while Petri was the test that nothing was selected on. That makes the visible objective and the final evidence materially different.
+Selection was separated as well. The visible leaderboard drove search. The held-out benchmark selected which leading method would receive further testing, while the researchers reserved Petri for a final audit that played no role in selection. That makes the visible objective and the final evidence materially different.
 
 For an enterprise harness, a hidden test cannot merely be another folder or another prompt. It should be held by a separate identity, permission boundary, and service. The research agent should receive only the minimum aggregate verdict. Otherwise, its best strategy may shift from improving the model to locating evaluation data.
 
@@ -116,7 +116,7 @@ The production-scale pilot also needs careful wording. A Claude Sonnet 5 AAR pos
 
 ## Put the failure modes into the system design
 
-The best gate is not a timeless checklist. It is a control contract tied to the ceiling of the evidence:
+For each failure, specify what a check can detect and which risks remain after it passes.
 
 | Failure mode | How it appears | Gate to add | Evidence ceiling |
 | --- | --- | --- | --- |
@@ -165,4 +165,4 @@ Primary and supporting sources:
 - [Introducing Bloom](https://www.anthropic.com/research/bloom): a complementary tool for generating evaluation suites around a specified behavior, illustrating the role of automated evaluation proxies.
 - [Teaching Claude why](https://www.anthropic.com/research/teaching-claude-why): supporting evidence on out-of-distribution alignment data, agentic misalignment, and persistence after training.
 
-The narrow conclusion is useful precisely because it is narrow: **let agents search for post-training improvements on describable, measurable failures only after the success contract, evidence isolation, capability trade-offs, and integrity review have been fixed outside the agent.**
+The practical lesson is to **let agents search for post-training improvements on describable, measurable failures only after the success contract, evidence isolation, capability trade-offs, and integrity review have been fixed outside the agent.**

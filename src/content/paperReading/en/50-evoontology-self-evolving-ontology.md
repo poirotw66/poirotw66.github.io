@@ -7,7 +7,7 @@ tldr:
   - "EvoOntology frames the agent–data gap over heterogeneous tables, files, and databases as three layers—Content, Schema, and Tool—and exposes them through an MCP server instead of injecting an entire semantic layer into the prompt."
   - "A builder agent validates Terms, Mappings, Constraints, and Evidence with probes over the data. An evolution agent then reads interaction trajectories, proposes attribution-guided typed edits, and admits each candidate only after paired validation on a held-out set for the same backbone."
   - "Across three benchmarks and six backbones in the main tables, with deeper analyses on four backbones, the reported means move from 69.5 → 81.8 → 89.5 Traj-Wise on DDR-Bench, 53.2 → 54.0 → 54.2 Insight on InsightBench, and 63.6 → 68.7 → 72.4 EX on BIRD."
-  - "The main engineering boundary is backbone-specific state and incomplete artifacts: the public repository contains code and a demo, but benchmark raw data, prebuilt ontologies, and model checkpoints are not shipped, so the paper is not a turnkey clone-and-reproduce recipe."
+  - "Each model performed best with its own ontology. The public repository contains code and a demo. Reproducing the results also requires benchmark data, ontologies, and model access."
 audience:
   - "AI engineers building text-to-SQL, table/file agents, semantic layers, or data-agent platforms"
   - "Data-platform owners governing ontology freshness, evolution gates, cross-model transfer, and data lineage"
@@ -46,10 +46,10 @@ series:
 
 - **Problem:** A data agent working over tables, files, and databases does not merely lack column names. It may not know which field, join, filter, or value constraint grounds a domain concept. Raw querying makes every trajectory rediscover the schema; a static semantic layer can be too large, stale, and expensive to maintain. This agent–data gap becomes wrong queries, longer trajectories, and ungrounded answers.
 - **Core insight:** Treat the ontology as a versioned MCP service with Content, Schema, and Tool layers rather than as a fixed prompt document. The builder agent probes the raw data to ground semantics. The evolution agent finds gaps in failed trajectories, proposes a typed, evidence-grounded patch at one layer, and accepts it only through a paired validation gate on the same backbone.
-- **Strongest evidence:** Figure 2 shows the three-layer architecture; Figure 4 shows four backbones improving across accepted rounds; Tables 5–7 isolate the contributions of the gate, attribution, diagnosis, editable levels, and content object families; Appendix B Table 8 shows that per-turn context grows while average turns per task fall from 14.6 to 8.4 and total tokens per task fall from 52.6K to 42.0K.
-- **Main boundary:** The headline gain must be read with scope labels: four-backbone analysis subset, six-backbone main tables, benchmark-specific metrics, and round-wise evolution are not interchangeable. The repository contains inspectable framework code and a demo, but benchmark raw data, prebuilt ontologies, model weights, and complete provider credentials are not delivered as one reproducible bundle.
+- **Key evidence:** Figure 2 shows the three-layer architecture; Figure 4 shows four backbones improving across accepted rounds; Tables 5–7 isolate the contributions of the gate, attribution, diagnosis, editable levels, and content object families; Appendix B Table 8 shows that per-turn context grows while average turns per task fall from 14.6 to 8.4 and total tokens per task fall from 52.6K to 42.0K.
+- **Main limitation:** The main tables cover six models, while the detailed analyses cover four. The repository includes code and a demo, but reproducing the results requires additional data and model access.
 
-Core engineering takeaway: **the most reusable idea is the combination of a queryable semantic control plane, typed local edits, and a same-backbone gate—not the claim that adding an ontology automatically improves every data agent. It is a good fit for recurring schema and domain gaps that can become auditable shared assets. If names, permissions, or data relationships change rapidly, resolve freshness, provenance, and transfer before copying the score headline.**
+**If the agent repeatedly confuses the same fields, record the mapping once and let it look up the rule.** Test changes with the model that will use them. When names, permissions, or relationships change often, decide who will keep the rules current.
 
 > **Huahua’s engineering note**
 >
@@ -61,7 +61,7 @@ This article reads [EvoOntology](https://arxiv.org/abs/2609.15779) v1, submitted
 
 The reader question is: **How can a data agent avoid rediscovering schema and domain semantics on every task without permanently injecting a giant, static metadata layer into its context?** This follows [VikingRAG’s structured evidence navigation](/en/paper-reading/48-vikingrag-structured-document-retrieval/), [DocMemo’s dynamic evidence discovery](/en/paper-reading/21-docmemo-dynamic-evidence-discovery/), and [MidTool’s tool-use control](/en/paper-reading/23-midtool-agentic-tool-use/): EvoOntology joins exploration traces, semantic structure, and the tool interface into an evolving intermediate layer.
 
-## Evidence map: Paper, Evidence, and Bloss0m judgment
+## Evidence map: the authors’ claims, results, and Bloss0m’s assessment
 
 | Layer | What this reading says |
 | --- | --- |
@@ -69,15 +69,6 @@ The reader question is: **How can a data agent avoid rediscovering schema and do
 | **Author claims** | An interactive ontology layer lets an agent query heterogeneous data semantically; self-evolution can find gaps in execution trajectories and improve benchmark performance round by round; typed gating is safer than an uncontrolled rewrite against static semantic-layer baselines. |
 | **Not established by the Evidence** | Domain transfer across all enterprise data sources; the best strategy for sharing an evolved ontology across models; safety under production freshness or ACL changes; total cost without provider billing; independent external replication; or reproduction of every paper number from a repository clone alone. |
 | **Bloss0m engineering judgment** | Treat the ontology as a versioned data-agent control plane. Keep accepted and rejected patches, evidence, benchmark splits, and serving backbones in one lineage, and make gate failures observable signals rather than discarded attempts. |
-
-### Paper Essence Contract
-
-1. **What problem does it solve?** It addresses the agent–data gap: one business concept can be spread across fields, tables, files, and reference paths, and a data agent needs an actionable semantic bridge.
-2. **Why are previous approaches insufficient?** Raw querying pushes schema-discovery cost into every trajectory. A static semantic layer can fill the context, require manual maintenance, and lack a feedback loop that identifies gaps from real agent failures.
-3. **What is the core technical idea?** Use a three-layer ontology state, MCP browse/resolve tools, evidence-grounded initialization, and an attribution-guided typed edit plus paired gate to turn semantic exploration into queryable, evolvable, rollback-friendly objects.
-4. **How does one input flow?** User question → agent browses Terms and Mappings → resolves linked records, Constraints, and Evidence → produces a query or analysis → trajectory is diagnosed → candidate patch is compared with its parent on held-out validation → candidate is accepted or rejected → later inputs use the new ontology version.
-5. **What evidence supports the headline claim?** Figure 2’s architecture and Figure 8’s card-legality case; Tables 1–4’s benchmark results; Figures 3–5 and Tables 5–7’s evolution, ablation, and transfer evidence; and Appendix B Table 8’s token and turn accounting.
-6. **Where does the claim stop?** The main tables include six backbones, while deeper evolution, transfer, and cost analyses focus on four. Models evolve separate stores. The results support the paper’s comparisons, not long-term production operations across providers and enterprise domains.
 
 ## Core intuition: an ontology is a verified semantic control plane
 
@@ -108,7 +99,7 @@ At evolution round t, the paper writes the ontology state as $L_t=(S_t,\Gamma_t,
 
 ### 2. Builder: grounding semantics with probes
 
-Initialization is not a free-form request for the builder to imagine an ontology. Given workload W and raw data D, the builder proposes concepts C, runs probe(c,D), and verifies types, filters, value distributions, or references in the data. Only concepts satisfying verify(probe(c,D))=1 enter C+. The initial state is then S0=construct(C+,D;Γ0), yielding L0=(S0,Γ0,R0).
+  Given workload W and raw data D, the builder proposes concepts C, runs probe(c,D), and verifies types, filters, value distributions, or references in the data. Only concepts satisfying verify(probe(c,D))=1 enter C+. The initial state is then S0=construct(C+,D;Γ0), yielding L0=(S0,Γ0,R0).
 
 The point is to keep evidence adjacent to an ontology entry. A Term that sounds plausible but has no queryable column, value pattern, or structural reference should not become ground truth merely because the language model described it fluently. The builder can still miss a difficult concept, but it distinguishes “grounded” from “guessed.”
 
@@ -132,9 +123,9 @@ Each evolution round consumes a trajectory set T_t:
 
 The gate is backbone-conditional. Different backbones use the same ontology differently, so the paper evolves a separate store for each backbone. This improves in-backbone scores but introduces a cross-backbone transfer problem, which Figure 5 makes visible.
 
-## Original-paper evidence: the architecture and its provenance
 
-The four body figures below are reused original-paper assets, not newly generated diagrams. Each caption identifies the figure number, paper section or anchor, original source, and license/reuse restriction.
+
+ are reused original-paper assets, not newly generated diagrams. Each caption identifies the figure number, paper section or anchor, original source, and license/reuse restriction.
 
 ## Evaluation setup: three benchmarks, six backbones, two analysis scopes
 
@@ -164,7 +155,7 @@ Table 2 puts DDR’s four-backbone mean beside ReAct + Memory: Baseline 69.5, Re
 
 The interpreted evidence from Figure 3 is that DDR rises 12.3 points from Baseline to Initial and another 7.7 from Initial to Evolved; Insight rises roughly 0.8 and then 0.2; BIRD EX rises roughly 5.1 and then 3.7. This supports roles for both initial grounding and failure-driven refinement, while showing that different benchmarks do not share one ontology bottleneck.
 
-## Result two: does evolution converge round by round
+## Result two: does evolution converge round by round?
 
 ![Primary metrics across accepted EvoOntology rounds, original Figure 4](/paperReading/50-evoontology-self-evolving-ontology/paper/figure-4-evo-trajectory.svg)
 
@@ -174,7 +165,7 @@ The point of Figure 4 is not that more rounds are always better. The gain appear
 
 It also raises an operational question. A round is an accepted candidate, not necessarily a fixed time interval. If production trajectories drift, the rate and quality of accepted edits will change. Reciprocal folds and a frozen test reduce leakage risk, but the paper does not turn long-term concept drift into a measured guarantee.
 
-## Result three: is the evolved ontology portable across backbones
+## Result three: is the evolved ontology portable across backbones?
 
 ![Pairwise Term overlap between evolved stores, original Figure 5(a)](/paperReading/50-evoontology-self-evolving-ontology/paper/figure-5-store-divergence.png)
 
@@ -184,13 +175,13 @@ It also raises an operational question. A round is an accepted candidate, not ne
 
 *Figure 5(b) (Section 5, anchor Sx5.F5.sf2): the original paper serves each backbone’s evolved store to all four backbones. The diagonal is highest in every column; off-diagonal performance drops at least 6.6 points relative to the same-backbone store, with average column drops from about −6.6 to −10.9. Original source: [arXiv HTML Figure 5](https://arxiv.org/html/2609.15779#Sx5.F5). License/reuse restriction: the source states an arXiv.org perpetual non-exclusive license; this article uses the unmodified original panel and does not create a derivative graphic; check the original terms before redistribution.*
 
-Figure 5 is a diagnostic that the headline gain cannot hide. With the same raw data and initial ontology, different backbones select different Term identifiers, manifest details, SQL-fragment evidence, and tool exposure. Identifier overlap is not semantic-equivalence proof, but the diagonal transfer pattern shows that the serving backbone affects the usefulness of the evolved state.
+ With the same raw data and initial ontology, different backbones select different Term identifiers, manifest details, SQL-fragment evidence, and tool exposure. Identifier overlap is not semantic-equivalence proof, but the diagonal transfer pattern shows that the serving backbone affects the usefulness of the evolved state.
 
 There are two reasonable engineering paths. First, accept a model-specific artifact and bind serving model, ontology version, and accepted rounds together. Second, build a backbone-agnostic contract and add cross-model regression gates to every patch, trading local optimization for portability. The paper mainly supports the first path; it does not finish the second.
 
 ## Ablations, failure modes, cost, and transfer
 
-### Evolution-loop ablation: the gate is the load-bearing regression barrier
+### What happens when the system skips validation?
 
 Table 5 reports the four-backbone DDR average:
 
@@ -202,7 +193,7 @@ Table 5 reports the four-backbone DDR average:
 | w/o Diagnose | 84.7 | −4.8 |
 | w/o typed patch, using a free-form rewrite | 87.8 | −1.7 |
 
-The largest drop without the gate supports paired acceptance as a real protection against candidate regressions, not a ceremonial step. Attribution also matters: when the level tag and hypothesis disappear, content edits can be applied to a manifest problem and vice versa. This is a single benchmark and four-backbone ablation; it does not show that every gate threshold works equally well.
+Skipping validation caused the largest drop, at 11.2 points. Skipping attribution cost 6.3 points. For example, changing the content will not help if a tool simply fails to show an existing field. The results cover four models on one benchmark, so the best threshold for other settings is still open.
 
 ### Editable-level ablation: Tool, Content, and Schema are complementary
 
@@ -210,7 +201,7 @@ Table 6 reports Baseline 69.5, Content-only 78.2 (+8.7), Tool-only 82.7 (+13.2),
 
 Table 7 removes Content object families one at a time: Full 89.5; without Mappings 76.1 (−13.4); without Evidence 80.8 (−8.7); without Constraints 86.0 (−3.5); without Relations 87.4 (−2.1). This failure analysis separates “the ontology has Terms” from “the Terms land on the right data.” Mappings are the largest single-removal drop, followed by Evidence. Constraints and Relations still matter, but their marginal effect is smaller in this setup.
 
-### Cost: fatter turns can still mean a cheaper trajectory
+### Longer inputs per turn, fewer tokens per task
 
 Appendix B Table 8 reports the four-backbone DDR average:
 
@@ -241,9 +232,9 @@ Walk through the example:
 3. The candidate adds a “Legality Status Code” Term, maps it to legalities.status, attaches distribution and evidence, and adds a constraint: a Banned status must be judged together with the target format.
 4. Paired validation compares parent and candidate. After acceptance, browse finds the new concept, resolve returns its mapping, evidence, and constraint, and the final SQL execution still verifies the raw data.
 
-The teaching point is that the ontology does not replace query execution and a natural-language explanation is not automatically truth. It supplies an intermediate representation for “which field, which value, and which filter must be coupled,” followed by a data-level check.
+A ban in one format may not apply in another. The ontology tells the agent which fields to check together. The SQL query supplies the answer.
 
-## Artifact audit: code, data, model, and demo are different answers
+## Artifact availability and reproducibility
 
 As of 2026-09-16, I directly inspected the authors’ [EvoOntology GitHub repository](https://github.com/ruc-datalab/EvoOntology). It is public, MIT licensed, and not archived. The main branch was available at commit ace8ff695f6b1752240cb0e0322f65667d7016eb when checked.
 
@@ -252,9 +243,9 @@ As of 2026-09-16, I directly inspected the authors’ [EvoOntology GitHub reposi
 3. **Model/checkpoint: not provided.** The paper uses multiple model/provider backbones, but the repository contains no author-trained checkpoint. Reproduction requires model access, API credentials, prompts/configuration, data, and a cost budget.
 4. **Demo: viewable but not a reproduction.** The repository includes evoontology-demo.mp4 and a corresponding GitHub user-attachment video endpoint. That can verify the interaction shape, but it cannot replace benchmark data, model credentials, or a prebuilt ontology.
 
-The artifact verdict is therefore “code readable, demo viewable, benchmark data and model environment still required.” A minimal smoke test can follow each benchmark README after preparing the data and API key. Reproducing Tables 1–8 also requires locking the split, backbone, ontology workspace version, evolution rounds, paired-gate threshold, token accounting, and provider behavior. A public repository is not the same as end-to-end reproducibility.
+To run a small test, prepare the data and API key listed in the benchmark README. Reproducing Tables 1–8 also requires matching the dataset splits, model, ontology version, update rounds, acceptance threshold, token accounting, and provider behavior.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Paper limitations:**
 
@@ -269,11 +260,11 @@ The artifact verdict is therefore “code readable, demo viewable, benchmark dat
 
 **Bloss0m engineering decision:** Start with a narrow workload and a versioned ontology. Record each Term’s mapping, constraint, evidence, source freshness, and owner. Put accepted and rejected patches in an audit log. Use frozen validation, shadow traffic, and cross-backbone regression as a canary. Only then decide whether an evolution agent may auto-accept. If the team cannot explain which failure mode a patch reduced, keep human review.
 
-## Next reading
+## What to read next
 
 Next read [VikingRAG’s URI-based structured evidence navigation](/en/paper-reading/48-vikingrag-structured-document-retrieval/) to compare hierarchy-preserving storage with ontology-mediated data access; [DocMemo](/en/paper-reading/21-docmemo-dynamic-evidence-discovery/) for finding evidence from historical traces; and [MidTool](/en/paper-reading/23-midtool-agentic-tool-use/) for connecting MCP exposure with tool-use diagnosis.
 
-## Three takeaways to remember
+## Three takeaways
 
 1. **An ontology is a queryable control plane, not a prompt appendix:** Content, Schema, and Tool separate semantic state from its shape and exposure.
 2. **The safety core is typed edit plus paired gate:** Diagnose, attribute, patch, and gate work together; removing the gate drops the DDR four-backbone average by 11.2 points.

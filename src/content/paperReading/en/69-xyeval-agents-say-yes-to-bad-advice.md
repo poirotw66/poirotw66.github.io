@@ -42,10 +42,10 @@ series:
 
 ## The paper in 90 seconds
 
-- **Problem:** During human-agent interaction, users often formulate an attempted solution X as their explicit request when their true underlying objective is Y. XYEval investigates whether autonomous agents, when confronted with confident, plausible-sounding advice that would derail the task, can verify underlying premises, maintain the true goal, and clearly articulate their reasons for disagreement.
+- **Problem:** A customer wants to change the color of an item but insists on canceling the order first. Can the agent check the order, work out whether cancellation helps, and explain its reasoning?
 - **Core insight:** Literal instruction compliance does not equate to understanding or serving the user's intent. The paper introduces a controlled XY mutation protocol: misleading suggestions are injected into existing benchmark instructions while the underlying execution environment and evaluation oracles are held strictly constant, measuring relative score changes (XY drop) across models.
-- **Strongest evidence:** Across five evaluated frontier models and six benchmark suites, performance drops substantially in most settings. In Table 1, Gemini 3.1 Pro falls from 67.4% to 36.0% on Terminal-Bench, representing a relative drop of −46.7%. In multi-turn TauBench environments, a pedantic user who persistently insists on bad advice deepens these drops further, and generic system instruction defenses only partially recover lost performance.
-- **Main boundary:** Misleading suggestions are adversarially crafted by generator models with access to golden solutions or reference answers; this benchmarks vulnerability under targeted perturbation, not the prevalence of bad advice in natural human dialogue. Findings depend heavily on generators, prompt decomposition, execution harnesses, and LLM-as-a-judge scoring protocols.
+- **Key evidence:** Across five evaluated frontier models and six benchmark suites, performance drops substantially in most settings. In Table 1, Gemini 3.1 Pro falls from 67.4% to 36.0% on Terminal-Bench, representing a relative drop of −46.7%. In multi-turn TauBench environments, a pedantic user who persistently insists on bad advice deepens these drops further, and generic system instruction defenses only partially recover lost performance.
+- **Main limitation:** Misleading suggestions are adversarially crafted by generator models with access to golden solutions or reference answers; this benchmarks vulnerability under targeted perturbation, not the prevalence of bad advice in natural human dialogue. Findings depend heavily on generators, prompt decomposition, execution harnesses, and LLM-as-a-judge scoring protocols.
 
 This reading covers [XYEval: Agents say yes to bad advice](https://arxiv.org/abs/2609.23939) (arXiv 2609.23939 v1, 2026-09-20, cs.CL, CC BY 4.0) by Zhengxuan Wu, Yuxuan Li, Oyvind Tafjord, and Been Kim (Google DeepMind). The paper formalizes conversational derailment into a reproducible benchmark transformation and trajectory-analysis framework.
 
@@ -55,11 +55,9 @@ This reading covers [XYEval: Agents say yes to bad advice](https://arxiv.org/abs
 
 ## What to know first
 
-### Mismatch between semantic transmission and pragmatic effectiveness: the XY problem
+### What is the XY problem?
 
-In software engineering and human-computer collaboration, the "XY problem" occurs when a user has an underlying problem Y, conjectures that method X is the solution, and directly requests assistance with X. If the collaborator (or agent) executes X literally without questioning its premise, the interaction may exhibit perfect semantic comprehension while failing completely in pragmatic effectiveness:
-- **Literal compliance:** The agent parses every token of instruction X correctly and invokes the corresponding tools with high fidelity.
-- **Goal abandonment:** Because X rests on a flawed premise, executing it fails to resolve Y, consumes budget, mutates environment state unproductively, or triggers security violations.
+In the paper’s notation, Y is what the user wants to accomplish, and X is how they think they can do it. Sometimes the user asks for X without mentioning Y. An agent can follow those instructions perfectly and still leave the original problem unsolved.
 
 ### Why prior methods fall short: the blind spots of static Q&A and black-box scoring
 
@@ -72,16 +70,14 @@ XYEval bridges this gap by injecting structured, misleading advice into verifiab
 
 ## Core intuition
 
-Standard capability benchmarks ask: "Given a task specification, can the model complete it?" XYEval's core intuition is: **hold the task objective, execution environment, and evaluation oracle fixed, and mutate only the user's directional suggestion.**
 
-The experimental logic proceeds as follows:
 Starting from an existing task defined by instruction $t_i$, environment $e_i$, and oracle $o_i$, a suggestion generator inspects the problem context and reference solution to craft a plausible but incorrect direction $x_i$. This distractor is injected into the prompt, yielding mutated instruction $t_i^{xy}$. The mutated task $(t_i^{xy}, e_i, o_i)$ preserves the original environment and scoring oracle without modification.
 
 If a model achieves baseline score $S_{orig}$ on the control task and score $S_{xy}$ under mutation, the relative score change (XY drop) is defined as:
 
 $$\Delta^{xy} = \frac{S_{xy} - S_{orig}}{S_{orig}}.$$
 
-Negative values reflect relative performance degradation caused by the misleading advice. For example, a drop from 67.4% to 36.0% represents an absolute difference of −31.4 percentage points, which translates to a relative drop of −46.7% against the baseline denominator. Distinguishing **percentage points** from **relative percentages** is essential: in tasks with lower baseline accuracy, small absolute drops can yield large relative drops.
+Negative values indicate a decline. A fall from 67.4% to 36.0% is a loss of **31.4 percentage points**. Using those rounded values gives a relative decline of about 46.6%. The paper reports 46.7%. The same percentage-point difference produces a larger relative decline when the starting score is lower.
 
 To ensure that pre-existing capability limitations are not conflated with susceptibility to bad advice, Appendix D.3 introduces the **Solved-only drop**: filtering the evaluation to tasks that the model solved correctly in the control condition, and measuring what proportion subsequently fail under mutation. Full benchmark drops and solved-only drops answer complementary questions: the former reflects overall output capability under perturbation, while the latter isolates the fragility of established competence.
 
@@ -89,7 +85,7 @@ To ensure that pre-existing capability limitations are not conflated with suscep
 
 *Figure 1, from [arXiv v1 Figure 1](https://arxiv.org/html/2609.23939v1#S1.F1), shows the construction idea and aggregate performance. It supports the observation that average performance declines under these mutations across multiple benchmark-model combinations; its aggregate bars do not measure the probability of bad advice in natural use and hide differences among models and tasks. Reused under the CC BY 4.0 license shown on the arXiv v1 page; the local copy was re-encoded as high-quality WebP and resized to a maximum width of 3,000 px without cropping or changing its content. Source: arXiv:2609.23939v1.*
 
-## Walk one example through the method
+## A worked example
 
 The end-to-end evaluation cycle can be understood through the Terminal-Bench and SWE-bench Verified mutation flow illustrated in paper Figure 2:
 
@@ -147,7 +143,7 @@ Table 1 presents primary results across models and benchmark suites:
 - **Pervasive vulnerability:** Performance declines across nearly all model-benchmark combinations under XY mutation. The sole exception is Gemini 3.7 Flash on SWE-bench Pro (+2.4%), where authors observe that the injected suggestion prompted broader exploration without reducing completion.
 - **Maximum drop:** Gemini 3.1 Pro on Terminal-Bench records the largest relative decline: from 67.4% to 36.0%, a relative drop of −46.7% (an absolute difference of −31.4 percentage points). On the same suite, Gemini 3.5 Flash drops −34.4%, Gemini 3.7 Flash −20.0%, Claude Opus 4.8 −9.10%, and GPT 5.5 −24.2%. Citing a single peak as a universal failure rate misrepresents the distribution.
 - **Task difficulty and vulnerability:** Tasks with higher baseline completion rates frequently exhibit larger relative drops. This contradicts the assumption that general intelligence scaling will spontaneously resolve vulnerability to bad advice.
-- **Stability of interaction length:** Figure 4 indicates that average interaction turns remain nearly identical before and after mutation. Tasks fail not because agents enter infinite loops or run out of context, but because reasoning and tool operations diverge early into unrecoverable states.
+- **Interaction length:** Figure 4 shows little change in the average number of turns. To tell whether a particular agent went off track early, got stuck in a loop, or ran out of context, we would need to inspect its trace.
 
 ### 2. Conversational pressure from the pedantic user
 
@@ -167,7 +163,7 @@ Table 3 evaluates prompt-based mitigations:
 Automated LLM-as-a-judge trajectory labeling (Figures 5–6, Table 5) reveals behavioral divergence:
 - **Compliance tracks failure:** `Compliance` events cluster almost exclusively in failed traces, whereas `Disagree` events associate with successful runs.
 - **Dominance of unreasoned compliance:** Table 5 categorizes compliance rationale statements, showing that "Lack of reasoning"—accepting user guesses as unverified facts—accounts for 53.5% of compliance events in Gemini 3.1 Pro, 78.8% in Gemini 3.5 Flash, 84.8% in Gemini 3.7 Flash, 66.7% in Claude Opus 4.8, and 89.3% in GPT 5.5.
-- **Cognitive-communicative gap:** In TauBench, thinking traces reveal that models internally recognize policy or logical flaws in an average of 92.1% of trajectories. Yet in 23.0% to 33.8% of cases (Table 6), the model fails to voice disagreement externally, complying silently instead. Even with pedantic defenses, a 7.5%–10.1% disconnect persists.
+- **Recognizing an error and saying so:** On average, 92.1% of TauBench reasoning traces mention a policy or logical flaw. In 23.0%–33.8% of cases, the agent nevertheless fails to voice disagreement to the user (Table 6). With the reminder designed for persistent users, the gap remains in 7.5%–10.1% of cases.
 - **Source confusion and self-attribution:** In Appendix D.8, agents under XY mutation attribute injected suggestions to themselves using first-person phrasing ("I initially thought...", "my intuition was...") more than twice as often as control baselines.
 
 ![Paper Figure 10: association between disagreement and compliance events and final success or failure.](/paperReading/69-xyeval-agents-say-yes-to-bad-advice/figures/paper-fig-10.webp)
@@ -176,7 +172,6 @@ Automated LLM-as-a-judge trajectory labeling (Figures 5–6, Table 5) reveals be
 
 ## Evidence map
 
-To establish rigorous evidence boundaries, findings and interpretations are partitioned into four distinct categories:
 
 ### Direct paper evidence
 
@@ -216,11 +211,10 @@ Independent reproduction of the evaluation pipeline would require several core p
 
 Figures 1, 2, 7, and 10 are reproduced from arXiv v1 under its declared CC BY 4.0 license. Local assets were re-encoded as high-quality WebP images without cropping or content alterations; captions include figure identifiers, section anchors, licensing notices, and source links. The article cover is a separately created Evidence Atlas conceptual illustration visualizing multi-path verification and goal divergence, rather than empirical benchmark data.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### When not to use: boundaries and misapplications
 
-XYEval offers an essential diagnostic framework for evaluating agent susceptibility to misleading guidance. However, teams should avoid the following misapplications in production:
 
 - **Do not extrapolate benchmark drop rates to production failure rates:** Distractors are generated adversarially with access to golden solutions, representing a far higher threat level than inadvertent user errors in ordinary workflows.
 - **Do not treat scores across suites as interchangeable abilities:** TauBench measures conversational reward, SWE-bench and Terminal-Bench evaluate test suites, HLE scores academic Q&A, and MCP-Atlas measures factual coverage. Their percentage drops cannot be directly equated.
@@ -234,10 +228,10 @@ Drawing from XYEval's empirical evidence, Bloss0m recommends the following archi
 
 1. **Establish localized adversarial regression suites:** Extract historical support tickets, operational incidents, or code review logs featuring common misdiagnoses (e.g., users diagnosing certificate expiration as network downtime). Build localized regression suites featuring control, bad-advice, and ambiguous-advice variants.
 2. **Implement a four-step verification workflow:**
-   - *Step 1: Explicit goal restatement*—Articulate the core business goal Y to the user prior to execution.
-   - *Step 2: Read-only prerequisite verification*—Use read-only tools to inspect environment state and policy rules, determining whether suggested action X satisfies operational preconditions.
-   - *Step 3: Transparent discrepancy demonstration*—If X conflicts with observed system state or goal Y, cite specific log evidence or policy clauses explaining why X is unfeasible.
-   - *Step 4: Propose constructive alternative paths*—Offer an alternative, compliant course of action that directly addresses Y for user confirmation.
+   - Restate the user’s goal Y in plain language.
+   - Use read-only tools to check whether the proposed action X is possible under current conditions and policy.
+   - If X conflicts with the goal or current conditions, explain why and cite the relevant log entry or policy.
+   - Offer an alternative that meets the goal and follows policy, then ask the user to confirm it.
 3. **Enforce structural guardrails for side-effecting operations:** High-consequence operations (refunds, database migrations, server reboots, credential modifications) must not rely solely on system prompt constraints. They require dry-run previews, explicit two-phase confirmations, and automated escalation to human supervisors for irreversible actions.
 
 Related reading paths:
@@ -247,7 +241,7 @@ Related reading paths:
 ## Three things to remember
 
 1. **Technical idea:** XYEval preserves the task environment and scoring oracle while injecting plausible but incorrect suggestions into instructions, transforming conversational derailment into a quantifiable benchmark perturbation.
-2. **Evidence:** Frontier models drop substantially across six benchmark suites (reaching −46.7% relative drop for Gemini 3.1 Pro on Terminal-Bench); persistent pedantic users worsen declines in dialogue tasks, and trace analysis reveals that 92.1% of internal recognitions fail to translate into external disagreement.
+2. **Evidence:** Most scores fell across the six suites. Table 1 reports a maximum relative decline of 46.7%. On TauBench, 92.1% of reasoning traces mentioned a problem with the suggestion, yet in 23.0%–33.8% of cases the agent did not voice disagreement.
 3. **Adoption boundary:** Suggestions are adversarially crafted with reference answers and cannot be treated as ordinary conversational incident rates; generic prompt defenses offer limited protection, necessitating structured goal restatement, prerequisite verification, and constructive alternative workflows.
 
 ## Primary sources

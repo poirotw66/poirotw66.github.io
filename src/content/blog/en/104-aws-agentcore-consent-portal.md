@@ -35,8 +35,8 @@ Its value is not another Connect page. It puts end-user consent, portal session 
 
 *Figure: a Bloss0m engineering synthesis that separates the AWS walkthrough’s identity login, portal-session binding, outbound-provider consent, token lifecycle, and CloudTrail evidence. This is not an AWS original figure and does not represent a completed security guarantee.*
 
-The smallest useful mental model for Consent Portal has five roles:
-The smallest useful mental model has five actors:
+Five parties take part in the authorization process.
+
 
 | Actor | Responsibility in the flow | What it must not be confused with |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ The administrator workflow is more than creating a portal. Based on the AWS walk
 
 These steps show what the managed portal does and does not do. It removes common plumbing; it does not outsource the responsibility for principal, audience, scope, token owner, or audit-event design. Adding a provider, changing an IdP, adding a scope, enabling a multi-tenant Gateway, or changing a callback domain should trigger a new review.
 
-## The end-user flow: two grants, two token meanings
+## What happens after sign-in and which tokens the agent uses
 
 The user flow can be represented as a state machine:
 
@@ -119,7 +119,7 @@ Consent Portal can show the user a provider consent screen, but scope review rem
 | Resource read | Read issues, read channels, repository metadata | Does the agent need all of this scope? Can it be restricted to a repository, channel, or project? |
 | Resource write | Create issues, send messages, modify files, call an external action | Does it require human approval, a second confirmation, a write policy, and rollback? |
 
-Putting refresh tokens in a token vault does not mean the risk has been automatically removed by the AWS product name. Verify who can read the vault, who can call GetResourceOauth2Token, whether cross-tenant lookup is possible, how caches are handled, how quickly revocation takes effect, and whether provider revocation propagates. Documentation describes a service capability; it is not an independent isolation certificate for an enterprise environment.
+Even with a managed vault, your team needs to review access to refresh tokens. Verify who can read the vault, who can call GetResourceOauth2Token, whether cross-tenant lookup is possible, how caches are handled, how quickly revocation takes effect, and whether provider revocation propagates. Documentation describes a service capability; it is not an independent isolation certificate for an enterprise environment.
 
 A practical design keeps provider authorization and tool capability separate. A user may consent to read Slack while agent policy permits search only in selected channels. A user may consent to read a GitHub repository while the tool schema forbids writes. If writes are enabled, the policy event should record who, why, when, and which approval rule allowed them.
 
@@ -132,7 +132,7 @@ The most important implementation failures are outside the happy path:
 - **Refresh token expires:** enter a re-consent or reauthorization state; do not retry forever or turn a recoverable refresh error into an opaque 500.
 - **Scopes change:** treat newly requested scope as new consent instead of reusing the old success state.
 - **A Gateway is copied across environments:** callbacks, secrets, execution roles, and tenant mappings must be environment-bound; staging tokens must not be readable by production workloads.
-- **The user revokes access:** be able to trace and disable the provider, AgentCore Identity state, Gateway session, cache, and downstream audit trail.
+- **The user revokes access:** use the audit trail to identify affected connections and verify that the provider, AgentCore Identity, Gateway sessions, and caches no longer honor the old grant.
 - **CloudTrail is incomplete:** event delay, cross-account queries, retention, and redaction affect the incident timeline; a record visible in today’s console is not automatically a permanent record.
 
 These cases explain why a managed callback does not mean callback design has disappeared. The platform writes less custom web-server code, but the identity and Gateway contract must become more precise.

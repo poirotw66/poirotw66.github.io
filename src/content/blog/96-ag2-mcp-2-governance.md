@@ -1,5 +1,5 @@
 ---
-title: "AG2 v1.0.3：MCP 2.0 Migration 與確定性 Agent Governance"
+title: "AG2 v1.0.3：升級 MCP 2.0，如何用規則管理 Agent 的工具呼叫？"
 description: "拆解 AG2 v1.0.3 的 MCP 2.0 breaking migration、TealTiger deterministic governance 與可驗證的 Agent runtime rollout 邊界。"
 pubDate: 2026-09-09
 updatedDate: 2026-10-16
@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/96-ag2-mcp-2-governance/title_image.webp"
 ---
 
-AG2 v1.0.3 在 2026 年 8 月 28 日發布，表面上是一個版本更新，實際上同時改了兩個 production boundary：MCP integration 的 protocol contract，以及 Agent tool call 的 governance path。官方 [v1.0.3 release notes](https://github.com/ag2ai/ag2/releases/tag/v1.0.3) 明確把所有 MCP surface 搬到 MCP 2.0，並把依賴範圍提高到 `mcp>=2.0.0,<3`；同一版也加入 TealTiger 的 prompt injection policy。
+AG2 v1.0.3 在 2026 年 8 月 28 日發布，這次更新會影響 MCP 的串接方式，以及 Agent 呼叫工具前要經過哪些檢查。官方 [v1.0.3 release notes](https://github.com/ag2ai/ag2/releases/tag/v1.0.3) 明確把所有 MCP surface 搬到 MCP 2.0，並把依賴範圍提高到 `mcp>=2.0.0,<3`；同一版也加入 TealTiger 的 prompt injection policy。
 
 這篇不把 release note 當成「升級後就安全」的公告，而是回答一個更實際的問題：**如果團隊要把 AG2 v1.0.3 放進 Agent runtime，哪些部分必須遷移、哪些部分可以由 deterministic governance 接住，以及要用什麼測試證明它真的在自己的部署邊界內工作？** 結論是：先將 MCP 2.0 當成相容性專案處理，再將 TealTiger 當成工具執行前的可觀測控制點；兩者都不能取代服務端授權、供應鏈審查或高風險操作的人工作業。
 
@@ -28,11 +28,11 @@ AG2 v1.0.3 在 2026 年 8 月 28 日發布，表面上是一個版本更新，�
 >
 > AG2 v1.0.3 的重點不是「Agent 更自主」，而是把 protocol migration 與每次 tool call 的治理決策變成可以明確測試、記錄與回溯的 runtime contract。
 
-## 這次 release 改的是兩條邊界
+## 這次更新會影響哪些功能？
 
 AG2 是一個以 `ag2` 為頂層套件、以 async Agent、工具與多 Agent 協作為核心的 framework；官方 repository 的 README 也提醒，v1.0 之後它不再提供 classic `autogen` import 與舊的 classic agent classes。這篇聚焦在 v1.0.3 的 MCP 與治理變更，但這個背景很重要：不要把 Classic 專案的升級，誤判成只改一個 Python dependency。
 
-v1.0.3 的 release notes 可以拆成兩個互相配合、但責任不同的面：
+除了 MCP 升級和工具呼叫的權限檢查，v1.0.3 也修正了執行環境的幾個問題。
 
 | 變更面 | AG2 v1.0.3 提供的能力 | 團隊仍必須驗證的事 |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ v1.0.3 的 release notes 可以拆成兩個互相配合、但責任不同的面�
 
 ## MCP 2.0 migration：不是換版本字串而已
 
-### 依賴與 API 的 breaking surface
+### 哪些套件和 API 可能不再相容？
 
 release note 將 MCP 依賴上限寫成 `mcp>=2.0.0,<3`，並提醒如果應用自行 pin 了低於 2.0 的 `mcp`，或其他套件把它 pin 在 2.0 以下，就必須先更新 pin。這表示升級前應先查完整 dependency graph，而不是只執行 `pip install -U ag2`。
 
@@ -52,18 +52,18 @@ release note 將 MCP 依賴上限寫成 `mcp>=2.0.0,<3`，並提醒如果應用�
 
 更容易被忽略的是 handler contract。v1.0.3 的 [MCP server 原始碼](https://github.com/ag2ai/ag2/blob/v1.0.3/ag2/mcp/server.py)註明，MCP 2.0 移除了 1.x 的 decorator registration API；新的 handler 透過 constructor callback 註冊，接收 request context 與 typed params，回傳完整 result model。2.0 也不再由 1.x decorator 自動完成同樣的 argument validation 與錯誤轉換，因此 AG2 在 serving layer 明確保留兩個相容性責任：
 
-- 依照廣告中的 input schema 先做 validation，避免不合格式的 arguments 直接進入 handler。
+- 先按照工具宣告的輸入格式（input schema）檢查參數，攔下格式錯誤的請求，再交給處理函式。
 - 將 handler exception 轉成 tool-level error result，避免原本的 tool error 語意意外變成 caller 不預期的 JSON-RPC error。
 
-這是很好的 migration 訊號：**protocol SDK 的型別能編譯，不代表應用層的錯誤語意仍然相同。** Contract test 應該對成功結果、schema error、未知 tool、handler failure 與部分 capability 都留下預期形狀。
+升級時要注意，**即使程式能順利編譯，應用程式收到的錯誤類型也可能已經改變。** Contract test 應該對成功結果、schema error、未知 tool、handler failure 與部分 capability 都留下預期形狀。
 
-### 會話狀態從 transport 移到明確 handle
+### 改用對話識別碼延續對話
 
 MCP 2026-07-28 的核心方向是 self-contained request：現代 protocol era 不再依賴 `initialize`／`initialized` handshake 與 `Mcp-Session-Id` 來代表連線狀態。官方 [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) 將 base protocol 描述為 stateless、每次 request 自帶 capability negotiation；extensions 則必須由 client 與 server 明確支援，不能把 extension 的存在當成核心能力。
 
 AG2 v1.0.3 的 [ADR 0015](https://github.com/ag2ai/ag2/blob/v1.0.3/docs/adr/0015-mcp-conversation-continuity-by-handle.md) 把這項變化落成具體行為：
 
-1. 有命名的 conversation 由 server mint 的 opaque handle 指向；caller 不能自行選一個 key 來建立或驅逐別人的 history。
+1. 伺服器為具名對話產生識別碼（handle）。呼叫端無法自行指定識別碼，藉此建立或清除他人的對話紀錄。
 2. 舊 handshake era 沒有命名 conversation 時，仍可使用 MCP session；現代 era 沒有 session，未命名呼叫則從 fresh conversation 開始。
 3. handle 同時放在文字結果與 `_meta` 的 `ai.ag2/conversation`，分別服務 model recovery 與 programmatic client；不混入 agent 自己的 `structuredContent` schema。
 4. unknown、expired 或 principal 不匹配的 handle 會成為 tool execution error，而不是悄悄 fallback 到另一段 history。
@@ -123,7 +123,7 @@ AG2 v1.0.3 很適合以下條件：團隊確實需要 MCP 2.0 的 stateless requ
 
 換句話說，MCP 2.0 適合當 integration contract，TealTiger 適合當 runtime policy checkpoint；兩者都不是 business authorization contract。這也是 [GitHub Copilot MCP 企業治理](/blog/87-github-mcp-enterprise-controls/) 所強調的 control-plane 分層：policy、enforcement、telemetry 必須連在一起，卻不能互相冒充證據。
 
-## 一套可以真的驗證的 migration plan
+## 如何驗證遷移結果
 
 ### 1. 先建立相容性矩陣
 
@@ -149,7 +149,7 @@ AG2 v1.0.3 很適合以下條件：團隊確實需要 MCP 2.0 的 stateless requ
 
 ## 最後的工程判斷
 
-AG2 v1.0.3 值得注意，並不是因為它把 MCP 或 governance 包裝成一個更大的 Agent 故事，而是它把兩個長期被隱藏的假設攤到檯面上：protocol 的連線不應被當成 conversation identity；模型提出的 tool call 不應直接等於可執行的 action。
+升級 AG2 v1.0.3 時，有兩項假設值得重新檢查。沿用同一條連線，未必能接續原本的對話。模型提出工具呼叫，也還要通過權限檢查才能執行。
 
 對平台團隊而言，最有價值的升級路徑是把 MCP 2.0 migration、dependency lock、handle lifecycle、tool policy、receipt、evaluation 與 rollback 放在同一份 runtime contract 裡。先用測試證明 request、state 與 error 的語義，再用 deterministic governance 降低 policy decision 的不確定性；最後仍要讓每個真正改變資料或外部狀態的服務，自己守住 authorization 與 approval。
 

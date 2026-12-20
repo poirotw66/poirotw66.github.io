@@ -4,10 +4,10 @@ description: "REVA 如何把生成器注意力歷史整理成以文件為鍵的�
 pubDate: 2026-09-15
 updatedDate: 2026-09-15
 tldr:
-  - "REVA 將歷史 query–document–generator interaction 變成 document-keyed、budget-agnostic 的 word-unit score store；線上只查分數、分配 quota、按原文順序渲染 plain text。"
-  - "它的真正工程問題不是『attention 能否選到最重要的 token』，而是哪些 scoring 工作可以離開 request path、哪些相容性條件必須命中，以及 store 沒看過文件時如何安全退回 prefix truncation。"
-  - "在四個 QA benchmark、三個 generator、固定 top-10 retrieval cache 的實驗中，B=512 的 full-split REVA-local 為 37.83 F1、26.98 EM、27.5 ms online overhead；all-seen budget grid 的 REVA-global 平均 43.72 F1、32.75 EM、49 ms，但 all-seen 只是診斷切片。"
-  - "attention 是 evidence importance 的 proxy，不是 citation faithfulness 證明；離線 store 建置、更新、資料新鮮度、coverage 與相容性 key 管理，仍是採用成本。"
+  - "同一份文件被不同問題反覆取回時，REVA 會記下模型特別注意哪些詞。下次再讀這份文件，系統就能按分數挑出重點，照原文順序交給模型。"
+  - "這樣能省下每次重新評分的時間。若文件是新的，或原來的分數已不適用，系統就從文件開頭擷取文字。"
+  - "四個問答資料集搭配三個模型，輸入上限設為 512 個 token 時，REVA-local 在完整測試集上平均得到 37.83 F1、26.98 EM，線上壓縮耗時 27.5 毫秒。"
+  - "注意力分數可以幫忙挑重點，卻無法證明引文支持答案。建立分數庫、更新文件和核對版本也都要花時間。"
 audience:
   - "設計 context compression、RAG serving、KV-cache 與 token-cost 控制面的 ML／搜尋工程師"
   - "需要把離線 evidence mining、線上 latency、資料版本與 unseen-document fallback 接成正式 RAG 契約的技術負責人"
@@ -49,24 +49,24 @@ series:
 
 ## 90 秒掌握論文
 
-- **問題**：post-retrieval compressor 如果在每個 request 上另外呼叫 model、做 token scoring 或生成式 rewriting，縮短 context 的收益可能被 compression latency 抵消；model-agnostic 的 selector 也可能保留模型本來就知道的內容，反而刪掉真正需要的 evidence。
-- **核心直覺**：歷史 RAG request 已經留下 generator 如何使用文件的訊號。把 query 與可用的 answer／response 對文件 token 的 attention 映射到可讀的 word units，再跨重複 document access 平均，就能得到一份可重用的 evidence prior。它不是 query-specific answer，而是文件層級的 retention tendency。
-- **最強證據**：在固定 top-10 retrieval cache、四個 QA benchmark 與三個 generator 上，B=512 full-split Table I 的 REVA-local 在 NQ、TriviaQA、HotpotQA、2Wiki 都比 Trunc-local 高；Table II 的 12 個 generator–dataset 設定平均為 37.83 F1、26.98 EM、27.5 ms online overhead。all-seen Table III 的 120 個 budget cells 則讓 REVA-global 達 43.72 F1、32.75 EM、49 ms。
-- **主要邊界**：all-seen 只保留所有 top-K 文件都有分數的 held-out query，不能代表正式環境 coverage；full-split 才含 prefix fallback。attention 也只是 evidence importance proxy，不是 citation correctness 的驗證器；報告的 online overhead 排除 score-store 建置與更新。
+- **問題**：每次檢索後都要再請模型打分數、改寫文件，可能把縮短上下文省下的時間全花掉。挑選片段時，如果不知道生成答案的模型原本懂什麼，還可能把真正需要的證據刪掉。
+- **核心直覺**：模型回答舊問題時，注意過哪些字詞？REVA 將同一份文件多次被取用時的注意力分數取平均，用來估計下次該保留哪些詞。新問題若問到文件裡很少有人注意的細節，這種做法仍可能漏掉答案。
+- **關鍵證據**：在固定 top-10 retrieval cache、四個 QA benchmark 與三個 generator 上，B=512 full-split Table I 的 REVA-local 在 NQ、TriviaQA、HotpotQA、2Wiki 都比 Trunc-local 高；Table II 的 12 個 generator–dataset 設定平均為 37.83 F1、26.98 EM、27.5 ms online overhead。all-seen Table III 的 120 個 budget cells 則讓 REVA-global 達 43.72 F1、32.75 EM、49 ms。
+- **主要限制**：all-seen 只保留所有 top-K 文件都有分數的 held-out query，不能代表正式環境 coverage；full-split 才含 prefix fallback。attention 也只是 evidence importance proxy，不是 citation correctness 的驗證器；報告的 online overhead 排除 score-store 建置與更新。
 
-核心工程判斷：**REVA 最有價值的改變，是把 compression 的 control point 從「每個 query 都重新判斷」搬到「歷史 interaction 產生可版本化的 document view，再在 request path 輕量 materialize」。** 如果你的 RAG workload 有高文件重複率、generator 相對固定、可以治理 corpus／tokenizer／template／scoring mode 的相容性，這是一個務實的 serving layer。若語料高速變動、query 分布漂移、文件 coverage 很低，或產品要求的是可證明的 citation chain，它仍不能取代 freshness、provenance 與 faithfulness 控制。
+**文件常重複出現，而且模型、分詞器和提示詞範本相對固定，才有機會靠重用分數省下時間。** 如果每次查到的都是新文件，系統大多只能截取開頭。若文件更新了卻仍沿用舊分數，還可能取錯段落。
 
 > **花花的工程提醒**
 >
-> 不要把「online 只有 27.5 ms」讀成「整套壓縮只要 27.5 ms」。REVA 把 attention scoring 移到離線或非同步路徑，這是很有用的邊界搬移；但真正的成本帳還要加入歷史 prompt 的 forward pass、store update、版本失配造成的 fallback，以及 coverage 監控。
+> 論文裡的 27.5 毫秒只計算收到請求後壓縮文字的時間。要估算總成本，還得加上重跑歷史查詢、更新分數庫、處理版本不符的文件和監測命中率的開銷。
 
 ## 論文身分、閱讀問題與證據地圖
 
 論文作者是 Tuan Nguyen、Qiran Hu、Banruo Liu、Khoa D. Doan、Kok-Seng Wong、Fan Lai。arXiv record 的 v1 日期是 2026-09-10；HTML 頁首同時載明「accepted for publication in the 2026 IEEE International Conference on Data Mining (ICDM)」與 © 2026 IEEE 的 accepted-manuscript reuse restriction。這兩件事要分開：接受刊登是 paper status，並不等於本篇已引用正式會議版；圖像再利用也不等於自由授權。
 
-本篇選的讀者問題是：**歷史 query–document–model trace 能否被壓成一份可重用、可讀、budget-agnostic 的文件 view，讓線上 RAG 只付 materialization 成本？** 它位於檢索系統主線的 production-rag gap：不像 [DPR](/paper-reading/32-dense-passage-retrieval/) 改第一階段的召回，也不像 Self-RAG 改「何時呼叫檢索」，REVA 改的是 retrieval 與 generation 之間的 post-retrieval evidence serving。
+這幾篇論文處理的是檢索流程中不同的步驟。 [DPR](/paper-reading/32-dense-passage-retrieval/) 負責找出候選文件，Self-RAG 決定何時檢索，REVA 則在文件取回後，挑出要交給模型的部分。
 
-先把本文的三種聲音分開：
+
 
 | 層次 | 本篇採用的說法 |
 | --- | --- |
@@ -93,7 +93,7 @@ REVA 的切入點不是宣稱 prefix truncation 沒用，而是問是否能把�
 
 ## 核心直覺：把文件的過去使用痕跡變成 evidence prior
 
-先不用公式，可以把 REVA 想成一個「文件級 evidence notebook」。某份文件第一次被 query A 取回時，目標 generator 在 forward pass 中已經產生 attention trace；如果 query B、C 之後也取回同一份文件，就繼續累積哪些 word units 被模型反覆看重。到下一個 query D 時，系統不必先用另一個 compressor 重新讀完全文，而是查這份 notebook，選高分單位，再把它們按照原文順序拼回普通文字。
+假設問題 A、B、C 都查到同一份文件。REVA 記下模型在回答這三個問題時，反覆把注意力放在哪些詞上。等到問題 D 也查到這份文件，系統就能直接挑出高分詞，再依原文順序排列，省下請另一個模型重新讀過全文的時間。
 
 這個直覺有三個刻意的取捨：
 
@@ -132,11 +132,11 @@ $$e(q_A)^\top e(q_B) \ge r_A r_B-\sqrt{(1-r_A^2)(1-r_B^2)}\ge 2\rho^2-1.$$
 
 ## 用一個文件走一遍：從 unseen fallback 到可重用 view
 
-以下是依 Section IV 與 Algorithm 1 組合出的 faithful explanatory example，不是論文額外報告的單筆案例：
+假設系統查到一篇常用的 FAQ 和一段剛上線的新資料。以下用論文第 IV 節和演算法 1 說明兩者的處理方式。
 
 1. **Input**：一個新的 query 取回十個文件，其中 `d7` 是 FAQ 內容，過去 40 次 request 都曾取回；`d9` 是剛上線的新 chunk，score store 完全沒有它的 compatible row。服務 budget 設為 $B=512$。
 2. **Offline intermediate representation**：對 `d7` 的歷史 access，系統以同一 generator、tokenizer、template 與 scoring mode 取得 token attention，把「2024-09-18」、「$12,400」等不應被切碎的 pieces 保護成 word units；每一單位保存原文 offset、token boundary、score sum 與 count。`d7` 的 key 也記住 corpus version。`d9` 沒有這條兼容 key。
-3. **Online decision**：REVA-local 先給每份 deduplicated document 約 $\lfloor B/K'\rfloor$ 的 quota；`d7` 在自己的 quota 內依平均分數挑 unit，`d9` 則對同一 quota 做 prefix truncation。REVA-global 若啟用，會用高分 unit 的 bounded utility，在保護高排名文件與 per-document cap 下重新分配剩餘 budget；它不會因為 `d9` 沒有 score 就假裝知道 `d9` 的 salience。
+3. **Online decision**：REVA-local 先給每份 deduplicated document 約 $\lfloor B/K'\rfloor$ 的 quota；`d7` 在自己的 quota 內依平均分數挑 unit，`d9` 則對同一 quota 做 prefix truncation。這個例子裡，因為有一份文件缺少分數，REVA-global 也會退回平均分配額度的做法。
 4. **Output**：`d7` 的高分 units 可能分散在原文中，但 renderer 依原始 order 合併回可讀片段；十份結果依 retrieval order 合成 plain-text context，generator 仍收到原本格式的文字。沒有 KV tensor、沒有新的 latent interface。
 5. **Likely failure point**：如果 `d7` 的文字被 corpus update 改過、tokenizer 或 template 換過，key 不應命中舊分數；若錯誤地只用 document ID 而忽略 version，過期 score 可能把新 evidence 選錯。若 `d9` 在真正 workload 中占大多數，fallback 會讓 REVA 的實際品質靠近 truncation，而不是 all-seen 曲線。這也是為什麼 coverage 應是 dashboard、SLO 與 cache invalidation policy 的一部分。
 
@@ -190,7 +190,7 @@ Baselines 涵蓋 Trunc-local／Trunc-global、Selective Context、LLMLingua-2、
 
 Table I 是 full-split、B=512、三個 generator 平均的 any-seen coverage 與 quality。NQ 的 any-seen 是 87.9%，Trunc-local F1/EM 是 33.68/22.56，REVA-local 是 38.12/25.23；TriviaQA 為 87.1% 與 53.70/42.64 對 58.18/47.57；HotpotQA 為 91.6% 與 27.48/16.99 對 31.03/20.79；2Wiki 為 85.2% 與 21.60/12.87 對 23.99/14.90。
 
-這支持一個窄而有用的結論：**只要 query 的 top-10 裡至少有一份文件命中 store，score-guided view 加上 fallback 可以在這四個 benchmark 的 full split 中比 document-local prefix truncation 好。** 它不支持「所有文件都已被重用」；any-seen 是 query-level 至少命中一份，很多個別文件仍 uncovered。工程上因此要同時記錄 query-level any-seen 與 document-level coverage，否則 87–92% 容易掩蓋大量 fallback。
+**即使部分文件沒有分數，REVA-local 在四個完整測試集上的平均表現仍優於逐篇截取開頭。** 注意，十份文件裡只要有一份命中，整筆查詢就算命中（any-seen）。因此 85.2–91.6% 的查詢命中率不能告訴我們實際有多少文件用上了分數，部署時還要另外記錄文件命中率。
 
 ## 證據二：品質與線上成本的 trade-off
 
@@ -262,13 +262,13 @@ README 的最小可行流程是：用 JSONL 的 `question`、`answers`、`contex
 
 只有完成這三件事，才值得把模型下載、四個 dataset 與多 budget grid 的結果拿來對照。完整重現仍受 temporary data、model weights、four-H100 scale、pinned nightly-ish Transformers commit 與 baseline extras 影響；本文沒有聲稱已完成 independent full benchmark run。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
 **適合先做 PoC 的條件**：文件有高 recurrence；retriever cache 可記錄穩定 document／chunk identity；目標 generator、tokenizer 與 prompt template 相對固定；團隊能在 offline／async pipeline 使用 attention-enabled forward；產品願意接受 score-guided view 是 evidence prior，不是 citation proof。先量測 document coverage、any-seen、fallback token share、store bytes、建置 throughput、update lag、p50／p95／p99 OO 與不同 budget 的 F1／EM。
 
 **不要直接採用的條件**：每個 query 幾乎都取回新文件；corpus 內容頻繁編輯但沒有 versioned invalidation；generator 常切換且沒有 namespace；歷史回答品質不穩或包含敏感內容，卻沒有 provenance／retention policy；產品需要逐句 citation correctness、法律可稽核性或拒答保證；線上 context 生成還有未被 `reva` 覆蓋的 alternate path。此時簡單 truncation、sentence-level selector 或 citation verifier 可能仍要存在，REVA 只能是分層中的一部分。
 
-採用時我會把它拆成四個 operational contract：
+部署前，我會先檢查以下四件事。
 
 | Contract | 必須觀察的量 | 失效時的動作 |
 | --- | --- | --- |
@@ -279,10 +279,10 @@ README 的最小可行流程是：用 JSONL 的 `question`、`answers`、`contex
 
 這份矩陣是 Bloss0m 的工程轉譯，不是 paper 已測試的 production control plane。論文證明的是在它的固定 cache、模型、資料集、budget 與 strict reuse protocol 下，這種 artifact 可以產生有競爭力的 quality–OO 曲線。
 
-## 三個記憶點
+## 三個重點
 
 1. **技術想法**：REVA 把歷史 generator attention 映射成 document-keyed word-unit average，將同一份文件的 evidence selection 從每次 query 的現場工作，變成可跨 budget 重用的 score store。
-2. **最強證據**：full-split partial coverage 在四個 benchmark 都勝過 Trunc-local；all-seen budget grid 的 REVA-global 43.72 F1／32.75 EM／49 ms、REVA-local 43.34／32.73／31 ms，說明 reusable view 能靠近 frontier 且顯著減少 request-time compression overhead；但分母不同，不能混讀。
+2. **關鍵證據**：full-split partial coverage 在四個 benchmark 都勝過 Trunc-local；all-seen budget grid 的 REVA-global 43.72 F1／32.75 EM／49 ms、REVA-local 43.34／32.73／31 ms，說明 reusable view 能靠近 frontier 且顯著減少 request-time compression overhead；但分母不同，不能混讀。
 3. **採用邊界**：attention 是 proxy，all-seen 是 diagnostic，online OO 排除 offline build／update。真正的 production readiness 取決於 compatibility key、coverage、freshness、fallback 與 citation verifier 是否被治理。
 
 ## 下一步閱讀與原始出處

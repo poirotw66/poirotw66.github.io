@@ -1,12 +1,12 @@
 ---
 title: "ADIAS: Turning Agent Self-Improvement into Traceable Issue Repair"
-description: "A deep reading of ADIAS: persistent issue state organizes failure evidence across optimization rounds so a full-code agent designer can remember what was tried, what regressed, and when a repair is actually confirmed."
+description: "Why does an agent repeat a mistake it already fixed? ADIAS tracks each issue across versions so the next round can see what worked, what failed, and what broke again."
 pubDate: 2026-08-12
 updatedDate: 2026-08-12
 tldr:
   - "ADIAS does not treat the next candidate agent as the only object of optimization. It gives each repair issue a stable identity, lifecycle, evidence, and intervention history."
-  - "Under matched budgets across five interactive benchmarks and four backbones, ADIAS reports an average score of 78.4 versus 62.6 for the strongest baseline DGM-H, a 25.2% relative improvement; this is controlled paper evidence, not production superiority."
-  - "The key boundary is that diagnosis and issue association are not independently evaluated. The official repository still says Coming Soon as of 2026-08-12, so the paper's code statement must not be read as a reproducible artifact."
+  - "With ten rounds per method, ADIAS averaged 78.4 across five interactive benchmarks, 25.2% above DGM-H (62.6), the strongest baseline. Production performance remains untested."
+  - "The authors did not separately test whether the system diagnosed failures correctly or matched them to the right issues. The official repository still said Coming Soon on 2026-08-12."
 audience:
   - "AI engineers building agent harnesses, automated repair loops, or regression-aware evaluation"
   - "Technical leads who need trajectory, intervention provenance, and rollback decisions in one auditable repair process"
@@ -38,10 +38,10 @@ paper:
 
 - **Problem:** Automated agent design is usually candidate-centric. Each round re-reads candidate code, scores, and trajectories, but it does not explicitly remember whether the same failure has already been repaired, which intervention worked, or which change caused a regression.
 - **Core insight:** Make the issue being repaired, rather than the candidate agent, the persistent control state. Each issue has a stable identity, priority, supporting evidence, lifecycle status, and intervention-outcome history.
-- **Strongest evidence:** ADIAS is evaluated on Tau-Bench, ALFWorld, TextCraft, WebShop, and ScienceWorld against five baselines. Table 1 reports an average score of 78.4 versus 62.6 for DGM-H, with shared wrappers, splits, action interfaces, scoring scripts, a ten-iteration optimization budget, and 15 training episodes per iteration (paper Section 4 and Table 1).
-- **Main boundary:** The paper holds trajectory diagnosis and issue association fixed rather than measuring their accuracy separately, and evaluates only text-based interactive benchmarks. The GitHub repository still says Coming Soon as of 2026-08-12, so this article does not treat a paper-level code claim as a currently reproducible artifact.
+- **Key evidence:** ADIAS is evaluated on Tau-Bench, ALFWorld, TextCraft, WebShop, and ScienceWorld against five baselines. Table 1 reports an average score of 78.4 versus 62.6 for DGM-H, with shared wrappers, splits, action interfaces, scoring scripts, a ten-iteration optimization budget, and 15 training episodes per iteration (paper Section 4 and Table 1).
+- **Main limitation:** The paper holds trajectory diagnosis and issue association fixed rather than measuring their accuracy separately, and evaluates only text-based interactive benchmarks. The GitHub repository still says Coming Soon as of 2026-08-12, so this article does not treat a paper-level code claim as a currently reproducible artifact.
 
-Core engineering takeaway: **persistent repair state is a useful control-plane idea for agent optimization, but it pushes diagnosis and cost risk outside the evaluated method and does not yet establish safe automatic modification of production agents.**
+**I’d start by adopting the issue history.** It helps decide what to change next. The costs of a wrong diagnosis, the cost of running the system, and the safety of automatic changes in production remain open questions.
 
 ## What to know first
 
@@ -55,13 +55,13 @@ Suppose generation 2 fixes tool selection but breaks observation parsing, and ge
 
 1. **Inefficient repair targeting:** unresolved issues, the code surface to change, and attempted directions are scattered across candidate records.
 2. **Fragmented progress:** one candidate can affect multiple issues, making a single intervention hard to attribute.
-3. **Regressive propagation:** the optimizer may continue from the latest or highest-scoring candidate and repeat an ineffective direction.
+3. **Repeating failed fixes:** the optimizer may continue from the latest or highest-scoring candidate and repeat an ineffective direction.
 
-This is not simply a lack-of-history problem. The repair objective has not become a first-class state. ADIAS claims that making it explicit lets the next round choose what to repair, where to resume, and which directions should not be repeated yet.
+Even a complete version history leaves someone to piece together the story of a single bug. ADIAS links those records so the next round can choose what to fix, which version to build on, and which changes to avoid.
 
 ## Core intuition
 
-The candidate-centric mental model is: **propose the next candidate with the highest aggregate quality from the archive**. ADIAS changes it to: **propose the next candidate most likely to advance unresolved issue repair**.
+One approach asks, **Which version gives us the best chance of raising the overall score?** ADIAS starts with an unresolved issue and asks, **Which version gives us the best chance of fixing this bug?**
 
 ![ADIAS Figure 1: Comparison between candidate-centric agent optimization and issue-centric optimization.](/paperReading/20-adias-issue-centric-agent-optimization/figure-1-candidate-vs-issue.webp)
 
@@ -77,15 +77,15 @@ Here $id_i$ is the stable identity across candidates, $q_i^t$ is priority, $s_i^
 
 *Figure 2, the ADIAS overview in paper Section 3.3: external task priors and the initial trajectory construct issue state, followed by a propose → modify → evaluate → diagnose → update loop. [Original figure](https://arxiv.org/html/2608.06410v1#S3.F2); image from the [arXiv HTML figure endpoint](https://arxiv.org/html/2608.06410v1/x2.png). The ADIAS source is marked with an arXiv.org perpetual non-exclusive license and does not separately grant an explicit reuse term; attribution is preserved here, but reuse permission should be confirmed before redistribution.*
 
-## Walk one example through the method
+## A worked example
 
 The following is a simplified explanation of the representative TextCraft repair pattern in Figure 4, not an additional experiment:
 
 1. **Input:** The agent receives a crafting task that requires obtaining a specified quantity of a resource, such as one unit of quartz.
 2. **Intermediate representation:** The trajectory shows repeated selection of `get quartz`, while the environment requires a quantity-aware action such as `get 1 quartz`. The Issue Manager associates this failure with an existing command-selection issue instead of recording it only as a low score for one candidate.
 3. **Decision:** The issue state prioritizes the active issue and passes prior attempts—prompt restructuring, command matching, and parent generations—to issue-guided planning.
-4. **Output:** The code optimizer creates a focused full-code patch. The next evaluation and diagnosis write the intervention outcome back to the same issue.
-5. **Likely failure point:** If diagnosis incorrectly labels a quantity error as a planning issue, stable identity can preserve the wrong abstraction across rounds. This is one of the risks the paper does not independently measure.
+4. **Output:** The code optimizer creates a patch targeting the command error. The next evaluation and diagnosis write the intervention outcome back to the same issue.
+5. **Likely failure point:** If diagnosis incorrectly labels a quantity error as a planning issue, later rounds may keep acting on that misdiagnosis. This is one of the risks the paper does not independently measure.
 
 ## Technical mechanism
 
@@ -93,7 +93,7 @@ The following is a simplified explanation of the representative TextCraft repair
 
 ADIAS performs a one-shot search over public task information to obtain possible task requirements and failure-mode priors $P_0$. It then executes the initial agent $A_0$, collecting trajectory $\mathcal{T}_0$ and performance $M_0$. A diagnostic agent produces $D_0$, and the Issue Manager reconciles $P_0$ with $D_0$. Only hypotheses supported by observed behavior should become confirmed issues.
 
-This distinction matters: the external prior reduces cold-start uncertainty, but it is not permission to write an internet-derived failure directly into the control state.
+Reports from other systems suggest where to look. The agent’s own behavior must confirm that it has the same problem.
 
 ### 2. Lifecycle: temporary absence is not a fix
 
@@ -121,7 +121,7 @@ Table 1 uses DeepSeek-V4-Flash as the default backbone. All automated methods sh
 
 ### Cross-model robustness: not only one backbone
 
-Table 2 keeps the Tau-Bench protocol fixed while changing the backbone to DeepSeek-V4-Flash, GLM-5.2, Hy3-Preview, and GPT-5.4. ADIAS scores 81.3, 90.6, 84.4, and 87.5 respectively, and the paper reports the best task performance for all four. This is a useful cross-model slice, but it remains a Tau-Bench result rather than a full five-benchmark cross-model study.
+Table 2 keeps the Tau-Bench protocol fixed while changing the backbone to DeepSeek-V4-Flash, GLM-5.2, Hy3-Preview, and GPT-5.4. ADIAS scores 81.3, 90.6, 84.4, and 87.5 respectively, and the paper reports the best task performance for all four. The authors did not repeat this four-model comparison on the other benchmarks.
 
 ### Ablation: three coupled roles matter
 
@@ -136,7 +136,7 @@ Table 3 separates the persistent issue state's evidence, representation, and opt
 | best-candidate revision | 71.9 | 75.4 | 74.0 | 73.8 |
 | latest-candidate continuation | 62.5 | 41.0 | 60.0 | 54.5 |
 
-The authors interpret the pattern as follows: the external prior helps with cold start, round-level diagnosis supplies behavioral evidence, and persistent issue state turns both into a control signal. Keep the causal claim bounded: each ablation replaces a configuration of the whole method, so a single score cannot establish an independent production ROI for each module.
+The authors interpret the pattern as follows: the external prior helps with cold start, round-level diagnosis supplies behavioral evidence, and persistent issue state turns both into a control signal. Each row tests a different configuration of the system. The scores alone cannot tell us how much money each component would save in production.
 
 ![ADIAS Figure 4: optimization processes under different parent-selection policies on TextCraft.](/paperReading/20-adias-issue-centric-agent-optimization/figure-4-textcraft-optimization.png)
 
@@ -155,7 +155,7 @@ As of 2026-08-12, the paper links to the [scylj1/adias repository](https://githu
 
 If the repository becomes complete, the smallest useful reproduction would fix one benchmark, backbone, wrapper, and ten-round budget; compare full ADIAS with archive-wide synthesis and latest-candidate continuation; and preserve issue identities, lifecycle transitions, patches, and held-out scores. At present, API cost, seed variance, benchmark licensing, and end-to-end reproduction time are unknown.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 **Use it when:** the harness has durable trajectories, a clear validation split, and a sandbox that can associate an intervention with an outcome. An issue-centric ledger can prevent teams from repeating the same failure repair and can make partial fixes and regressions queryable.
 

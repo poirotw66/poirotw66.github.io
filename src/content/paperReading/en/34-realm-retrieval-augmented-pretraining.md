@@ -1,14 +1,14 @@
 ---
-title: "REALM: Wire Retrieval into LM Pre-Training, but Do Not Treat Joint Training as a Ready-Made RAG Stack"
+title: "REALM: How a Language Model Learns to Retrieve Documents During Pre-Training"
 description: "A source-grounded reading of Guu et al., ICML 2020: a differentiable knowledge retriever is pre-trained with an MLM signal, an asynchronously refreshed MIPS index, and Open-QA fine-tuning. With CC-News / Wikipedia, NQ Exact Match is 40.4, above ORQA and T5-11B. This is costly retrieval-augmented pre-training—not Lewis RAG generation and not DPR’s cheaper dual-encoder recipe."
 pubDate: 2026-08-27
 updatedDate: 2026-08-27
 tldr:
-  - "REALM changes the pre-training control point: a large textual corpus such as Wikipedia becomes a retrievable latent knowledge source, MLM loss backpropagates through retrieval, and a MIPS index is refreshed asynchronously."
+  - "During pre-training, REALM looks up Wikipedia passages to fill in missing words. The prediction loss trains the retriever while a background process updates the search index."
   - "ICML camera-ready Table 1: with X=CC-News and Z=Wikipedia, NQ / WQ / CT Exact Match are 40.4 / 40.7 / 42.9 at 330M parameters, above ORQA 33.3 / 36.4 / 30.1 and T5-11B’s NQ 34.5. Table 2 shows stale MIPS and random masking hurt."
   - "This is 2020 retrieval-augmented pre-training plus extractive Open-QA—not production RAG, not Lewis RAG’s generative marginalization, and not the cheaper dual-encoder path DPR later argues you can take without ICT / joint index refresh."
 audience:
-  - "AI engineers who need to separate joint retrieval-during-pretraining from later DPR, Lewis RAG, and Self-RAG control points."
+  - "AI engineers comparing when REALM, DPR, Lewis RAG, and Self-RAG learn to retrieve documents."
   - "Technical leads who must treat Wikipedia memory, asynchronous index refresh, and extractive answers as adoption boundaries."
 tags: ["Paper Reading", "RAG", "Retrieval", "Information Retrieval"]
 image: "/paperReading/34-realm-retrieval-augmented-pretraining/title_image.webp"
@@ -48,8 +48,8 @@ DPR later uses a cheaper dual-encoder recipe, while [Lewis RAG](/en/paper-readin
 
 - **Problem:** Pre-trained LMs store world knowledge in parameters; covering more facts pushes networks ever larger, and the stored knowledge is hard to locate or update.
 - **Core insight:** During pre-training, add a learnable knowledge retriever that fetches documents $z$ from a corpus such as Wikipedia, backpropagate an MLM signal through retrieval (treating $z$ as a latent variable), and use asynchronous MIPS refreshes so the index can keep up with changing document embeddings.
-- **Strongest evidence:** ICML Table 1 Open-QA Exact Match—REALM with $X$=CC-News and $Z$=Wikipedia reaches NQ 40.4, WQ 40.7, CT 42.9; same-scale ORQA scores 33.3 / 36.4 / 30.1; T5-11B (~11318M) reaches only 34.5 on NQ. Table 2: 30× stale MIPS drops NQ-dev Exact Match to 28.7.
-- **Main boundary:** Memory is the 20 Dec 2018 English Wikipedia dump (just over 13 million chunks of up to 288 wordpieces); evaluation is English Open-QA with extractive spans; training needs 64-TPU pre-training and periodic index rebuilds; this is not production RAG, not generative RAG, and not when-to-retrieve.
+- **Key evidence:** ICML Table 1 Open-QA Exact Match—REALM with $X$=CC-News and $Z$=Wikipedia reaches NQ 40.4, WQ 40.7, CT 42.9; same-scale ORQA scores 33.3 / 36.4 / 30.1; T5-11B (~11318M) reaches only 34.5 on NQ. Table 2: 30× stale MIPS drops NQ-dev Exact Match to 28.7.
+- **Main limitation:** Memory is the 20 Dec 2018 English Wikipedia dump (just over 13 million chunks of up to 288 wordpieces); evaluation is English Open-QA with extractive spans; training needs 64-TPU pre-training and periodic index rebuilds; this is not production RAG, not generative RAG, and not when-to-retrieve.
 
 Core engineering takeaway: **REALM's lasting contribution is wiring retrieval into LM pre-training and making backpropagation practical through asynchronous index refresh. It is not a ready-made RAG stack, and DPR's top-20 78.4, Lewis RAG's NQ 44.5, and Self-RAG's PopQA 54.9 do not belong in this table.**
 
@@ -73,7 +73,7 @@ This is a published ICML paper; the arXiv snapshot used for HTML figure anchors 
 
 When world knowledge is locked inside LM parameters, should engineering keep scaling the network, or should a large textual knowledge base become differentiable retrieval **during pre-training**? Guu et al. answer: pre-train the retriever with an MLM signal, marginalize retrieved $z$ as a latent variable, and use asynchronous MIPS refreshes so backpropagation over millions of documents is feasible; then fine-tune on Open-QA.
 
-The precise question is not “is REALM today’s enterprise RAG?” It is: **after retrieval enters the pre-training objective, on which Open-QA settings does Exact Match actually move, and where do Wikipedia memory, index-refresh cost, and the extractive answer contract put the claim out of bounds?**
+**How much does learning to retrieve during pre-training improve question answering?** To interpret those scores, consider the Wikipedia snapshot, the cost of rebuilding the index, and the requirement that answers appear in a retrieved passage.
 
 ## Evidence map
 
@@ -88,17 +88,17 @@ Later sections keep measurements, author claims, and engineering judgment separa
 
 ## Why the previous approach is insufficient
 
-Section 1 draws two 2020-era lines.
+Section 1 compares two ways of answering factual questions.
 
 **Implicit parameter memory:** BERT / RoBERTa / T5-style models compress world knowledge into weights. That supports some closed-book facts, but knowledge is hard to audit or patch locally, and “store more facts” mostly means “train a bigger network”—the contrast the authors later draw against T5-11B.
 
-**Retrieval exists, but pre-training does not train retrieval as a latent end-to-end:** Open-QA already used sparse retrieval plus a reader. ORQA (Lee et al., 2019) already used dense retrieval and marginal likelihood, with Inverse Cloze Task (ICT) initialization, but REALM stresses an additional **language-model pre-training step** that backpropagates into a MIPS index that goes stale, rather than freezing the index during that pre-training. Sparse first stages remain stuck on lexical overlap.
+**Retrieve and read.** Early systems used keyword overlap to find passages for a reader. ORQA (Lee et al., 2019) introduced dense retrieval with Inverse Cloze Task (ICT) initialization and trained the question-answering system using marginal likelihood.
 
-So the prior limitation is not “nobody thought of retrieval.” The control point was stuck on parameter memory or a fixed index: knowledge was not modular, or dense retrieval was not yet pre-trained unsupervised with an MLM signal over millions of documents. REALM changes the pre-training objective itself.
+REALM adds a language-model pre-training stage in which the model searches millions of documents. Its predictions for missing words provide feedback to the retriever, and the system updates the index throughout training.
 
 ## Core intuition
 
-Ignore the tables for a moment. Imagine two ways to memorize an encyclopedia. BERT compresses Wikipedia into weight wrinkles—capacity is expensive and editing one page is hard. REALM allows open-book exams and, crucially, **practices flipping pages from the mock exam (MLM pre-training) onward**: pages that help fill the masked span are upweighted; useless pages are downweighted. Because the book has tens of millions of pages, you cannot rebind the whole catalog after every gradient step, so a second “index builder” job re-embeds the corpus with a slightly stale parameter snapshot while the main trainer keeps computing gradients with fresh parameters—that is asynchronous MIPS refresh.
+Imagine practicing for an open-book exam. Every time you fill in a blank, you can consult an encyclopedia. Pages that helped you find the answer are worth checking first next time. REALM learns much the same way during pre-training. Each update changes how it represents documents, but recomputing millions of vectors at every step would slow training down. A background process periodically rebuilds the index while training continues.
 
 Contrast three next steps that are easy to conflate:
 
@@ -110,7 +110,7 @@ Contrast three next steps that are easy to conflate:
 >
 > Do not read “the model retrieves during pre-training” as “the system already has production RAG.” There is no formal reranker service specification or ACL, and after Open-QA fine-tuning the answer remains extractive.
 
-## Walk one example through the method
+## A worked example
 
 The following walk-through uses the paper’s Figure 1 / Table 3 teaching examples. It is not an independent experimental result.
 
@@ -118,7 +118,7 @@ The following walk-through uses the paper’s Figure 1 / Table 3 teaching exampl
 2. **Intermediate representation:** The input encoder embeds $x$; MIPS over just over 13 million Wikipedia chunks returns top-$k$ (about eight candidates during pre-training marginalization, including the empty null document $\emptyset$). Suppose a retrieved chunk $z$ discusses a pyramidion or a Fermat prime.
 3. **Model or system decision:** Concatenate $x$ with $z_{\mathrm{body}}$, feed the knowledge-augmented encoder, and predict each [MASK] token. Training maximizes $\log p(y\mid x)$ after marginalizing $z$ (Eq. 1). The retriever gradient raises the score of documents that improve $p(y\mid z,x)$ relative to the expected document under $p(z\mid x)$.
 4. **Output:** During pre-training, the output is the filled token string. During Open-QA fine-tuning, the output is an answer span inside a retrieved document (Exact Match). Table 3: for “Fermat,” BERT without retrieval assigns a tiny probability; conditioning on a useful $z$ can reach 1.0, and the marginalized probability is about 0.129.
-5. **Likely failure point:** If the MIPS index lags far behind the current `Embeddoc` (Table 2’s 30× stale setting), retrieval collapses and Exact Match falls to 28.7. If the mask does not need world knowledge, or the null document is mishandled, the retrieval signal becomes noisy. If fine-tuning still uses the 2018 Wikipedia snapshot, 2026 facts will not appear magically.
+5. **Likely failure point:** If the MIPS index lags far behind the current `Embeddoc` (Table 2’s 30× stale setting), retrieval collapses and Exact Match falls to 28.7. If the mask does not need world knowledge, or the null document is mishandled, the retrieval signal becomes noisy. A 2018 Wikipedia snapshot cannot supply facts about later events.
 
 This example teaches the **mechanism**. For the three-benchmark Exact Match numbers, return to Table 1; for whether refresh and masking are load-bearing, return to Table 2.
 
@@ -138,7 +138,7 @@ $$
 
 where both embeddings are BERT-style Transformer [CLS] vectors followed by a linear projection. `Embeddoc` encodes title plus body. The knowledge-augmented encoder is a separate Transformer that cross-attends $(x,z)$ and then predicts: MLM heads during pre-training; extractive span start/end heads during fine-tuning (the answer is assumed to be a contiguous span in some $z$).
 
-**Computational control point—asynchronous MIPS refresh:** MIPS requires precomputed `Embeddoc(z)` for every $z$. Each update to $\theta$ makes that index stale. The authors re-embed and rebuild about every 500 steps in a background job using a parameter snapshot $\theta'$; the trainer continues and recomputes $p(z\mid x)$ and gradients for the retrieved top-$k$ with fresh $\theta$. Figure 3: index builder (stale $\theta'$) ↔ MLM trainer (fresh $\theta$). Fine-tuning experiments usually build the index once for simplicity while still fine-tuning `Embedinput`.
+**Updating the MIPS index in the background:** MIPS requires precomputed `Embeddoc(z)` for every $z$. Each update to $\theta$ makes that index stale. The authors re-embed and rebuild about every 500 steps in a background job using a parameter snapshot $\theta'$; the trainer continues and recomputes $p(z\mid x)$ and gradients for the retrieved top-$k$ with fresh $\theta$. Figure 3: index builder (stale $\theta'$) ↔ MLM trainer (fresh $\theta$). Fine-tuning experiments usually build the index once for simplicity while still fine-tuning `Embedinput`.
 
 **Inductive biases:** salient-span masking (entities / dates) makes the learning signal depend more on world knowledge; the null document $\emptyset$ absorbs cases where retrieval is unnecessary; retrieving the same document that already contains the answer from the pre-training corpus is prohibited to block shortcuts. The retriever is initialized with ICT (same starting point as ORQA); the knowledge-augmented encoder starts from BERT-base uncased.
 
@@ -216,14 +216,14 @@ Table 3 is not a benchmark score. It shows that a relevant document can raise th
 ## Limitations and threats to validity
 
 1. **Wikipedia chunks as memory.** The 20 Dec 2018 dump yields just over 13 million candidates. Private corpora, ACL, multilingual settings, and fresh facts are outside the tables.
-2. **Joint pre-training / async refresh are expensive.** 64 TPUs, 200k steps, and background re-embedding of the whole corpus—the exact bill [DPR](/en/paper-reading/32-dense-passage-retrieval/) later refuses as the default.
+2. **Joint pre-training / async refresh are expensive.** 64 TPUs, 200k steps, and background re-embedding of the whole corpus—a cost that [DPR](/en/paper-reading/32-dense-passage-retrieval/) later sought to avoid.
 3. **The answer contract is extractive Open-QA.** Spans must appear in retrieved documents; this is not a citation product and not [Lewis RAG](/en/paper-reading/31-retrieval-augmented-generation/) generative marginalization.
 4. **Not when-to-retrieve.** Pre-training and fine-tuning still center on retrieval (plus a null document); this is not [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/) reflection tokens.
-5. **ORQA is related prior work, not an on-site deep read.** Link [arXiv:1911.03868](https://arxiv.org/abs/1911.03868); do not expect a 2026-format note.
+5. **ORQA and initialization.** For the original ICT setup, see [arXiv:1911.03868](https://arxiv.org/abs/1911.03868).
 6. **The T5 comparison has protocol differences.** Generative answers, parameter scale, and extra RC data; the authors already flag this—do not reduce the result to “smaller model, higher score.”
 7. **Do not back-fill later papers.** DPR top-20, RAG-Sequence EM, Self-RAG PopQA, BM25-at-scale, and FinRank do not belong in these tables.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 When is this paper worth borrowing? When you need to understand how “retrieval augmentation” first entered the **pre-training objective**, or when you must decide whether differentiable retrieval is worth index-refresh and large-scale pre-training cost. In practice, log retrieved $z$, whether the null document was selected, the refresh interval, and Open-QA Exact Match separately—do not ship a single end-to-end score as the whole story.
 
@@ -236,11 +236,11 @@ When not to treat this paper as a construction blueprint:
 
 > **Huahua's judgment**
 >
-> Leave 2020 REALM in the section titled “joint retrieval plus async indexing during pre-training.” DPR is the cheaper retriever next step; RAG attaches generation; Self-RAG attaches when-to-retrieve. Do not mistake the joint-training receipt for a production RAG parts list.
+> REALM shows how to train a retriever alongside a language model while updating the index in the background. DPR offers a cheaper way to train the retriever. RAG uses retrieved passages to generate answers, and Self-RAG learns when to retrieve.
 
 ## Artifacts and reproducibility
 
-Direct endpoint status as of **2026-08-27**:
+Here’s what was available when I checked the links on **2026-08-27**.
 
 - **Paper:** [arXiv abs](https://arxiv.org/abs/2002.08909), [v1 PDF](https://arxiv.org/pdf/2002.08909v1), and [ar5iv HTML](https://ar5iv.labs.arxiv.org/html/2002.08909) are readable under the [arXiv.org perpetual non-exclusive license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/). The [ICML / PMLR camera-ready PDF](https://proceedings.mlr.press/v119/guu20a/guu20a.pdf) and [supplement PDF](https://proceedings.mlr.press/v119/guu20a/guu20a-supp.pdf) return HTTP 200.
 - **Code (usable):** The [google-research/language `language/realm`](https://github.com/google-research/language/tree/master/language/realm) tree opens (including `train_realm.py`, `refresh_doc_embeds.py`, and a README). A usable source tree is not the same as “one-click reproduction of Table 1’s 40.4.”

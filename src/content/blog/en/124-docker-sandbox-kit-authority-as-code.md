@@ -4,7 +4,7 @@ description: "A close look at how Docker Sandbox Kit v3 places agent network, cr
 pubDate: 2026-09-28
 updatedDate: 2026-09-28
 tldr:
-  - "A Dockerfile describes how software is built and started; Kit v3 aims to place requests for the surrounding execution authority in the same digest-pinned OCI image."
+  - "A Dockerfile describes how software is built and started; Kit v3 stores the permissions the software requests in the same OCI image, pinned by digest."
   - "A descriptor is a request, not a grant. Only a runtime that implements the relevant capability can enforce network, credential, and other restrictions."
   - "The resolver, deny-overrides, credential proxy, and two conformance suites define inspectable contracts, but an experimental spec and one conforming runtime do not establish cross-runtime security guarantees."
 audience:
@@ -20,7 +20,7 @@ showToc: true
 image: "/blog/124-docker-sandbox-kit-authority-as-code/title_image.webp"
 ---
 
-A Dockerfile can make an application's contents and startup behavior reproducible. Yet what an agent can actually do may still be scattered across `docker run` flags, Compose, CI settings, token injection, and runbooks. Docker Sandbox Kit v3 tries to put those surrounding authority requirements into an inspectable, pinnable OCI artifact. Its engineering thesis is concise: **Dockerfiles fix the software; Kits try to version the requested execution authority with it.**
+A Dockerfile can make an application's contents and startup behavior reproducible. Yet what an agent can actually do may still be scattered across `docker run` flags, Compose, CI settings, token injection, and runbooks. Docker Sandbox Kit v3 collects those permission requests in an OCI artifact. **Teams can review and version the software and its requested permissions together.**
 
 The word *request* matters. A Kit descriptor describes the capabilities a workload needs; it does not authorize them by itself. The runtime must recognize and enforce each capability. Docker calls Docker Sandboxes the first conforming runtime, while the specification explicitly remains experimental. An inspectable specification is therefore not the same thing as a security guarantee verified across runtimes.
 
@@ -42,7 +42,7 @@ A v3 descriptor uses `schemaVersion: "3"` and lists typed, independently version
 
 This remains the description layer. A Kit can request a network policy or credential capability, but YAML cannot block packets or obtain a secret on its own. The runtime must understand the capability's normative behavior, choose whether to provide it, and enforce it at execution time. If a required request cannot be satisfied, launch should fail instead of silently dropping the setting and continuing. Optional capabilities can be marked explicitly, but their effects are still defined by the runtime contract.
 
-Two relationships are easy to conflate. Kits describe dependencies on one another with `provides`, `requires`, `integrates`, and `conflicts`; `capabilities` are requests that a Kit makes of the host runtime. The resolver checks whether the former composition is coherent. The runtime decides whether it can grant and enforce the latter.
+Two relationships are easy to conflate. Kits describe dependencies on one another with `provides`, `requires`, `integrates`, and `conflicts`; `capabilities` are requests that a Kit makes of the host runtime. The resolver checks whether the Kits work together. The runtime decides which requests it can grant and enforce.
 
 ## The resolver makes mixin composition predictable
 
@@ -58,7 +58,7 @@ In the example, the credential capability marks an API key as `proxyManaged: tru
 
 The proxy does not narrow the token's permissions at the service, or prove that there are no other credential exfiltration paths. A deployment still needs to verify secret lifecycle and revocation, domain and header matching, redirect and error handling, blocked alternative egress, and logs that do not capture secrets. A capability name and descriptor express a contract; they do not replace these runtime tests.
 
-## Conformance tests judge two different things
+## Two test suites check format and runtime behavior separately
 
 The public repository provides two suites. `kit-tck` checks whether a published artifact conforms to the Kit format. The runtime TCK uses an adapter to check whether runtime behavior follows the capability specifications. The BuildKit frontend also validates Kits during build. These checks cannot substitute for each other: a valid descriptor does not prove that a runtime blocks disallowed egress, and a runtime passing one suite does not establish that an organization's network topology, credential provider, or threat model has been tested.
 
@@ -66,7 +66,7 @@ The [conformance document](https://github.com/docker/sandbox-kit-spec/blob/main/
 
 ## A practical adoption sequence
 
-A useful pilot can keep “valid format,” “acceptable authority change,” and “enforced by the runtime” as separate gates:
+During a pilot, check the format, review permission changes, and test enforcement separately:
 
 1. **Create a workload and mixins.** Start with the agent's root filesystem as the workload. Separate the CLI, network policy, credential binding, and context into mixins with clear responsibilities. Validate `schemaVersion`, capability configuration, and spelling with the schema and validator.
 2. **Pin the composition inputs.** Pin every Kit registry reference by digest. Check that `provides` and `requires` resolve, and let missing providers, conflicts, duplicate providers, and multiple workloads fail closed. Avoid mutable tags as production inputs.

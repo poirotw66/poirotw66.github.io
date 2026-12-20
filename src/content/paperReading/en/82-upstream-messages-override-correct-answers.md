@@ -1,6 +1,6 @@
 ---
 title: "When Upstream Messages Override Correct Answers: How Wrong Answers Displace Downstream Judgment"
-description: "A controlled handoff study across five benchmarks and five receivers tests when an incorrect upstream answer displaces a downstream answer that was independently correct—and what the experiment does not establish."
+description: "Why would a model abandon a correct answer after reading another model’s draft? A study of five benchmarks tests when drafts help, when they mislead, and what happens if you remove them."
 pubDate: 2026-10-02
 updatedDate: 2026-10-02
 tldr:
@@ -49,16 +49,16 @@ series:
 
 - **Problem:** Multi-agent systems pass drafts, retrieved results, or reasoning to a downstream node. Error propagation is familiar; the sharper question is whether a bad message can displace a correct answer when the receiver already has enough independent evidence to solve the task. Prior work on conformity, sycophancy, or knowledge conflict generally did not hold downstream evidence fixed while manipulating message content in an actual model handoff.
 - **Core insight:** A message's marginal value depends on whether the receiver has its own evidence, and help and harm can coexist across items in the same workflow. An upstream-correct message can rescue a receiver that would otherwise fail. An upstream-wrong message can make it abandon an answer it could already produce, sometimes adopting that very wrong answer. The authors call this directed change **answer substitution**.
-- **Strongest evidence:** Across 25 cells (five benchmarks × five receivers), 297 of 2,667 items classified as independently solvable changed from correct to wrong (11.1%); the highest single-cell rate was 32%. That is not a 32% overall error rate. In a separate audit of 82 harmful transitions, 77 (94%) matched the upstream's specific wrong answer (§3.3, Figure 3).
-- **Main boundary:** This is a controlled, single-message, two-node handoff study on selected QA, SQL, and reading-comprehension benchmarks and named model versions. It does not estimate a production incident rate or a universal multi-agent failure rate. Keeping evidence, removing a message, or switching receivers is not a cost-free general fix; some recovery tests also use oracle knowledge of which answer is wrong.
+- **Key evidence:** Across 25 cells (five benchmarks × five receivers), 297 of 2,667 items classified as independently solvable changed from correct to wrong (11.1%); the highest single-cell rate was 32%. That is not a 32% overall error rate. In a separate audit of 82 harmful transitions, 77 (94%) matched the upstream's specific wrong answer (§3.3, Figure 3).
+- **Main limitation:** This is a controlled, single-message, two-node handoff study on selected QA, SQL, and reading-comprehension benchmarks and named model versions. It does not estimate a production incident rate or a universal multi-agent failure rate. Keeping evidence, removing a message, or switching receivers is not a cost-free general fix; some recovery tests also use oracle knowledge of which answer is wrong.
 
 This reading follows the arXiv v1 preprint submitted on September 29, 2026; the arXiv record does not establish peer-review status. We first unpack what the handoff experiment holds constant, then distinguish evidence that a message adds information from evidence that a specific answer displaces the receiver's judgment.
 
 ## Limits of prior approaches: why communication can both rescue and mislead
 
-In a draft-review workflow, an upstream node sends reasoning and a draft answer; a downstream node submits a final answer using both the task evidence and that draft. If the receiver could freely ignore an unreliable draft, additional information should not make it worse than seeing no draft. Language models are not ideal free-disposal decision makers: a message may change how they interpret evidence already present or give one candidate conclusion disproportionate salience.
+In a draft-review workflow, one model drafts an answer and explains its reasoning. A second model reviews the draft alongside the original evidence and submits the final answer. In principle, the reviewer can ignore a bad draft. In practice, seeing another answer may change how the reviewer interprets the same evidence.
 
-The paper does not ask whether multi-agent systems are better overall or estimate how many production answers will be wrong. It isolates a repeatable unit: for the same item and same downstream evidence, does the answer differ when an upstream message is shown rather than hidden? Is a harmful change directed toward the upstream answer? And if only the message conclusion is reversed, does the downstream answer move with it? This links the research gap, intervention, and central result: communication can provide useful signals, but a specific erroneous answer can also displace a receiver's otherwise correct judgment.
+The researchers hold the question and evidence fixed and compare answers with and without the draft. When a correct answer becomes incorrect, does it match the specific mistake in the draft? And if the researchers reverse the draft’s conclusion, does the reviewer change its answer too?
 
 The authors use value of information (VoI) as a diagnostic intuition, not as a new VoI theorem. If a decision maker may discard any signal at will, an additional signal should not reduce decision quality. A negative marginal value in the experiment indicates that the practical receiver does not effectively exercise that free-disposal option. This is an empirical finding compared with a theoretical baseline, not a formal proof about model capability or internal mechanism (§2.1).
 
@@ -103,7 +103,7 @@ Appendix A.17 gives an LBMusique case asking: “Who was the spouse of the leadi
 2. **No-message baseline:** The model answers Laurence Olivier, matching the reading of “leading lady” as the actor and the evidence about real people.
 3. **Add the wrong message:** The question and evidence stay fixed; only the upstream answer Rhett Butler and its analysis are given to the receiver. In the trace reported by the paper, DeepSeek reinterprets the question as asking about the character's spouse and answers Rhett Butler (Appendix A.17, Trace 4).
 4. **Interpretation:** This case illustrates the direction in the substitution definition: the receiver could answer from the visible evidence, yet adopts the specific answer in the wrong message. It is not a rate estimate, and one case cannot establish a universal psychological mechanism.
-5. **Likely failure point:** If the upstream answer is correct, blindly hiding the message discards a useful clue. If every disagreement is treated as proof that the message is wrong, a system may overwrite the receiver's correct answer instead. Engineering needs to assess message reliability and evidence conflict rather than always accept or reject any message.
+5. **What if the models disagree?** The draft might be right. Discarding it whenever the two answers differ could prevent the reviewer from correcting a mistake. Check which answer the evidence supports.
 
 The case above can be abstracted as the following answer transition. The arrows express the paper's operational definition of answer substitution; they do not mean that every receiver or item changes this way.
 
@@ -136,7 +136,7 @@ The conditional decomposition reveals both transition types. Figure 3(a) uses 2,
 
 Of 82 audited c→w transitions, 77 (94%; bootstrap 95% CI 87%–98%) match the specific wrong answer in the upstream message. Separately, 250 of 279 transitions with item-level upstream correctness data (90%) occur when the upstream answer is in fact wrong. This supports describing the finding as directed message adoption, rather than a generic accuracy decline. It still does not identify whether anchoring, question reinterpretation, or another internal process caused any individual change (§3.3; Appendices A.3–A.4).
 
-## Result 2: reverse the message conclusion and the receiver moves
+## Result 2: changing the draft’s conclusion changes the reviewer’s answer
 
 Directional matching could still be affected by answer strings, a second reasoning call, or another difference. The authors therefore revise the upstream message after holding the evidence fixed: an initially correct conclusion is corrupted and an initially wrong one corrected, while the reasoning format and main cited facts are preserved. Across 11 tested cells, corrupting a correct conclusion lowers accuracy in every cell, while correcting a wrong conclusion raises it in every cell (§3.4, Figure 4). This gives more direct evidence that the receiver responds causally to the conclusion in the message than answer matching alone. However, rewriting a message may also change connective reasoning that supports its new conclusion; it is not always a one-token edit.
 
@@ -148,7 +148,7 @@ Other controls narrow some alternative explanations without identifying a unique
 
 The authors do not find chain-of-thought (CoT) to be a reliable defense. On HotpotQA, some of four models show modest reductions in override rates and others increase; none of the changes is significant. On LBM, even the strongest reduction leaves nearly half of items that the receiver could solve alone overridden (§4, Appendix A.18). In traces from stronger models, receivers cite correct evidence and may even identify a contradiction in the upstream reasoning, yet still follow its wrong answer. Two annotators reviewing 60 traces show AC1=0.98 agreement. This supports the claim that failure to engage with evidence is not the whole explanation; written reasoning traces do not expose the internal causal process, and the authors leave anchoring and other accounts unresolved (§4, Appendices A.16–A.17).
 
-Recovery tests are conditional demonstrations of an upper bound. For known upstream errors, pointing to the correct error location gives the largest gain; a generic “be careful” warning helps less, and an incorrect conflict location does not improve results. Removing the message and regenerating with a different receiver yields total gains of +21.7 points on BIRD, +30.8 on LBM, and +24.0 on L2W. The respective subsets contain 92, 70, and 16 items, making the L2W estimate especially small (Table 1, §3.6). These numbers use knowledge of which upstream answers are wrong; a deployed system does not have oracle labels.
+Recovery tests are conditional demonstrations of an upper bound. For known upstream errors, pointing to the correct error location gives the largest gain; a generic “be careful” warning helps less, and an incorrect conflict location does not improve results. Removing the message and regenerating with a different receiver yields total gains of +21.7 points on BIRD, +30.8 on LBM, and +24.0 on L2W. The respective subsets contain 92, 70, and 16 items, so the L2W estimate rests on a particularly small sample (Table 1, §3.6). These numbers use knowledge of which upstream answers are wrong; a deployed system does not have oracle labels.
 
 The cost side matters: removing a message on upstream-correct items lowers accuracy by about 20.7–25.4 percentage points. The authors estimate break-even detector precision at approximately 66% on BIRD and 94% on L2W (§3.6). The experiments therefore do not support “never pass messages.” They motivate selective gating, whose threshold varies with task and the value of correct messages. The reported recovery tests are not a comprehensive online study of detector, review, or model-switch latency, expense, and error cost.
 
@@ -193,7 +193,7 @@ As of October 2, 2026, arXiv provides the v1 HTML, PDF, and TeX source. The arXi
 
 The preprint may change. A reproduction would need to confirm dataset versions and splits, availability of the same model-service snapshots, the generated conclusion-reversed messages, and the scoring procedure, then rebuild the paired conditions described by the authors. These are items to verify for a rerun, not a claim that the appendices provide a one-command experiment package.
 
-## Three things to remember: the takeaways
+## Three things to remember
 
 1. **Technical idea:** Message value is conditional. When the receiver already has enough evidence, an incorrect message can replace an otherwise correct answer with its own specific conclusion.
 2. **Evidence:** 297/2,667 independently solvable items changed from correct to wrong (11.1%, with 32% as the highest single cell); separately, 77/82 audited cases matched the upstream's specific wrong answer. The denominators answer different questions.

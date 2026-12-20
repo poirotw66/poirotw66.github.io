@@ -1,12 +1,12 @@
 ---
-title: "AIPOCH Open Science: Turning Scientific Agents into a Governable Workbench"
-description: "Break down AIPOCH Open Science v0.19.0: skills, notebook dependencies, OAuth, and artifact provenance. The version number lives in the body; the search entry point is the product name and scientific agents."
+title: "AIPOCH Open Science: Tracing the Origins of an Agent’s Research Results"
+description: "How far can you trace a research agent’s results? See how AIPOCH Open Science v0.19.0 handles skills, notebook dependencies, OAuth, and the provenance of research outputs."
 pubDate: 2026-08-26
 updatedDate: 2026-08-28
 tldr:
   - "Open Science is not mainly adding another chat model; it is turning a research workflow into an executable, inspectable local workbench."
   - "v0.19.0 connects Marketplace Specialists, notebook stale detection, OAuth, and artifact previews into a clearer control surface."
-  - "This is release-level evidence: it shows sharper engineering boundaries, not a direct proof of research quality or agent reliability."
+  - "The release notes describe new features. Measuring their impact on research quality and agent reliability requires separate tests."
 audience:
   - "Engineers connecting agents to data, notebooks, and scientific tools"
   - "Research teams that need local deployment, traceable artifacts, and permission boundaries"
@@ -23,7 +23,7 @@ image: "/blog/90-aipoch-open-science-workbench/title_image.webp"
 
 AIPOCH released [Open Science v0.19.0](https://github.com/aipoch/open-science/releases/tag/v0.19.0) on August 24, 2026. Open Science is an open-source, local-first, model-agnostic AI research workbench: an agent can read files, run Python and R, call scientific data connectors, and link reports, tables, and figures back to inspectable activity history.
 
-The most interesting part of this release is not another model or chat entry point. It turns states normally hidden behind the UI into governable system boundaries. Marketplace Specialists record package origin, notebook outputs expose freshness, OAuth covers a fuller authorization lifecycle, artifacts have stable identities and previews, and sessions load summaries first.
+The update lets researchers inspect details that were previously hard to see. Marketplace Specialists record package origin, notebook outputs expose freshness, OAuth covers a fuller authorization lifecycle, artifacts have stable identities and previews, and sessions load summaries first.
 
 **Together, these changes move the scientific agent from “an interface that answers questions” toward “a local workbench that can execute, replay, and know when its own result should not be trusted yet.”**
 
@@ -57,7 +57,7 @@ Read-only publisher content only means that the installed content cannot be dire
 
 That is the same direction described in the [AI Agent architecture guide](/en/blog/64-ai-agent-guide/): capabilities should not live only in a system prompt; they should be part of an observable, rollback-capable runtime contract.
 
-### 2. Notebooks stop pretending every output is fresh
+### 2. How notebooks flag potentially outdated results
 
 The danger in a notebook is not only failed code. It is also an old output that still looks current after a successful later run. v0.19.0 adds cross-run dependency tracking for completed Python and R runs and analyzes code in-process with tree-sitter WASM.
 
@@ -177,13 +177,13 @@ If you are bringing a similar pattern into a research agent or AI platform, esta
 
 1. **Every artifact gets an identity.** Record at least the run, input, code revision, model, prompt/configuration, environment, dataset version, and timestamp that produced it. Mark missing fields as unknown.
 2. **Every behavior-changing skill is a package.** Pin its source and digest, record publisher and dependencies, and require review and regression tests for updates. If editable copies are allowed, preserve lineage to the original package.
-3. **Both `stale` and `unknown` enter a gate.** A warning is only the first step; define when a report export, decision, or shared-dataset write requires a rerun or human approval.
+3. **Review outputs marked `stale` or `unknown`.** A warning is only the first step; define when a report export, decision, or shared-dataset write requires a rerun or human approval.
 4. **Separate identity, capability, and model.** One subscription can serve multiple protocols without giving every agent, connector, or filesystem the same scope. Execution identity should be auditable and revocable.
 5. **Evaluate failure modes.** In addition to task success, test false freshness, stale-detection errors, artifact-provenance completeness, rerun cost, token and connector cost, replay after compaction, and recovery during provider outages.
 
 > **Huahua's engineering note**
 >
-> A visible trace proves that the system left a trace; it does not by itself prove that the research result is correct. Every `clear` still needs an appropriate rerun, data check, and domain interpretation.
+> An activity log can tell you how a figure was produced. It cannot tell you whether the conclusion drawn from it is correct. Every `clear` still needs an appropriate rerun, data check, and domain interpretation.
 
 ## Bloss0m's take: from chat history to project state
 

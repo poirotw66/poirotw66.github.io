@@ -1,5 +1,5 @@
 ---
-title: "Redpanda Agentic Data Plane v0.2.61: Push Credentials, Context, and Write Authority to the Agent Boundary"
+title: "Redpanda Agentic Data Plane v0.2.61: Whose Credentials Can an Agent Use, and Can It Reply to Customers?"
 description: "A close reading of Redpanda Agentic Data Plane v0.2.61 and v0.2.60: credential passthrough, context estimates, activity filtering, Pylon capability gates, and the earlier v0.2.58 audit semantics."
 pubDate: 2026-09-17
 updatedDate: 2026-09-17
@@ -21,7 +21,7 @@ showToc: true
 image: "/blog/105-redpanda-agentic-data-plane-v0261/title_image.webp"
 ---
 
-The risk in an agent data plane is often not the model’s answer. It is which credential reaches which provider, whether a context number is an estimate or a billing fact, which tool action can change the outside world, and what the audit trail actually records during an incident. Redpanda Agentic Data Plane (ADP) release notes for v0.2.60 on September 15, 2026 and v0.2.61 on September 16 put all four boundaries on the product surface.
+The risk in an agent data plane is often not the model’s answer. It is which credential reaches which provider, whether a context number is an estimate or a billing fact, which tool action can change the outside world, and what the audit trail actually records during an incident. Redpanda Agentic Data Plane (ADP) release notes for v0.2.60 on September 15, 2026 and v0.2.61 on September 16 address all four questions.
 
 The update is worth reading not because the release note proves every control is secure, but because it separates concepts that are easy to merge: caller credential passthrough is not ADP-managed API-key custody; a context estimate is not provider-reported token usage; Pylon write capability is not read permission; and activity filtering over all requests is not cost sorting over the entire history. If a platform collapses them into one “agent observability” metric, it loses the semantics needed at incident time.
 
@@ -29,7 +29,7 @@ The update is worth reading not because the release note proves every control is
 >
 > An agent data plane is mature when credential, context, capability, and audit events each state their owner, scope, source, time range, and failure semantics.
 
-## The version difference first
+## What changed in each release
 
 | Version | Release-note change | Boundary to re-check in engineering |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ The release notes preserve a critical limitation: **cost sorting still covers lo
 
 This difference should remain visible in product documentation. If a label only says “sort by cost,” users can reasonably assume that every request is included. A more accurate label exposes loaded scope, query window, pagination, and freshness. If full-history cost sorting arrives later, the lineage from estimate to reported usage to cost calculation should remain explicit.
 
-## Pylon capability gates: read, ticket mutation, and customer reply are different authority
+## Pylon permissions for reading tickets, updating them, and replying to customers
 
 The important v0.2.61 Pylon change is the separation of external-write actions:
 
@@ -128,14 +128,14 @@ This matrix is a Bloss0m engineering synthesis, not a complete policy specificat
 
 ## Audit semantics: policy decisions, sessions, and calls are different
 
-The existing brief points to the v0.2.58 audit semantics on the same release-notes page. That section should not be overwritten by the v0.2.61 UI changes. Its important points are:
+To interpret the audit log in the updated interface, start with four details from the v0.2.58 release notes.
 
 1. Policies are listed in evaluation order.
 2. Each policy result is Denied, Masked, or Allowed.
 3. Opening or keeping an MCP session is not treated as a separate denial event unless the action is refused.
 4. Calls made remain logged so operators can see the MCP, LLM, or agent calls that were actually sent.
 
-The trap is semantic compression. A session can be established without every later tool call being Allowed; a policy result does not prove that an external effect occurred. At minimum, separate:
+A session can be established without every later tool call being Allowed; a policy result does not prove that an external effect occurred. At minimum, separate:
 
 | Event layer | Example | What it answers |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ Suppose an agent receives: “Read a Pylon ticket, update the internal priority,
 4. **Audit boundary:** record policy evaluation and outcome first, the actual call second, and the Pylon before／after or provider reference as an external-effect event.
 5. **Recovery boundary:** if the reply fails after the update succeeds, a retry cannot assume the two actions were atomic. Use idempotency, effect references, and an operator policy for compensation or review.
 
-The point is to avoid merging four different meanings of success: credential accepted, context within limit, policy Allowed, provider call returned 200, and external state committed. The release notes expose product controls; the enterprise still has to connect them into its own data contract.
+The point is to distinguish five different meanings of success: credential accepted, context within limit, policy Allowed, provider call returned 200, and external state committed. The release notes expose product controls; the enterprise still has to connect them into its own data contract.
 
 ## What the release note says, and what it does not prove
 

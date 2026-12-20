@@ -5,9 +5,9 @@ repoUrl: "https://github.com/poirotw66/Sprite-Animator"
 order: 2
 image: "/sticker-tools/sprite-animator.png"
 useCases:
-  - "從單張角色立繪生成多段動畫幀與精靈圖"
+  - "用一張角色圖製作多組動作，匯出逐格圖片或精靈圖"
   - "自動去背與色彩校正，切出乾淨的貼圖素材"
   - "輸出 APNG / GIF / ZIP，方便在其他工具或 LINE-Sticker-Packer 中使用"
 ---
 
-**Sprite-Animator** 是專為角色動畫與精靈圖設計的工具：支援逐幀模式與精靈圖模式，並提供網格切分、Padding / Shift 微調與自動去背。搭配 Google Gemini API，可將單張角色圖轉為多段動作與貼圖素材。
+**Sprite-Animator** 可以逐格編輯動畫，也能依照網格把整張精靈圖切開。用 Padding 調整留白、Shift 調整位置，再自動去背。如果手邊只有一張角色圖，也能串接 Google Gemini API 產生不同的動作。

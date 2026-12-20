@@ -1,6 +1,6 @@
 ---
 title: "Agentic RAG System"
-description: "A controlled Agentic RAG built on LangGraph to address enterprise internal knowledge base Q&A challenges. Features rule-first routing, hybrid retrieval, context validation, and self-retry mechanisms — meeting enterprise-grade standards of measurability, observability, and deployability."
+description: "When someone says their account is locked, should the assistant ask a follow-up or search the documentation? This LangGraph system routes requests, combines keyword and vector search, and checks the evidence behind each answer."
 pubDate: 2025-01-05
 updatedDate: 2026-07-30
 tldr:
@@ -9,8 +9,8 @@ tldr:
   - "v22 fixed 100-query benchmark achieved 98.0% weighted accuracy (96 full, 4 partial, 0 error)"
   - "Subsequent rule-first direct workflow reduced average latency to 2.606s (-1.024s vs baseline)"
 audience:
-  - "Engineers, technical leads, and product teams evaluating real project architecture, trade-offs, and delivery results."
-  - "Readers who want concrete outcomes and stack choices, not just a concept demo."
+  - "Engineers, technical leads, and product teams interested in how the system was designed and how it performed."
+  - "Readers comparing technologies who want to see the results of those choices."
 tier: flagship
 featuredOrder: 2
 subtitle: "From 'a chatbot that can retrieve' to a measurable, deployable, and controllable enterprise knowledge base agent"
@@ -27,7 +27,7 @@ image: "/projects/agentic-rag/title_image.webp"
 
 This project transforms enterprise knowledge QA from an unreliable demo into a controlled, observable, and benchmarked Agentic RAG system. I independently designed the architecture, implemented the LangGraph state machine, built the hybrid retrieval pipeline, constructed the 100-query benchmark, and authored the Cloud Run deployment.
 
-The pivotal architectural decision is rule-first routing with explicit strategy dispatch, allowing high-confidence FAQs and security boundaries to execute deterministically without LLM overhead. Across a fixed 100-query v22 benchmark, the system converged to 98.0% weighted accuracy (0 errors or unsafe responses), while a subsequent rule-first direct workflow reduced average query latency to 2.606 seconds. Key limitations: tuned specifically on internal IT/process documentation without third-party blind testing; core repository remains private, with full architecture and methodology published here for inspection.
+I wrote rules for common questions and requests the system must refuse. Only ambiguous requests need a language model to decide where to send them. On a fixed set of 100 internal IT and process questions, v22 scored 98.0% weighted accuracy with no incorrect or unsafe answers. A later test measured average latency at 2.606 seconds. The system hasn’t undergone independent blind testing in other domains. The core code is private, so I’ve documented the design and evaluation method here.
 
 ---
 
@@ -37,14 +37,14 @@ This page was refreshed against the latest `1399-agentic-rag` code snapshot (`e1
 
 | Evaluation area | Version / method | Result | What it demonstrates |
 |---|---|---:|---|
-| Quality convergence | v22, 100-question manual / rule scoring | **98.0%** weighted accuracy | 96 correct and 4 partially correct |
-| Safety boundary | v22, same question set | **0 incorrect / unsafe** | Refusal and permission boundaries did not trade safety for score |
+| Answer quality | v22, 100-question manual / rule scoring | **98.0%** weighted accuracy | 96 correct and 4 partially correct |
+| Safety boundary | v22, same question set | **0 incorrect / unsafe** | The test included questions about permissions and requests the system should refuse |
 | Strict accuracy | v22 | **96.0%** | Only fully compliant answers counted as correct |
-| Relaxed hit rate | v22 | **100.0%** | Every question reached the correct direction |
+| Relaxed hit rate | v22 | **100.0%** | Every answer was at least partially correct |
 | Query latency | Later rule-first direct workflow | **2.606s** average | 1.024s lower than the v23 baseline |
 | Tail latency | Later rule-first direct workflow | **5.636s** P95 | High-confidence rule paths avoid unnecessary LLM analysis |
 
-The two result sets answer different questions: v22 demonstrates quality and safety convergence; the later rule-first benchmark demonstrates that the routing front end can become faster without removing the agentic loop.
+The v22 test measured answer quality and safety on those 100 questions. A later benchmark showed that routing requests by rules first reduced latency while keeping the agent loop in place.
 
 ---
 
@@ -113,7 +113,7 @@ The benefit of this design: **Common high-frequency FAQs take the fast path; com
 
 For example, the system normalizes colloquial queries like:
 - "Financial platform stuck, can't get in" → `financial platform lockout, forgot password function`
-- "portal" (typo) → `portal`
+- "protal" (typo) → `portal`
 - "pasword," "passwrd" → `password`
 - "team+" → `C_Team`
 - "w3" → `employee portal`
@@ -147,7 +147,7 @@ This design fixes a common RAG problem: not every question should trigger retrie
 
 ---
 
-## 3. Retrieval Planning: Separating Retrieval Planning from Retrieval
+## 3. Choosing a Search Method
 
 Before entering retrieval, `plan_query` generates an explicit query plan. It analyzes:
 
@@ -172,7 +172,7 @@ The system uses both ChromaDB vector retrieval and BM25 keyword retrieval simult
 ![Hybrid Retrieval data flow with parallel vector and BM25 lanes, RRF, document grading, and context validation](/projects/agentic-rag/hybrid-retrieval-gpt-image2.webp)
 
 **Why not just use embeddings?**
-Enterprise FAQs often contain precise terms: `RCM`, `C_Team`, `PORTALOTP`, `Outbound`, `Sourcetree`, `Bitbucket`, `cxldom00`. These terms are BM25-friendly, but vector retrieval may rank semantically similar but system-different passages too high.
+Enterprise FAQs often contain precise terms: `RCM`, `C_Team`, `PORTALOTP`, `Outbound`, `Sourcetree`, `Bitbucket`, `cxldom00`. BM25 can match these terms directly. Vector retrieval may give a high score to a passage that describes the same problem in a different system.
 
 **Why not just use BM25?**
 Users employ colloquial or incomplete descriptions, like "financial platform stuck, can't get in," "my computer is locked up," or "Edge shows IP in the US causing OTP." These queries require semantic retrieval and query normalization.
@@ -196,7 +196,7 @@ It evaluates based on:
 - Query term overlap
 - Domain anchor hits
 - Operational query signals
-- FAQ source bonus
+- Whether the passage comes from an FAQ and should receive a ranking boost
 - Top score / enhanced score
 
 to determine whether each retrieval result is genuinely relevant. Only results that pass scoring enter the context.
@@ -273,7 +273,7 @@ This design is a cost-quality trade-off:
 
 ---
 
-## 9. Semantic Chunking: Cutting Chunks at Semantic Boundaries
+## 9. Semantic Chunking: Keeping Related Steps Together
 
 Traditional fixed-length chunking easily splits procedures, tables, or FAQ answers mid-sentence. LLM-based semantic chunking was later introduced:
 
@@ -343,7 +343,7 @@ This lets n8n MCP Clients, IDE MCP Clients, or other agent workflows call the RA
 
 ## 12. Security and Operations Mechanisms
 
-Later versions also added more complete production-facing mechanisms.
+I added authentication, input checks, failure handling, and monitoring before deployment.
 
 ### Authentication
 - `X-API-Key` header.
@@ -371,7 +371,7 @@ Gemini text generation, query analysis, embedding, and Vision parsing all have r
 - Jitter
 - Failure threshold
 - Recovery timeout
-- On API failure, return an understandable degraded message rather than crashing the entire service
+- If an API call fails, tell the user which operation could not be completed and keep the rest of the service running
 
 ### Observability
 Prometheus metrics include:
@@ -407,9 +407,9 @@ Cloud Run-related handling includes:
 
 ---
 
-## 14. Evaluation and Convergence: From Usable to Freezable
+## 14. Evaluating the System and Choosing a Baseline<span id="14-evaluation-and-convergence-from-usable-to-freezable"></span>
 
-A large portion of late-stage project work wasn't about adding features — it was evaluation, error decomposition, and convergence.
+Late in the project, I spent much of my time running tests, tracing errors to their causes, and fixing them.
 
 The benchmark used includes a financial industry AI RAG 100-question test set, combined with batch queries, direct workflow benchmarks, manual/rule-based scoring, and error decomposition.
 
@@ -421,9 +421,9 @@ The benchmark used includes a financial industry AI RAG 100-question test set, c
 - **Latency distribution**: Average, P50, and P95 are reviewed together so a few slow queries are not hidden by the mean.
 - **Version discipline**: v18 / v19 LLM-judge results and v21 / v22 manual / rule scores are not combined as if they used the same rubric; they are used only to show the direction of evolution.
 
-### v22 Convergence Results
+### v22 Evaluation Results
 
-In the `v22` convergence report, the system achieved:
+Here’s how `v22` performed.
 
 | Metric | Result |
 |---|---:|
@@ -437,17 +437,17 @@ In the `v22` convergence report, the system achieved:
 | P50 Latency | 3.77s |
 | P95 Latency | 5.83s |
 
-`v21` was already the freezable baseline; `v22` primarily addressed edge cases like "maximum privileges + USB permissions," pushing weighted accuracy from 97.5% to 98.0% without introducing errors, increasing security risks, or degrading latency.
+I used `v21` as a baseline. With `v22`, I addressed edge cases like "maximum privileges + USB permissions," pushing weighted accuracy from 97.5% to 98.0% without introducing errors, increasing security risks, or degrading latency.
 
 More importantly, the remaining partial scores are answer completeness issues — not directional knowledge errors or unsafe answers. Therefore, `v22` is suitable as a regression baseline for subsequent iterations.
 
-### Evolution from Usable to Converged
+### What Changed Between Versions
 
 | Version | Representative state | Main observation |
 |---|---|---|
 | v18 | Usable | 92.75% LLM-judge correctness, but citations and refusal behavior remained unstable |
 | v19 | Transitional repair | Some cases improved, but over-clarification and unstable routing remained |
-| v21 | Freezable baseline | 97.5% weighted accuracy with 0 incorrect / unsafe |
+| v21 | Ready for use as a baseline | 97.5% weighted accuracy with 0 incorrect / unsafe |
 | v22 | Final quality baseline | 98.0% weighted accuracy after fixing maximum-privilege and USB edge cases |
 | rule-first | Routing performance version | Moves high-confidence FAQs onto a deterministic fast path |
 
@@ -492,7 +492,7 @@ If similar-but-different-system documents enter the context, the LLM easily gene
 ### 3. Evaluation Matters More Than a Single Demo
 Getting one question right doesn't mean the system is good. A 100-question benchmark, error decomposition, and version comparison are what enable later modifications to determine whether they're improvements or regressions.
 
-For those measurements to become authoritative acceptance state, a system must still define who may commit a pass, when evidence becomes stale, and how repairs are revalidated. The [SpecHarness paper reading](/en/paper-reading/76-specifications-not-agents-sign-off/) offers an obligation, evidence, and commit framework for that boundary.
+Before the scores can guide a release, the team needs to agree on who can sign off, when results expire, and which tests to repeat after a fix. The [SpecHarness paper reading](/en/paper-reading/76-specifications-not-agents-sign-off/) connects each requirement to its evidence and the decision to approve it.
 
 Use the [enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) to identify which retrieval and evaluation stages each metric covers in this case.
 

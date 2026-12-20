@@ -1,82 +1,56 @@
 ---
-title: "走入 Agent 時代：拆解 Cursor / Claude Code / Codex 的四大核心基石"
+title: "Cursor、Claude Code 和 Codex 裡的 Skills、Subagents、Commands 與 Hooks 怎麼用？"
 mobileLead: "重複用到的知識放進 Skill，獨立任務交給子代理。需要手動觸發時用指令，每次都要執行的檢查用 Hook。"
-description: "深度解析現代 AI 編輯器的四大 Harness 機制——Skills、Subagents、Commands 與 Hooks。釐清各平台實際設定格式、觸發時機與協作關係，從「提示詞工程」進化到「AI 工作流架構師」。"
+description: "以 Cursor 的程式碼審查流程為例，示範哪些規則要常駐、哪些指引可以按需讀取，以及何時該讓系統自動執行檢查。"
 pubDate: 2026-06-24
 updatedDate: 2026-06-24
 tldr:
-  - "深度解析現代 AI 編輯器的四大 Harness 機制——Skills、Subagents、Commands 與 Hooks"
-  - "釐清各平台實際設定格式、觸發時機與協作關係，從「提示詞工程」進化到「AI 工作流架構師」"
+  - "需要手動啟動審查時用 Command。Agent 可讀取 Skill 裡的審查標準，把跨模組搜尋交給子代理，再用 Hook 執行必要檢查。"
 audience:
   - "追蹤 AI 產品與產業動態的工程師與產品人"
-  - "需要快速掌握重點再決定是否深挖的讀者"
+  - "想先了解重點，再決定要不要深入研究的讀者"
 category: "Cloud & Platform"
 image: "/blog/29-agent-era-skills-subagents-commands-hooks/title_image.webp"
 tags: ["AI Agent","Harness Engineering","MCP","Codex","Cursor"]
 cluster: "ai-agent"
 clusterRole: "support"
 clusterOrder: 19
-subtitle: "Skills、Subagents、Commands、Hooks——四個機制如何把「只會打字的 AI」變成「能獨當一面的高階工程師」"
+subtitle: "從一次程式碼審查看四種機制怎麼分工"
 kind: guide
 showToc: true
 ---
-## 前言：從「提示詞工程」到「Agent 生態系」
+每次請 Agent 審查程式碼，都得重貼一遍團隊規範。遇到跨模組的改動，搜尋結果又占滿對話，最後還得追問「測試跑了嗎？」這三件事可以分開處理。
 
-進入 2026 年，若你對 AI 輔助開發的印象仍停留在「在對話框輸入 Prompt，然後複製貼上程式碼」，那就低估了現代工具的演進幅度。
+依[LangChain 的定義](/blog/15-langchain-agent-harness-anatomy/)，**Agent = Model + Harness**。模型負責推理，周邊的提示詞、工具、工作流程和專案知識合稱 Harness。你在 `.cursor/` 或 `.claude/` 裡修改的設定，就會影響 Agent 何時取得資訊、怎麼使用工具。
 
-從 **Cursor**（Agent / Composer 模式）、終端機原生的 **Claude Code**，到 OpenAI 的 **Codex** 與各類 **MCP（Model Context Protocol）** 工具生態，現代 AI 編輯器已從「語意續寫工具」，演變成具備**自主規劃、工具呼叫、回饋迴圈**的 Agent 系統。
-
-用 [LangChain 的定義](/blog/15-langchain-agent-harness-anatomy/)來說：**Agent = Model + Harness**。模型負責推理；Harness 是模型之外的一切——prompt、工具、編排、安全閥、專案知識。你在 `.cursor/`、`.claude/` 等目錄裡設定的，本質上都是在工程化這層 Harness。
-
-研究這些設定檔時，你會反覆遇到四個核心名詞：**Skills**、**Subagents**、**Commands**、**Hooks**。它們不是四個獨立功能，而是同一套 **Harness 配置面（configuration surface）** 上的四種旋鈕——各自解決不同問題，又能串成閉環。
-
-本文從**職場比喻**、**底層邏輯**到**各平台真實設定格式**，逐一拆解這四大機制，並釐清常見誤解。
+以下主要用 Cursor 的設定檔示範，最後再對照 Claude Code 和 Codex。各平台的支援程度和檔案路徑會隨版本改變。
 
 > **花花的一句話**
 >
-> 花花覺得，現在的 AI 就像一個剛到職的新手貓員工！要讓牠成為抓老鼠大師，就必須透過 Skills 裝備利爪，用 Hooks 設定巡邏路線，這就是貓咪總管的藝術喵！
+> 每次都要重貼的審查規範可以存起來。下次只要輸入 `/review-code`，就能請 Agent 照同一套標準檢查，喵！🐾
 >
 > **花花的工程提醒**
 >
-> 在設定 AI 編輯器的 Harness 時，別把 Skills 和 Commands 搞混了！Skills 是擴充 AI 主動使用的能力，而 Commands 則偏向使用者觸發的特定工作流指令。
+> 想讓 Agent 看任務內容再決定要讀哪份指引，就用 Skill。想由自己決定何時開始審查，就用 Command。
 
-## 四大機制在 Harness 裡各自解決什麼？
+## 怎麼選？
 
-在深入細節前，先用一張表建立心智模型。想像 AI 是剛入職的資深實習生：你需要 SOP 手冊、外包小組、快捷指令，以及自動化安全網。
+| 需求 | 機制 | 程式碼審查的例子 |
+|---|---|---|
+| 需要時才讀專案知識 | Skills（技能） | 讀取團隊的審查標準 |
+| 分開處理大量搜尋結果 | Subagents（子代理） | 找出哪些模組用到變更的 API，只回報檔名和行號 |
+| 手動啟動固定流程 | Commands（斜線指令） | 輸入 `/review-code` |
+| 事件發生時自動檢查 | Hooks（鉤子） | 工作結束前跑測試 |
 
-| 核心概念 | 職場比喻 | 技術本質 | 解決的核心問題 |
-| :--- | :--- | :--- | :--- |
-| **Skills（技能）** | 按需翻閱的 SOP 手冊 | 漸進式上下文注入（Progressive Context） | AI 在特定任務上**缺知識、缺流程** |
-| **Subagents（子代理）** | 外包調查小組 | 上下文隔離（Context Isolation） | 主對話**被大量中間輸出塞爆** |
-| **Commands（斜線指令）** | 一鍵觸發的標準工單 | 使用者明確觸發的 Prompt 範本 | 團隊需要**可重複、可版本控管**的工作流入口 |
-| **Hooks（鉤子）** | 門禁與自動化流水線 | 事件驅動攔截器（Event Interceptors） | 需要**確定性**的放行、拒絕或後處理 |
+## 1. Skills 讓 Agent 在需要時查閱手冊
 
-> **重要澄清：** 這四者與 **MCP**、**Rules / AGENTS.md** 並列，但職責不同。MCP 主要擴充**外部工具**；Rules / AGENTS.md 是**永遠或條件性注入**的全域指引。Skills 則是**按需載入**的領域知識——四者互補，不是互相取代。
+部署、寫 PR 和安全審查各有不同的步驟。把所有規則都寫進系統提示詞或 AGENTS.md，會讓每次對話都帶著大量無關資訊。改一項部署規則，也得修改所有任務共用的檔案。
 
-## 1. Skills（技能）—— 按需載入的工作手冊
+Skill 採用**漸進式揭露**（progressive disclosure）。Agent 先看 `name` 和 `description`，判斷這份指引和當前任務有沒有關係。需要時才讀完整的 `SKILL.md`，再依指示查閱 `reference.md` 或使用 `scripts/` 裡的腳本。[HumanLayer 的 Harness 分析](/blog/21-humanlayer-skill-issue-harness/)也建議用這種方式管理可以重複使用的指引。
 
-### 職場比喻
+### Cursor 的檔案結構
 
-公司的 SOP 知識庫不會在員工入職第一天全部塞進腦袋。實習生遇到「部署」「寫 PR」「跑安全審查」等特定任務時，才翻開對應章節照做。Skills 就是這本**分章節、按需查閱**的手冊。
-
-### 底層邏輯
-
-傳統做法是把所有規則塞進 System Prompt 或 AGENTS.md，帶來兩個問題：
-
-1. **Instruction budget 爆炸**：context 被大量文字佔滿，真正重要的訊息被稀釋（Needle in a Haystack）。
-2. **更新成本高**：一個領域的 SOP 變動，可能影響整份全域 prompt。
-
-Skills 採 **Progressive Disclosure（漸進揭露）**：
-
-- 平時只保留 `name` + `description`（精簡 metadata）供 Agent 判斷「要不要讀這份 skill」。
-- 判定相關後，才把完整 `SKILL.md` 正文（以及可選的 `reference.md`、`scripts/`）注入 context。
-- Agent 還可進一步按需讀取 skill 目錄下的附檔，而非一次全灌。
-
-這與 [HumanLayer 的 Harness 分析](/blog/21-humanlayer-skill-issue-harness/)一致：**Skills 是可重用、延遲載入的 guides**，不是另一份臃腫的 AGENTS.md。
-
-### 真實設定格式（以 Cursor 為例）
-
-Skills 以**目錄**存放，核心檔案為 `SKILL.md`：
+每個 Skill 都有自己的目錄。以下用部署流程示範。
 
 ```
 .cursor/skills/
@@ -124,22 +98,11 @@ When executing a deploy task, follow these steps strictly:
 
 Claude Code 也有類似的 skill 機制（常見於 `~/.claude/skills/` 或 plugin 生態）；Codex 的 skill 支援則依產品版本而異，但「按需載入領域知識」的設計精神相同。
 
-## 2. Subagents（子代理）—— 上下文防火牆，不是角色扮演
+## 2. Subagents 讓搜尋結果留在另一段對話
 
-### 職場比喻
+假設你想知道哪些模組還在使用舊版 API。搜尋可能傳回幾十個檔案的內容，但真正影響決策的只有幾個呼叫位置。把所有輸出都留在主對話，可能讓模型更難找到重要資訊。這種隨著上下文變長而表現變差的現象稱為 context rot。
 
-PM 接到「調查整個 codebase 的 API 使用狀況」這種大任務，不會自己逐檔翻遍——而是派一組調查員出去 grep、讀檔、整理，最後只回報**結論與檔案位置**。PM 的桌面保持乾淨，才能做下一步決策。
-
-### 底層邏輯
-
-Context window 有限，且研究顯示 context 越長，模型在關鍵資訊上的表現越容易下降（**context rot**）。當 Agent 需要：
-
-- 大量 `grep` / 讀檔 / 探索未知 codebase
-- 產生冗長的中間 tool 輸出
-
-若全部留在主對話，主 Agent 的「有效注意力」會被淹沒。
-
-Subagents 的核心價值是 **Context Isolation（上下文隔離）**：
+子代理可以在獨立的上下文裡搜尋、讀檔和整理結果，最後只把結論和檔案位置交回主 Agent。
 
 ```
 [使用者請求]
@@ -160,33 +123,15 @@ Subagents 的核心價值是 **Context Isolation（上下文隔離）**：
 
 在 Cursor 中，Subagents 透過 **Task 工具**啟動，並指定 `subagent_type`（例如 `explore`、`shell`、`generalPurpose`）。主 Agent 撰寫明確的子任務 prompt；子代理在**獨立 context** 中執行；完成後將摘要回傳父 Agent。
 
-### 三個實際優勢
+獨立的調查可以同時進行，例如一個子代理查資料表結構，另一個查測試覆蓋率。若平台支援，還能讓較強的模型規劃，再讓較輕量的模型讀檔。Claude Code 也支援子代理，只是類型和啟動方式略有不同。
 
-1. **Context 乾淨**：父 Agent 不必吞下 50 個檔案的 grep 結果，只收「在第 X 檔第 Y 行發現問題」。
-2. **可並行**：互不依賴的子任務可同時派出（例如一個查 schema、一個查測試覆蓋率）。
-3. **成本分級**：父 Agent 可用較強模型做規劃，子 Agent 用較輕量模型做大量探索（依平台支援而定）。
+[HumanLayer 實務經驗](/blog/21-humanlayer-skill-issue-harness/)指出，單純替子代理取名「前端工程師」或「後端工程師」幫助有限。委派時要說明查什麼、回報哪些證據。如果只是改幾個檔案，讓同一個 Agent 使用 Multi-file Edit，往往能省下交代和整合工作的時間。
 
-### 常見誤解修正
+## 3. Commands 讓你手動啟動固定流程
 
-| 誤解 | 實際情況 |
-|------|----------|
-| Subagent = 「前端 Agent」「後端 Agent」人設分工 | [HumanLayer 實務經驗](/blog/21-humanlayer-skill-issue-harness/)：**角色扮演式子 Agent 效果差**；好用的是 **context firewall** |
-| Subagent = Cursor Multi-file Edit | Multi-file Edit 是同一 Agent 批次改檔；Subagent 是**獨立 session + 隔離 context** |
-| Subagent 一定比單 Agent 快 | 有委派 overhead；適合**探索量大、中間輸出冗長**的任務，不適合每個小修改 |
+把團隊審查程式碼時要看的項目存成 Markdown 檔。在 Cursor 輸入 `/` 並選擇指令後，檔案內容就會成為這一輪的提示詞，也可以用 `@` 引用專案文件。
 
-Claude Code 同樣支援子 Agent 模式；各平台的子 Agent 類型名稱與啟動方式略有差異，但「父規劃、子執行、摘要回傳」的架構一致。
-
-## 3. Commands（斜線指令）—— 使用者明確觸發的工作流入口
-
-### 職場比喻
-
-與其每次口頭解釋「請依我們團隊標準做 Code Review，重點看 X、Y、Z」，不如在辦公室裡約定一句暗號：「**老規矩，review**」。聽到暗號，對方就知道要跑哪套流程。
-
-### 底層邏輯
-
-Commands 是**由使用者主動觸發**的 Prompt 範本。在 Cursor 輸入 `/` 時，IDE 列出可用指令；選取後，該 Markdown 檔的全文成為本輪 prompt，並帶入當前專案 context（含 `@` 引用的檔案）。
-
-與 Skills 的關鍵差異：
+以下是 Command 和 Skill 的差別。
 
 | 維度 | Commands | Skills |
 |------|----------|--------|
@@ -220,38 +165,19 @@ Output format:
 - **Suggestions** (nice to have)
 ```
 
-Commands **不是** JSON 設定檔。若你看到 `"commands": { "/review": { "prompt": "..." } }` 這類格式，那是其他工具或舊版文件的寫法，不是 Cursor 現行的 slash command 機制。
+把 `.cursor/commands/` 納入 Git，新成員取得專案時就能使用同一套指令。若審查標準常改，可以直接在指令裡引用 `@docs/code-style.md`，省去維護兩份文件的麻煩。
 
-Cursor 也支援將 Commands **遷移為 Skills**（加上 `disable-model-invocation: true`，防止 Agent 自動呼叫，保留「僅使用者觸發」語意）。
+Cursor 的指令用 Markdown 撰寫。轉成 Skill 時若仍想由使用者手動啟動，可以加上 `disable-model-invocation: true`。Claude Code 可以透過外掛或 `~/.claude/commands/` 提供指令，Codex CLI 則有自己的介面。移植時得另外核對路徑和格式。
 
-Claude Code 有自己的 slash command 生態（常透過 plugin 或 `~/.claude/commands/` 類似路徑）；Codex CLI 的 `/commands` 則是另一套介面——**概念相同（可重用 prompt 入口），路徑與格式因平台而異。**
+## 4. Hooks 讓系統在指定時機執行檢查
 
-### 為什麼 Commands 對團隊有價值
+如果每次改檔後都要執行格式化工具，可以把它設成 `afterFileEdit` 事件的 Hook。系統偵測到事件就執行腳本，省去每次提醒 Agent 的步驟。
 
-- **可版本控管**：`.cursor/commands/` 進 git，新人 clone 即有相同工作流。
-- **降低表達成本**：不用每次從零描述「我們的 review 標準是什麼」。
-- **可組合**：Command 內可 `@` 引用專案檔案（如 `@docs/code-style.md`），確保 prompt 與 repo 同步。
+依照事件類型，Hook 可以記錄操作、攔下危險指令、修改工具輸入，或在檔案寫入後執行後續處理。腳本可透過標準輸入和輸出交換 JSON 資料。
 
-## 4. Hooks（鉤子）—— 確定性的安全網與後處理
+### Cursor 常用的 Hook 事件
 
-### 職場比喻
-
-公司不會只靠員工自律記得「下班關冷氣」——系統在 18:00 自動關閉。AI Agent 也一樣：不能指望它「記得跑 lint」，要在**事件發生時**由系統強制介入。
-
-### 底層邏輯
-
-Hooks 是 **Event-Driven Architecture（事件驅動架構）** 在 Agent loop 上的實作。在特定生命週期節點，系統 spawn 一個程序（或 LLM prompt hook），透過 **JSON stdin/stdout** 與 Agent 交換資料，可以：
-
-- **觀察（observe）**：記錄 analytics、審計 log
-- **放行 / 拒絕（allow / deny）**：攔截危險 shell 指令、阻擋 subagent 啟動
-- **修改（modify）**：改寫 tool 輸入、注入額外 context
-- **後處理（post-process）**：檔案寫入後自動格式化
-
-這是 Harness 裡最接近 **「確定性控制流」** 的機制——彌補 LLM 本身無法保證行為一致性的缺口。
-
-### 常見 Hook 事件（Cursor）
-
-Cursor 的 hooks 分三類 surface：**Agent hooks**、**Tab hooks**（inline completion）、**App lifecycle hooks**。開發者最常用的是 Agent hooks：
+Cursor 支援 Agent、Tab（行內補全）和應用程式生命週期三類 Hook。下表列出常見的 Agent 事件。
 
 | 事件 | 觸發時機 | 典型用途 |
 |------|----------|----------|
@@ -308,47 +234,23 @@ Hook 腳本從 stdin 讀 JSON，向 stdout 寫 JSON 回應。以 `beforeShellExe
 
 Hook 分 **command-based**（shell 腳本，確定性）與 **prompt-based**（LLM 評估，適合難以腳本化的政策）。危險操作放行這類需要可審計行為的場景，優先用 command hook。
 
-### Stop Hook 與 Back-pressure
+### 讓 Agent 在測試失敗後繼續修正
 
-[HumanLayer](/blog/21-humanlayer-skill-issue-harness/) 特別強調 **Stop hook** 的價值：Agent 宣稱「做完了」時，hook 自動跑 `typecheck` + `test`：
+[HumanLayer](/blog/21-humanlayer-skill-issue-harness/) 建議讓 `stop` Hook 在 Agent 準備結束工作時執行型別檢查和測試。成功時省略冗長紀錄。失敗時把相關錯誤訊息傳回 Agent，讓它知道該修改什麼。這種讓檢查結果影響下一步的做法叫做 **back-pressure（回壓）**。
 
-- **成功 → 完全靜默**（不要把 4000 行 pass log 灌進 context）
-- **失敗 → 冗長 stderr 餵回 Agent**，驅動下一輪修復
-
-這叫做 **back-pressure（回壓）**：讓 Agent 能**自我驗證**，而非只靠「我覺得好了」。與單純在 AGENTS.md 寫 `CRITICAL: always run tests` 相比，hook 是**確定性**的。
-
-## 四者如何串聯？一條完整工作流
-
-這四個機制不是四選一，而是同一條 Agent loop 上的不同關卡：
+## 一次程式碼審查會用到哪些機制？
 
 ```
-[使用者輸入 /review-code]              ← Commands（明確觸發）
-        │
-        ▼
-[Agent 判斷需載入 code-review Skill]   ← Skills（按需注入 review 標準）
-        │
-        ▼
-[主 Agent 發現需掃描 40 個模組，
- 派出 explore 子代理分批調查]           ← Subagents（隔離大量探索輸出）
-        │
-        ▼
-[子代理改完檔案 → afterFileEdit hook
- 自動跑 Prettier + ESLint]             ← Hooks（確定性後處理）
-        │
-        ▼
-[Agent 宣稱完成 → stop hook 跑 test
- 失敗則 stderr 回灌，驅動下一輪]       ← Hooks（back-pressure）
-        │
-        ▼
-[Review 報告呈現給使用者]
+輸入 /review-code（Command）
+  ↓
+載入團隊審查標準（Skill）
+  ↓
+分批查找 40 個模組裡受影響的呼叫位置（Subagents）
+  ↓
+整理審查報告，列出檔名、行號和問題
 ```
 
-四者分工：
-
-- **Commands** — 確保「**誰、在什麼時候、要做哪件事**」由使用者明確啟動
-- **Skills** — 確保 AI「**懂規矩、知道怎麼做**」
-- **Subagents** — 確保 AI「**探索時不會被垃圾 context 淹沒**」
-- **Hooks** — 確保 AI「**不能跳過安全檢查與品質關卡**」
+如果使用者接著要求修正，便可讓 `afterFileEdit` 在改檔後執行 Prettier 和 ESLint，再由 `stop` 跑測試。單純審查時沒有改檔，就不會觸發 `afterFileEdit`。
 
 ## 與 Rules、AGENTS.md、MCP 的關係
 
@@ -379,42 +281,14 @@ Hook 分 **command-based**（shell 腳本，確定性）與 **prompt-based**（L
 
 Cursor 特別支援**載入 Claude Code 格式的第三方 hooks**，降低跨工具遷移成本。Cloud Agent（遠端執行）會讀取 repo 內的 `.cursor/hooks.json`，但不讀 `~/.cursor/` 個人層設定。
 
-## 給開發者的行動指南
+## 從哪一項先試？
 
-理解這四個概念後，你就不再只是被動接受 AI 產出的使用者，而是能設計、迭代 Harness 的 **AI 工作流架構師**。以下是三個可立即動手的起點：
+挑最近一次重複做的工作。若你總在重貼長提示詞，就先存成 `.cursor/commands/your-command.md`。若規範只適用於特定任務，可以建立 `.cursor/skills/your-skill-name/SKILL.md`，在 `description` 寫清楚「做什麼」和「何時用」。
 
-### 1. 寫你的第一個 Skill
-
-選一個重複性高、步驟明確的任務（部署、PR 流程、安全審查清單），建立：
-
-```
-.cursor/skills/your-skill-name/SKILL.md
-```
-
-`description` 寫清楚 **做什麼（WHAT）** 與 **何時用（WHEN）**——這是 Agent 能否正確選用的關鍵。
-
-### 2. 封裝你最常用的 Prompt 為 Command
-
-把每次都要重打的長 prompt 存成 `.cursor/commands/your-command.md`，進 git 讓團隊共享。檔名即指令名，輸入 `/` 即可選用。
-
-### 3. 設一個 `afterFileEdit` 或 `stop` Hook
-
-- `afterFileEdit`：每次 AI 改檔後自動 Prettier / ESLint，告別格式混亂。
-- `stop`：Agent 宣稱完成時跑 test；**成功靜默、失敗才回報**——這是最有效的 back-pressure 起點。
-
-## 小結
-
-Skills、Subagents、Commands、Hooks 不是四個 trendy 名詞，而是 **Harness Engineering** 的四根支柱：
-
-- 用 **Skills** 管理「知識與流程」的漸進揭露
-- 用 **Subagents** 管理「context 預算」的隔離與回收
-- 用 **Commands** 管理「人機介面」的可重複入口
-- 用 **Hooks** 管理「確定性」的放行、攔截與驗證
-
-AI 不只是工具，它是你的協作夥伴——而好的架構師，懂得在 Model 之外工程化這層 Harness，讓夥伴在正確的時機、用正確的知識、經過正確的關卡，交付可驗證的結果。
+如果真正耗時的是翻找程式碼，就把搜尋交給子代理。若問題是每次都有人漏跑檢查，就選一個事件接上 Hook，再用一次會失敗的測試確認 Agent 收得到錯誤訊息。
 
 > **延伸閱讀：**
-> - [HumanLayer：Coding Agent 的 Skill Issue](/blog/21-humanlayer-skill-issue-harness/) — Harness 五類旋鈕的實戰分析
+> - [HumanLayer：Coding Agent 的 Skill Issue](/blog/21-humanlayer-skill-issue-harness/) — 五種常見的 Agent 設定
 > - [LangChain 解剖 Agent Harness](/blog/15-langchain-agent-harness-anatomy/) — Agent = Model + Harness 的元件地圖
 > - [Cursor 官方文件：Agent Hooks](https://cursor.com/docs/agent/hooks)
 > - [Anthropic 官方文件：Claude Code Hooks](https://docs.anthropic.com/en/docs/claude-code/hooks)

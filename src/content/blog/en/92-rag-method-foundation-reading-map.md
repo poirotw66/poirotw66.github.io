@@ -23,7 +23,7 @@ showToc: true
 ---
 **Bookmark this page.** The [paper-reading hub](/en/paper-reading/) already has three reading paths. If you have just finished [DPR](/en/paper-reading/32-dense-passage-retrieval/) and [Lewis RAG](/en/paper-reading/31-retrieval-augmented-generation/), this page shows how those 2020 classics connect and which note to open next.
 
-This is not a new paper note, and it does not replace the six Paper Essence questions in each linked article. It only answers how the nodes connect, which control point changed, and which link to open next. The sibling orientation page is the [How to Read AI Agent Papers: From CoT and WebGPT to ReAct](/en/blog/91-agent-method-foundation-reading-map/) (Agent vs Retrieval).
+Follow the arrows to see which step each paper changes. For a closer look at how agents choose their next action, see [How to Read AI Agent Papers: From CoT and WebGPT to ReAct](/en/blog/91-agent-method-foundation-reading-map/) (Agent vs Retrieval).
 
 > **Huahua in one sentence**
 >
@@ -40,7 +40,7 @@ This is not a new paper note, and it does not replace the six Paper Essence ques
 3. The 2025–26 notes extend the sequence into multimodal retrieval, tool routing, graphs, memory adaptation, evidence discovery, financial hard negatives, set-wise reranking, and read-before-final. They use different tasks and evaluations, so their numbers do not belong in 2020 tables.
 4. **2020 RAG is not a production RAG platform and not an agent loop.** It has no enterprise ACL, hybrid stack, citation-service specification, or search / read / final agent cycle.
 
-REALM’s expensive joint-pretraining control point now has a deep read: [REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/). ORQA remains arXiv-only ([arXiv:1911.03868](https://arxiv.org/abs/1911.03868)); do not invent a fake note. Self-RAG’s when-to-retrieve control point has a deep read: [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/).
+For the cost of training retrieval and language modeling together, see [REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/). ORQA remains arXiv-only ([arXiv:1911.03868](https://arxiv.org/abs/1911.03868)). To explore when a model should retrieve more evidence, see [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/).
 
 ## The method map
 
@@ -69,9 +69,9 @@ flowchart TB
 
 ### Path A · Fastest: DPR, then Lewis RAG
 
-1. [DPR](/en/paper-reading/32-dense-passage-retrieval/): lock the dense dual-encoder contract that replaces sparse first-stage retrieval.
+1. [DPR](/en/paper-reading/32-dense-passage-retrieval/): learn how a dense dual encoder replaces sparse retrieval in the first stage.
 2. [Lewis RAG](/en/paper-reading/31-retrieval-augmented-generation/): see how retrieved $z$ conditions generation (RAG-Sequence / RAG-Token).
-3. Stop. Read later work only when you need the question it addresses.
+3. From here, choose a follow-up paper based on the problem you want to solve.
 
 ### Path B · Full classic sequence: sparse opponent → REALM → DPR → RAG; ORQA stays arXiv-only
 
@@ -92,13 +92,13 @@ Follow [REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/) → 
 | The system searched but answered before reading evidence | [Before Reasoning Can Fail](/en/paper-reading/15-before-reasoning-fails/) | Read-before-final; Read-Gate is not a substitute for retrieval quality |
 | Whether the model should decide when to retrieve | [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/) | when-to-retrieve; reflection tokens, not Read-Gate |
 
-## Node table: control point, one sentence, do-not-misread
+## What each method changes and how to interpret its results
 
 | Node | Control point changed | One sentence | Link | Do not misread |
 | --- | --- | --- | --- | --- |
 | Sparse BM25 / TF-IDF | Whether the first stage is lexical inverted index | The default sparse retrieval DPR must beat | See [contrast inside the DPR note](/en/paper-reading/32-dense-passage-retrieval/) | Opponent baseline, not the on-site BM25-at-scale leaf |
 | REALM | Whether pre-training jointly retrieves and asynchronously refreshes an index | Costly retrieval-augmented pre-training; DPR argues you need not pay that bill | [Already on this site](/en/paper-reading/34-realm-retrieval-augmented-pretraining/) | Early method; not production RAG and not the Lewis RAG generation table |
-| ORQA | Latent dense retrieval + ICT (related prior) | One direct comparison starting point for REALM; no on-site deep read | [arXiv:1911.03868](https://arxiv.org/abs/1911.03868) | arXiv-only; do not expect a 2026-format note |
+| ORQA | Latent dense retrieval + ICT (related prior) | One direct comparison starting point for REALM; no on-site deep read | [arXiv:1911.03868](https://arxiv.org/abs/1911.03868) | Original paper only |
 | DPR | Whether the first stage becomes a dense dual encoder | Two BERTs, dot-product MIPS; NQ top-20 78.4 vs 59.1; extractive EM 41.5 | [Already on this site](/en/paper-reading/32-dense-passage-retrieval/) | The retrieval table is not Lewis RAG’s generation table |
 | Lewis RAG | Whether generation conditions on retrieved $z$ | BART plus a DPR-initialized retriever; NQ RAG-Seq 44.5 | [Already on this site](/en/paper-reading/31-retrieval-augmented-generation/) | 2020 method paper ≠ production RAG platform ≠ agent loop |
 | BM25 at scale | How accuracy–cost bends as corpora grow | Large-corpus sparse retrieval and agent cost | [Already on this site](/en/paper-reading/13-bm25-wins-at-scale/) | Later scale study; not the 2020 ODQA protocol |
@@ -112,11 +112,11 @@ Follow [REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/) → 
 | Before reasoning can fail | Whether a read happens after search and before final | A pre-evidence procedural failure, not a wrong answer after reading gold | [Already on this site](/en/paper-reading/15-before-reasoning-fails/) | Later procedural study; Read-Gate is not a substitute for retrieval quality |
 | Self-RAG | Whether / when to call retrieval | Self-reflection decides retrieve / critique | [Already on this site](/en/paper-reading/33-self-rag-retrieve-generate-critique/) | when-to-retrieve; not Read-Gate and not a production RAG gate |
 
-## What this page is not
+## How to use the individual notes
 
 - **It does not replace the six Paper Essence questions.** Each linked note still has to carry: the problem, why the prior approach was insufficient, the core idea, how one input moves through the method, which evidence supports the headline, and where the claim stops. This page only orients.
-- **It does not invent an ORQA note.** ORQA stays arXiv-only. REALM and Self-RAG now have on-site deep reads ([REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/), [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/)); this page only orients and does not rewrite the six Paper Essence questions.
-- **It does not rewrite the hub's retrieval-systems path narrative.** That path starts at REALM → DPR → RAG → Self-RAG and then adds multimodal, tool, graph, and runtime work. This page remains an orientation guide, not a fourth path type.
+- **Related methods.** For ORQA, read the original paper on arXiv. For REALM and Self-RAG, see the notes ([REALM](/en/paper-reading/34-realm-retrieval-augmented-pretraining/), [Self-RAG](/en/paper-reading/33-self-rag-retrieve-generate-critique/)).
+- **For the full retrieval series**, the reading path starts at REALM → DPR → RAG → Self-RAG and then adds multimodal, tool, graph, and runtime work. Use this map to choose a starting point.
 - **It does not back-fill later numbers into classics, and it does not mix the DPR and Lewis RAG tables.** Evidence, author claims, and Bloss0m judgment stay in the individual notes.
 - **It does not force xMemory or AskChem into this sequence.** xMemory is agent memory, while AskChem is claim-centered synthesis; neither belongs on this RAG method path.
 

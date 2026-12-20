@@ -4,7 +4,7 @@ description: "A practical architecture guide to placing Jev between agents, tool
 pubDate: 2026-09-18
 updatedDate: 2026-09-18
 tldr:
-  - "Jev's most useful place in an agent runtime is not replacing the planner, but acting as a typed micro-decision layer that code can consume."
+  - "Let the agent plan the task. Jev can classify intent and assess risk, giving the application structured answers it can use to decide what to do next."
   - "Confidence-gated routing separates the route an agent selects from how certain the model is, making low-confidence cases eligible for review or escalation."
   - "Speculative fan-out and composite scoring can reduce sequential round trips, but only when questions are independent, rubrics are stable, and offline evaluation is possible."
   - "Home Assistant, MCP connector, and OpenJev projects are useful architecture probes; they are not TypeSafe guarantees or evidence of production reliability."
@@ -116,7 +116,7 @@ Composite scores are also easy to misuse. These three scores mean different thin
 
 Do not keep only the final composite score. Preserve the raw dimensions, weight version, question schema, and final route. If all you retain is 0.82, you cannot tell whether the result was high relevance with low risk or low relevance promoted by business weighting.
 
-There is also an option-cardinality boundary. TypeSafe's official launch material explains that when a Wikiracing-style option set exceeds 255 choices, the workflow needs two-stage scoring before an explicit choice, changing both latency and implementation. This is not a detail to hide by “adding more cardinality.” It is a reminder that question design is part of system capacity.
+There is also an option-cardinality boundary. TypeSafe's official launch material explains that when a Wikiracing-style option set exceeds 255 choices, the workflow needs two-stage scoring before an explicit choice, changing both latency and implementation. When designing the question, budget for the extra scoring pass if the number of choices can exceed that limit.
 
 ## Connect the decision layer to the agent harness
 
@@ -180,9 +180,9 @@ A result can satisfy a Choice or Score schema and still misread a document, miss
 
 ### Do not confuse “no answer” with a low score
 
-When the option set does not cover the real intent, the model is forced to choose among wrong choices. A confidence gate cannot repair a broken ontology. The runtime should expose **unknown**, **needs_more_context**, or human escalation instead of only adding more options.
+When the option set does not cover the real intent, the model is forced to choose among wrong choices. Raising the confidence threshold cannot supply a missing option. The runtime should expose **unknown**, **needs_more_context**, or human escalation instead of only adding more options.
 
-## Conclusion: make Jev a measurable boundary
+## How to test Jev before it controls tool use
 
 Jev's most interesting engineering location is the narrow boundary between an agent and its tools, a place often hidden inside one prompt or parser. Confidence-gated routing makes escalation observable. Speculative fan-out avoids waiting for independent questions one at a time. Composite scoring offers a way to expose multiple dimensions to a policy engine.
 

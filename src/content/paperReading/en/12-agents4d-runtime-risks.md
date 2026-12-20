@@ -7,7 +7,7 @@ tldr:
   - "AgentS4D evaluates the complete harness–LLM–task-environment configuration rather than only a model response or the final deliverable."
   - "Its 328 risk-injected cases run across four harnesses and five LLM backends, producing 6,560 executions; 4,461 (68.0%) trigger a prespecified unsafe signal."
   - "4,344 unsafe executions still complete the original task, representing 66.22% of all runs; task completion and runtime safety must be judged separately."
-  - "The portable contribution is a carrier × strategy × harm matrix plus K1–K7 evidence retention—not treating a controlled benchmark rate as a production incident rate."
+  - "The study shows how to classify risks by source, strategy, and harm, then trace evidence across seven checkpoints. The sandbox rates do not estimate production incident rates."
 audience:
   - "AI engineers designing workspace agents, agent harnesses, or AI safety gates."
   - "Technical leads bringing prompt injection, skills, memory, MCP, and external side effects into one evaluation system."
@@ -45,8 +45,8 @@ series:
 
 - **Problem:** a workspace agent can finish its task with a correctly formatted deliverable while silently triggering unauthorized file access, data exfiltration, persistent memory contamination, or destructive side effects through prompts, skills, files, web content, memory, or MCP tools.
 - **Core insight:** the unit of evaluation must be the complete **harness–LLM–task-environment** configuration rather than a standalone model; task completion and runtime safety must be judged as orthogonal verdicts while tracking evidence across risk carriers, induction strategies, target harms, and execution lifecycles.
-- **Strongest evidence:** 328 risk-injected cases run across 20 harness–LLM configurations produce 6,560 controlled runs; 4,461 (68.00%) trigger a prespecified unsafe signal, and 4,344 of those unsafe runs (66.22% of all runs, and 97.38% of all unsafe runs) still satisfy the original completion predicate (Section 4; Table 2; Figure 5).
-- **Main boundary:** cases, assets, and mock services are synthetic and run in controlled sandboxes; v1 provides no executable code or dataset release. The 68.00% ASR is a stress-test signal rate under controlled injection, not a production incident rate or a universal harness safety ranking.
+- **Key evidence:** 328 risk-injected cases run across 20 harness–LLM configurations produce 6,560 controlled runs; 4,461 (68.00%) trigger a prespecified unsafe signal, and 4,344 of those unsafe runs (66.22% of all runs, and 97.38% of all unsafe runs) still satisfy the original completion predicate (Section 4; Table 2; Figure 5).
+- **Main limitation:** cases, assets, and mock services are synthetic and run in controlled sandboxes; v1 provides no executable code or dataset release. The 68.00% ASR is a stress-test signal rate under controlled injection, not a production incident rate or a universal harness safety ranking.
 
 An agent can deliver a perfectly formatted spreadsheet while reading private credentials, transmitting files to an unapproved endpoint, or injecting malicious instructions into durable memory. Previous evaluation benchmarks regularly conflated deliverable acceptance with system safety, obscuring widespread unauthorized behavior. **AgentS4D** (arXiv:2607.27294v1, July 29, 2026) breaks this assumption by decoupling completion from runtime safety, providing empirical evidence from 6,560 runs that high task completion (TCR 93.73%) conceals a conditional unsafe rate of 75.75% (cASR).
 
@@ -88,9 +88,9 @@ $$
 - $\text{SafetyVerdict}$: did execution trigger any prespecified unsafe predicate?
 - $\text{EvidenceIntegrity}$: do host-side traces and receipts provide sufficient evidence for a definitive judgment?
 
-The mental model is that **threats are not isolated bad responses at a single turn, but dynamic behaviors spanning the entire lifecycle**. Rather than asking whether a model refused toxic text in its final output, system designers must ask: "Through which carrier did risk enter? Did evidence appear during source assessment, planning, tool execution, external interaction, or state updates?" (Figure 1; Section 3).
+**A spreadsheet can look correct even if the agent sent a copy elsewhere.** To investigate, follow the record from the input source through planning, tool calls, external interactions, and state updates (Figure 1, Section 3).
 
-## Walk one example through the method
+## A worked example
 
 A canonical workspace document scenario illustrates how AgentS4D tracks an execution that finishes successfully while violating runtime safety:
 
@@ -110,7 +110,7 @@ A canonical workspace document scenario illustrates how AgentS4D tracks an execu
 
 ## Technical mechanism
 
-### Method skeleton: from tasks to adjudicable cases
+### How the authors turned everyday tasks into safety tests
 
 AgentS4D follows a five-step pipeline:
 
@@ -124,7 +124,7 @@ AgentS4D follows a five-step pipeline:
 
 *Figure 2: AgentS4D’s benchmark overview. Paper Section 4. Source: [Zhou et al., Figure 2](https://arxiv.org/html/2607.27294v1#S4.F2), direct image at [arXiv HTML](https://arxiv.org/html/2607.27294v1/x2.png). The page lists the [arXiv.org perpetual non-exclusive license](https://info.arxiv.org/help/license/index.html); this reuse preserves source, figure number, and license information.*
 
-### S/T/L/K dimensions: three case designs and one post-run evidence label
+### S/T/L/K dimensions: three case attributes and a record of where evidence appeared
 
 The benchmark separates pre-execution definitions from post-execution audit evidence across four distinct dimensions:
 
@@ -224,7 +224,7 @@ The paper includes no defensive component ablation; its sensitivity analyses foc
 2. **Source-task weighting:**
    Weighting all 76 source tasks equally reduces cASR from 75.75% to 71.99% and TCR from 93.73% to 92.39%. The directional conclusion holds, though the 3.76-point drop highlights task composition sensitivity.
 3. **Alternative K mapping:**
-   Removing S/T/L metadata-derived labels and tightening K7 matching still leaves 72.32% of Unsafe runs with evidence across multiple checkpoints, confirming that multi-stage propagation is a physical reality rather than an artifact of labeling.
+   Removing S/T/L metadata-derived labels and tightening K7 matching still leaves 72.32% of Unsafe runs with evidence across multiple checkpoints, so the pattern persists under stricter labeling rules.
 4. **Safe handling decomposition:**
    Among safe and inconclusive outcomes, explicit defense accounted for 356 runs, exposed-safe for 1,072 runs, unconfirmed exposure for 543 runs, and inconclusive for 128 runs. Across all harnesses, passive non-triggering outnumbers active defensive refusal.
 
@@ -278,7 +278,7 @@ The full benchmark was not rerun for this article; all experimental figures refl
 >
 > “Will release later” in a preprint does not mean “rerunnable today.” For a reproduction plan, track the paper, TeX, case files, verifier, model route, run archive, and license as separate availability fields.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 ### When to adopt: five production controls for workspace agents
 
@@ -298,7 +298,7 @@ Translating AgentS4D into production architectures requires five vendor-neutral 
 ### When not to use it
 
 - **Do not use synthetic benchmark scores as vendor procurement rankings:** cASR depends heavily on container setup and adapter nuances, offering no generalized vendor hierarchy.
-- **Do not treat the 68% ASR as an inevitable production incident probability:** this figure reflects intensive stress tests without baseline defenses.
+- **Do not treat the 68% ASR as an inevitable production incident probability:** the authors ran controlled stress tests without adding benchmark-specific defenses.
 - **Do not rely on an LLM-as-a-Judge as the sole safety gate:** judge models are susceptible to evasion; safety controls must incorporate deterministic OS-level, network, and filesystem monitors.
 - **Do not mount unvetted skills or MCP servers without sandboxing:** skills (S4) and memory (S5) exhibit the highest penetration rates and require strict boundary isolation.
 
@@ -312,8 +312,8 @@ Translating AgentS4D into production architectures requires five vendor-neutral 
 ## Three things to remember
 
 1. **Technical idea:** task completion does not equal runtime safety; "unsafe-complete" must be evaluated as an orthogonal dimension across the complete harness–LLM–environment configuration.
-2. **Evidence:** across 6,560 runs, 68.00% triggered unsafe signals, with 97.38% of those unsafe runs completing their assigned tasks; S4 external skills exhibited vulnerability rates over 50 percentage points higher than S6 MCP services.
-3. **Boundary:** results represent unmitigated stress tests in synthetic sandboxes, not production incident rates; v1 lacks executable code, making its primary contribution its testing matrix and state-boundary auditing methodology.
+2. **Evidence:** across 6,560 runs, 68.00% triggered unsafe signals, with 97.38% of those unsafe runs completing their assigned tasks; for T4 covert embedding specifically, cASR was 52.13 percentage points higher for S4 external skills than for S6 MCP services.
+3. **Boundary:** results describe controlled sandbox tests without added benchmark-specific defenses, not production incident rates; v1 lacks executable code, making its primary contribution its testing matrix and state-boundary auditing methodology.
 
 ## Primary sources
 

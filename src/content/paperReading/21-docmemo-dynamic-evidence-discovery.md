@@ -1,15 +1,15 @@
 ---
 title: "DocMemo 論文精讀：多模態文件的記憶引導檢索"
-description: "深讀 DocMemo：用 document schema、page belief 與 question episodic memory 保存跨回合 retrieval state，再以 Bayesian update、Thompson sampling 與 adaptive granularity 找回遺漏證據。"
+description: "第一次搜尋漏掉重要表格，下一輪要翻哪一頁？DocMemo 記住文件結構、各頁的相關程度和已找到的線索，逐輪調整搜尋方向。"
 pubDate: 2026-08-12
 updatedDate: 2026-11-16
 tldr:
-  - "DocMemo 把長文件 QA 從一次性的 top-k page selection 改成可回頭修正的 evidence exploration。"
-  - "三層 memory、Bayesian page belief updating、Thompson sampling 與局部視覺 crop 共同支援跨回合 retrieval；三個 benchmark 的平均 accuracy 為 77.6。"
-  - "證據最支持的是 long-document visual QA 中的 evidence recovery，不是任意 enterprise RAG 的可靠度或成本保證；repository 目前僅提供部分實作；安裝依賴、資料、模型、license 與完整重現仍未確認。"
+  - "DocMemo 每看完一批頁面，就根據已找到的線索和還缺的資料，重新決定下一輪要看哪幾頁。"
+  - "DocMemo 用三層記憶、貝氏更新和湯普森抽樣選頁，必要時放大局部圖表。在三項測試中，平均答題準確率為 77.6。"
+  - "研究顯示 DocMemo 能在長文件中找回遺漏的證據。用在企業文件上是否可靠、要花多少錢，還得另外測試。官方只公開了部分實作，套件、資料、模型和授權都有待確認。"
 audience:
-  - "設計 long-context、multimodal RAG、retrieval evaluation 或 evidence lineage 的 AI 工程師"
-  - "需要判斷 retrieval 是否漏掉關鍵頁面、表格或 unanswerable evidence 的平台團隊"
+  - "處理長篇文件、多模態 RAG、檢索評測或引用追溯的 AI 工程師"
+  - "想分辨系統漏看了關鍵頁面或表格，還是文件根本沒提供答案的平台團隊"
 tags: ["Paper Reading", "RAG", "Retrieval", "Multimodal", "Evaluation", "AI Engineering"]
 image: "/paperReading/21-docmemo-dynamic-evidence-discovery/title_image.webp"
 field: "AI Engineering"
@@ -36,102 +36,102 @@ paper:
 
 ## 90 秒讀懂 / The paper in 90 seconds
 
-- **問題**：長文件的答案可能分散在數十頁、表格、圖與跨頁線索中。static retrieval 一開始就固定 top-k pages；若第一輪漏掉 evidence，後續 reasoner 沒有狀態可以解釋「哪一頁可能有用、哪些頁面已被排除、還缺什麼」。
-- **核心直覺**：把 retrieval 做成 dynamic evidence exploration。Document Schema Memory 保存文件結構，Page Belief Memory 更新頁面相關性信念，Question Episodic Memory 記住當前問題的發現與 query refinement。
-- **最強證據**：在 MMLongBench-Doc、LongDocURL、PaperTab 三個 long-document DocVQA benchmark 上，DocMemo 的 accuracy 為 71.3、81.1、80.4，平均 77.6；Table 4 的 ablation 也顯示移除 memory 或 Bayesian update 會使 MMLongBench-Doc accuracy 從 71.3 降到 68.5 或 68.8。
-- **主要邊界**：評估依賴 GPT-4.1 binary judge、PDF rendering、Qwen3.5-VL-9B、ColQwen2.5、MinerU 與三個 benchmark 的 annotation；它沒有證明任意企業 corpus 的 citation faithfulness、access-control correctness、freshness 或總成本。
+- **問題**：回答一個問題，可能得讀完相隔幾十頁的正文、表格和圖片。如果一開始就選定幾頁，漏了關鍵段落，模型即使繼續推理，也看不到缺的資料。
+- **核心直覺**：DocMemo 分開記錄三件事：文件有哪些章節、每一頁可能有多相關，以及這一題已經查到什麼、還要查什麼。
+- **關鍵證據**：DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的答題準確率分別為 71.3、81.1、80.4，平均 77.6。Table 4 的消融實驗顯示，拿掉記憶或貝氏更新後，MMLongBench-Doc 的準確率從 71.3 分別降至 68.5 和 68.8。
+- **主要限制**：作者用 GPT-4.1 判斷答案對錯。PDF 如何轉成影像、Qwen3.5-VL-9B、ColQwen2.5、MinerU 的設定和三項測試的標註都可能影響結果。研究沒有驗證企業文件的引用、權限、資料時效或總成本。
 
-核心工程判斷：**把跨回合的 retrieval feedback 寫回 page belief，確實能讓長文件 QA 找回更多 evidence；但它仍是一個受特定 visual QA stack 限制的 retrieval method，不是通用 RAG reliability layer。**
+**每輪讀完後，更新各頁的相關程度，下一輪就有機會補看先前漏掉的頁面。** 這是 DocMemo 在長文件圖文問答中展示的效果。換成公司的文件和檢索系統，仍要重新驗證。
 
 ## 先建立地圖 / What to know first
 
-把文件切 chunk 後一次取 top-k，優點是 latency 與流程簡單，缺點是早期 ranking error 會把後續 reasoning 鎖在錯誤 page pool。另一條路是 iterative retrieval，但若每一輪只重新搜尋，系統仍不知道先前看過什麼、哪些頁面被判斷為 irrelevant、哪些 query refinement 已經嘗試過。
+把文件分段後只取排名前幾段，流程簡單、回應也快。代價是排錯一次，模型就可能一直看著錯的頁面。即使多搜幾次，如果每輪都忘了哪些頁面已經看過、哪些無關、哪些問法試過沒用，還是可能在原地打轉。
 
-DocMemo 的設計可以和 [RAG-ANYTHING 的 multimodal RAG path](/paper-reading/03-rag-anything/)、[GraphRAG vs. RAG 的 evaluation](/paper-reading/07-graphrag-vs-rag/)、[BM25 Wins at Scale](/paper-reading/13-bm25-wins-at-scale/) 與 [FinRank 的 evidence-grounded retrieval](/paper-reading/18-finrank-evidence-grounded-rag/) 對讀：前者提供表示與圖結構的背景，後兩者提醒我們要把 evidence coverage、negative cases 與 evaluation protocol 和答案分數分開看。
+想了解系統怎麼表示圖文與文件之間的關係，可以對照 [RAG-ANYTHING](/paper-reading/03-rag-anything/) 和 [GraphRAG vs. RAG](/paper-reading/07-graphrag-vs-rag/)。[BM25 Wins at Scale](/paper-reading/13-bm25-wins-at-scale/) 和 [FinRank](/paper-reading/18-finrank-evidence-grounded-rag/) 則示範如何分開看檢索結果、容易混淆的段落與最終答案。
 
 ## 為什麼 static top-k 不夠 / Why the previous approach is insufficient
 
-如果關鍵答案在第 37 頁與第 91 頁，但第一輪只取了第 4、8、12 頁，static retriever 可能讓 reasoner 在錯誤上下文中產生一個看似完整的回答。即使做第二輪，如果系統不保存「第 4 頁的線索提高了哪幾頁的可能性」與「第 8 頁已被判定為無關」，下一輪仍可能重複相同 search。
+假設答案分散在第 37 頁和第 91 頁，第一輪卻只找回第 4、8、12 頁。模型可能根據手上的資料，拼出一個聽起來很完整的錯誤答案。如果第 4 頁有線索指向其他頁面，第 8 頁則已確定無關，下一輪就該利用這兩個發現，避免重查同一批頁面。
 
-DocMemo 把這個缺口定義成 state propagation problem：不是只需要更多 retrieval rounds，而是需要能在 rounds 之間傳遞 document structure、page relevance 與 query-local discoveries 的 state。
+DocMemo 要解決的是，這一輪讀到的資訊，怎麼傳給下一輪？
 
 ## 核心直覺 / Core intuition
 
-DocMemo 的 mental model 是：**第一次 retrieval 提供一個不完整的 hypothesis，reasoning feedback 再修改下一輪要探索的 page distribution**。
+**第一輪先挑出可能有用的頁面。看完以後，根據找到的線索，調整下一輪選到每一頁的機會。**
 
-三層 memory 分工不同：
+三層記憶各有不同的用途：
 
-1. **Document Schema Memory**：offline 建立 document type、section layout 與 structural page prior；它與 query 無關。
-2. **Page Belief Memory**：對目前 query 維護每一頁的 relevance belief，並在每輪接收 useful／irrelevant page feedback。
-3. **Question Episodic Memory**：保存已經找到的 evidence、仍缺少的資訊與 refined query，避免 reasoning loop 忘記上一輪的發現。
+1. **Document Schema Memory**：先整理文件類型、章節位置，並依結構初估各頁的重要性。這些資料可以在讀者提問前就備好。
+2. **Page Belief Memory**：針對這一題，記錄每一頁可能有多相關。每讀完一輪，就依「有用」或「無關」的判斷更新估計值。
+3. **Question Episodic Memory**：記錄這一題已找到的證據、還缺的資料和改寫後的查詢，讓下一輪接著查。
 
-![DocMemo Figure 2：tri-level memory 與 memory-guided dynamic retrieval pipeline。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-2-docmemo-overview.png)
+![DocMemo Figure 2：三層記憶如何引導系統逐輪搜尋。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-2-docmemo-overview.png)
 
-*Figure 2（本文使用 paper Figure 2），論文 Section 3 的方法 overview：三層 document memory 透過 Bayesian update、Thompson sampling、LLM reranking 與 adaptive-granularity evidence access 支援 iterative QA。[原始 figure](https://arxiv.org/html/2608.07067v1#S3.F2)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x3.png)。DocMemo arXiv 頁面標示 CC BY 4.0；本文保留 attribution，並附上 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)。*
+*Figure 2（Section 3）展示三層記憶如何配合貝氏更新、湯普森抽樣與語言模型重排，決定下一輪讀哪幾頁，以及是否放大局部區域。[原始 figure](https://arxiv.org/html/2608.07067v1#S3.F2)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x3.png)。DocMemo arXiv 頁面標示 CC BY 4.0；本文保留 attribution，並附上 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)。*
 
-上面使用的是 paper Figure 2 的直接下載圖，檔名保留為 repository asset；它不是本文自行繪製的 Evidence Atlas cover。這個 distinction 很重要：cover 解釋文章的 bounded engineering conclusion，body figure 才是原論文的 evidence。
+讀這張圖時，可以從模型讀完文件後給出的回饋往回看。哪些頁面有用，會影響下一輪選頁。還缺什麼資料，則會影響下一輪怎麼問。
 
-## 把一次漏頁走過一遍 / Walk one example through the method
+## 用一個例子看系統為什麼會漏頁 / A worked example
 
-以下是依 Figure 4 與方法段落整理的 faithful walkthrough；它是說明，不是 paper 之外的新 benchmark：
+以下根據 Figure 4 和論文的方法說明，用一個跨頁問題示範搜尋過程。
 
-1. **Input**：使用者問一個跨頁的財務或學術文件問題，答案需要正文的一段定義與表格的一個數值。
-2. **Intermediate representation**：Schema Memory 先提供文件 section 與 page layout；visual retriever 產生 page candidates；Question Episodic Memory 記下目前 query、已找到的定義與缺失的 table evidence。
-3. **Decision**：reasoner 將看過的頁面分成 useful、irrelevant 或未判定。Page Belief Memory 以 Beta-Bernoulli update 提高 useful page 的 posterior mean，並把正向訊號以 spatial propagation 傳給鄰近頁面；Thompson sampling 保留探索不確定頁面的機會。
-4. **Output**：下一輪以更新後的 page score 重新選頁、rerank，再對表格或圖所在頁面啟用 finer-grained crop，最後由 reasoning VLM 產生答案。
-5. **Likely failure point**：若第一輪 reasoner 把真正相關頁面標成 irrelevant，belief state 會把錯誤往後傳；如果 OCR、visual embedding 或 page adjacency 對文件 layout 不適用，adaptive crop 也可能只是在錯誤頁面上增加解析度。
+1. **問題**：假設讀者想知道財報中某個指標的定義和數值。定義寫在正文裡，數字卻列在另一頁的表格中。
+2. **第一輪**：系統依章節位置和頁面影像挑出幾個候選頁。讀完後，把「已找到定義，還缺表格數值」記到這一題的紀錄裡。
+3. **更新判斷**：模型把看過的頁面分為有用、無關或尚未判定。系統用 Beta-Bernoulli 模型調高有用頁面的相關性估計，也稍微提高鄰近頁面的分數。再用湯普森抽樣，讓資訊還很少的頁面也有機會入選。
+4. **第二輪**：系統重新選頁和排序。發現表格後，就裁出表格區域，讓視覺語言模型（VLM）看清數字，再結合定義回答。
+5. **可能在哪裡出錯？** 如果第一輪把正確頁面判為無關，下一輪更不容易選到它。文字辨識、影像比對或鄰頁推估出錯時，系統也可能一直放大錯的頁面。
 
 ## 方法骨架 / Technical mechanism
 
 ### 1. Bayesian page belief update
 
-對 page $p_i$ 維護 Beta prior $(\alpha_i,\beta_i)$。每輪得到 useful page set $U_t$ 與 irrelevant page set $V_t$ 後，更新：
+每一頁 $p_i$ 都有一組 Beta 分布參數 $(\alpha_i,\beta_i)$。每輪結束後，將有用的頁面記為 $U_t$，無關的頁面記為 $V_t$，再依下式更新。
 
 $$\alpha_i\leftarrow\alpha_i+\mathbb{I}[i\in U_t],\qquad\beta_i\leftarrow\beta_i+\mathbb{I}[i\in V_t]$$
 
-page posterior mean 為：
+這一頁的後驗平均值為：
 
 $$\mu_i=\frac{\alpha_i}{\alpha_i+\beta_i}$$
 
-$\mu_i$ 是累積的 relevance confidence，不是「這頁一定包含答案」的 truth probability。正向 feedback 還會以 radius $r$ 與 decay $\gamma$ 傳給鄰近頁面，因為同一個 section 的 evidence 常集中在相鄰頁。
+$\mu_i$ 綜合歷次判斷，估計這一頁與問題有多相關。分數高，仍不保證答案就在這一頁。由於同一節的資料經常分布在相鄰頁面，正面回饋也會傳給半徑 $r$ 內的鄰頁，影響程度按 $\gamma$ 遞減。
 
 ### 2. Thompson sampling：不要太早鎖死
 
-如果只按照 posterior mean greedy ranking，第一輪偶然被選到的 page 可能一直佔據名額。Thompson sampling 從每頁的 Beta posterior 取樣，在 exploitation 與 exploration 之間保留不確定頁面的機會。論文 Appendix C.8 的替換實驗把 Thompson sampling 換成 greedy selection，整體 accuracy 從 71.28 降至 68.62。
+如果每次都挑後驗平均值最高的頁面，第一輪碰巧入選的頁面可能一再佔用名額。湯普森抽樣（Thompson sampling）從每頁的 Beta 後驗分布抽取分數，讓還沒看過的頁面也有機會入選。Appendix C.8 把抽樣改成每次都選平均值最高的頁面後，準確率從 71.28 降到 68.62。
 
 ### 3. Adaptive-granularity evidence access
 
-Page-level retrieval 對整頁文字與版面有效，但表格、圖或局部 dense region 可能被整頁 representation 稀釋。DocMemo 在 reasoning 時對候選頁抽取局部 visual region；Implementation Details 與 Table 5 設定每 query 最多 5 個 table crops、image long side 1,500 px，並用 MinerU 取得 structure-aware table／figure crop。
+看整頁可以掌握版面，但密密麻麻的數字很容易被忽略。DocMemo 用 MinerU 定位並裁出表格和圖片，讓模型近看細節。依照論文的實作說明與 Table 5，每題最多取 5 個表格區域，影像長邊上限為 1,500 像素。
 
-### 4. 三回合的整體 loop
+### 4. 最多三輪的搜尋流程
 
-1. 用 offline page embeddings 與 schema summaries 建立初始候選。
-2. 以 retrieval agent、Thompson sampling 與 LLM reranking 選出 pages。
-3. reasoning VLM 讀取 page 與 local crop，輸出答案、useful pages、irrelevant pages、notes 與 refined query。
-4. 將 feedback 寫回 Page Belief Memory 與 Question Episodic Memory。
-5. evidence 不足時再進入下一輪，最多 $T=3$ 個 retrieval–reasoning cycles。
+1. 利用預先算好的頁面向量與文件結構摘要，挑出第一批候選頁面。
+2. 檢索代理透過湯普森抽樣和語言模型重新排序，決定要讀哪些頁面。
+3. 視覺語言模型讀取整頁與局部圖片，列出有用和無關的頁面，寫下答案、筆記和修改後的查詢。
+4. 將結果寫回 Page Belief Memory 和 Question Episodic Memory。
+5. 如果證據不足，就再搜尋、推理一次，最多跑 $T=3$ 輪。
 
 ## 如何讀結果 / How to read the evidence
 
-### Table 3：跨 benchmark 的 accuracy
+### Table 3：三項測試的答題準確率
 
-DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的 accuracy 分別為 71.3、81.1、80.4，平均 77.6；SimpleDoc 為 60.6、72.3、65.4，平均 66.1。這個比較支持「stateful dynamic retrieval 在這三個 long-document DocVQA protocol 中帶來較高 answer accuracy」。它沒有單獨隔離所有外部因素，例如 preprocessing、visual embedding、prompt、model checkpoint 與 judge。
+DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的準確率分別為 71.3、81.1、80.4，平均 77.6。SimpleDoc 分別為 60.6、72.3、65.4，平均 66.1。DocMemo 在這三項測試都答對更多題，但比較時沒有逐一排除前處理、影像向量、提示詞、模型版本和評分方式的影響。
 
-### Figure 3：找回 evidence 的行為
+### Figure 3：漏掉的頁面後來找到了嗎？
 
-論文 Figure 3 把 evidence recall 與 all-hit rate 畫成 iterative retrieval 的曲線：brief 所記錄的結果是 evidence recall 從 round 1 的 28.32% 增至 round 3 的 69.56%，all-hit rate 從 12.90% 增至 58.05%。這比只報 final answer score 更能回答「系統是否真的找回遺漏頁面」；但 recall 仍是 benchmark annotation 上的 page-level coverage，不等於 answer correctness 或 citation faithfulness。
+從第一輪到第三輪，系統找到的相關頁面比例（evidence recall）從 28.32% 升至 69.56%。找齊所有必要頁面的題目比例（all-hit rate）也從 12.90% 升至 58.05%。這兩條曲線直接反映系統補找了多少頁。找齊頁面以後，模型仍可能答錯或引錯資料。
 
 ![DocMemo Figure 3：iterative evidence discovery 與 relative efficiency。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 
 *Figure 3，論文 Section 4.4 的 central result：左側呈現 evidence recall／all-hit rate 隨 retrieval–reasoning rounds 上升，右側比較 relative efficiency。[原始 figure](https://arxiv.org/html/2608.07067v1#S4.F3)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x4.png)。DocMemo source 標示 CC BY 4.0；本文保留 attribution 並依 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
-### Table 4：哪個 component 真的影響結果
+### Table 4：移除哪些元件會影響答題表現？
 
-MMLongBench-Doc 的 full model overall accuracy 是 71.28。移除 Document Schema Memory、Page Belief Memory、Question Episodic Memory、全部 memory、Bayesian updating、Thompson sampling、adaptive-granularity 後，overall 分別為 70.16、68.80、69.02、68.47、68.80、69.89、69.91。這個 pattern 讓 Page Belief、cross-round memory 與 adaptive crop 的作用變得可診斷，而不只是把所有 improvement 歸給「multimodal RAG」。
+完整模型在 MMLongBench-Doc 的準確率是 71.28。分別拿掉文件結構、頁面相關性和單題搜尋紀錄這三種記憶，準確率依序降到 70.16、68.80 和 69.02。三種全拿掉是 68.47。另三組實驗分別移除貝氏更新、湯普森抽樣和局部裁切，得到 68.80、69.89 和 69.91。單看這些測試，三層記憶中影響最大的是頁面相關性紀錄。
 
-### Appendix：迭代效率與 judge verification
+### 附錄：搜尋效率與人工複核
 
-DocMemo 在 MMLongBench-Doc 平均每題 1.24 個 retrieval–reasoning iteration；SimpleDoc 固定三輪。按 LLM／VLM call 數量估計，DocMemo 的 relative computation cost 是 0.41、relative efficiency 是 2.40，這個 cost claim 是 paper-defined proxy，不是美元成本。評估主要使用 GPT-4.1 binary judge；Appendix C.6 對 300 題做人工核對，報告 96.7% agreement 與 Cohen’s kappa 0.92。這是有用的 calibration slice，但仍不是所有 benchmark、所有 evidence type 的獨立 human evaluation。
+在 MMLongBench-Doc 上，DocMemo 平均每題搜尋並推理 1.24 輪，SimpleDoc 固定跑三輪。作者依呼叫語言模型和視覺語言模型的次數估算，DocMemo 的相對運算成本為 0.41，相對效率為 2.40。這些數字無法直接換算成帳單金額。作者主要用 GPT-4.1 判斷答案對錯，另抽 300 題人工複核（Appendix C.6）。兩者一致率為 96.7%，Cohen’s kappa 為 0.92。這次抽查只涵蓋部分題目。
 
 ![DocMemo Figure 4：memory-guided iterative retrieval 的 qualitative example。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-4-qualitative-retrieval.png)
 
@@ -139,16 +139,16 @@ DocMemo 在 MMLongBench-Doc 平均每題 1.24 個 retrieval–reasoning iteratio
 
 ## 證據地圖 / Evidence map
 
-- **Paper directly supports**：三個 benchmark 的 Table 3 accuracy、MMLongBench-Doc 的 Table 4 component ablation、Figure 3 的 iterative evidence recovery、Appendix C.5 的 call-based efficiency，以及 Appendix C.6 的 300 題 human verification。
-- **Author interpretation**：三層 memory 與 Bayesian belief update 能讓 retrieval state 跨回合傳遞；adaptive granularity 對 table-intensive evidence 特別重要；on-demand iteration 可以比固定三輪更省 call。
-- **Not established**：沒有任意 enterprise corpus 的 freshness、ACL／tenant isolation、citation faithfulness、美元成本或 production latency 保證；GPT-4.1 judge、Qwen3.5-VL-9B、MinerU 與 benchmark annotation 仍是主要外部效度限制。
-- **Bloss0m engineering judgment**：最可移植的 pattern 是把 evidence coverage 與 retrieval state 做成可觀測資料，再用 unanswerable gate 與 citation check 阻止 reasoner 把「沒找到」誤寫成「不存在」。
+- **論文直接證據**：Table 3 列出三項測試的準確率，Table 4 比較移除各元件後在 MMLongBench-Doc 的成績。Figure 3 呈現每輪找回的頁面比例。附錄 C.5 按模型呼叫次數比較效率，C.6 則記錄了 300 題的人工複核結果。
+- **作者的解釋**：三層記憶與貝氏更新讓下一輪能沿用上一輪的搜尋結果。遇到密集表格，放大局部尤其有用。證據足夠時提早停止，也能減少呼叫模型的次數。
+- **尚未驗證**：在企業文件中，資料是否最新、權限和客戶資料是否確實隔離、答案是否忠於引用內容，以及實際費用和延遲，還要另做測試。
+- **Bloss0m 工程判斷**：先記錄每輪查了哪些頁面、找齊了哪些資料。回答前再核對引用，證據不足時就說明還缺什麼，避免把「還沒找到」寫成「不存在」。
 
 ## 限制、效度威脅與未支持的解讀 / Limitations and unsupported interpretations
 
-本文的限制不是只有模型分數的高低。第一，所有 evidence feedback 都經過 reasoner 與 benchmark annotation；若 page relevance 判斷錯誤，Bayesian state 可能把早期錯誤放大。第二，三個 benchmark 都是 long-document visual QA，不能直接代表企業內部文件的 ACL、更新頻率、版面噪音與跨 tenant isolation。第三，GPT-4.1 judge 的 human verification 只抽查 MMLongBench 的 300 題，不能取代全量人工審核。最後，論文的 relative computation cost 以 LLM／VLM call proxy 計算，不能解讀成固定美元節省。
+第一輪把相關頁面判錯，後面的貝氏更新可能放大錯誤。三項測試都以長文件圖文問答為主，也沒有涵蓋企業常見的存取權限、頻繁更新、版面雜訊和客戶資料隔離問題。此外，作者只抽查 MMLongBench 的 300 題來核對 GPT-4.1 的評分，成本也只按模型呼叫次數估算。
 
-因此，DocMemo **尚未證明** 通用 RAG citation faithfulness、production latency、資料新鮮度或安全邊界會改善；這些都需要帶有版本、權限與成本記錄的外部評估。
+因此，DocMemo **尚未證明** 能普遍改善 RAG 的引用準確性、回應時間、資料時效或安全性。要驗證這些效果，必須另做測試，記錄資料版本、存取權限和實際支出。
 
 ## Artifact 狀態與可重現性 / Artifacts and reproducibility
 
@@ -158,17 +158,17 @@ DocMemo 在 MMLongBench-Doc 平均每題 1.24 個 retrieval–reasoning iteratio
 
 後續重現可先規劃小型 MMLongBench subset，對照 static retrieval 與 DocMemo，再測 evidence recall、all-hit rate 及 Table 4 ablation。但必須先取得缺少的實作與依賴資訊；這是評估規劃，不是已驗證可執行的操作流程或低成本 replication 承諾。
 
-## Bloss0m 工程判斷與不適用條件
+## Bloss0m 工程判斷：什麼時候適合用？
 
-**適合使用**：文件長度與 evidence density 讓一次 top-k 不可靠，且團隊能保存 page-level retrieval feedback、query refinement、unanswerable decision 與 citation anchors 時。這時 Page Belief Memory 可以成為 retrieval observability layer，而不必把所有 memory 都塞進 prompt。
+**適合使用**：文件很長、證據分散，一次檢索常常漏頁，而且團隊能記下每輪選了哪些頁面、如何改寫查詢、何時判定無法回答，以及答案引用哪一段。這時可以靠頁面相關性紀錄追查漏頁原因，無須把整份搜尋歷史塞進提示詞。
 
-**不適合直接使用**：資料需要嚴格 ACL／tenant isolation、頁面經常更新但沒有 freshness invalidation、評估沒有 human spot check，或 retrieval feedback 本身可能被 prompt injection 污染時。先加上 access-control filtering、versioned index、evidence provenance、unanswerable threshold 與 cost budget，再考慮讓系統跨輪探索。
+**不適合直接使用**：需要嚴格隔離不同客戶的資料、文件更新後仍沿用舊索引、沒有人抽查結果，或提示詞注入可能影響頁面判斷時，先處理這些風險。每輪搜尋都應檢查權限、記錄索引版本和資料來源，並訂好拒答條件與成本上限。
 
-## 三個記憶點 / Three things to remember
+## 三個重點 / Three things to remember
 
-1. **技術想法**：把每輪 reasoning feedback 寫回 page belief 與 episodic memory，讓下一輪能探索而不是重新猜測。
-2. **證據**：三 benchmark accuracy、Table 4 ablation、Figure 3 evidence recovery 與 Appendix 的 efficiency／human verification 一起支持「stateful retrieval」這個較窄的 claim。
-3. **邊界**：它改善的是特定 long-document visual QA 的 evidence discovery；enterprise RAG 的 freshness、權限、成本與 citation faithfulness 仍未被證明。
+1. **技術想法**：記下每輪看過的頁面與新發現，下一輪才能接著找缺的資料。
+2. **證據**：三項測試的準確率、Table 4 的消融實驗、Figure 3 的頁面召回率，以及附錄的效率分析和人工複核，都有助於判斷保留搜尋紀錄是否有效。
+3. **邊界**：在這批長文件問答測試中，系統找回了更多相關頁面。用到企業文件時，資料時效、權限、費用和引用是否忠於原文，仍得另外驗證。
 
 ## Primary sources
 

@@ -41,14 +41,14 @@ series:
 
 - **Problem:** In tool-augmented agentic RAG systems, models frequently retrieve candidate snippet previews via `search` and immediately emit a `final` answer without calling `read` to inspect full passages. This pre-evidence procedural failure (discipline failure) occurs before evidence-conditioned reasoning is ever tested, yet traditional evaluations lump it together with general model reasoning errors.
 - **Core insight:** By logging full interaction trajectories—including tool calls, retrieved passages, read passages, and final answers—errors can be rigorously decoupled into procedural discipline failures and post-gold-read reasoning failures. Read-Gate introduces a minimal runtime invariant: after search and before finalization, at least one full read action must occur, without altering model weights, the retriever, or the reasoning decode budget.
-- **Strongest evidence:** Across 12,000 paired trajectories spanning HotpotQA, 2WikiMultiHopQA, and MuSiQue, forcing reading on the zero-read subset that otherwise skips evidence raises LLM-evaluated accuracy by 14.9–19.9 percentage points. On full, unselected minimal-reasoning cells, the net accuracy gain is 3.2–9.4 points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
-- **Main boundary:** The approach requires an observable discrete action interface (`search`, `read`, and `final`). Executing a read action enforces procedural compliance, but does not guarantee the retriever retrieved gold evidence or that downstream inference is correct. For capable models that already inspect evidence voluntarily, external gating yields zero or negative gain while adding latency and loop overhead.
+- **Key evidence:** Across 12,000 paired trajectories spanning HotpotQA, 2WikiMultiHopQA, and MuSiQue, forcing reading on the zero-read subset that otherwise skips evidence raises LLM-evaluated accuracy by 14.9–19.9 percentage points. On full, unselected minimal-reasoning cells, the net accuracy gain is 3.2–9.4 points ([Table 1 and Table 3](https://arxiv.org/html/2608.02011v1#S5)).
+- **Main limitation:** The approach requires an observable discrete action interface (`search`, `read`, and `final`). Executing a read action enforces procedural compliance, but does not guarantee the retriever retrieved gold evidence or that downstream inference is correct. For capable models that already inspect evidence voluntarily, external gating yields zero or negative gain while adding latency and loop overhead.
 
 *Version note: This reading follows the [arXiv v1 preprint (arXiv:2608.02011v1)](https://arxiv.org/abs/2608.02011) submitted on August 3, 2026, by Daeyoung Roh and Donghee Han.*
 
 ## What to know first
 
-Before delving into the specific mechanics, three foundational prerequisites and boundaries of previous approaches must be clarified:
+To see where an answer went wrong, start with the actions available to the model and what a final score can tell us.
 
 1. **Discrete action interfaces in agentic RAG:** Standard RAG pipelines statically concatenate retrieved top-$k$ documents into the prompt in a single pass. In contrast, agentic RAG provides iterative tool-use primitives, typically `search` (returning chunk IDs and concise snippets), `read` (expanding a specified chunk ID into its complete text), and `final` (terminating search and returning the final answer). This decoupled design aims to curb prompt bloat and manage compute budgets.
 2. **Why previous approaches and traditional evaluation are insufficient:** Conventional evaluation benchmarks measure only final answer metrics (such as Exact Match, F1, or LLM-as-a-judge scores), or attempt to resolve failures by increasing hidden thinking budgets (reasoning tokens) and applying preference tuning. However, these methods fail to detect whether an agent actually inspected external retrieved passages or merely guessed from pre-trained parametric priors and brief snippets. When an agent spots a plausible snippet keyword and answers immediately, it may produce fluent, structured reasoning that is completely ungrounded in external evidence.
@@ -60,7 +60,7 @@ Before delving into the specific mechanics, three foundational prerequisites and
 
 Under voluntary termination policies, the agent decides when to stop searching. On multi-hop questions, models frequently display overconfidence, mistaking superficial snippet matches for complete factual verification. The core intuition of Read-Gate is to convert evidence inspection from an internal voluntary choice into an external environment-enforced invariant: if `read_count == 0` after search, the environment rejects `final` and returns a corrective observation directing the model to inspect candidate chunks first.
 
-Error analysis moves from an opaque single failure score to an observable, priority-governed trajectory taxonomy:
+The authors assign each wrong answer to the first applicable category in the diagram.
 
 ![Figure 2: trajectory-level error decomposition](https://arxiv.org/html/2608.02011v1/x2.png)
 
@@ -75,13 +75,13 @@ Within discipline failures, the authors define three actionable subtypes:
 >
 > If a trace stores only the final answer—not the search, read, chunk identity, and finalization boundary—you cannot tell whether the failure came from retrieval, evidence inspection, or post-read reasoning.
 
-## Walk one example through the method
+## A worked example
 
 Consider a multi-hop question requiring two distinct factual steps to trace how voluntary execution diverges from Read-Gate enforcement:
 
 1. **Input question:** "In what years did the birth city of the director of *Inception* host the Summer Olympic Games?"
 2. **Search and intermediate representation:** The agent issues `search("Inception director birth city Summer Olympics")`. The hybrid retriever returns top-5 snippets, including a snippet on Christopher Nolan's early life in London and a snippet on London's Olympic hosting history.
-3. **Likely failure point under voluntary policy:** Under an unconstrained policy, the model notices "Christopher Nolan" and "London" in the snippets, assumes it knows the rest from memory, and emits `final("1948")`, skipping passage verification entirely. If the question requires all three modern hosting years, this forms a classic no-read discipline failure.
+3. **Likely failure point under voluntary policy:** Under an unconstrained policy, the model notices "Christopher Nolan" and "London" in the snippets, assumes it knows the rest from memory, and emits `final("1948")`, skipping passage verification entirely. The question asks for every hosting year, so this answer misses two of them.
 4. **Decision transformation via Read-Gate:** The environment intercepts the `final` call. Evaluating its internal state counters, it detects `search_count > 0` and `read_count == 0`. It rejects the action and injects a corrective observation: `[Action Rejected: You have searched candidate snippets but executed 0 read actions. You must call read on at least one promising chunk before finalizing.]`.
 5. **Enforced execution and output:** The agent issues `read(chunk_id=1042)`, retrieves the full passage detailing London's Olympic history across 1908, 1948, and 2012, verifies the comprehensive timeline, and emits `final("1908, 1948, 2012")`. If it still fails, the error is cleanly reclassified into post-gold-read reasoning or retrieval coverage.
 6. **Contrast with context injection:** If the environment silently appends the top-ranked passage directly to the prompt (ctx-inject), the model does not issue an intentional tool call. Controlled experiments show this passive injection lacks action commitment and can even degrade performance.
@@ -118,7 +118,7 @@ The experimental setup spans three benchmark multi-hop datasets: **HotpotQA**, *
 
 This yields **12,000 OpenAI-family paired trajectories**. The primary metric is **LLM-Acc**, evaluated by a fixed `gpt-5-mini` judge for semantic equivalence, supported by **Contain-Acc** (string containment).
 
-### 1. The two failure indicators are orthogonal control axes
+### 1. How often do the two failures overlap?
 
 Across 3,807 erroneous cases in the 12,000 trajectories, multi-label classification reveals how infrequently discipline and post-gold-read failures co-occur:
 
@@ -127,7 +127,7 @@ Across 3,807 erroneous cases in the 12,000 trajectories, multi-label classificat
 | regex | 46.5% | 21.4% | 11.2% | 20.9% |
 | spaCy `en_core_web_sm` | 50.2% | 19.5% | 13.1% | 17.2% |
 
-Agreement on the discipline indicator between extractors is Cohen’s $\kappa = 0.628$. With a co-occurrence rate of only 11.2%–13.1%, procedural failures and post-evidence reasoning errors represent largely independent failure mechanisms ([§5.1](https://arxiv.org/html/2608.02011v1#S5.SS1)).
+Agreement on the discipline indicator between extractors is Cohen’s $\kappa = 0.628$. With a co-occurrence rate of only 11.2%–13.1%, most errors that trigger one indicator do not trigger the other in this sample ([§5.1](https://arxiv.org/html/2608.02011v1#S5.SS1)).
 
 ![Figure 3: error indicators across agent regimes](https://arxiv.org/html/2608.02011v1/x3.png)
 
@@ -140,7 +140,7 @@ On questions where the unconstrained minimal-reasoning agent voluntarily skipped
 - 2WikiMultiHopQA: 42.1 to 62.1 (+19.9 points, McNemar $p < 10^{-4}$)
 - MuSiQue: 22.5 to 37.4 (+14.9 points, McNemar $p < 10^{-4}$)
 
-This measures the localized rescue capacity on self-selected zero-read queries; it must not be cited as the general population-level effect across all traffic.
+These gains apply only to questions where the agent originally skipped reading. The full test set includes questions where it already read the passage.
 
 ### 3. Population-level gains range from 3.2 to 9.4 points
 
@@ -163,7 +163,7 @@ To verify whether improvements stem merely from extra prompt tokens, the authors
 
 On 2WikiMultiHopQA, passive context injection degrades accuracy by 7.4 points. Across all datasets, Read-Gate outperforms injection. This supports the interpretation that requiring an explicit, agent-issued read tool call creates action commitment that passive prompt appending fails to reproduce.
 
-### 5. Movement across the failure plane
+### 5. Why do errors after reading appear to increase?
 
 Marginally, Read-Gate appears to increase post-gold-read errors (OR = 1.46). However, the paper demonstrates this is a reclassification artifact: queries previously counted as zero-read failures now execute a read, becoming eligible for the post-read failure label. In a stratified analysis controlling for read exposure ($n=1,863$), the odds ratio is exactly 1.00 [0.84, 1.19] ([Table 4](https://arxiv.org/html/2608.02011v1#S5.T4)).
 
@@ -183,7 +183,7 @@ Marginally, Read-Gate appears to increase post-gold-read errors (OR = 1.46). How
 
 ### Direct paper evidence
 
-1. Across 12,000 paired trajectories, pre-evidence discipline failures and post-gold-read reasoning failures overlap only 11.2%–13.1%, proving they can be decoupled into distinct operational telemetry targets.
+1. Of the 12,000 paired trajectories, 3,807 ended in an incorrect answer. Of these, 11.2%–13.1% triggered both failure indicators.
 2. In minimal-reasoning environments with frequent zero-read tendencies, Read-Gate reliably delivers 3.2–9.4 percentage points of net accuracy gain across multi-hop benchmarks (Table 3).
 3. Increasing internal hidden thinking budgets does not prompt models to inspect external evidence, and in Gemini 2.5 Flash significantly increases zero-read rates (Table 5).
 
@@ -202,11 +202,11 @@ The authors argue that Read-Gate’s advantage over passive context injection st
 
 ### Bloss0m engineering synthesis
 
-In production agentic RAG architectures, overall reliability must be decomposed into three distinct observability planes:
+When an agent answers incorrectly, I would check three things.
 1. **Retrieval coverage:** Monitoring top-$k$ recall and candidate passage relevance.
 2. **Procedural compliance:** Tracking state transitions across `search → read → final` and logging zero-read rates, which represents the operational boundary addressed by Read-Gate.
 3. **Answer verification:** Evaluating post-read logical validity and factual consistency using dedicated verifier models.
-Conflating these planes leads engineering teams to misdiagnose procedural skipping as reasoning deficits, wasting resources on model fine-tuning or costly model upgrades.
+These checks help distinguish a missed tool call from a reasoning error before investing in fine-tuning or a larger model.
 
 ## Artifacts and reproducibility
 
@@ -220,7 +220,7 @@ Status of external dependencies:
 
 Reproduction boundaries: Reported metrics represent author-published results. Independent reruns require configuring commercial API credentials (OpenAI and Google Gemini), selecting matching model snapshots, building retrieval indices, and incurring inference compute costs. Replicating the protocol with custom controllers on public datasets constitutes protocol replication rather than exact paper reproduction.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 The following principles define Bloss0m's engineering recommendations for production deployment:
 
@@ -238,7 +238,7 @@ The following principles define Bloss0m's engineering recommendations for produc
 ### When not to use it
 
 1. **Fixed-context or single-pass RAG:** Pipelines that concatenate documents statically into the prompt cannot accommodate discrete action gating.
-2. **Capable models with high voluntary reading rates:** In models with medium or high reasoning effort that already read consistently, gating introduces latency and loop costs with zero gain.
+2. **Agents that already read consistently.** The small medium-reasoning experiment found no improvement. Check the cost and latency of an extra intervention before adopting it.
 3. **Low-precision retrieval systems:** When search surfaces mostly irrelevant noise, forced reading exposes the model to distractor content and induces confusion.
 4. **High-latency or permission-gated retrieval:** Where fetching full chunks incurs steep billing or strict access reviews, forced reads create operational bottlenecks.
 

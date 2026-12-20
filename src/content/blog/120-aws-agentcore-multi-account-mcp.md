@@ -1,12 +1,12 @@
 ---
 title: "AWS AgentCore Gateway 跨帳號 MCP：資料留在 LOB，授權留在 Gateway"
-description: "拆解 AWS 的 AgentCore Gateway 多帳號參考架構，追蹤使用者 JWT、Cedar 授權與下游 M2M OAuth 如何分工，並指出 sample 尚未跨過的 production 門檻。"
+description: "拆解 AWS 的 AgentCore Gateway 多帳號參考架構，追蹤使用者 JWT、Cedar 授權與下游 M2M OAuth 如何分工，並說明這套範例正式上線前還需要哪些安全檢查。"
 pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
-  - "Hub-and-spoke 讓 platform account 集中 Agent 與 Gateway；各 LOB 在自己的 AWS account 執行 MCP server，資料不必搬到中央。"
-  - "使用者 JWT 傳到 Gateway，由 Cedar policy 在呼叫前做 per-user 決策；Gateway 到 LOB 則使用獨立 OAuth client-credentials M2M token。"
-  - "AWS sample 明示是 PoC，不供 production 使用；示範帳號權限、公開網路、token audience 與 Gateway ingress 都還要依正式威脅模型收緊。"
+  - "平台帳戶集中管理 Agent 和 Gateway，各業務線（LOB）在自己的 AWS 帳戶執行 MCP 伺服器，資料不必搬到中央。"
+  - "Gateway 根據使用者的 JWT 和 Cedar 政策，判斷這名使用者能否呼叫指定工具；Gateway 到 LOB 則使用獨立 OAuth client-credentials M2M token。"
+  - "AWS 明確說明範例只供概念驗證。上線前要依實際風險收緊示範帳號權限、公開網路存取、token 的適用對象（audience）與 Gateway 的連線限制。"
   - "先以四帳號部署驗證工具契約、身分鏈與失敗情境，再補上 workload 限制、最小權限、稽核、私有網路與正式操作流程。"
 audience:
   - "設計跨 AWS account AI agent、MCP Gateway 與 workload identity 的平台工程師"
@@ -21,9 +21,9 @@ showToc: true
 image: "/blog/120-aws-agentcore-multi-account-mcp/title_image.webp"
 ---
 
-跨部門 Agent 常遇到一個兩難：把各業務線（line of business，LOB）的資料複製到中央，會模糊資料責任與部署界線；讓 Agent 直接跨帳號存取每套資料，又會把權限與 IAM 維運成本推給平台。AWS 在 2026 年 9 月 24 日發布的 [AgentCore Gateway 與 MCP 多帳號 walkthrough](https://aws.amazon.com/blogs/machine-learning/build-a-multi-account-ai-agent-with-agentcore-gateway-and-mcp/)，示範另一個切法：資料與工具留在 LOB account，Agent 與統一工具入口放在 platform account，請求只帶回工具產生的結果。
+跨部門 Agent 常遇到一個兩難：把各業務線（line of business，LOB）的資料複製到中央，會模糊資料責任與部署界線；讓 Agent 直接跨帳號存取每套資料，又會把權限與 IAM 維運成本推給平台。AWS 在 2026 年 9 月 24 日發布的 [AgentCore Gateway 與 MCP 多帳號 walkthrough](https://aws.amazon.com/blogs/machine-learning/build-a-multi-account-ai-agent-with-agentcore-gateway-and-mcp/)，示範了另一種分工方式。資料與工具留在各業務線的帳戶，Agent 和統一的工具入口則放在平台帳戶，請求只帶回工具產生的結果。
 
-這是 AWS 的架構示範，不是 production 驗收證據。其[官方 sample repository](https://github.com/aws-samples/sample-amazon-bedrock-agentcore-banking-mcp-multi-account) 明確標註「Proof-of-concept demo — NOT for production use」，而且使用合成資料。最值得帶走的是信任邊界的分工：**使用者身分在 Gateway 的 Cedar policy 中授權；Gateway 對下游 LOB 使用另一組 M2M 憑證。** 兩條路徑不能混稱為 end-user delegated access。
+這個範例只用來展示架構。其[官方 sample repository](https://github.com/aws-samples/sample-amazon-bedrock-agentcore-banking-mcp-multi-account) 明確標註「Proof-of-concept demo — NOT for production use」，而且使用合成資料。最值得帶走的是信任邊界的分工：**Gateway 用 Cedar 政策檢查使用者權限，再用另一組機器對機器（M2M）憑證呼叫下游服務。** 下游服務收到的是機器身分，並沒有直接取得使用者的委派權限。
 
 ## Hub-and-spoke 把資料所有權與 Agent 控制面分開
 
@@ -40,7 +40,7 @@ flowchart TB
     L --> G --> A --> U
 ```
 
-使用者問題先經 Okta 登入與 web backend。Backend 在輸入及輸出套用 Bedrock Guardrails 的 PII 處理，再把帶有使用者 JWT 的請求交給 AgentCore Runtime 上的 Agent。Agent 將 prompt 送給模型並決定工具需求，之後把原始使用者 JWT 放在 Gateway 請求的 `Authorization` header。JWT 含有 `sub`、群組與 audience 等 claims；Agent 轉送它，並不代表 Agent 自己完成授權判斷。
+使用者先透過 Okta 登入，再從網頁送出問題。Backend 在輸入及輸出套用 Bedrock Guardrails 的 PII 處理，再把帶有使用者 JWT 的請求交給 AgentCore Runtime 上的 Agent。Agent 將 prompt 送給模型並決定工具需求，之後把原始使用者 JWT 放在 Gateway 請求的 `Authorization` header。JWT 含有 `sub`、群組與 audience 等 claims；Agent 轉送它，並不代表 Agent 自己完成授權判斷。
 
 Gateway 用 MCP 語義搜尋與 `tools/list` 對外呈現已註冊 target 的工具。範例也在 Agent 啟動時查 Agent Registry，取得可用 LOB MCP server 的登錄資訊。這是兩個不同的責任：Registry 幫 Agent 找到有哪些 LOB 能力；Gateway 是 Agent 實際連接、發現工具並呼叫 target 的 MCP endpoint。新增 LOB 時，團隊要部署 MCP server、完成 target 與 Registry 設定；Gateway 的下一次工具清單查詢才會看到新工具。AWS 原文稱 Registry 為 Preview，採用前應確認其目前服務狀態與介面支援。
 
@@ -50,7 +50,7 @@ Gateway 收到 user JWT 後，若已關聯 AgentCore Policy engine，便以 Ceda
 
 通過政策的請求會走第二條路徑：Gateway 向 AgentCore Identity 取得 OAuth 2.0 client-credentials access token，然後以該 M2M token 呼叫目標 LOB 的 MCP server。LOB Runtime 的 `customJWTAuthorizer` 依 Okta OIDC 設定驗證收到的 token；MCP server 再用自己的 runtime role 存取同帳戶內的 DynamoDB 或 Knowledge Base。這裡的 token 代表機器用戶端，不會自動攜帶終端使用者的 delegated 權限或資料列層級身分。
 
-因此，這個 sample 的授權模型是「Gateway 用 inbound user JWT 做 Cedar 決策，再用 outbound M2M credential 呼叫 LOB」。AWS 提到 AgentCore Identity 另有 on-behalf-of（OBO）token exchange，可把使用者身分帶到下游，但同一篇文章也說此實作使用 M2M，原因是 sample 使用的 Okta developer account 不支援 OBO。若 LOB 必須自行做 per-user row-level access control，就得另行設計與驗證 OBO 或其他 delegation 流程；不能把本範例的 M2M 描寫成已完成 end-user delegation。
+因此，這個 sample 的授權模型是「Gateway 用 inbound user JWT 做 Cedar 決策，再用 outbound M2M credential 呼叫 LOB」。AWS 提到 AgentCore Identity 另有 on-behalf-of（OBO）token exchange，可把使用者身分帶到下游，但同一篇文章也說此實作使用 M2M，原因是 sample 使用的 Okta developer account 不支援 OBO。如果業務線必須自行判斷每位使用者可讀取哪些資料列，就得另行設計與驗證 OBO 或其他委派流程。
 
 > **花花的工程提醒**
 >
@@ -68,11 +68,11 @@ Sample 的 README 要求 AWS Organizations 下四個同組織的帳戶、四個 
 
 AWS 的 production guidance 指向幾個具體工作：為 LOB Runtime 設定 `allowedWorkloadConfiguration`；依信任邊界使用不同 OAuth audience，避免 token 橫向重用；限制 Gateway 與 Runtime 的網路入口，評估 VPC、PrivateLink 與私有子網；為 Gateway 開啟 CloudWatch Logs data-plane logging，並為 CloudTrail 啟用 AgentCore Gateway data events；將 platform 與 LOB 帳戶的稽核資料集中到專用 logging account。Sample 的 README 也列出 WAF、自訂網域、監控告警、X-Ray、Secrets Manager 輪替與更多 Guardrails 作為待補項目。這些都是待驗證的控制設計，不是把建議欄位補上就自動取得安全保證。
 
-落地前可要求每個 LOB owner 簽核暴露的 MCP tools、輸入輸出 schema、資料分類、runtime role 和 token audience；平台團隊則維護 Gateway target 變更審查、Cedar 測試案例、工具清單快照與版本化評測集。把允許、拒絕、逾時、IdP 失效、MCP server 不可用、工具 schema 變更與 Registry 暫時無法查詢都放進測試矩陣，並確認 trace 能把 user principal、Gateway policy decision、target、tool、M2M client 與結果串在一起，同時遮罩敏感欄位。
+上線前可請各業務線負責人審核對外開放的 MCP 工具、輸入與輸出格式、資料分類、執行角色和 token 的適用對象；平台團隊則維護 Gateway target 變更審查、Cedar 測試案例、工具清單快照與版本化評測集。把允許、拒絕、逾時、IdP 失效、MCP server 不可用、工具 schema 變更與 Registry 暫時無法查詢都放進測試矩陣，並確認 trace 能把 user principal、Gateway policy decision、target、tool、M2M client 與結果串在一起，同時遮罩敏感欄位。
 
 > **花花的判斷**
 >
-> 這個模式有價值的地方，是讓跨帳號整合建立在一致的 MCP 契約與明確的政策入口上，而不是把 LOB 資料搬進中央。它適合當多團隊平台的可部署起點；但只有在 user-to-policy 對應、Gateway-only workload 路徑、帳戶隔離、稽核與故障演練都被實際驗證後，才有資格討論 production readiness。
+> 這個模式有價值的地方，是讓跨帳號整合建立在一致的 MCP 契約與明確的政策入口上，而不是把 LOB 資料搬進中央。它適合當多團隊平台的可部署起點；但上線前，還得確認每位使用者都套用了正確的政策、所有工具請求都經過 Gateway，並實測帳戶隔離、稽核與故障復原機制。
 
 ## 工程團隊可以怎麼採用
 

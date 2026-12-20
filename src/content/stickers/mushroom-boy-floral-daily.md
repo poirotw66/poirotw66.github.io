@@ -1,6 +1,6 @@
 ---
 title: "菇菇男孩與植物的日常"
-description: "喜愛大自然的超萌小男孩登場！從「菇莫寧」到「菇奈」，陪你度過充滿情緒的每一天。無論是驚訝、難過或想去種花，這款貼圖都能完美表達你的心情！"
+description: "早上來句「菇莫寧」，睡前說聲「菇奈」。菇菇男孩有時嚇一跳，有時有點難過，有時只想出門種花。"
 lineStoreUrl: "https://store.line.me/stickershop/product/33080106/zh-Hant"
 image: "preview.webp"
 spriteImages:

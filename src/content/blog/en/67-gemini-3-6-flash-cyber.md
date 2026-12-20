@@ -15,7 +15,7 @@ kind: "article"
 showToc: true
 image: "/blog/67-gemini-3-6-flash-cyber/title_image.webp"
 ---
-As generative AI steps into the "Agentic" era, developers and enterprises are increasingly focusing on three key metrics when building AI Agents for production environments: **higher token efficiency, lower latency, and more reliable task execution performance**.
+When choosing a model for an agent, I’d run the same tasks several times and ask three questions. How many tokens did each task take? How long did users wait? How often did the agent succeed?
 
 In its [July 2026 announcement](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-6-flash-3-5-flash-lite-3-5-flash-cyber/), Google introduced **Gemini 3.6 Flash**, **Gemini 3.5 Flash-Lite**, and the cybersecurity-specialized **Gemini 3.5 Flash Cyber**. It also said pre-training for Gemini 4 had begun.
 
@@ -25,7 +25,7 @@ The useful comparison is across workloads, not a single weakest-to-strongest lea
 >
 > Model selection is not a leaderboard exercise: place fast models, deeper reasoning, and security checks at different gates to balance cost, latency, and risk.
 
-## 1. Gemini 3.6 Flash: A Higher Efficiency, Higher Quality Workhorse Model
+## 1. How many tokens can Gemini 3.6 Flash save on coding and knowledge work?
 
 Gemini 3.6 Flash keeps the general-purpose workhorse role of the Flash family. Google positions it above 3.5 Flash for coding, knowledge work, and multimodal tasks, with fewer output tokens, reasoning steps, and tool calls.
 
@@ -41,7 +41,7 @@ Gemini 3.6 Flash keeps the general-purpose workhorse role of the Flash family. G
 
 ## 2. Gemini 3.5 Flash-Lite: Built for Large-Scale Agentic Workflows
 
-For development scenarios that require massive high throughput and extremely low latency (e.g., agentic search, large-scale document processing), Google launched the fastest model in the 3.5 series: **Gemini 3.5 Flash-Lite**.
+Search services and document processing systems often have to handle many requests at once while keeping individual wait times short. Google describes **Gemini 3.5 Flash-Lite** as the fastest model in the 3.5 family.
 
 ### Core Upgrade Highlights
 * **Vendor-reported speed and price**: Google cites Artificial Analysis for **350 output tokens per second** and lists **\$0.30／\$2.50 per 1M input／output tokens**. These figures qualify the model for testing; they are not your end-to-end task latency or completion cost.

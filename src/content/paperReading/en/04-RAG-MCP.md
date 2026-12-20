@@ -38,8 +38,8 @@ series:
 
 - **Problem:** Placing complete Model Context Protocol (MCP) tool schemas into a Large Language Model's (LLM) prompt leads to severe prompt bloat. It rapidly consumes the context window and introduces semantically adjacent distractors, causing models to misidentify tools or fail in complex downstream reasoning.
 - **Core insight:** Decouple tool discovery from execution. Tool metadata is stored in an external vector index; upon receiving a query, a lightweight retriever fetches a compact candidate set, validates compatibility, and passes only the winning target schema to the execution model, allowing the LLM to focus entirely on argument generation and planning.
-- **Strongest evidence:** On the MCPBench web-search benchmark, RAG-MCP achieves 43.13% ground-truth MCP top-1 selection accuracy while consuming an average of 1,084.00 prompt tokens—substantially outperforming keyword pre-filtering (18.20% accuracy, 1,646.00 tokens) and all-schema prompting (13.62% accuracy, 2,133.84 tokens) (Section 4.2; Table 1).
-- **Main boundary:** The 43.13% figure reflects conditional top-1 routing accuracy on a single-tool web-search slice, not end-to-end task completion or production safety. In an 11,100-candidate needle-in-a-haystack stress test, retrieval precision deteriorates sharply once the registry exceeds roughly 100 tools (Section 4.1; Figure 3). Furthermore, the authors do not provide an end-to-end codebase, candidate snapshot, or permission framework.
+- **Key evidence:** On the MCPBench web-search benchmark, RAG-MCP achieves 43.13% ground-truth MCP top-1 selection accuracy while consuming an average of 1,084.00 prompt tokens—substantially outperforming keyword pre-filtering (18.20% accuracy, 1,646.00 tokens) and all-schema prompting (13.62% accuracy, 2,133.84 tokens) (Section 4.2; Table 1).
+- **Main limitation:** The 43.13% figure reflects conditional top-1 routing accuracy on a single-tool web-search slice, not end-to-end task completion or production safety. In an 11,100-candidate needle-in-a-haystack stress test, retrieval precision deteriorates sharply once the registry exceeds roughly 100 tools (Section 4.1; Figure 3). Furthermore, the authors do not provide an end-to-end codebase, candidate snapshot, or permission framework.
 
 As agent ecosystems expand, an autonomous agent may connect to dozens or hundreds of MCP tool servers. Shoveling every tool definition into the model prompt creates prohibitive context costs and leaves the agent vulnerable to distractors. RAG-MCP applies Retrieval-Augmented Generation to tool discovery. Yet this architectural shift does not eliminate failure; it moves the failure boundary upstream to the retriever. If the ground-truth tool is excluded from the retriever's top candidates, even the most capable execution model has no opportunity to recover.
 
@@ -58,13 +58,13 @@ Understanding the design and boundaries of RAG-MCP requires examining the runtim
 
 Intuitively, traditional all-schema prompting is equivalent to forcing a technician to carry the complete operating manuals for every machine in an industrial plant. RAG-MCP instead places a specialized index at the library entrance: based on the user's issue, it retrieves only the single relevant page and hands it to the technician.
 
-However, inserting a retrieval stage creates an interdependent, conjunctive probability chain. Let $M = \{m_1, m_2, \ldots, m_N\}$ denote the tool registry, and let $q$ represent the user task. RAG-MCP applies a routing policy $r(q, M)$ that forwards only the top-1 schema to the executor. Bloss0m formulates the end-to-end probability of a useful outcome as follows:
+Suppose only one tool can complete the task and the system has one chance to select it. For a query $q$ and registry $M$, RAG-MCP sends only the highest-ranked schema to the model. We can break success down into four events. The system selects the correct tool ($A$), supplies valid arguments ($B$), executes the tool successfully ($C$), and returns the correct answer ($D$). By the chain rule,
 
 $$
-P(\text{useful result}) = P(\text{correct tool retrieved}) \times P(\text{schema/call valid} \mid \text{retrieved}) \times P(\text{tool execution succeeds}) \times P(\text{task answer correct})
+P(A \cap B \cap C \cap D) = P(A) P(B \mid A) P(C \mid A,B) P(D \mid A,B,C)
 $$
 
-This formulation reveals the fundamental risk: **top-1 retrieval recall serves as an inescapable upper ceiling for the entire system**. If the retriever ranks the correct server second, downstream execution failure is guaranteed, regardless of model capability.
+In this setting, **the overall success rate cannot exceed top-1 retrieval accuracy**. If the correct tool comes second, the model never sees it.
 
 Equally important is the engineering intuition that **semantic similarity is not authorization**. Measuring vector proximity between user text and tool descriptions identifies candidate relevance; it provides zero guarantee that the action is authorized, policy-compliant, or safe to execute on external systems.
 
@@ -72,12 +72,12 @@ Equally important is the engineering intuition that **semantic similarity is not
 
 *Figure 1, Section 1 of the paper (inference architecture comparison): left side shows standard MCP injecting all schemas causing prompt bloat, while right side shows RAG-MCP retrieving only relevant tools for the LLM. See the [original Figure 1 anchor](https://arxiv.org/html/2505.03275v1#S1.F1) and [arXiv HTML figure endpoint](https://arxiv.org/html/2505.03275v1/RAG_MCP.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
 
-## Walk one example through the method
+## A worked example
 
 To see how RAG-MCP operates end-to-end, consider a multi-capability request:
 
 1. **Input:**
-   The user issues a request: "Check tomorrow's weather in Taipei and reserve a downtown meeting room with the lowest chance of rain." The global registry contains 5,000 MCP tools, spanning weather forecasts, traffic monitoring, geocoding, room booking, calendar management, and corporate expense payment.
+   The user issues a request: "What's the forecast for Taipei on September 28, 2026? I need the temperature and the chance of rain." The global registry contains 5,000 MCP tools, spanning weather forecasts, traffic monitoring, geocoding, room booking, calendar management, and corporate expense payment.
 2. **Intermediate representation and vector retrieval:**
    A lightweight retriever (such as a Qwen-based embedding model) encodes the task query into a dense vector, performs approximate nearest-neighbor search across the external index of 5,000 tool records, and returns top candidates: `taipei_weather_service`, `meeting_room_booking`, and `geocoding_api`.
 3. **Decision and sanity validation:**
@@ -152,7 +152,7 @@ Figure 3's heatmap demonstrates three distinct operational regimes:
 - **Intermittent failure transition ($31 \le N \le 100$):** Inconsistent purple failure bands emerge as semantically proximate distractors compete for vector rank.
 - **Large-scale breakdown ($N > 100$):** The right half of the heatmap is dominated by pervasive failure, punctuated by occasional isolated islands of success.
 
-The authors attribute this degradation to increased semantic overlap and declining retrieval precision. This negative finding is the paper's most actionable result: **it decisively refutes the premise that vector retrieval enables unbounded tool scaling**. In registries of thousands of tools, descriptions of read versus write operations, production versus sandbox endpoints, and tenant-specific tools collide in embedding space, overwhelming pure vector search.
+The authors attribute this degradation to increased semantic overlap and declining retrieval precision. This helps explain why vector search alone can struggle with large registries. A read operation and a write operation may have nearly identical descriptions, as may production and sandbox endpoints or copies of the same API for different tenants.
 
 ### 2. MCPBench controlled benchmark evaluation (Section 4.2 and Table 1)
 Section 4.2 evaluates performance on the web-search subset of MCPBench using `qwen-max-0125` as the base model. Each baseline undergoes 20 independent trials, allowing up to 10 interaction rounds per trial. Three selection regimes are compared:
@@ -204,7 +204,7 @@ A systematic inspection of source availability and artifact status indicates the
 - **Code and dataset absence:** The paper contains no official GitHub repository, downloadable model weights, pinned candidate pool snapshots, or executable benchmark scripts. Acknowledgements cite an earlier MCP evaluation report ([arXiv:2504.11094](https://arxiv.org/abs/2504.11094)), but that report is not a version-locked RAG-MCP reproduction package.
 - **Reproducibility boundary:** Without candidate server snapshots, candidate ordering scripts, retriever hyperparameters, or exact judge prompts, independent researchers cannot perform a one-command reproduction of the experimental results. The figures analyzed here reflect author-reported outcomes under specialized test conditions.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 Based on architectural mechanisms and empirical constraints, Bloss0m outlines the following engineering recommendations for system design:
 
@@ -215,7 +215,7 @@ Based on architectural mechanisms and empirical constraints, Bloss0m outlines th
 | **Dozens of stable, read-only tools with costly prompt schemas** | **Pilot retrieved discovery in shadow mode** | Closely matches the paper's validated regime; evaluate retrieval recall without endangering live workflows. |
 | **Multi-tenant platforms with strict data segregation** | **Filter deterministically before semantic retrieval** | Vector similarity must never be permitted to bridge authorization or tenant boundaries. |
 | **High-consequence write operations (payments, deletions, config)** | **Do not rely on top-1 RAG routing as the sole gate** | The paper provides zero side-effect safety evidence; explicit approval gates are mandatory. |
-| **Small toolset (<30 tools) with distinct boundaries** | **Retain direct prompt injection or static code routes** | Introducing vector search adds network latency and failure modes with zero measurable gain. |
+| **Small toolset (<30 tools) with distinct boundaries** | **Include all tool descriptions in the prompt or use fixed routing rules** | Introducing vector search adds network latency and failure modes that may outweigh the benefits. |
 | **Rapidly mutating schemas with decentralized ownership** | **Establish schema versioning and contract tests first** | Semantic drift between the vector store and live servers causes silent downstream breakage. |
 | **Ambiguous or underspecified user queries** | **Request user clarification or abstain gracefully** | Forced top-1 selection converts user uncertainty into erroneous, irreversible tool calls. |
 
@@ -238,7 +238,7 @@ Production agent gateways should avoid brittle "vector top-1 directly into execu
 2. **Empirical boundary:** While Table 1 shows clear gains over all-schema prompting (43.13% versus 13.62%), Figure 3 demonstrates that retrieval precision breaks down severely when candidate registries exceed roughly 100 tools.
 3. **Production reality:** Vector similarity is not authorization. Top-1 semantic routing without deterministic security filters, contract validation, and abstention branches creates an unrecoverable single point of failure.
 
-## Next reading
+## What to read next
 
 For foundational work on catalog-scale API retrieval and model fine-tuning, consult the deep dive on the APIBench pioneer:
 - [Gorilla Deep Dive](/en/paper-reading/35-gorilla-llm-connected-with-massive-apis/): How retriever-aware training integrates documentation into both pre-training and inference for massive API catalogs.

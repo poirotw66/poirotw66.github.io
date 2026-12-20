@@ -44,8 +44,8 @@ series:
 
 - **Problem:** Retrieval-Augmented Generation (RAG) paradigms have long been evaluated almost exclusively on single, small-scale benchmarks, obscuring how answer accuracy, index construction overhead, query token expenditure, and serving latency scale nonlinearly as corpus volume expands.
 - **Core insight:** Across EnterpriseRAG-Bench's 28 strictly nested corpus tiers (ranging from 1,144 to 511,959 documents, or 1.7M to 600.8M tokens) with a fixed bedrock and shared reader/judge, an index-free File-System Agent holds a slight advantage at the smallest tier, but crosses over with BM25 around 10 million corpus tokens. Beyond this threshold, traditional BM25 demonstrates robust global candidate discovery, substantially outperforming DenseRAG and raw file-system agency.
-- **Strongest evidence:** On the full 511,959-document matched 150-question resweep, replacing raw directory exploration with a BM25 candidate-retrieval tool (Agent+BM25) raises accuracy from 36.9 to 69.4 while slashing query tokens per question from 895K to 101K (nearly a 9x reduction); native BM25 scores 50.5 on the full ladder, compared to 30.7 for the File-System Agent and 29.9 for DenseRAG (Section 4.2, Section 5.1, Figure 3, Table 1, Table 4).
-- **Main boundary:** EnterpriseRAG-Bench is a synthetic, enterprise-shaped corpus (500 questions, one primary reader/judge) featuring precise named entities and factual trap documents that inherently favor lexical matching; furthermore, official end-to-end execution packages and full datasets remain unconfirmed at verification time. The evidence supports separating global candidate retrieval from agentic reasoning, not an unconditional claim that BM25 beats all alternatives across arbitrary tasks.
+- **Key evidence:** On the full 511,959-document matched 150-question resweep, replacing raw directory exploration with a BM25 candidate-retrieval tool (Agent+BM25) raises accuracy from 36.9 to 69.4 while slashing query tokens per question from 895K to 101K (nearly a 9x reduction); native BM25 scores 50.5 on the full ladder, compared to 30.7 for the File-System Agent and 29.9 for DenseRAG (Section 4.2, Section 5.1, Figure 3, Table 1, Table 4).
+- **Main limitation:** EnterpriseRAG-Bench is a synthetic, enterprise-shaped corpus (500 questions, one primary reader/judge) featuring precise named entities and factual trap documents that inherently favor lexical matching; furthermore, official end-to-end execution packages and full datasets remain unconfirmed at verification time. The evidence supports separating global candidate retrieval from agentic reasoning, not an unconditional claim that BM25 beats all alternatives across arbitrary tasks.
 
 When an enterprise knowledge base grows from thousands of documents to hundreds of thousands, which substrate should handle global candidate discovery, and where should agentic reasoning begin? Prior architectural intuition often assumed that as LLMs gain reasoning and tool-calling capabilities, letting an autonomous agent browse directories or constructing full GraphRAG indexes would provide the ultimate solution. However, this scaling study by Wang et al. demonstrates that the primary bottleneck at scale is not reasoning, but candidate exposure. This reading follows arXiv:2607.26497v3 (submitted 2026-07-29, revised 2026-07-31; a preprint not yet peer-reviewed).
 
@@ -61,14 +61,14 @@ Before interpreting the experimental results, it is essential to understand the 
 2. **Four Core Retrieval Paradigms:**
    - **Lexical Retrieval:** Represented by an inverted index under BM25, requiring zero generative construction tokens.
    - **Dense Retrieval:** Represented by DenseRAG, utilizing Qwen3-Embedding-0.6B to encode chunks into vector space for approximate nearest neighbor search.
-   - **Graph-based Retrieval:** Including HippoRAG 2, MS-GraphRAG, LightRAG, and LinearRAG, which use LLMs to extract entities, relations, and communities into structured graph indexes.
+   - **Graph-based Retrieval:** Including HippoRAG 2, MS-GraphRAG, LightRAG, and LinearRAG, which organize entities and relationships into graphs. LinearRAG uses local entity recognition and embeddings without generative LLM calls.
    - **Agentic Retrieval (File-System Agent):** Builds no index in advance; an LLM policy uses directory tools (`ls`, `grep`, `view`) over multiple rounds of interactive navigation.
 3. **Retrieval-Swap Control:** To isolate whether performance differences stem from the retrieval substrate or agent policy, the authors designed a controlled intervention: holding the agent harness, model, prompt, judge, and 80-call budget constant, while swapping the raw file-exploration tool for a BM25 top-5 retrieval tool (Agent+BM25).
 
 ### Why previous approaches and fixed-scale benchmarks are insufficient
 
-Traditional RAG benchmarks (such as early BEIR, HotpotQA, or standard enterprise POC evaluations) typically evaluate systems on a single fixed corpus size, often between 1,000 and 10,000 documents. This traditional approach suffers from three critical blind spots:
-- **Concealing nonlinear construction costs:** At thousands of documents, GraphRAG's entity extraction costs appear manageable; but as the corpus expands to hundreds of thousands of files, generative token costs and indexing runtime scale rapidly along high-degree power laws.
+Testing RAG on just one corpus size can hide three problems.
+- **Indexing costs:** Extracting entities from a few thousand documents may be affordable. At hundreds of thousands, the same process can exceed the available time and compute budget.
 - **Flattering sequential exploration policies:** In shallow directory structures, an agent without an index can easily stumble across relevant files in a few `ls` and `grep` calls. In a vast corpus, however, thousands of competing directory paths cause any early navigation error to trap the agent in irrelevant subtrees.
 - **Ignoring distractor dilution in vector space:** In dense vector spaces, adding hundreds of thousands of distractor documents significantly dilutes semantic boundaries, causing top-k document recall to deteriorate under heavy noise.
 
@@ -80,16 +80,16 @@ To understand the core findings of this study, one must recognize the fundamenta
 
 In previous architectural patterns, developers frequently assumed that because frontier LLMs excel at multi-step reasoning, giving them raw file access would allow them to investigate repositories just like human systems engineers. Alternatively, teams believed knowledge graphs could capture arbitrary multi-hop relationships, justifying the indexing of entire enterprise corpora into graph structures.
 
-This study's evidence illustrates the geometric reality of search at scale:
-1. **File-System Agent executes a sequential decision policy over an enormous state tree:** Across 511,959 documents, an agent without an index faces tens of thousands of directories. If its first two tool calls enter the wrong folder due to deceptive filenames, subsequent tool calls merely accumulate costs in irrelevant branches. This is a severe error-cascading dynamic.
-2. **BM25's inverted index provides virtually costless global pruning:** Within milliseconds, an inverted index uses term frequency (TF) and inverse document frequency (IDF) to prune a 500,000-document search space down to the top-5 or top-10 most promising candidates. It does not need deep semantic comprehension; as long as documents contain distinctive names, version strings, or policy codes, it exposes them directly to the surface.
-3. **The Agent should act as a judge, not a patrol officer:** The true strength of agentic reasoning lies in inspecting the narrowed 5 to 10 candidates, reconciling version contradictions, verifying completeness across atomic claims, and discarding decoy traps. Asking the agent to perform both global exploration and fine-grained synthesis simultaneously is a misallocation of capability.
+Consider a question about the latest reimbursement policy.
+1. **Browsing files:** If a misleading filename sends the agent into an archive, it may spend most of its budget reading outdated policies.
+2. **Ranking candidates:** An inverted index identifies documents containing the search terms. BM25 ranks them using term frequency, inverse document frequency, and document length. A distinctive policy code can help the current version reach the top few results.
+3. **Comparing evidence:** With a few promising documents in hand, the agent can compare versions, check for missing conditions, and reject misleading drafts.
 
-In short, **BM25 does not out-reason the agent; rather, its global candidate discovery at scale is vastly superior to blind file browsing.** Combining the two (Agent+BM25) pairs BM25's global pruning with the agent's contextual discrimination.
+**Agent+BM25 uses BM25 to narrow the search and the agent to weigh the evidence.**
 
-## Walk one example through the method
+## A worked example
 
-To trace the operational mechanics through a concrete enterprise policy inquiry:
+The following example uses a fictional company policy. The amounts and approval rules are illustrative.
 
 1. **Input:**
    - User Query: "Under Acme's internal operating guidelines, what is the approved exception process and maximum reimbursement limit for remote workstation cybersecurity equipment revised in Q3 2025?"
@@ -127,7 +127,7 @@ Where inverse document frequency is computed as:
 
 $$ \text{IDF}(q_i) = \ln \left( \frac{N - n(q_i) + 0.5}{n(q_i) + 0.5} + 1 \right) $$
 
-Here $f(q_i, D)$ is term frequency, $|D|$ and $\text{avgdl}$ denote document length and mean document length, with parameters configured to $k_1 = 1.5, b = 0.75$. As corpus size $N$ expands to over 500,000 documents, common terms experience severe IDF attenuation while unique domain terms gain substantial discriminative power.
+Here $f(q_i, D)$ is term frequency, $|D|$ and $\text{avgdl}$ denote document length and mean document length, with parameters configured to $k_1 = 1.5, b = 0.75$. Terms that occur in a smaller fraction of documents receive greater IDF weight. This can make a rare project code more useful than a common word.
 
 ### 3. Seven native retrieval pipelines
 
@@ -183,7 +183,7 @@ The primary barrier for graph-based retrieval in large corpora is pre-deployment
 
 During inference, BM25, DenseRAG, and HippoRAG 2 consume approximately 5.8K, 4.9K, and 6.5K query tokens per question, governed by the shared top-5 reader prompt.
 
-In contrast, the File-System Agent scales from 226K tokens per question on the bedrock to 343K tokens at $N=21,614$ (nearly 60x BM25). Its budget exhaustion rate (hitting the 80-call limit) reaches 15% at $N=131,876$ and 31% at full scale. Critically, the authors show that accuracy degrades even among questions that complete within the 80-call budget, confirming that performance decline is driven by state-space disorientation rather than arbitrary truncation.
+In contrast, the File-System Agent scales from 226K tokens per question on the bedrock to 343K tokens at $N=21,614$ (nearly 60x BM25). Its budget exhaustion rate (hitting the 80-call limit) reaches 15% at $N=131,876$ and 31% at full scale. Critically, the authors show that accuracy degrades even among questions that complete within the 80-call budget, so hitting the call limit explains only part of the decline.
 
 ### 4. Question-type breakdown: BM25 is not a silver bullet (Section 4.5, Figure 5)
 
@@ -236,7 +236,7 @@ The following represent causal explanations offered by the study's authors:
 The following assertions are **unsupported by the evidence and must not be assumed**:
 1. **"BM25 is universally superior to dense or graph retrieval across all enterprise domains."** The benchmark emphasizes named entities and factual contradictions, favoring lexical match. Performance under extensive synonymy, colloquial phrasing, or multilingual queries was not demonstrated.
 2. **"GraphRAG lacks production utility."** Graph pipelines were truncated due to single-instance compute budgets, not fundamental synthesis failure. With batch processing or incremental extraction, relational advantages remain plausible.
-3. **"Agentic workflows are obsolete."** Agent+BM25 achieved the benchmark's highest overall score (69.4), underscoring the value of agency once candidates are retrieved.
+3. **"Agentic workflows are obsolete."** On the 150-question full-corpus retest, Agent+BM25 scored 69.4 compared with 54.8 for BM25 with a one-shot reader.
 4. **"Benchmark results transfer directly to enterprise production."** The synthetic corpus does not capture real-time updates, tenant isolation, or enterprise ACL hierarchies.
 
 ### Bloss0m engineering synthesis
@@ -254,13 +254,13 @@ Public artifact verification as of **2026-08-09**:
 - **Study Execution Package:** Paper-specific internal directories (`results/...`, `scripts/...`) and exact container images mentioned in Appendix L/M are not included in the public archive.
 - **Reproduction Scope:** The metrics cited in this reading reflect author-reported results from arXiv:2607.26497v3; an independent 28-tier replication was not conducted. Teams seeking local verification should download the official benchmark and evaluate a targeted subset (e.g., 1K, 10K, and 50K documents) across BM25 and Agent+BM25 controls.
 
-## Bloss0m engineering judgment and when not to use it
+## Bloss0m’s engineering assessment: when does this approach fit?
 
 We outline the following operational principles and boundary conditions for engineering adoption:
 
 ### 1. When to adopt a BM25-first + downstream agent architecture
 - **High Entity Density:** Workloads involving technical documentation, part catalogs, API references, or Jira issues where exact identifiers provide reliable retrieval anchors.
-- **Strict Latency and Token Budgets:** Production systems requiring sub-second responses and low serving costs, where one-shot BM25 keeps query contexts within 6K tokens.
+- **Strict Latency and Token Budgets:** A one-shot BM25 reader averaged about 5.8K tokens per question in this study. Measure latency and token use on your own workload before setting limits.
 - **Granular Access Control (ACL):** Environments requiring boolean permission filtering, which executes efficiently inside inverted search engines like Elasticsearch or OpenSearch.
 
 ### 2. When not to rely solely on BM25
@@ -289,7 +289,7 @@ We outline the following operational principles and boundary conditions for engi
 - **EnterpriseRAG-Bench Resources:**
   - [EnterpriseRAG-Bench GitHub Repository](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)
   - [EnterpriseRAG-Bench Hugging Face Dataset](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
-- **Bloss0m Internal Routes:**
+- **Further reading on Bloss0m:**
   - [RAG vs. GraphRAG: A Systematic Evaluation](/en/paper-reading/07-GraphRAG-vs-RAG/)
   - [Enterprise RAG Implementation Guide](/en/blog/65-enterprise-rag-guide/)
   - [Agentic RAG Architectural Patterns](/en/blog/07-agentic-rag/)

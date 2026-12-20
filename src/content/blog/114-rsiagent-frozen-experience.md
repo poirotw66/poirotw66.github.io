@@ -1,14 +1,14 @@
 ---
 title: "RSIAgent：模型權重不變，Agent 真的能自我改進嗎？"
 mobileLead: "可以。RSIAgent 把驗證過的操作經驗存進外部記憶，讓同一個模型在後續任務中重用，模型權重維持不變。"
-description: "拆解 RSIAgent 如何用 Curriculum、Actor、Verifier 與 broad-to-deep exploration 建立可重用的 frozen experience，並檢查其 benchmark 證據與重現限制。"
+description: "RSIAgent 讓三個 Agent 分工探索軟體、執行任務與查驗結果，再把經驗存起來供後續任務使用。本文也解釋評測分數怎麼算、為什麼難以重現。"
 pubDate: 2026-09-22
 updatedDate: 2026-09-22
 tldr:
   - "RSIAgent 的 training-free self-improvement 不更新模型權重，而是把經驗、程序、失敗條件與因果線索寫入外部記憶。"
   - "Curriculum Agent 選題、Actor Agent 執行與整理、Verifier Agent 以環境證據獨立檢查，形成 broad-to-deep 的兩階段探索。"
-  - "BRS 建立廣度，DRS 針對目標缺口與邊界條件加深；評測前記憶凍結，Curriculum 與寫入都停用。"
-  - "論文的 aggregate 包含選定重試、不同預算與保留的 baseline，並非所有任務的 matched independent rerun；分數應視為系統報告而非普遍能力定律。"
+  - "BRS 先探索多種操作，DRS 再針對弱點與邊界條件練習。評測前，系統會停用 Curriculum Agent，並將記憶設為唯讀。"
+  - "部分任務沿用基準分數，另一些則經過重試，評測預算也不一致。因此總分無法告訴我們每項任務在相同條件下重跑能進步多少。"
 audience:
   - "設計 Agent memory、multi-agent harness 與 computer-use 評測的工程師"
   - "需要判斷 training-free adaptation 是否能進入受控正式環境的技術主管"
@@ -32,7 +32,7 @@ image: "/blog/114-rsiagent-frozen-experience/title_image.webp"
 
 ## Training-free 到底改變了什麼？
 
-論文把問題定義成：給定一個模型參數固定的新環境，Agent 先自主探索並建立 persistent memory，再用這份記憶支援下游任務。這份 memory 不是單純的成功 trajectory 清單，而是試圖保留「在什麼條件下採取什麼行動、造成什麼結果」的環境特定知識；其中也可以包含失敗與修正後的規則。
+論文把問題定義成：固定模型參數後，讓 Agent 自行探索新環境，建立持久記憶，再用這份記憶完成後續任務。這份 memory 不是單純的成功 trajectory 清單，而是試圖保留「在什麼條件下採取什麼行動、造成什麼結果」的環境特定知識；其中也可以包含失敗與修正後的規則。
 
 因此，RSIAgent 的可變狀態至少有三層：
 
@@ -47,30 +47,30 @@ Verifier Agent 是這個設計的關鍵邊界。它直接檢查執行結果、�
 RSIAgent 將 recursive self-improvement 拆成一個多 Agent harness，而不是讓一個長對話無限自我反思：
 
 - **Curriculum Agent**：找出值得探索的方向，包括 prerequisite skill、資訊不足的變體、失敗驅動的練習與 stress test。
-- **Actor Agent**：執行任務、產生可重播的程式化行動，並將已被 grounded 的經驗整理回 memory。
+- **Actor Agent**：執行任務、產生可重播的程式化行動，並把有證據支持的經驗寫進記憶。
 - **Verifier Agent**：從環境回饋判斷要求是否真的滿足，提供 PASS、FAIL 或需要更多證據的訊號。
 
 角色分離的工程價值在於，memory update 不應只依賴模型對自己 trajectory 的敘述。更完整的 Agent 架構還需要把狀態、工具、評測與失敗復原接起來；可先對照 [AI Agent 完整指南](/blog/64-ai-agent-guide/)，再判斷哪些邊界需要獨立 service 或權限。
 
-## Broad-to-deep：先建立地圖，再追蹤裂縫
+## 先廣泛探索，再針對弱點練習
 
 RSIAgent 的核心 curriculum 不是一直重做同一個 task，而是先廣後深。論文稱兩個探索階段為 Broad Recursive Self-exploration（BRS）與 Deep Recursive Self-exploration（DRS），之後才進入 frozen-memory evaluation。
 
-### Phase 1：BRS 建立環境廣度
+### 第一階段：BRS 同時探索多種操作
 
-BRS 會同時提出多個不同方向的 exploration projects，Actor 與 Verifier 平行執行，等一整個 wave 完成後再依結果規劃下一波。官方 reference configuration 給的是 nominal eight-project budget，最多四個 project 並行；這個 budget 在完整 wave 後才檢查，因此實際數量可能超過名目值。
+BRS 一次提出多個探索項目，交給 Actor 和 Verifier 平行處理。等整批完成，再根據結果規劃下一批。官方範例預計執行八個項目，最多四個並行。由於系統每批結束後才核對總數，實際執行的項目可能超過八個。
 
-這個 wave barrier 不是單純為了加速。它讓本輪不同分支先共享結果，再由下一輪 curriculum 找出尚未覆蓋的環境結構、程序與 failure pattern。對工程團隊來說，BRS 比較像建立一張可搜尋的操作地圖，而不是追求一個漂亮的單次成功。
+等同一批的所有結果都出來後，Curriculum Agent 才能比對各個分支，找出還沒探索過的環境結構、操作程序與出錯情況。對工程團隊來說，BRS 比較像建立一張可搜尋的操作地圖，而不是追求一個漂亮的單次成功。
 
-### Phase 2：DRS 對準難點與邊界
+### 第二階段：DRS 針對難點與邊界條件練習
 
-DRS 改成 sequential loop。Curriculum Agent 會根據 target attempt、Verifier feedback 與 Actor 的 learning diagnosis，挑選更可能暴露 hidden constraint、corner case 或錯誤解讀的練習。每次驗證後先更新 memory，再決定是否需要下一次 target attempt 或補充 project。
+DRS 改成一次做一項練習。Curriculum Agent 會參考目標任務的執行結果、Verifier 的回饋和 Actor 對學習進度的判斷，挑出有助於發現隱藏限制、特殊情況或誤解的練習。每次驗證後，系統先更新記憶，再決定要重試目標任務，還是安排補充練習。
 
 成功不會自動終止 DRS；系統要由 curriculum review 判斷是否還有值得學的內容。這使 DRS 能把「成功但不穩定」當成下一個問題，而不是把第一次 PASS 誤認成學習完成。
 
-### Phase 3：凍結經驗，再做測試
+### 第三階段：凍結經驗，再做測試
 
-探索結束後，memory 被 freeze，Curriculum Agent 與所有 memory update 都停用。Actor 只能取用既有的程序、條件與 failure lessons；Verifier 仍檢查最終執行是否滿足要求。官方 lifecycle 也會 reset environment，並把 benchmark evaluator 放在 Actor–Verifier loop 之外。
+探索結束後，系統會停用 Curriculum Agent，並禁止更新記憶。Actor 只能查閱先前記錄的操作程序、適用條件與失敗經驗，Verifier 則繼續檢查最終結果是否符合要求。官方流程也會重設環境，由 Actor 和 Verifier 以外的評分器計算基準測試成績。
 
 這個階段才是「frozen experience」的可測量版本：評測時不能偷偷把新成功寫回資料庫，否則你測到的是持續適應的系統，不是固定經驗能否泛化。
 
@@ -78,9 +78,9 @@ DRS 改成 sequential loop。Curriculum Agent 會根據 target attempt、Verifie
 >
 > 記憶凍結必須是可檢查的 lifecycle boundary：要保存 freeze 前後的版本、hash、寫入狀態與 evaluator 入口，否則「沒有更新」只是一句 prompt。
 
-## Demos 與 benchmark pins：證據要分層看
+## 公開範例能驗證什麼？
 
-官方 repository 展示 FreeCAD、OSWorld 與 Agents’ Last Exam（ALE）等整合與案例，並固定 OSWorld-V2 的 `v2026.08.08` release 與 ALE 的公開 commit。這些 pins 對重現環境很有幫助；repository 也提供 smoke checks，檢查 immutable memory、Verifier isolation、candidate replay 與 checkpoint rollback。但 smoke check 驗證的是 runtime 機械，不是完整 benchmark 分數。
+官方 repository 展示 FreeCAD、OSWorld 與 Agents’ Last Exam（ALE）等整合與案例，並固定 OSWorld-V2 的 `v2026.08.08` release 與 ALE 的公開 commit。這些 pins 對重現環境很有幫助；repository 也提供 smoke checks，檢查 immutable memory、Verifier isolation、candidate replay 與 checkpoint rollback。這些基本測試只能確認執行機制是否正常運作，無法驗證完整的評測分數。
 
 論文報告的兩組 aggregate 如下。這裡只保留較能反映方法差異的 partial score 與 binary accuracy，並把 `w/o RSI` 和 RSIAgent 放在同一表中：
 
@@ -91,13 +91,13 @@ DRS 改成 sequential loop。Curriculum Agent 會根據 target attempt、Verifie
 
 這些數字支持一個比較窄的結論：在作者指定的 harness、探索設定與報告口徑下，外部記憶與兩階段探索帶來了系統層級的改善訊號。它們不支持「固定權重 Agent 普遍超越所有 frontier model」這種更大的結論。尤其 ALE 的 binary score 是 50.75，論文同表的 GPT-6 Astra 是 52.24；partial 與 binary 也不能互相代替。
 
-## 為什麼 aggregate 不能當成 matched rerun？
+## 為什麼總分不能當成逐題重測的平均結果？
 
 這是閱讀 RSIAgent 時最容易被標題掩蓋的部分。論文附錄明確揭露了報告範圍：
 
-- OSWorld 的 RSI aggregate 以 41 筆已記錄的 RSI 結果替換對應 baseline，其餘任務保留 baseline；ALE 則是 19 筆 RSI column 加上 48 筆 baseline。
+- OSWorld 有 41 項任務用 RSI 結果取代原本的基準分數，其他任務沿用基準分數。ALE 則有 19 項採用 RSI 分數，48 項沿用基準分數。
 - 額外探索優先分配給 baseline 尚未 full credit、且尚未有 RSI lineage 的任務；已經 full credit 的任務沒有被同樣地擴展探索。
-- 記錄中包含 selected retries、不同 evaluation budget、local corrected grades 與 protocol variants。這不是每個 task 都用相同預算、獨立重跑，再對 matched pairs 取平均。
+- 紀錄中有些任務經過重試或在本機修正分數，評測預算和流程也不盡相同。因此，不能把總分當成每題都以相同預算獨立重跑後的配對平均值。
 - 沒有新探索的任務仍留在 benchmark denominator，但保留的 baseline 不是獨立 RSI evaluation。OSWorld 的 T082 還因 setup failure 依報告規則被算成 zero。
 
 因此，aggregate 的解讀應該是「這套報告流程在一組選定且部分補齊的任務上，呈現出改善」，而不是「RSI 對每個任務都造成同等改善」。如果要把結果拿來作為內部採購或模型選型證據，至少要另外保存 task cohort、是否真正執行 RSI、retry 次數、預算、grader 版本與 missingness。
@@ -106,13 +106,13 @@ DRS 改成 sequential loop。Curriculum Agent 會根據 target attempt、Verifie
 >
 > RSIAgent 最有價值的不是「不用 training 就贏過誰」，而是示範如何把探索成本轉成可審查的經驗資產；沒有 matched reruns 與第三方重跑，分數只能支持方法可行性，不能直接支持普遍優勢。
 
-## 失敗分析比成功案例更接近工程真相
+## 哪些錯誤會跟著記憶留到下一次？
 
 論文的 failure analysis 把限制拆成三類，且三者會互相放大：
 
-1. **探索沒有打中弱點**：如果練習沒有挑戰真正負責失敗的判斷，memory 會看似成長，卻沒有修掉 target-specific weakness。
-2. **Verifier 接受不完整成果**：Actor 產生了輸出，不等於所有 task requirement、欄位值與 artifact discrepancy 都被檢查。錯誤的 PASS 會把問題送進下一輪 learning。
-3. **Memory consolidation 不可靠**：一個未充分驗證的解讀可能被整理成可重用規則，讓之後的 task 重複採用錯誤條件。
+1. **練習沒選對**：如果練習避開了上次判斷錯誤的環節，累積再多記憶也無法解決原本的問題。
+2. **Verifier 接受不完整的成果**：Actor 交出結果後，Verifier 可能漏查部分需求、欄位值或成品差異。一旦誤判為 PASS，這些錯誤就可能被帶進下一輪練習。
+3. **整理記憶時出錯**：如果把尚未驗證的解讀寫成通則，後續任務就可能反覆套用錯誤條件。
 
 這三點也說明為什麼「多試幾次」不是充分的 self-improvement 策略。若 curriculum 選錯題、Verifier 看錯證據，retry 只會增加成本，甚至把錯誤寫得更牢。正式環境還要考慮 Agent 執行程式、存取軟體環境與保留資料時的未預期操作、未授權存取與隱私外洩風險。
 

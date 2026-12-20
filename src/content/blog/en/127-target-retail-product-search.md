@@ -1,5 +1,5 @@
 ---
-title: "Target Retail Product Search: Constrain Semantic Recall with Precision and Experiments"
+title: "How Target Combines Keyword and Vector Search to Find the Right Products"
 description: "An engineering analysis of Target's lexical and vector retrieval, attribute controls, weighted interleaving, and the evidence limits behind its reported gains."
 pubDate: 2026-09-29
 updatedDate: 2026-09-29
@@ -45,7 +45,7 @@ The vector channel is meant to supplement recall, not replace lexical retrieval.
 
 ## Model selection: start small, then adapt it to retail behavior
 
-Target first compared pretrained encoders using 5,000 human-labeled commerce queries, each with about 200 candidate products, and NDCG. e5-large-v2 scored 0.7825 average NDCG; e5-small-v2 scored 0.7757, a difference of just 0.0068. The team selected e5-small-v2, with about 33 million parameters and 384-dimensional output, as the fine-tuning base to keep inference costs lower while retaining similar offline relevance. This human-relevance benchmark was used for model selection and should not be compared directly with later fine-tuning experiments based on interaction labels.
+Target first compared pretrained encoders by their NDCG scores on 5,000 shopping queries. Human reviewers rated about 200 candidate products per query. e5-large-v2 scored 0.7825 average NDCG; e5-small-v2 scored 0.7757, a difference of just 0.0068. The team selected e5-small-v2, with about 33 million parameters and 384-dimensional output, as the fine-tuning base to keep inference costs lower while retaining similar offline relevance. This human-relevance benchmark was used for model selection and should not be compared directly with later fine-tuning experiments based on interaction labels.
 
 The team then prepared about 20 million query–product labels from anonymized, aggregated interactions across web and mobile, stratified by category and query frequency. Positive scores combined clicks, add-to-cart events, and conversions, with stronger purchase-intent signals weighted more heavily; the weights and decision thresholds were withheld for business confidentiality. Negatives included products shown without any engagement and similar products that were often retrieved but were not positives. The latter matter because the model must learn not only what looks relevant, but also how to distinguish close misses.
 
@@ -65,7 +65,7 @@ In the report's offline vector-retrieval experiment, Precision@1 was 0.890 and P
 
 ## RRF versus weighted interleaving: preserve rankings when lists overlap little
 
-Target compared reciprocal rank fusion (RRF) with weighted interleaving. RRF adds scores based on each item's rank, avoiding the need to calibrate BM25 scores against cosine similarity. But an item present in both lists receives an agreement advantage. When lexical and vector lists have little overlap, that agreement signal is limited. Weighted interleaving instead draws each position from one channel according to a global weight, taking that channel's highest-ranked item not already included. It preserves each channel's internal order while allocating positions to both.
+Target compared reciprocal rank fusion (RRF) with weighted interleaving. RRF adds scores based on each item's rank, avoiding the need to calibrate BM25 scores against cosine similarity. An item that appears on both lists gets a boost. When lexical and vector lists have little overlap, that agreement signal is limited. Weighted interleaving instead draws each position from one channel according to a global weight, taking that channel's highest-ranked item not already included. It preserves each channel's internal order while allocating positions to both.
 
 This is not a general rejection of RRF. Target reports that its two lists had low overlap and that weighted interleaving performed better in its A/B tests. With the first fine-tuned model, RRF produced relative changes of -0.85% in click-through rate and -1.20% in order conversion versus the baseline. Switching to weighted interleaving produced +0.40% and +0.74%. The team used successive explore-then-commit experiments to select the channel weights, which were not disclosed. Other catalogs may have different overlap, ranking quality, and shopper preferences, so they still need their own comparison.
 
@@ -86,7 +86,7 @@ This helps explain why a larger model's extra 0.0068 NDCG did not automatically 
 ## Engineering practices other teams can reuse
 
 1. Segment query failures first: exact brands and specifications, synonyms, misspellings, natural language, tail queries, and empty results. “Should we use vectors?” is not a useful requirements definition.
-2. Make lexical candidates, dense candidates, attribute filters, and list merging independently observable and ablatable. Track which stage recovers recall and which constraints remove relevant items.
+2. Make it possible to inspect and disable keyword retrieval, vector retrieval, attribute filtering, and list merging separately. Track which stage recovers missed products and which filters discard relevant ones.
 3. Use complementary evaluation: human relevance for initial model selection, interaction labels for ranking analysis, and randomized online experiments for behavioral and business impact. Measure conversion and empty results as well as clicks.
 4. Treat fusion as an empirical choice. Measure list overlap, compare RRF, weighted interleaving, or other methods, and record weight versions and traffic conditions.
 5. Report the baseline, experiment duration, relative or absolute changes, traffic size, confidence intervals, and withheld settings. When details cannot be disclosed, limit the claim to the reported deployment context.

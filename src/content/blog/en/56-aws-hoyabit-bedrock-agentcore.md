@@ -1,14 +1,13 @@
 ---
-title: "Building Enterprise-Grade AI Agents on AWS: Bedrock AgentCore and HoyaBit's Journey from POC to Production"
-description: "A summary of the AWS × HoyaBit session: the four major pain points of Enterprise Agentic AI, the Amazon Bedrock AgentCore (Runtime/Memory/Gateway/Governance) technology stack, and how Taiwan's FSC-compliant exchange pushed their voice-trading Agent and enterprise brain platform into production."
+title: "How HoyaBit Uses Bedrock AgentCore for Voice Trading and Contract Review"
+description: "Two workflows from the AWS and HoyaBit session illustrate how AgentCore isolates sessions, manages memory, connects tools, and tracks permissions."
 pubDate: 2026-07-16
 updatedDate: 2026-08-29
 tldr:
-  - "Use AgentCore Runtime to run the agent, Memory to retain context and Gateway to connect tools. Review governance across all three."
-  - "Compare the decisions behind HoyaBit’s voice trading assistant and its internal knowledge platform."
+  - "The trading assistant drafts orders and the contract assistant flags risks. People make the final decisions. Both workflows share deployment, access controls, and monitoring."
 audience:
   - "Enterprise AI / platform engineers and technical leads"
-  - "Decision-makers who need deployable architecture, governance, and risk trade-offs"
+  - "Decision-makers choosing an architecture and weighing governance requirements and risks"
 category: "Enterprise AI"
 tags: ["AI Agent","Enterprise AI","Architecture Patterns","MCP","AWS"]
 cluster: "ai-agent"
@@ -20,66 +19,28 @@ wideHeader: true
 subtitle: "AWS × HoyaBit — From POC Pain Points to Production Agent Platforms on Bedrock AgentCore"
 image: "/blog/56-aws-hoyabit-bedrock-agentcore/title_image.webp"
 ---
-This session was co-presented by **AWS** and **HoyaBit**, Taiwan's first FSC-compliant cryptocurrency exchange. The theme was:
+A customer says, “I want to buy one bitcoin.” The assistant fills in the order and waits for the customer to confirm. A lawyer receives a contract. The assistant looks up internal policies and flags potential risks, leaving the final review to the lawyer.
 
-> **"Building Enterprise-Grade AI Agents on AWS"**
-
-The main focus wasn't just another flashy tech demo, but rather tackling the hardest step for enterprises: pushing AI Agents from **POC (Proof of Concept)** into **Production**—all while handling latency, high concurrency, security governance, and tool integration.
-
-At the event, AWS introduced their **Amazon Bedrock AgentCore** solution, while HoyaBit shared their dual-track practical implementation:
-
-- **External**: Deeply integrating natural language AI Agents into their App to lower the barrier to entry for Web3 trading.
-- **Internal**: Positioning AI as an "enterprise brain" to free engineers from non-core tasks.
-
-You can also read this in comparison with our site's articles: [Amazon × TapPay Agentic Commerce](/en/blog/55-amazon-tappay-agentic-commerce/), [EKS Multi-tenant AI Agent Sandbox](/en/blog/54-eks-multitenant-ai-agent-sandbox-bitoclaw/), and [Enterprise Agentic AI Governance](/en/blog/39-enterprise-agentic-ai-governance/).
+AWS and HoyaBit, a Taiwanese virtual asset exchange, discussed a question these workflows share. When agents from different teams can read sensitive data and use internal tools, who manages access, deployment, and auditing?
 
 > **Huahua in one sentence**
 >
-> Meow! Turning AI into the most powerful brain of the enterprise can not only help process transactions, but also save engineers a lot of time! It’s great to follow the steps of AWS and go online step by step! 🐾
->
-> **Huahua's engineering note**
->
-> When pushing AI Agents into production environments, you can evaluate the Amazon Bedrock AgentCore solution and focus on solving core challenges such as high concurrency latency, tool permission management, and long-term memory management.
+> Trace an order backward. Who requested it, which fields did the agent fill in, and who confirmed it? Those records help you judge readiness for production.
 
-## Session Overview
+Related cases include [Amazon × TapPay Agentic Commerce](/en/blog/55-amazon-tappay-agentic-commerce/), [EKS Multi-tenant AI Agent Sandbox](/en/blog/54-eks-multitenant-ai-agent-sandbox-bitoclaw/), and [Enterprise Agentic AI Governance](/en/blog/39-enterprise-agentic-ai-governance/).
 
-| Section | Focus | Key Takeaways |
-| --- | --- | --- |
-| 1. Trends and Pain Points | Agent evolution and the 4 challenges of POC→Production | Align first on performance/scalability/security/governance |
-| 2. Bedrock AgentCore | Runtime, Memory, Gateway, Governance Services | A map of platform capabilities |
-| 3. HoyaBit External/Internal Implementation | Voice trading App, Enterprise Brain | How to implement in highly regulated scenarios |
-| 4. Platform Architecture and Design Experience | Contract review workflow, Before/After | Map out the workflow first, then discuss models |
+## 1. What should you test after a proof of concept?
 
-## I. Trends and Pain Points in Enterprise Agentic AI Adoption
+The speakers described the shift from users pasting data into a chat to models connecting with other systems through tools such as MCP servers around 2025. By 2026, teams were experimenting with agents that could handle multiple steps. Moving from a proof of concept (POC) to production raises four questions.
 
-### The 3 Stages of Agent Development
+1. **Performance.** How long do users wait for a response?
+2. **Scalability.** If 10,000 people sign in at once, can the system handle their concurrent sessions?
+3. **Security.** Which tools can read sensitive data, and how do you limit access?
+4. **Governance.** How can teams share authentication, authorization, and monitoring?
 
-| Stage | Timeframe | Characteristics |
-| --- | --- | --- |
-| Q&A Mode | Early | Copy-paste, passive content generation |
-| Tool Integration | ~2025 | LLMs integrated with external tools (e.g., MCP Server), entering real work scenarios |
-| Autonomous Collaboration | ~2026 (Current) | Moving towards an era of autonomous Agents capable of fully assisting human work |
+## 2. How Amazon Bedrock AgentCore divides the work
 
-The session used industry forecasts to argue that agents will be embedded into enterprise systems more quickly. This article does not repeat forecast figures that could not be verified from a public primary source. The more important enterprise question is: after embedding agents, who owns performance, scalability, security, and governance?
-
-### 4 Major Pain Points from POC to Production
-
-Most teams look great on Demo Day, but get stuck as soon as they enter the production environment. The session consolidated the pain points into four main areas:
-
-1. **Performance**
-   Is latency low enough? Is the response pacing acceptable to the user?
-2. **Scalability**
-   Can it support ten thousand concurrent online users and high-concurrency Sessions?
-3. **Security**
-   Once the Agent has access to sensitive enterprise data and internal tools, how is the attack surface controlled?
-4. **Governance**
-   When multiple teams are developing multiple Agents, how do you unify management, authentication, and authorization?
-
-> **Editor's Note:** These four points are practically the "minimum passing grade" for an enterprise Agent platform. Merely optimizing prompts or switching to larger models usually cannot solve all four issues at once; what is needed is a platform layer composed of Runtime, Identity, Policy, and Observability capabilities.
-
-## II. The AWS Solution: Amazon Bedrock AgentCore Tech Stack
-
-AWS addressed the aforementioned pain points with **AgentCore**. It can be understood as a set of platform capabilities designed to make Agents "deployable, scalable, and governable," rather than just a single chat API.
+AWS introduced the runtime, memory service, and tool gateway, along with the governance services that support them.
 
 ```mermaid
 flowchart TB
@@ -97,83 +58,44 @@ flowchart TB
   Gateway --> Gov
 ```
 
-### 1) AgentCore Runtime: An Isolatable, Managed Execution Layer
+### Runtime isolates sessions
 
-| Capability | Description | Pain Point Addressed |
-| --- | --- | --- |
-| **Session Isolation** | The underlying layer uses **Firecracker microVMs** for physical isolation of compute, memory, and file systems. | Security / Multi-tenancy |
-| **MCP Server Hosting** | Enables large models to access enterprise ERPs, databases, and other external systems. | Tool Integration |
-| **Multiple Deployment Options** | Container images (ECR) or Zips (S3), auto-generating Endpoints. | POC to Deployment |
-| **Lifecycle** | AWS currently describes the microVM type as scaling from zero to thousands of concurrent sessions with workloads up to 8 hours; the Instances type serves persistent or resource-intensive work with sessions up to 14 days. | Cost / Scalability |
+AgentCore Runtime hosts agents and MCP servers that give models access to enterprise resource planning (ERP) systems and databases. Teams can deploy container images from ECR or ZIP files from S3. The platform creates a service endpoint.
 
-The key is not just "can it run Agents?", but rather: **every Session has clear isolation boundaries and a lifecycle billing model**, making the cost and security narrative viable for production environments.
+AWS documentation describes two options.
 
-### 2) AgentCore Memory: Short-Term State × Long-Term Preferences
+- **microVM** uses Firecracker virtual machines to isolate compute, memory, and file systems across sessions. It can scale from zero to thousands of concurrent sessions, with workloads lasting up to eight hours.
+- **Instances** supports persistent or resource-intensive work, with sessions lasting up to 14 days.
 
-- **Short-Term Memory**: Records single-conversation and Session states.
-- **Long-Term Memory**: Asynchronously extracts conversation content into semantic storage—for instance, remembering a user's preference for a window seat when booking tickets.
+### Memory preserves state and preferences
 
-This allows the Agent to do more than just "get the current turn right," enabling it to remember reusable preferences and facts across Sessions. However, long-term memory also introduces governance issues: what is remembered, who can read it, and whether it can be forgotten, all need to be factored into security and compliance designs.
+Short-term memory tracks the current conversation and work in progress. Long-term memory extracts reusable information in the background, such as a preference for window seats. Teams need to decide what to retain, who can read it, and how users can delete it.
 
-### 3) AgentCore Gateway: Lots of Tools, But Don't Stuff Them All into Context
+### Gateway helps the model find tools
 
-The Gateway is responsible for interfacing with external APIs or AWS Lambdas and features **Semantic Search**:
+Gateway connects external APIs and AWS Lambda functions. When hundreds of tools are available, semantic search can select relevant ones before adding their descriptions to the model’s context. That can reduce token usage and confusion between similar tools.
 
-> Even if there are hundreds of tools on the backend, only the most relevant tools for the current moment are filtered and brought into the Context, preventing context overflow and performance degradation.
+### Shared access controls and monitoring
 
-This point is absolutely critical for production environments. The longer the tool directory, the easier it is to hit two landmines simultaneously: increased token costs, and the model choosing the wrong tool. The Gateway upgrades "tool discovery" from hard-cramming a Prompt into a searchable system capability.
-
-### 4) Security and Governance Services: Making Multi-Team Agents Manageable
-
-| Service | Function |
+| Service | Purpose |
 | --- | --- |
-| **Policy** | Dynamically evaluates whether the Agent has the permissions to invoke external tools. |
-| **Identity** | Complete inbound and outbound authentication. |
-| **Observability** | Out-of-the-box monitoring, integrating with CloudWatch or Dashboards to trace Memory, Identity, and Gateway trails. |
-| **Registry** | Unifies the management of multi-team Agents via Console, SDK, and APIs. |
-| **CLI** | Provides templates to help developers move faster from POC to deployment in production. |
+| Policy | Checks whether an agent can make a specific tool call |
+| Identity | Authenticates incoming requests and manages the identities agents use to access external services |
+| Observability | Traces memory access, authentication, and gateway activity through CloudWatch or dashboards |
+| Registry | Manages agents across teams through the console, SDK, or APIs |
+| CLI | Provides templates for repeatable deployments |
 
-To summarize in one sentence:
+## 3. What work does HoyaBit delegate?
 
-> **Developers focus on business logic; the platform handles hosting, isolation, authorization, and observability.**
+### The trading assistant drafts an order and the customer confirms
 
-This is exactly the organizational benefit that HoyaBit's "Before vs. After Platform Implementation" comparison later aims to prove.
+Trading, deposits, and on-chain transfers each have their own interface. HoyaBit’s voice assistant lets customers describe what they want in the app. In the bitcoin example, the assistant translates speech into order fields and **waits for confirmation before submission**. Customers spend less time looking for the right screen and still have a chance to check the order.
 
-## III. HoyaBit Implementation: AI Dual-Track in a Compliant Web3 Exchange
+### An internal knowledge platform helps staff find information
 
-### Background
+Employees can look up regulations, organize information across departments, and analyze systems. The goal is to reduce the time engineers spend looking up documents and answering repeated questions.
 
-HoyaBit is a virtual asset exchange in Taiwan, compliantly registered with the FSC. Introducing Agents into a regulated industry means the product goals and risk boundaries differ from standard consumer Apps: the goal is to both lower the barrier to entry and retain ultimate human confirmation and audit capabilities.
-
-### External: AI Voice-Driven App
-
-Users can issue commands directly via voice, for example:
-
-> "I want to buy one Bitcoin."
-
-The system automatically generates a trade order using AI, and the user simply performs a final **Human-in-the-loop** confirmation to complete the process. The value lies in:
-
-- Eliminating the learning curve of navigating tedious Web3/Crypto UIs for trading, depositing, and on-chain transfers.
-- Translating complex operations into natural language intent.
-- **Still retaining human confirmation**, preventing the Agent from losing control over direct financial pathways.
-
-This differs from "fully automated trading": it is **intent understanding + order pre-filling + human authorization**, which aligns better with regulated trading scenarios.
-
-### Internal: AI Enterprise Brain
-
-Internally, AI is utilized for:
-
-- Accelerating cross-departmental communication.
-- Querying compliance regulations.
-- Systems analysis and knowledge organization.
-
-The goal is to free engineers from non-development time, refocusing the team's capacity back onto core construction. Lowering external barriers and boosting internal productivity constitute the two primary outlets for the same platform capabilities.
-
-## IV. HoyaBit AI Platform: Workflow Design and Before/After
-
-### Workflow Example: "Contract Review Agent"
-
-Regulated industries are well-suited for using workflows to explain "which steps should be rule-based, and which steps actually need an Agent":
+The contract review workflow shows where a human reviewer comes in.
 
 ```mermaid
 flowchart LR
@@ -184,64 +106,36 @@ flowchart LR
   E --> F[6. Final Legal Review]
 ```
 
-The crucial part of this chain isn't just the addition of an LLM, but rather:
+The assistant uses retrieval-augmented generation (RAG) to find internal policies, queries internal databases through MCP, and searches for external regulations. It summarizes potential risks in a report for legal review.
 
-1. Having retrievable internal rules and data first.
-2. Using MCP to connect to internal systems next.
-3. Performing risk consolidation after supplementing with external regulations.
-4. **Ultimately routing back to a legal review.**
+## 4. What work does the shared platform take over?
 
-The Agent is responsible for accelerating and consolidating, not replacing the node of ultimate responsibility.
-
-### Why Do We Need an AI Platform? Before vs. After
-
-To prevent R&D from spending massive amounts of energy on non-core tasks like environment deployment, security controls, and system monitoring, HoyaBit built a platform based on Bedrock AgentCore:
-
-| Function / Responsibility | Before Platform Implementation | After Platform Implementation |
+| Task | Before | With the AgentCore platform |
 | --- | --- | --- |
-| **Core Developer Focus** | Aside from core logic, had to handle deployments, tool invocations, logs, etc. | Focused solely on Agent core business logic and permission configuration (YAML). |
-| **System Deployment & Hosting** | Handled CI/CD, Container packaging, environment setup manually. | Platform automatically handles CI/CD, ECR pushing, auto-generates Endpoints. |
-| **Security & Governance** | Manually wrote defense code, hard to unify across teams. | Dynamically evaluates tool permissions via Policy & Identity, provides isolation. |
-| **Observability & Evaluation** | Hooked up monitoring manually, hard to trace complete paths. | Built-in Observability and Evaluation, automatically collects Logs/Metrics. |
+| Feature development | Developers also managed deployment, tool calls, and logs | Developers focus on business logic and configure permissions in YAML |
+| Deployment | Each team set up environments, packaged containers, and maintained CI/CD | The platform runs CI/CD, pushes images to ECR, and creates endpoints |
+| Access control | Each team implemented its own checks | Teams share Policy and Identity for tool authorization |
+| Monitoring and evaluation | Separate integrations made end-to-end tracing difficult | Teams share logs, metrics, and evaluation tools |
 
-The essence of a platform is converting the "infrastructure tax of re-doing the basics for every project" into a shared capability.
+Mars, who leads HoyaBit’s AI team, recommended mapping the workflow before selecting a model. Use code for explicit rules and an agent for interpreting text or synthesizing information. Pilot one part of the process, measure changes in time and cost, then decide which capabilities merit a shared service.
 
-### Mars' Key Advice: Map Out the Workflow First, Don't Choose the Model First
+> **Huahua's engineering note**
+>
+> Suppose a contract review drops from two hours to 30 minutes. Does that half hour include the time lawyers spend rereading the original and correcting the report? Use the same start and end points for both measurements.
 
-> Advice from **Mars**, Head of the HoyaBit AI Team:
-> The first task when adopting AI **is not choosing a model, but mapping out the business workflows**. Figure out which checkpoints are suited for Rule-based engines and which checkpoints require an AI Agent. At the same time, avoid directly planning a grandiose platform right out of the gate. It is recommended to start iterating with a small-scale POC, clearly documenting the cost and time savings metrics Before/After (e.g., reducing human review time from 2 hours down to half an hour) to successfully drive enterprise AI transformation.
+## Prelaunch checklist
 
-This passage is arguably the most valuable organizational methodology to take away from the entire session:
+1. Does peak response time meet the target?
+2. Are sessions isolated from one another?
+3. Does tool search return the right tools?
+4. Can the system verify the caller’s identity and authorize each outgoing action?
+5. Can reviewers trace memory access, gateway activity, and tool calls?
+6. Do transactions still require human confirmation?
+7. Do the savings justify the cost of running a shared platform?
 
-1. **Workflow Layering**: Rule engines vs. Agents; don't shove everything to the model.
-2. **Start Small, Scale Up**: Do a POC first, then platformize.
-3. **Let the Metrics Talk**: Before/After time and cost data drive transformation better than slogans.
+## Sources and limitations
 
-## A Checklist to Take Back to Your Team
-
-1. Are you stuck on Prompts, or stuck on the four issues of Latency/Concurrency/Security/Governance?
-2. Does Agent execution have Session-level isolation, or is it sharing a single long-running process?
-3. Are tools all stuffed into the Context at once, or dynamically selected via a Gateway/Semantic search?
-4. Can inbound and outbound Identity and tool Policies be dynamically evaluated?
-5. Does your observability allow for replay of Memory, Gateway, and the complete trajectory of tool invocations?
-6. Do external financial/trading pathways retain a Human-in-the-loop?
-7. Have you used Before/After metrics to prove a POC is worth platformizing?
-
-## Key Takeaways
-
-This AWS × HoyaBit session provided a very complete narrative for enterprise-grade Agents:
-
-> **Models make Agents capable of working; Platform capabilities like AgentCore are what make it safe for Agents to work in production environments.**
-
-- For AWS, the answer lies in Runtime isolation, Memory, Gateway tool governance, and a control plane composed of Policy/Identity/Observability/Registry.
-- For HoyaBit, the answer is lowering external barriers through voice trading, enhancing internal productivity with an enterprise brain, and using a platform to free developers from the infrastructure tax.
-- For any team looking to undergo an enterprise AI transformation, Mars' reminder is the most practical: **map out the workflows and metrics first, then talk about models and grandiose platforms.**
-
-Moving from POC to Production is rarely a contest of who connects to the newest model first, but rather who is first to turn performance, scalability, security, and governance into platform capabilities genuinely shared by the team.
-
-## Sources and Evidence Boundary
-
-HoyaBit's voice-trading flow, enterprise brain, contract-review process, and before/after figures are vendor case claims from the AWS × HoyaBit session; this article does not treat them as third-party outcome validation. AgentCore capabilities and lifecycle limits follow current AWS documentation and may differ from the version shown at the event.
+The voice trading, internal knowledge, contract review, and timing examples come from the AWS and HoyaBit session and lack independent verification. AgentCore features and runtime limits reflect AWS documentation at the time of writing and may differ from the version shown at the event.
 
 - [Amazon Bedrock AgentCore documentation](https://docs.aws.amazon.com/bedrock-agentcore/) — official entry point for Runtime, Memory, Gateway, Identity, Policy, and Observability
 - [Amazon Bedrock AgentCore FAQs](https://aws.amazon.com/bedrock/agentcore/faqs/) — Runtime types, session isolation, MCP/A2A support, and service capabilities

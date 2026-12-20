@@ -171,7 +171,7 @@ $\beta$ controls KL penalty strength; $\gamma$ controls pretraining mix (zero fo
 
 ### Supporting metrics: TruthfulQA, toxicity, and hallucination (Figures 4, 6, 7)
 
-On TruthfulQA, InstructGPT gives answers that are both truthful and informative about twice as often as GPT-3 (Figure 6, Section 4.2). In closed-domain tasks, the respective hallucination rates are 21% and 41% (Section 1). When prompted to be respectful, InstructGPT produces about 25% fewer toxic outputs. Bias measures on Winogender and CrowS-Pairs show no clear improvement. PPO-ptx partially offsets performance losses on public NLP benchmarks such as SQuAD and DROP (Section 4.2).
+On TruthfulQA, InstructGPT gave answers that were both truthful and informative about twice as often as GPT-3 (Figure 6). In API tasks that required sticking to the input, such as summarization and closed-domain QA, the models added unsupported information in 21% and 41% of responses, respectively (Section 1). On RealToxicityPrompts, InstructGPT produced about 25% fewer toxic outputs than GPT-3 when explicitly asked to be respectful. That advantage disappeared without the instruction (Figure 7). Bias measures on Winogender and CrowS-Pairs showed no clear improvement. PPO-ptx partially offset losses on public benchmarks such as SQuAD and DROP (Section 4.2).
 
 ![InstructGPT Figure 4: metadata scores on the API distribution (appropriateness, instruction following, hallucination).](/paperReading/40-instructgpt-human-feedback/paper/figure-4-metadata.webp)
 

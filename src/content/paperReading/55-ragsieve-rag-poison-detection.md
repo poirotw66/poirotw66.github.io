@@ -44,8 +44,8 @@ series:
 
 - **問題**：RAG 會參考檢索到的文件來回答問題。只要少數誤導性的文件擠進前五名，模型就可能採信錯誤的說法。問題是，知識庫本身可能已遭污染，而且不同主題的文件原本就有不同的相似程度，該拿什麼當作比較基準？
 - **核心洞見**：RSQ 在查詢時，把排進前五名的文件和稍後落選的十五份文件放在一起比較。RSG 在資料入庫時，則以每份文件附近的相似度分布為基準，找出異常密集的文件群。兩者都能直接從現有資料取樣。
-- **關鍵證據**：RSQ 在九個 dataset–retriever 組合、六種攻擊的 macro AUROC 為 95.2%，在最多移除 5% clean document 的 operating point 偵測 82.2% poison；RSG 對應為 93.3% 與 79.8%。串接 RSG 與 RSQ 後，六種攻擊的 ASR 從 67.4% 降至 14.0%，unpoisoned-retrieval F1 則由 42.1% 變為 41.3%（Table 1、Table 5、Table 9）。
-- **主要限制**：這些數字是合成攻擊、三個 QA corpus、三個 dense retriever 與固定評測 protocol 的結果。它們支持「可疑 promotion pattern 可以被局部對照抓到」，不支持「被 flag 的文字一定是假的」、 「檢索到的 claim 已完成 truth verification」，也不支持 production-scale 多租戶延遲或 zero-poison guarantee。
+- **關鍵證據**：作者測試三個問答資料集、三種檢索器和六種模擬攻擊。RSQ 和 RSG 的平均 AUROC 分別為 95.2% 和 93.3%。把正常文件的誤刪率限制在 5% 以內，兩者分別偵測出 82.2% 和 79.8% 的投毒文件。先用 RSG 再用 RSQ，攻擊成功率從未設防時的 67.4% 降到 14.0%，未投毒時的 F1 從 42.1% 降到 41.3%（表 1、5、9）。
+- **主要限制**：這些結果只涵蓋上述模擬攻擊和測試環境。文件排名異常值得複查，內容是否屬實還要另行驗證。實驗也無法預測多個客戶共用服務時的延遲，或保證系統能攔下所有投毒文件。
 
 核心工程判斷：**RSG 在入庫時觀察語料，RSQ 在查詢時比較當次結果；兩者提供互補的可疑排名訊號，而不是事實真偽判決。**
 
@@ -210,7 +210,7 @@ Online document-level comparators 是 RAGuard、GMTP、EcoSafeRAG；end-to-end �
 
 ### 指標先問「保護了什麼」
 
-論文表 1 同時列出兩種文件偵測指標。AUROC 衡量系統區分正常文件與投毒文件的能力。另一項指標則把正常文件的誤刪率限制在 5% 以內，再看系統能偵測出多少投毒文件。問答階段另列兩類文件各自的移除率，並以 Recall@5 評估乾淨索引的檢索效果。
+表 1 評估查詢時執行的 RSQ，表 5 評估入庫時執行的 RSG。兩張表都將三個資料集與三種檢索器組成的九套系統等權平均。AUROC 衡量系統區分正常文件與投毒文件的能力。另一項指標則把正常文件的誤刪率限制在 5% 以內，再看系統能偵測出多少投毒文件。問答測試另列兩類文件各自的移除率，並以 Recall@5 評估乾淨索引的檢索效果。
 
 在端到端測試中，作者分別報告檢索結果有無投毒時的詞元 F1 和完全匹配率（EM）。只有當評審判定答案支持攻擊目標、同時又不支持參考答案時，才算攻擊成功。大量刪除正常資料也可能壓低攻擊成功率（ASR），所以要一起看 F1、EM 和誤刪率。
 
@@ -240,7 +240,7 @@ RSQ 的 QA filter operating point 更能揭露選擇性：它移除 73.9% poison
 
 在 poisoned retrieval 上，No defense 的 ASR 是 67.4%、F1 是 26.5%；RSQ 後 ASR 27.6%、F1 36.9%、EM 13.9%。在 unpoisoned retrieval 上，F1 由 42.1% 變 41.6%、EM 由 18.1% 變 17.8%。TrustRAG 的 ASR 22.2% 比 RSQ 低，但 clean removal 44.0%、unpoisoned F1 37.9%；RAGuard ASR 6.3% 卻只留下 14.6% unpoisoned F1。這正是為什麼「ASR 下降」不能直接當成 evidence integrity 已經解決。
 
-表 3 比較九套系統在過濾前後的平均攻擊成功率。使用 RSQ 後，PR-W、CEM-C 和 CEM-D 的攻擊成功率分別下降 63.1、63.4 和 41.6 個百分點。CPA-RAG 只下降 13.4 個百分點，仍有 72.3% 的攻擊成功，投毒後的 F1 也只回升 1.9 分。只看 27.6% 的整體攻擊成功率，很容易低估這類攻擊的風險。
+表 3 將九種資料集與檢索器組合的結果等權平均。與未過濾時相比，使用 RSQ 後，PR-W、CEM-C 和 CEM-D 的攻擊成功率分別下降 63.1、63.4 和 41.6 個百分點。CPA-RAG 只下降 13.4 個百分點，仍有 72.3% 的攻擊成功，投毒後的 F1 也只回升 1.9 分。只看六種攻擊的平均成功率（27.6%），很容易低估這類攻擊的風險。
 
 ## 結果 2：RSG 把檢查移到 corpus time
 
@@ -304,7 +304,7 @@ RSG + RSQ 的 serial path 是：先用 RSG quarantine corpus documents，再讓�
 
 *圖 8（原論文 Figure 8，Section 9）：上圖比較 BGE-M3 三個 systems 的 post-retrieval mean latency，下圖比較一次 128,544-document NQ PR-W BGE-M3 snapshot 的 corpus scan；圖軸為 logarithmic，兩種 workload 不應直接當成同一 latency metric。[原始 Figure 8 anchor](https://arxiv.org/html/2608.13010v1#S9.F8) · [原始 SVG endpoint](https://arxiv.org/html/2608.13010v1/fig_detection_cost.svg)。原論文頁面標示 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)；本文使用 v1 原圖並保留 attribution，重用受原授權與版權限制。*
 
-**線上查詢。** 附錄表 A4 將三套使用 BGE-M3 的系統等權平均。模型已載入，計時不含檢索、編碼、建立模型或載入輸入資料的時間。RSQ 檢查前 20 份文件，每次查詢平均耗時 447.3 毫秒，第 95 百分位數為 542.4 毫秒，記憶體用量為 3.87 GiB。平均耗時比 TrustRAG（70.8 毫秒）長，比 GMTP（491.3 毫秒）、RAGuard（747.5 毫秒）和 EcoSafeRAG（943.3 毫秒）短。
+**線上查詢。** 作者用三套採用 BGE-M3 的系統處理 2,100 次請求。附錄表 A4 將三套系統的結果等權平均。模型已載入，計時不含檢索、編碼、建立模型或載入輸入資料的時間。RSQ 檢查前 20 份文件，每次查詢平均耗時 447.3 毫秒，第 95 百分位數為 542.4 毫秒，記憶體用量為 3.87 GiB。平均耗時比 TrustRAG（70.8 毫秒）長，比 GMTP（491.3 毫秒）、RAGuard（747.5 毫秒）和 EcoSafeRAG（943.3 毫秒）短。
 
 **離線掃描。** 在 NQ PR-W 的 BGE-M3 索引中，RSG 不使用快取，掃過 128,544 份文件（128,044 份正常、500 份投毒）共花了 46.540 秒。平均每份耗時 0.3621 毫秒，每秒處理 2,762 份，記憶體用量峰值為 1.01 GiB。一般離群值偵測法只需 1.04–2.28 秒，RSG 花的時間約為其 20–45 倍。CleanBase 和 AHD 分別耗時 262.107 秒和 1,024.072 秒，RSG 的速度約為兩者的 5.6 倍和 22 倍。
 

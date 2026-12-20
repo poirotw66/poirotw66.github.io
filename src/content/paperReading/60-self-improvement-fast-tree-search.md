@@ -4,7 +4,7 @@ description: "Self Improvement via Fast Tree-search 如何用成對 judge、Brad
 pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
-  - "SIFT 的關鍵不是讓 judge 取代 benchmark，而是在候選 patch 與完整評測之間加入一個便宜、相對性的排序訊號。"
+  - "SIFT 先用成本較低的兩兩比較排出候選版本的優先順序，再把完整評測留到最後。"
   - "每個新版本只和幾個表現較好的舊版本逐一比較。SIFT 用 Bradley–Terry 模型整理勝負紀錄，再參考小型測試的正確率和過去入選次數，決定接下來要改哪個版本、先測哪個版本。"
   - "Polyglot-225 上，Qwen3-Coder-30B 搭配 Qwen3-Coder-480B 評審得 31.1%，改用 gpt-5.4 評審得 32.0%。o3-mini 搭配 gpt-5.4 則得 35.1%。"
   - "TerminalBench 與 SWE-60 的重跑顯示 judge-guided selection 比只看 search accuracy 更可靠，但最強 judge 比 coding backbone 更強，且尚未有公開實作可供獨立重跑。"
@@ -150,7 +150,7 @@ P(i) ∝ exp(-α r_b(i) - β r_a(i) - η log(1 + v_i))
 
 ![SIFT 原論文 Figure 3：Polyglot tree search 的演化進度](/paperReading/60-sift-fast-tree-search/paper/qwen_qwen_tree_search_progress.png)
 
-*圖 3（原論文 Figure 3，Section 4）：Qwen3-Coder-30B configuration 在 30 次 evolution steps 中，Polyglot-50 的搜尋表現與 archive 平均逐步上升；最佳 descendant 的 full Polyglot-225 結果是 31.1%，而不是圖中每個中間點都已完成 full evaluation。原始圖檔：[arXiv Figure 3](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [Section 4 anchor](https://arxiv.org/html/2609.19526v1#S4.F3)。圖表為原文 CC BY 4.0，保留原始 attribution。*
+*圖 3（論文第 4 節）。Qwen3-Coder-30B 經過 30 步搜尋，在 Polyglot-50 上的正確率從 16% 提高到 38%，已保存版本的平均正確率也逐步上升。作者把全部 225 題留到最後評測，最佳版本的正確率為 31.1%。[原圖](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [第 4 節](https://arxiv.org/html/2609.19526v1#S4.F3)。原圖採用 CC BY 4.0 授權。*
 
 ## 實驗一：Polyglot 的結果與成本要一起讀
 

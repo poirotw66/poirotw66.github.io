@@ -94,7 +94,7 @@ ReVerPi 只改動送給模型的內容，原始紀錄仍完整保留。工具輸
 
 ![Figure 3：joint-success stratum 的 per-pair logical token ratio](/paperReading/79-completed-pairs-capped-failures/figures/figure-3-pair-ratios.png)
 
-*Figure 3（論文 pair-ratios 圖）：每一點是 11 組 F 與 P 都答對的配對之 `projected/full` logical-token ratio，虛線、點線和長短虛線分別標出 ratio of sums 0.750、geometric mean 0.883 與 median 1.292（Section 5.4）。圖上的 1 代表兩邊相同；高於 1 表示 P 使用較多 tokens。空心標記與星號指出 fitting cases。這張圖不能替整個 27-run frame 說明成功率。原始 Figure 3 取自 [Zhang, “Completed Pairs Hide Capped Failures,” arXiv v1](https://arxiv.org/html/2609.31381v1)，圖檔位於 [arXiv source archive](https://export.arxiv.org/e-print/2609.31381v1) 的 `figures/pair_ratios.pdf`；依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 重用。*
+*圖 3 只畫出兩種方法都答對的 11 題。每個點代表一題，數值是精簡版（P）的邏輯 token 用量除以完整版（F）的用量。高於 1 表示精簡版用得更多。虛線、點線和點畫線分別標出總用量比 0.750、逐題用量比的幾何平均 0.883 和中位數 1.292。空心方塊與星號標出曾用來擬合規則的題目。這張圖無法告訴我們全部 27 次執行的成功率。原圖出自 [Zhang 的論文第一版 §5.4](https://arxiv.org/html/2609.31381v1)，取自 [arXiv 原始檔](https://export.arxiv.org/e-print/2609.31381v1) 的 `figures/pair_ratios.pdf`，依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
 ## 挑門檻用過的題目，會怎麼影響成績？
 

@@ -174,7 +174,7 @@ Table 1 presents F1 scores (%) using Llama-3.1-8B-Instruct on single-hop NQ and 
 
 ### 2. MultiHop-RAG fine-grained breakdown (Table 2)
 
-Table 2 evaluates accuracy (%) across four distinct query slices in MultiHop-RAG:
+Table 2 reports accuracy (%) for four types of MultiHop-RAG questions, with Llama-3.1-8B-Instruct answering throughout.
 
 | Retrieval Method | Inference | Comparison | Null (Abstain) | Temporal | **Overall** |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -189,7 +189,7 @@ Table 2 evaluates accuracy (%) across four distinct query slices in MultiHop-RAG
 **Critical findings:**
 - **HippoRAG2 takes highest overall:** Achieves 70.27% overall accuracy, maintaining robust performance across both factual inference and relational hops.
 - **Temporal queries benefit from community summaries:** Community-Global (53.34%) and Community-Local (50.60%) dramatically outperform standard RAG (30.70%). Aggregated community reports preserve timeline narratives distributed across documents.
-- **Lower accuracy on unanswerable questions:** On unanswerable queries where the model should abstain, standard RAG achieves 96.01% accuracy, while Community-Global plummets to **19.27%**. Generalized community summaries mislead the generator into hallucinations.
+- **Unanswerable questions.** Standard RAG correctly abstained on 96.01% of these questions, compared with **19.27%** for Community-Global. One possibility is that the model mistakes background information in community summaries for direct evidence.
 
 ![RAG vs GraphRAG Figure 2: Content overlap analysis of retrieved contexts across NQ, HotpotQA, MultiHop-RAG, and NovelQA.](/paperReading/07-GraphRAG-vs-RAG/image_5.webp)
 
@@ -208,15 +208,15 @@ Section 4.3 and Figure 1 demonstrate that adding rerankers (BGE-Reranker-Large) 
 
 ### 5. Impact of the graph construction LLM (Table 5)
 
-Using Llama-3.1-70B on MultiHop-RAG, the authors evaluate how construction LLM capability affects downstream quality:
+Table 5 uses Llama-3.1-70B-Instruct to answer MultiHop-RAG questions. Compare accuracy (%) across rows within this table, since Table 2 used a different model to answer questions.
 
-| Construction Model | Inference | Comparison | Temporal | **Overall** |
-| :--- | :--- | :--- | :--- | :--- |
-| None (Standard RAG) | **94.85** | 56.31 | 25.73 | 65.77 |
-| GPT-4o-mini | 92.03 | 60.16 | 49.06 | 71.17 |
-| **GPT-4o** | 93.63 | **66.59** | **58.49** | **75.08** |
+| Construction model | Inference | Comparison | Null | Temporal | **Overall** |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| None (Standard RAG) | **94.85** | 56.31 | **91.36** | 25.73 | 65.77 |
+| GPT-4o-mini | 92.03 | 60.16 | 88.70 | 49.06 | 71.17 |
+| **GPT-4o** | 93.63 | **66.59** | 81.06 | **58.49** | **75.08** |
 
-On MultiHop-RAG temporal questions with Llama-3.1-70B-Instruct answering, accuracy was 25.73% without a graph, 49.06% with GPT-4o-mini building the graph, and 58.49% with GPT-4o. This comparison cannot isolate how much of the difference came from extraction errors.
+On temporal questions in the MultiHop-RAG benchmark with Llama-3.1-70B-Instruct answering, accuracy was 25.73% without a graph, 49.06% with GPT-4o-mini building the graph, and 58.49% with GPT-4o. The order reversed on unanswerable questions. This comparison cannot isolate how much of the gap came from extraction errors.
 
 ### 6. Efficiency and cost trade-offs (Section 4.6, Table 4)
 
@@ -230,7 +230,7 @@ Resource consumption measured on the MultiHop-RAG dataset:
 
 - **Indexing time.** On MultiHop-RAG (Table 4), vector indexing took 135 seconds. Community-GraphRAG took 5,560 seconds and KG-GraphRAG took 7,702 seconds, about 41 and 57 times as long, respectively.
 - **Retrieval time.** KG-GraphRAG extracts entities and follows links through the graph. Retrieval took 14,434 seconds in Table 4, about 8.4 times as long as standard RAG.
-- **Community retrieval efficiency:** Community-GraphRAG retrieval is faster than standard RAG (1,249s vs 1,724s) because matching high-level summaries sharply restricts candidate evaluation.
+- **Community retrieval.** Community-GraphRAG retrieved community summaries directly and took 1,249 seconds, compared with 1,724 seconds for standard RAG. Table 4 does not give per-query latency.
 
 ### 7. Query-based summarization and evaluation bias (Section 5, Figure 4)
 
@@ -291,8 +291,8 @@ We summarize the adoption criteria and negative indicators into an actionable de
 | **FAQs, definitions, and fact lookup** | **Test dense RAG first** | Standard RAG led on single-hop NQ at 64.78% F1 (Table 1). In the separate MultiHop-RAG test (Table 4), graph indexes took 41–57 times as long to build. |
 | **Strict hallucination prevention / unanswerable query safety** | **Avoid relying on Community-Global alone** | Table 2 shows Community-Global drops to 19.27% accuracy on Null questions (RAG: 96.01%), so test abstention on your own unanswerable queries. |
 | **High-frequency updates (Freshness < 1 hour)** | **Defer Full GraphRAG** | Re-indexing graphs requires hours (Table 4); the study did not measure incremental update times. |
-| **Dense cross-document entity relationships (fraud, medical)** | **Adopt HippoRAG2 (Text-centric Graph)** | Table 2 shows 70.27% overall accuracy, combining graph path discovery with unfragmented raw passage context. |
-| **Corpus-wide macro summarization (market analysis)** | **Evaluate Community-Global with safeguards** | Strong signal on temporal (53.34%) and comparison (64.02%) queries; requires post-retrieval verification to guard against hallucinations. |
+| **Linking people or events across documents** | **Test HippoRAG2** | HippoRAG2 led on overall MultiHop-RAG accuracy at 70.27% (Table 2). Check whether that advantage holds on your documents. |
+| **Building timelines or comparing events across documents** | **Test Community-Global and verify the evidence** | MultiHop-RAG accuracy reached 53.34% on temporal questions and 64.02% on comparisons (Table 2). Neither score measures summary quality. |
 | **Heterogeneous mixed traffic** | **Deploy Selection Router** | Route queries dynamically using a lightweight classifier, directing factual lookups to dense RAG and relational queries to GraphRAG. |
 
 ### When not to use GraphRAG
@@ -305,7 +305,7 @@ We summarize the adoption criteria and negative indicators into an actionable de
 ## Three things to remember
 
 1. **Technical essence:** GraphRAG represents four distinct architectural families (KG-based, Community-based, Text-centric, and Hierarchical), not a single monolithic baseline. Its value lies in providing structural relational priors, not obsoleting vector search.
-2. **Central evidence:** In fair, budget-aligned comparisons, standard vector RAG leads on single-hop facts (NQ F1 64.78%) and correctly abstains on 96.01% of Null queries; HippoRAG2 achieves the best overall multi-hop accuracy (70.27%); Community-Global excels at temporal queries (53.34%) but collapses on unanswerable queries (19.27%), with indexing taking 41 to 57 times as long as standard RAG.
+2. **Results.** Standard RAG led on NQ with 64.78% F1. HippoRAG2 led on MultiHop-RAG with 70.27% overall accuracy. Community-Global scored 53.34% on temporal questions but only 19.27% on unanswerable questions, compared with 96.01% for standard RAG on the latter. The two graph indexes took 41–57 times as long to build as the vector index.
 3. **Engineering boundary:** Never adopt GraphRAG based on an aggregate benchmark score. Segment workloads by evidence topology and deploy a Selection router to keep simple queries on fast, inexpensive vector RAG while reserving graph traversal for complex multi-hop reasoning.
 
 Sketch the index with the [Graph RAG walkthrough](/en/blog/35-graph-rag-llm/), then use the [enterprise RAG guide](/en/blog/65-enterprise-rag-guide/) to select queries for comparison.

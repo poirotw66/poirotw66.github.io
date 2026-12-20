@@ -44,10 +44,10 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 - **Problem:** Early detectors such as R-CNN handled region proposals and classification separately, making it difficult to optimize both stages together. Section 3 reports that R-CNN took over 40 seconds per image. Even Fast R-CNN processed only 0.5 frames per second in Table 1.
 - **Core insight:** Recast detection as **single regression**: one CNN maps the full image directly to spatially separated bounding boxes and class probabilities. The same detection loss trains the whole network end to end (Sections 1–2, Figures 1–2).
-- **Key evidence:** PASCAL VOC 2007 (Table 1, train 2007+2012): **YOLO 63.4% mAP at 45 FPS** (Titan X, no batching); **Fast YOLO 52.7% mAP at 155 FPS**. Same table: Fast R-CNN **70.0% mAP at 0.5 FPS**; Faster R-CNN VGG-16 **73.2% mAP at 7 FPS**. Figure 4: YOLO's top error bucket is **localization at 19.0%**; background false positives are **4.75%** versus Fast R-CNN **13.6%**.
+- **Key evidence:** Four models in Table 1 trained on VOC 2007 and 2012 and ran on the VOC 2007 test set. YOLO reached **63.4% mAP at 45 FPS** on a Titan X without batching. Fast YOLO reached **52.7% mAP at 155 FPS**, Fast R-CNN **70.0% mAP at 0.5 FPS**, and Faster R-CNN with VGG-16 **73.2% mAP at 7 FPS**. Figure 4 examines the top N detections per class, where N is the number of actual objects in that class. Localization errors accounted for **19.0%** of YOLO’s detections in this sample. Background false positives accounted for **4.75%**, compared with **13.6%** for Fast R-CNN.
 - **Main limitation:** Each grid cell predicts two boxes with one shared set of class probabilities. This makes crowded scenes difficult. The model detects 20 VOC classes, cannot segment individual objects, and achieved **57.9% mAP** on the VOC 2012 test set.
 
-**Measure accuracy and speed together.** The original YOLO reached 63.4% mAP at 45 FPS on VOC 2007. Test both numbers again on your own video and hardware.
+**Before deploying a detector, test accuracy and speed together on your own video and hardware.** The 63.4% mAP and 45 FPS figures describe the original YOLO under the conditions above.
 
 > **Huahua in one sentence**
 >
@@ -90,7 +90,7 @@ Ignore the 24-layer laundry list for a moment. A street scene with people, dogs,
 
 At inference, each cell predicts two boxes, giving **98 candidates** (7×7×2) across the image. YOLO multiplies each class probability by the box confidence, filters out low scores, and uses non-maximum suppression (NMS) to remove duplicates. Section 2.3 reports that NMS improved mAP by **2–3%**.
 
-Table 1 compares speed and accuracy on the VOC 2007 test set.
+Both models below trained on VOC 2007 and 2012. Table 1 compares their speed and accuracy on the VOC 2007 test set.
 
 - **Faster R-CNN** proposes regions with an RPN and then classifies them. The VGG-16 version reaches 73.2% mAP at 7 FPS.
 - **The original YOLO** predicts locations and classes in a single network. It reaches 63.4% mAP at 45 FPS.
@@ -101,7 +101,7 @@ Table 1 compares speed and accuracy on the VOC 2007 test set.
 Figure 1 shows how YOLO locates a person, a dog, and a horse in one image.
 
 1. **Input:** RGB image resized to **448×448×3** (Figure 1 step 1).
-2. **Network output.** After 24 convolutional layers and two fully connected layers, the network produces a **7×7×30** tensor. Each cell holds two sets of $(x,y,w,h,\text{conf})$ and one shared set of 20 class probabilities $\Pr(\text{class}\mid\text{object})$ (Section 2, Figures 2 and 3).
+2. **Network output.** In the PASCAL VOC setup, after 24 convolutional layers and two fully connected layers, the network produces a **7×7×30** tensor. Each cell holds two sets of $(x,y,w,h,\text{conf})$ and one shared set of 20 class probabilities $\Pr(\text{class}\mid\text{object})$ (Section 2, Figures 2 and 3).
 3. **Model or system decision:** compute Equation (1) class scores $\Pr(\text{class}_i)\times \text{IOU}$ per box; threshold low scores; run NMS (Section 2.3).
 4. **Output:** a handful of boxes and labels on the image (Figure 1 step 3, with Person, Dog, and Horse labels in the illustration; these are example predictions, not test-set accuracy).
 5. **Likely failure point:** objects straddling cell boundaries or **small/dense groups**—only two boxes and one class vector per cell (Section 2.4); localization hurts IOU on small boxes, so Figure 4 shows **localization at 19.0%** as YOLO's dominant error.
@@ -138,7 +138,7 @@ Multi-part sum-squared error: coordinates ($\lambda_{\text{coord}}=5$), object c
 
 ### Table 1: mAP and FPS together (Section 4.1)
 
-The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them on the VOC 2007 test set. Fast YOLO reached **52.7% mAP at 155 FPS**, and YOLO reached **63.4% mAP at 45 FPS**. Both exceeded 30 FPS. The authors report that Fast YOLO roughly doubled the mAP of earlier real-time detectors. Faster R-CNN with VGG-16 scored 73.2% mAP, 9.8 percentage points above YOLO, at just 7 FPS. Fast R-CNN reached 70.0% mAP at 0.5 FPS.
+The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them on the test split of the VOC 2007 dataset. Fast YOLO reached **52.7% mAP at 155 FPS**, and YOLO reached **63.4% mAP at 45 FPS**. Both exceeded 30 FPS. The authors report that Fast YOLO roughly doubled the mAP of earlier real-time detectors. Faster R-CNN with VGG-16 scored 73.2% mAP, 9.8 percentage points higher than YOLO, at just 7 FPS. Fast R-CNN reached 70.0% mAP at 0.5 FPS.
 
 ### Figure 4: complementary error profiles (Section 4.2)
 
@@ -156,7 +156,7 @@ The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them o
 
 - **Grid size.** The original YOLO divides an image into 49 cells (S=7). Both boxes in a cell share one set of class probabilities, so the detector struggles to distinguish small objects whose centers fall in the same cell (Section 2.4).
 - **Loss weights.** YOLO gives greater weight to coordinate errors and less to confidence errors for boxes without objects, so background boxes do not dominate training (Section 2.2).
-- **$\sqrt{w}, \sqrt{h}$:** make the same width/height deviation matter less for large boxes than small boxes (Section 2.2).
+- **Box dimensions.** YOLO takes the square root of width and height before computing the loss. The same error in pixels therefore costs more for a small box than for a large one (Section 2.2).
 - **Non-maximum suppression (NMS).** The authors report that removing duplicate boxes improves the original YOLO’s mAP by 2–3% (Section 2.3).
 - **YOLO VGG-16** (Table 1): **66.4% mAP at 21 FPS**—more accurate but the paper focuses on faster models afterward.
 
@@ -175,7 +175,7 @@ The authors trained YOLO and Fast YOLO on VOC 2007 and 2012 and evaluated them o
 
 **When not to copy it wholesale:**
 
-- If accuracy matters more than speed, Faster R-CNN achieves a higher mAP on VOC 2007 in Table 1.
+- If accuracy matters more than speed, Table 1 shows that Faster R-CNN with VGG-16 outperformed the original YOLO on VOC 2007 mAP.
 - For small or crowded objects, check the limitations in Section 2.4 and the results for individual VOC 2012 classes in Table 3.
 - The **63.4% mAP** result applies to the original YOLO on VOC 2007. Measure again if you switch to COCO or YOLOv8.
 - You confuse the **Ultralytics repo** with the **2016 paper**—the latter is the historical starting point, not a deployment contract.

@@ -270,7 +270,7 @@ Drawing from production machine learning engineering practices, this section out
 
 1. **Do not use Local Response Normalization (LRN)**: LRN is computationally inefficient and superseded by Batch Normalization and Layer Normalization. Retaining LRN adds kernel latency without modern statistical benefits;
 2. **Do not replicate dual-GPU channel grouping**: Figure 2's local connectivity in Conv2, Conv4, and Conv5 was a workaround for 3GB VRAM limits. Modern GPUs easily hold the model; multi-device training should utilize standard Distributed Data Parallel (DDP) or Tensor Parallelism;
-3. **Test single-crop inference first**. Ten forward passes require roughly ten times the computation. Measure accuracy, latency, and cost before deciding whether the extra views are worth it.
+3. **Test single-crop inference first.** Section 4.1 averages ten predictions from five crops and their horizontal reflections. Actual latency depends on batching. Compare accuracy, latency, and cost before deciding whether the extra views are worth it.
 4. **Do not use manual step decay**: Relying on manual human observation of validation loss is error-prone. Modern training should deploy automated Cosine Annealing with Warmup or automated plateau schedulers.
 
 For an examination of the degradation problem in deeper plain networks and how residual shortcuts resolve it, continue to the companion deep dive: [ResNet Deep Dive: The Essence of Deep Residual Learning](/en/paper-reading/37-resnet-deep-residual-learning/).

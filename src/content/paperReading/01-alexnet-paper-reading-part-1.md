@@ -88,7 +88,7 @@ AlexNet 讓特徵擷取和分類一起學習。分類出錯時，誤差能一路
 *圖 2（原文 §3.5）顯示 224×224×3 的影像如何通過卷積層與池化層，兩張 GPU 在哪些層交換資料，以及最後的全連接層如何分類。[原始 Figure 2 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=4)。這張圖取自 NeurIPS 2012 proceedings；版權仍屬作者／出版方，本文保留來源，作學術評論用途，未主張其為 CC BY 授權。*
 
 1. ReLU 非飽和激活函數（Section 3.1）：
-   數學定義為 $f(x) = \max(0, x)$。相較於標準的 S 型激活函數 $\tanh(x)$ 或 $\sigma(x)$，ReLU 的正區間導數恆為 1。在論文的 Figure 1 診斷實驗中，作者在四層 CIFAR-10 卷積網路上對照 ReLU 與 $\tanh$：達到 25% 訓練誤差時，ReLU 網路的速度比 $\tanh$ 網路快了整整 6 倍。這項實驗比較的是訓練速度，不能直接推算 ImageNet 上的最終準確率。
+   ReLU 的定義是 $f(x) = \max(0, x)$，當 $x$ 大於零時，導數恆為 1。圖 1 比較兩個架構相同的四層卷積網路。在 CIFAR-10 上達到 25% 訓練錯誤率時，使用 ReLU 所需的迭代次數約為使用 $\tanh$ 的六分之一。這項實驗無法預測模型在 ImageNet 上的最終準確率。
 2. 雙 GPU 平行化架構（Section 3.2）：
    受制於 2012 年單張 GTX 580 的 3GB 顯存，作者採用兩張 GPU 分攤計算。兩張卡可直接跨 PCIe 讀寫對方顯存（無需經過主機記憶體）。關鍵機制在於「選擇性跨卡連接」：Layer 2 的卷積核僅讀取同卡 Layer 1 的輸出；Layer 3 的卷積核則同時讀取兩張卡 Layer 2 的所有特徵圖；Layer 4 與 Layer 5 再次回到同卡局部連接；直到 FC6 才再次全連接至兩卡神經元。Section 3.2 的對照實驗指出，這種雙 GPU 切分方案相較於卷積核較少的單 GPU 網路，使 top-1 與 top-5 error 分別下降了 1.7% 與 1.2%（但作者亦坦承單卡對照組的參數縮放並非完全嚴格對齊）。
 3. 局部響應歸一化（Local Response Normalization, LRN，Section 3.3）：
@@ -127,7 +127,7 @@ AlexNet 讓特徵擷取和分類一起學習。分類出錯時，誤差能一路
 *Figure 4，論文 Section 6 的定性評估（qualitative evaluations）：展示八張 ImageNet 測試影像與模型給出的 top-5 候選標籤，呈現網路在非中心偏移、遮擋與多目標共存下的預測分佈。[原始 Figure 4 來源](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=7)。圖表取自 NeurIPS 2012 論文集；版權屬原作者與 NeurIPS，本文保留來源供學術評論，未主張 CC BY 授權。*
 
 4. 診斷與非嚴格消融分析（Diagnostic observations）：
-   - Figure 1 為 CIFAR-10 上的優化速度消融：驗證了 ReLU 在小架構下收斂至 25% 訓練誤差比 $\tanh$ 快 6 倍，但該曲線反映的是優化效率而非 ImageNet 最終精度。
+   - 圖 1 比較 CIFAR-10 上達到 25% 訓練錯誤率所需的迭代次數，沒有測量 ImageNet 的最終準確率。
    - 深度因果性的局限：Section 1 中作者提到移除卷積層會降低準確率。Section 7 補充，拿掉任一中間層，Top-1 準確率約下降 2%，這項觀察常被轉述為「深度必勝」的證明；然而論文並未在控制參數量、通道寬度與算力預算的前提下進行系統性消融，因此不能視為嚴格的因果律證明。
    - 比較表缺乏統計誤差區間：Table 1 與 Table 2 未報告隨機種子方差（Seed variation）、置信區間或單張推論延遲，其核心價值在於定性展示大容量神經網路跨越式的競爭力，而非現代生產級系統的成本效益表。
 
@@ -144,7 +144,7 @@ AlexNet 讓特徵擷取和分類一起學習。分類出錯時，誤差能一路
 - **論文直接證據**：
   - Table 1 在 ILSVRC-2010 公開標籤測試集上，AlexNet 取得 37.5% top-1 / 17.0% top-5 error，嚴格超越同基準下的 SIFT+FV（45.7% / 25.7%）。
   - Table 2 在 ILSVRC-2012 盲測競賽中，AlexNet 7-CNN 集成提交取得 15.3% top-5 error，大幅領先非 CNN 亞軍的 26.2%。
-  - Figure 1 證實四層卷積網路在 CIFAR-10 上，ReLU 達到 25% 訓練誤差的速度是 $\tanh$ 的 6 倍。
+  - 圖 1 的四層卷積網路在 CIFAR-10 上達到 25% 訓練錯誤率時，ReLU 所需的迭代次數約為 $\tanh$ 的六分之一。
   - Section 3.2–3.4 報告了 LRN 帶來約 1.2% top-5 降低、重疊池化帶來約 0.3% top-5 降低，以及雙 GPU 方案帶來約 1.2% top-5 降低的作者自測數據。
 - **作者如何解釋結果**：
   - 作者主張網路深度至關重要，移除任一中間層會讓 Top-1 準確率約下降 2%（Section 7）。

@@ -6,7 +6,7 @@ updatedDate: 2026-08-27
 tldr:
   - "ReAct adds language thoughts to the action space: a thought does not change the environment or yield an environment observation; it only updates context, then interleaves with environment actions."
   - "On HotpotQA with PaLM-540B, pure ReAct EM is 27.4, below CoT at 29.4; 35.1 / 64.6 are ReAct↔CoT-SC switches, not pure ReAct."
-  - "ALFWorld best-of-6 71 versus BUTLER best-of-8 37, and WebShop SR 40.0 versus IL+RL 28.7, are the source of the abstract's +34% / +10%; the Wikipedia API is only search / lookup / finish."
+  - "On ALFWorld, ReAct’s best of six trials reached 71% success and BUTLER’s best of eight reached 37%. On WebShop, ReAct reached 40.0% and IL+RL reached 28.7%."
 audience:
   - "AI engineers wiring a ReAct loop to tools, browsers, or enterprise APIs."
   - "Technical leads who need an auditable thought–action–observation contract rather than a framework name."
@@ -49,7 +49,7 @@ For the broader relationship among ReAct and related methods, start from the [Ag
 
 - **Problem:** LLM reasoning (chain-of-thought) and acting (WebGPT, SayCan) were treated as separate lines of work. CoT never touches an environment; act-only methods can query the outside world but lack high-level plans and exception handling.
 - **Core insight:** At each step, the model can write down a plan or act on it. A plan updates the context. Only an action such as looking up a Wikipedia page can bring in new evidence.
-- **Key evidence:** ALFWorld best-of-6 ReAct 71% versus Act 45% and BUTLER best-of-8 37%; WebShop SR 40.0 versus IL+RL 28.7. In a human analysis of HotpotQA failures, 56% of CoT failures are hallucinations versus 0% for ReAct (Table 2).
+- **Key evidence:** On ALFWorld, ReAct and Act peaked at 71% and 45% success over six trials each. BUTLER peaked at 37% over eight trials. On WebShop, ReAct succeeded 40.0% of the time and IL+RL succeeded 28.7% of the time. In samples of 50 incorrect HotpotQA answers per method, reviewers attributed 56% of CoT errors and 0% of ReAct errors to hallucinations (Tables 2–4).
 - **Main limitation:** On HotpotQA with PaLM-540B, pure ReAct EM is 27.4, below CoT at 29.4. The 35.1 / 64.6 headline cells are ReAct↔CoT-SC switches. The method is few-shot prompting with a Wikipedia API of search, lookup, and finish. It is not a deployable runtime.
 
 Core engineering takeaway: **ReAct's most useful contribution is making thought, action, and observation part of an inspectable execution trajectory. The paper uses only one to six human demonstrations and three Wikipedia actions, so it does not directly represent today's deployable agent frameworks.**
@@ -77,7 +77,7 @@ The precise reading is not “is ReAct stronger than CoT,” because Table 1 say
 | Layer | Wording used in this article |
 | --- | --- |
 | **Direct evidence** | Section 2 expands the action space to $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$. Table 1 compares prompts for PaLM-540B. Table 2 examines why ReAct and CoT succeeded or failed on 200 manually annotated HotpotQA runs. Tables 3 and 4 cover ALFWorld and WebShop, respectively. Figure 3 compares the 8B and 62B models after fine-tuning. |
-| **Author claims** | Interleaving reasoning and acting can improve groundedness, interpretability, and success on some decision-making tasks; the abstract’s +34% / +10% come from the specified ALFWorld and WebShop comparisons. |
+| **Authors’ interpretation** | Alternating reasoning with actions lets the model revise decisions in light of new evidence and makes those decisions easier to follow. The abstract’s +34% and +10% refer to success-rate gaps on ALFWorld and WebShop, respectively. |
 | **Not established** | Few-shot ReAct is not a deployable agent runtime; three Wikipedia actions are not an enterprise tool interface; general readers cannot rerun the PaLM-540B experiments; pure ReAct does not beat CoT on HotpotQA. |
 | **Bloss0m engineering judgment** | Implement ReAct as an auditable thought–action–observation contract. Do not attach Wikipedia’s search / lookup / finish loop to side-effecting tools. |
 
@@ -219,15 +219,15 @@ The table **supports** “interleaving an environment reduces hallucination.” 
 
 ### Table 3: Where does the 34 percentage point gap on ALFWorld come from?
 
-ALFWorld asks whether sparse thoughts beat act-only and imitation learning in a long-horizon, sparse-reward household game. The controlled comparison is the same human traces with thoughts removed (Act). BUTLER is a different method, trained on about $10^5$ expert trajectories, reported as best-of-8. ReAct and Act are best-of-6.
+The authors evaluated the agents on 134 unseen ALFWorld games. For each task type, they annotated three demonstrations and used all six ordered pairs as prompts. ReAct included occasional reasoning steps. Act used the same demonstrations with those steps removed. Both used greedy decoding. BUTLER learned by imitation from about $10^5$ expert demonstrations per task type and used beam search at test time.
 
 In Table 3’s All column, Act peaks at 45% over six trials. ReAct averages 57% and peaks at 71%, while ReAct-IM peaks at 53% over six trials. BUTLER peaks at 37% over eight. The abstract’s “+34%” refers to the difference between 71% and 37%, a gap of 34 percentage points. Even the worst ReAct trial (48%) beats the best Act and BUTLER trials. ReAct’s relative gain over Act across six controlled trials ranges from 33% to 90%, averaging 62%.
 
 In this text game, adding occasional reasoning steps helped the model choose actions. The 34 percentage point gap between ReAct and BUTLER compares their best runs over different numbers of trials. ALFWorld simulates ALFRED household tasks, so these results do not measure real robot performance.
 
-### Table 4: WebShop’s +10% is the rounded SR gap
+### Table 4: How much did the WebShop success rate improve?
 
-WebShop asks whether one-shot ReAct can beat IL trained on 1,012 human trajectories, and IL+RL trained on a further 10,587 instructions, in a noisy real-product website.
+The authors tested 500 shopping instructions. ReAct saw one demonstration. The imitation learning model (IL) trained on 1,012 human demonstrations, and IL+RL used a further 10,587 instructions. Score measures the average share of requested attributes that the product matches. Success rate (SR) counts only purchases that meet every requirement.
 
 | Method | Score | SR |
 | --- | ---: | ---: |
@@ -237,7 +237,7 @@ WebShop asks whether one-shot ReAct can beat IL trained on 1,012 human trajector
 | IL+RL | 62.4 | 28.7 |
 | Human | 82.1 | 59.6 |
 
-ReAct’s SR of 40.0 versus IL+RL 28.7 is a gap of 11.3 percentage points, written as +10% in the abstract. The score gap is smaller (66.6 vs 62.4). The authors observe that ReAct is more likely to use thoughts to align noisy observations with relevant options. Humans remain substantially higher and explore more products and reformulate queries; prompting has not caught up.
+On WebShop tasks, ReAct’s 40.0% success rate was higher than Act’s 30.1% by 9.9 percentage points, IL’s 29.1% by 10.9 percentage points, and IL+RL’s 28.7% by 11.3 percentage points. The abstract summarizes the difference as “+10%” without naming a comparison row. The authors suggest that reasoning helped ReAct pick relevant options from cluttered pages. Human experts explored more products, revised their searches more often, and still achieved a higher success rate.
 
 This **cannot** be read as “ReAct is already a production shopping agent.” The research benchmark also cannot complete a real purchase.
 
@@ -259,7 +259,7 @@ The paper’s own limits are already explicit. The conclusion says complex tasks
 
 Several more boundaries appear when the tables are read as engineering evidence:
 
-1. **The abstract’s +34% / +10% are not Table 1.** They come from ALFWorld 71 vs 37 and WebShop SR 40.0 vs 28.7, and the ALFWorld trial budgets are not aligned.
+1. **Read the abstract’s +34% and +10% alongside Tables 3 and 4.** ALFWorld compares the best results over different numbers of trials. The WebShop gap depends on which baseline you choose.
 2. **Pure ReAct does not beat CoT on HotpotQA.** If a product task looks like multi-hop QA and the tool is weak, assuming “adding thoughts must raise the score” conflicts with Table 1.
 3. **The Wikipedia API is toy retrieval.** There is no permission model, versioning, or citation graph, and no modern retriever. Live Wikipedia also means a 2023 trace may not match today’s pages.
 4. **PaLM-540B is not a generally reproducible runtime.** The paper’s Reproducibility Statement already said PaLM was not openly accessible. The public repo is GPT-3 prompting notebooks. The README’s 500-example table (HotpotQA 29.4, FEVER 62.2) is not aligned with Table 1’s ReAct 27.4 / 60.9 and should not replace it.

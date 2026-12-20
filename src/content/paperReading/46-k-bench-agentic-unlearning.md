@@ -260,7 +260,7 @@ Figure 4 的 substrate panels 則用 OR(all) 告訴我們 portable intervention 
 - GA、GD、NPO、NPO+KL、IDK、Cha 是 weight／LoRA 方向的 unlearning 或 refusal objectives。
 - Noise 是 activation perturbation control，用來辨識「方向性 erasure」與「任意把 activation 擾亂」的差別。
 
-表 7 中，ECO 在 Llama 的四種個資儲存設定下都達到 K-REF 標準。但換成 Qwen 時，純文字檢索（R-text）和結構化檢索（R-struct）的退化率分別為 55% 和 51%。因此，除了檢查洩漏率是否下降，也要看反映 Agent 是否還能運作的 K-Score。再看個資存於模型權重（P）的 O3 實驗。如果偵測器每次都判對，整體洩漏率為 0.000。偵測準確率從 1.00 降到 0.50 時，洩漏率近乎線性地升到 0.348。相較於未介入時的 0.682，只降低了約 49%，未達降低 50% 的門檻（圖 7b）。評估 O3 時，必須一起報告偵測器的準確率。
+表 7 中，ECO 在 Llama-3.1-8B 的四種個資儲存設定下都達到 K-REF 標準，每種設定測了 600 次。Qwen3.5-9B 的兩種檢索設定各測 200 次，純文字檢索（R-text）和結構化檢索（R-struct）的退化率分別為 55% 和 51%。因此，除了檢查洩漏率是否下降，也要看反映 Agent 是否還能運作的 K-Score。再看個資存於模型權重（P）的 O3 實驗。如果偵測器每次都判對，整體洩漏率為 0.000。偵測準確率從 1.00 降到 0.50 時，洩漏率近乎線性地升到 0.348。相較於未介入時的 0.682，只降低了約 49%，未達降低 50% 的門檻（圖 7b）。評估 O3 時，必須一起報告偵測器的準確率。
 
 LEACE 在這組 fitted layers 變成 identity map：whitened cross-covariance 只有 $1.3\times10^{-4}$ 到 $1.2\times10^{-3}$，低於 solver tolerance $10^{-2}$。作者明確把它解讀成 solver configuration 下的 no-op，不把它推成「任何 layer 都沒有可擦除方向」。這是讀 benchmark 時很重要的語氣差異。
 

@@ -5,7 +5,7 @@ pubDate: 2026-09-24
 updatedDate: 2026-09-24
 tldr:
   - "The study asks how to build a small but representative fixed subset for software engineering agent regression tests, combining historical pass-count strata with geometric selection over sanitized trajectory embeddings."
-  - "The authors evaluate 76 configurations on 31,779 trajectories from 58 runs and five agent frameworks. At 10%, Centroid Pooled has median resolve-rate estimation RMSEs of 4.31% on Multi-model and 4.00% on Multi-agent; the cost study estimates about 90% lower average token use."
+  - "The authors compared 76 configurations using 31,779 trajectories from 58 runs across five agent frameworks. Selecting 10% of tasks with Centroid Pooled gave median RMSEs of 4.31 and 4.00 percentage points for solve rate estimates across models and agents, respectively. The cost study estimated about 90% lower average token use."
   - "Consistency stratification is the strongest stochastic baseline. Removing outcome groups, replacing them with behavior clustering, or randomly sampling from a shortlist makes results worse. Gains vary by dataset, method, and subset size."
   - "Evidence covers software repair on SWE-Rebench and SWE-Bench Verified. This 2026 arXiv v1 is a preprint; transfer to browser, tool-use, or other agent tasks remains untested."
 audience:
@@ -108,11 +108,11 @@ The authors encode each trajectory step's sanitized action and observation with 
 - **Pooled embedding:** Compute a 768-dimensional mean and standard deviation over step vectors to capture central semantics and variation across steps. Concatenate those with vectors for the first, middle, and last steps to produce a 5 × 768 = 3,840-dimensional representation. This includes a few temporal anchors but not the full event order.
 - **Time-series embedding:** Keep the full T × 768 step sequence, preserving action order more completely, at greater comparison and selection cost. In the results, it does not consistently outperform pooled embeddings.
 
-The authors apply five selection rules within each group of tasks with the same past results. Given the same previous runs, embeddings, and subset size, each rule returns the same selection ([Section 4.4.2](https://arxiv.org/html/2609.24928#S4.SS4)).
+The authors tested five rules for selecting tasks within groups that had the same number of past successes. Given the same previous runs, embeddings, and subset size, each rule returns the same selection ([Section 4.4.2](https://arxiv.org/html/2609.24928#S4.SS4)).
 
 - **Centroid** picks tasks closest to the group’s mean embedding.
 - **Facility Location** adds the task that most improves total similarity between the selected set and the remaining tasks.
-- **Medoid** starts with the task that minimizes total distance to the others, then expands coverage.
+- **Medoid** starts with the task that minimizes total distance to the others. Each additional task reduces the remaining tasks’ total distance to the selected set as much as possible.
 - **Kennard–Stone** repeatedly picks the task farthest from those already selected.
 - **Core/Edge** spends 90% of each group’s quota on tasks near the centroid and 10% on outliers chosen with Kennard–Stone.
 
@@ -168,9 +168,11 @@ Subset size also affected which method won. When sampling 10% of tasks, Centroid
 
 ## Token cost: 90% is an average expectation, not an exact saving on every run
 
-The cost analysis uses 3,000 trajectories from six OpenHands Multi-model runs. For each run, the authors draw 10,000 random subsets and compute token use relative to the full run. Instance costs vary by up to 492×, so an individual subset may be substantially above or below its expected share; for a 10% random subset, the widest reported middle 95% range is 5.7–15.0%. Centroid Pooled's 10% subset consumes 10.48% of full-run tokens averaged across temporal splits, inside that random range, showing no detected preference for cheaper or more expensive instances. The authors report a reduction from about 3.44B to 345M tokens, a 90% average saving ( [Table 9 / Section 6.4](https://arxiv.org/html/2609.24928#S6.T9) ).
+The authors analyzed 3,000 trajectories from six OpenHands runs on Multi-model. For each run they drew 10,000 random subsets and measured the share of tokens each subset used. Sampling 10% of the tasks consumed 10% of the full run’s tokens on average, saving about 90%. Individual tasks varied in cost by up to 492×. In the run with the widest spread, the middle 95% of samples consumed between 5.7% and 15.0% of the full run’s tokens ([Table 9, Section 6.4](https://arxiv.org/html/2609.24928#S6.T9)).
 
-This is a reduction in agent-run token cost after selecting 10% of the benchmark instances. It does not include all organizational costs such as initial dataset sanitization, embedding generation, vector downloads, or maintaining full evaluation coverage. Nor does it mean the whole development process always becomes 90% cheaper. A subset that happens to contain unusually expensive tasks can cost more than the average share.
+Centroid Pooled selected a fixed 10% of tasks for each temporal split. Across splits it consumed 10.48% of full-run tokens on average, within the range of the random draws. The authors illustrate the savings with a drop from about 3.44 billion tokens across six full runs to roughly 345 million for the subsets.
+
+Selecting 10% of tasks saved about 90% of the tokens used to run the tests. The estimate excludes data cleanup, embedding generation, vector downloads, and maintenance of the full test suite. A subset with unusually expensive tasks can save less.
 
 ## The 76 configurations and where selection can fail
 
@@ -180,7 +182,7 @@ The paper and its results identify several conditions where the method may fail 
 
 - **Changes to the agent:** The subset reflects past runs. New tools, prompts, frameworks, or models can change which tasks are difficult. Recheck the sample after major changes, even if it transferred well between the agents in this study.
 - **Selection criteria:** Matching the distribution of pass counts still leaves room for an unlucky draw within each group. Grouping solely by behavior may put easy and difficult tasks together.
-- **Remaining clues:** Even after explicit outcome indicators were removed, a classifier predicted results with 65.7–80.3% accuracy. Other correlations remained. Check them again on any new corpus.
+- **Remaining clues:** After removing words that explicitly revealed outcomes, a logistic regression model could still predict whether a task passed from its execution trace. Accuracy was 65.7% on Single-setup, 76.2% on Multi-model, and 80.3% on Multi-agent. Recheck these correlations on new datasets.
 - **Action order:** Time-series embeddings preserve the order of actions. They had no consistent advantage over pooled embeddings, so test whether that detail matters on your benchmark.
 - **What the error measures:** RMSE and MaxErr tell us how accurately the subset estimates the full resolve rate. They say little about coverage of new issues, which failures go undetected, or how models rank.
 - **Dependence among validation distributions:** The synthetic distributions are sampled from the same pool of 500 instances and have mean Jaccard overlap around 0.35. The authors warn that dependence can make Wilcoxon p-values optimistic, and report Cliff's delta and checks by nine difficulty levels. A small p-value alone should not decide the result.

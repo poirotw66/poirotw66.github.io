@@ -136,7 +136,7 @@ The faceted taxonomy allows a single CO₂ reduction claim to be filtered simult
 
 #### 2. Cross-paper evidence graph
 
-Section 3 reports 171,342 typed relation edges across the corpus. The authors conducted a domain-expert audit on a stratified sample of 148 edges. Excluding two undecidable cases, 143 of the remaining 146 edges had the correct type, yielding a 97.9% edge-type precision.
+Section 3 reports 171,342 typed links. The authors sampled 148 across relation types for expert review. Experts could judge 146 of them and confirmed the assigned type for 143, yielding 97.9% precision. That percentage describes the link labels in the audit. It tells us little about the accuracy of the underlying chemistry claims.
 
 ![AskChem Figure 3: corpus-scale provenance and automatic quality checks](https://arxiv.org/html/2607.28618v1/x2.png)
 

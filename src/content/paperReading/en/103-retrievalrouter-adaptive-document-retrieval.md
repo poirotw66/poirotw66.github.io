@@ -42,7 +42,7 @@ series:
 ## The paper in 90 seconds
 
 - **Problem:** Document queries differ in difficulty and evidence type. BM25 is cheap but can miss charts and semantic paraphrases. Multimodal late interaction can preserve page details, but it may impose a high latency cost on every ordinary query. A fixed pipeline applies the same cost and failure mode to all queries.
-- **Core insight:** The paper turns “which retriever should we use?” into a prediction for each query. RetrievalRouter reads query text and selects one of five routes—BM25, text dense, text reranking, multimodal dense, or multimodal reranking. Its training target balances per-query nDCG@5 against normalized latency.
+- **Core insight:** RetrievalRouter uses the query text to choose among BM25, dense text retrieval, text reranking, dense multimodal retrieval and multimodal reranking. During training, it weighs each route’s nDCG@5 and normalized latency for that query.
 - **Key evidence:** On 8,506 test queries from 11 datasets spanning REAL-MM-RAG, T2-RAGBench, and MMDocRAG, the authors report nDCG@5 of 0.755 and mean latency of 0.666 seconds at λ=0.1. The most accurate static multimodal late-interaction system scores 0.737 at 8.283 seconds (Section 6, [Tables 1–2](https://arxiv.org/html/2608.25625v1#S6.T1), [Figure 2](https://arxiv.org/html/2608.25625v1#S6.F2)).
 - **Main limitation:** These are offline benchmark measurements made on one NVIDIA H100 80GB GPU. The study does not establish the full cost of building, updating, and storing multiple indexes, serving concurrent traffic, changing hardware, or handling query-distribution shift.
 
@@ -195,7 +195,7 @@ The provided evaluation script and predictions make table metrics easier to insp
 
 Do not adopt it directly when one inexpensive route already handles the workload; when multiple arms create duplicate or inconsistent indexes without a freshness policy; when a missed retrieval is unacceptable and there is no safe fallback; or when query distribution changes without labeling and drift monitoring. Switching from text extraction to visual models also changes failure modes and privacy boundaries. A single nDCG gain is not enough to decide.
 
-**Keep three quantities separate in the decision.** First, measure retrieval quality against the product's needs for relevance or evidence completeness. Second, measure online latency and resource use on the actual serving hardware and workload. Third, measure full lifecycle cost: building and storing multiple indexes, incremental updates, model serving, and observability. The paper primarily establishes offline operating points for the first two. It leaves the third for deployers to measure. The reported 15 ms measures the time to select a route on one H100. It excludes the work of labeling training data and maintaining the pipelines.
+**What should a deployment team measure?** Check whether the retrieved evidence is relevant and complete. Then measure latency and resource use under the expected workload on the intended hardware. Finally, budget for building, updating and storing multiple indexes, serving models and monitoring them. The paper measures retrieval and latency offline. On one H100, choosing a route took 15 ms per query. That figure excludes training data preparation and ongoing index maintenance.
 
 ## Three things to remember
 

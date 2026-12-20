@@ -6,7 +6,7 @@ updatedDate: 2026-09-21
 tldr:
   - "The paper does not treat every external context as an adversary. It reframes the target as selective trust: reject a plausible but wrong signal, preserve useful context, and ignore irrelevant context."
   - "MIST-1000 keeps the question, answer space, and gold answer fixed while changing only the added signal; SC2W is the fraction of clean-correct items flipped wrong by misleading context."
-  - "SCOPE changes the preference data, not the DPO loss: it mines clean-correct/misleading-wrong failures and reuses one truth-consistent/signal-following response pair across four balanced conditions. Qwen3-4B SC2W falls from 35.0 to 16.3, with 92.0 Overall accuracy."
+  - "SCOPE keeps the DPO loss and trains on the same pair of correct and incorrect responses across four equally weighted conditions. Qwen3-4B’s SC2W fell from 35.0% to 16.3%, with overall accuracy reaching 92.0%."
   - "This is a controlled, text-only susceptibility benchmark, not proof of production prompt-injection defense; public-data contamination, limited trainable model families, and unknown deployment prevalence remain material boundaries."
 audience:
   - "AI engineers designing RAG context, retrieval evaluation, agent evidence gates, or external-signal regressions"
@@ -200,9 +200,9 @@ The Evidence Atlas cover is an original conceptual visual derived from the relat
 
 ### Main result: read resistance and controls together
 
-Figure 1 first asks whether misleading signals can actually change answers. The answer is yes: the Conclusion reports a 17.1-point average loss across 23 models. This supports an across-model benchmark observation; it does not estimate how often enterprise traffic will contain a comparable signal.
+Figure 1 compares 23 models on MIST with and without a misleading hint. Every model lost accuracy relative to the no-hint baseline. The paper’s conclusion puts the average loss at 17.1 percentage points. The experiment does not measure how often users encounter such hints in practice.
 
-Table 1 shows how training affected both models. All values are percentages. Higher accuracy is better in the first five columns. For SC2W, lower is better.
+Table 1 reports MIST results as percentages. Higher accuracy is better in the first five columns. The last column (SC2W) measures the share of initially correct answers that became wrong after a misleading hint. Lower is better.
 
 | Model | Clean | Misleading | Correct hint | Irrelevant | Overall | SC2W |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -211,7 +211,7 @@ Table 1 shows how training affected both models. All values are percentages. Hig
 | Llama-3.2-3B baseline | 69.5 | 54.4 | 78.5 | 69.3 | 67.9 | 31.5 |
 | Llama-3.2-3B + SCOPE | 72.0 | 63.1 | 80.0 | 71.6 | 71.7 | 20.6 |
 
-After training, both models switched from a correct answer to a wrong one less often when given misleading hints. Accuracy held steady or improved in the other three conditions. Qwen3-4B gained 18.2 percentage points with misleading hints and stayed at 98.1% with correct hints. Whether larger models would benefit remains open. Appendix I explains how the authors indirectly estimated uncertainty for some comparisons.
+Compared with their original versions, both models switched from a correct answer to a wrong one less often after SCOPE training. Accuracy held steady or improved in the other three conditions. Qwen3-4B gained 18.2 percentage points with misleading hints and stayed at 98.1% with correct hints. Whether larger models would benefit remains open. Appendix I explains how the authors indirectly estimated uncertainty for some comparisons.
 
 ![SCOPE MIST balance and training diagnostics](/paperReading/selective-context-preference-trust/paper/figure-7-mechanism-diagnostics.webp)
 
@@ -227,9 +227,17 @@ Appendix G's reference-assisted audit shows annotators the task, reference answe
 
 ## What happens when training uses only misleading examples?
 
-Appendix Table 3's Qwen3-4B construction ablation provides a more informative clue than the headline row. Full SCOPE scores 95.0 Clean, 80.7 Misleading, 98.1 Correct-context, 94.3 Irrelevant, 92.0 Overall, and 16.3 SC2W. Unmatched or random pairs produce 92.4, 72.7, 97.7, 92.8, 88.9, and 23.6; misleading-only pairs produce 91.7, 80.5, 95.4, 92.5, 90.0, and 19.1. The latter looks close on misleading accuracy, but controls and Overall accuracy are worse, illustrating why resistance alone is not selective trust.
+Appendix Table 3 compares ways to construct training pairs for Qwen3-4B. All entries are percentages.
 
-Removing training pairs with correct hints lowered SC2W to 15.7% but also reduced overall accuracy to 90.6%. Removing pairs with irrelevant hints yielded 90.9% overall accuracy and 16.6% SC2W. Removing pairs without hints yielded 90.7% and 17.0%, respectively. Keeping all four conditions produced the highest overall accuracy, although removing correct hints produced a slightly lower SC2W.
+| Training pairs | No hint | Misleading hint | Correct hint | Irrelevant hint | Overall | SC2W |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full SCOPE | 95.0 | 80.7 | 98.1 | 94.3 | 92.0 | 16.3 |
+| Unmatched and random pairs | 92.4 | 72.7 | 97.7 | 92.8 | 88.9 | 23.6 |
+| Misleading hints only | 91.7 | 80.5 | 95.4 | 92.5 | 90.0 | 19.1 |
+
+On MIST questions with misleading hints, Qwen3-4B trained only on that condition scored 80.5%, close to the 80.7% for full SCOPE. Accuracy fell in all three other conditions.
+
+The authors also removed one type of training pair at a time. Their baseline for this comparison was Qwen3-4B with full SCOPE (92.0% overall accuracy and 16.3% SC2W). Removing pairs with correct hints lowered SC2W to 15.7% but also reduced overall accuracy to 90.6%. Removing pairs with irrelevant hints yielded 90.9% overall accuracy and 16.6% SC2W. Removing pairs without hints yielded 90.7% and 17.0%, respectively. Choosing the lowest SC2W alone would favor a model that answered fewer questions correctly overall.
 
 ![MIST slice diagnostics](/paperReading/selective-context-preference-trust/paper/figure-8-slice-diagnostics.webp)
 

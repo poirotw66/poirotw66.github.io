@@ -63,7 +63,7 @@ Before interpreting the experimental results, it is essential to understand the 
    - **Dense Retrieval:** Represented by DenseRAG, utilizing Qwen3-Embedding-0.6B to encode chunks into vector space for approximate nearest neighbor search.
    - **Graph-based Retrieval:** Including HippoRAG 2, MS-GraphRAG, LightRAG, and LinearRAG, which organize entities and relationships into graphs. LinearRAG uses local entity recognition and embeddings without generative LLM calls.
    - **Agentic Retrieval (File-System Agent):** Builds no index in advance; an LLM policy uses directory tools (`ls`, `grep`, `view`) over multiple rounds of interactive navigation.
-3. **Retrieval-Swap Control:** To isolate whether performance differences stem from the retrieval substrate or agent policy, the authors designed a controlled intervention: holding the agent harness, model, prompt, judge, and 80-call budget constant, while swapping the raw file-exploration tool for a BM25 top-5 retrieval tool (Agent+BM25).
+3. **Changing the retrieval tool.** The authors kept the agent framework, model, judge, and 80-call budget fixed. They replaced file browsing with BM25 search and passage reading, adapting the tool instructions accordingly. The first search used the original question and returned the same top five results as native BM25.
 
 ### Why previous approaches and fixed-scale benchmarks are insufficient
 
@@ -199,7 +199,7 @@ An analysis across 9 question types at tier $N=42,587$ (Figure 5 right panel) re
 
 ### 5. Matched controls: isolating retrieval substrate from agency (Section 5.1, Table 4)
 
-Table 4 compares retrieval tools on the smallest corpus and the full 511,959-document corpus. Holding the agent harness, model, prompt, judge, and 80-call budget identical across 150 questions, the authors substituted file exploration with a BM25 top-5 retrieval tool:
+Table 4 compares the same 150 questions on corpora of 1,144 and 511,959 documents. Both agents used the same model, judge, and 80-call budget. Tool instructions varied with the search interface.
 
 | Retrieval method | Smallest corpus score | Full-Scale Score | Full-Scale Document Recall | Calls / Question | Tokens / Question |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -207,9 +207,9 @@ Table 4 compares retrieval tools on the smallest corpus and the full 511,959-doc
 | Raw File-System Agent | 87.1 | 36.9 | 36.8% | 36.12 | 895K |
 | **Agent + BM25 Candidate Tool** | **90.1** | **69.4** | **72.4%** | **5.79** | **101K** |
 
-Two comparisons help explain the gap.
+Calls and tokens refer to the full corpus. Both agents’ totals include retries. Native BM25’s 5.8K tokens per question is an average over all 500 questions, a wider sample than the 150 used in the matched comparison.
 - In the matched 150-question test on 511,959 documents (Table 4), switching from file exploration to BM25 raised the score from 36.9 to 69.4 and document recall from 36.8% to 72.4%. Query tokens per question, including retries, fell from 895K to 101K, about 89% fewer.
-- On questions where systems retrieve at least one gold document, the raw File-System Agent scores 85.9 versus 73.8 for BM25. However, the raw agent's full-scale any-gold hit rate plummets to 39.0%, whereas BM25 achieves 71.6%.
+- Among questions where each method found at least one relevant document, the file agent scored 85.9 and native BM25 scored 73.8. At full scale, the file agent found at least one such document on 39.0% of questions, compared with 71.6% for native BM25.
 - **Missing relevant documents accounts for much of the gap at scale.** The systems may find evidence on different questions, so the conditional scores alone cannot tell us whether reasoning quality stayed constant.
 
 ## Evidence map

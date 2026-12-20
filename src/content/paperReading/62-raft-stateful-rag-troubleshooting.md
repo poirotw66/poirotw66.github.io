@@ -5,7 +5,7 @@ pubDate: 2026-09-21
 updatedDate: 2026-09-21
 tldr:
   - "RAFT 按調查進度搜尋過往案例。它會標出最相似的階段，並附上完整的處理過程。"
-  - "合成 Windows Server benchmark 中，RAFT 的 Case Hit 在 0%、30%、60% 進度分別為 0.842、0.871、0.888；相同設定下 vanilla RAG 為 0.673、0.719、0.769。"
+  - "在 Windows Server 模擬案例中，調查進度為 0%、30%、60% 時，RAFT 的案例命中率分別為 0.842、0.871、0.888。同樣條件下，傳統 RAG 則為 0.673、0.719、0.769。"
   - "Apache Jira 測試用了 30 組人工核對的重複通報和 570 筆干擾案例。結果與合成測試的趨勢一致，但沒有信賴區間，也缺乏根因與修復步驟的標準答案。"
   - "論文只測了檢索效果，修復成功率是否提高仍待驗證。實際使用時也得考慮資料抽取品質、隱私、索引更新和紀錄缺漏。"
 audience:
@@ -51,7 +51,7 @@ series:
 
 - **問題**：傳統 RAG 把冗長的支援紀錄切成片段，可能只找到症狀、客服客套話或一行系統紀錄，漏掉工程師如何逐步排查問題。
 - **核心洞見**：每當新證據改變了工程師對問題的理解，系統就更新查詢，重新比對舊案例中各階段的調查紀錄。
-- **關鍵證據**：作者根據 Microsoft Learn 的 Windows Server 文件生成 826 個模擬案例。在調查進度為 0%、30%、60% 時，RAFT 的案例命中率（Case Hit）分別為 0.842、0.871 和 0.888。三個階段的三項指標都高於傳統 RAG、HippoRAG2 和 Fast-GraphRAG。按問題群組重抽樣的結果，也支持 RAFT 的案例命中率高於傳統 RAG（[第 5.4 節表 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[附錄 C.3 表 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
+- **關鍵證據**：作者根據 Microsoft Learn 的 Windows Server 文件生成 826 個模擬案例。每次從各根因群組抽一個案例測試，其餘建成索引。五次測試平均下來，調查進度為 0%、30%、60% 時，RAFT 的案例命中率分別為 0.842、0.871、0.888，傳統 RAG 則為 0.673、0.719、0.769。各階段三項指標的估計值都以 RAFT 最高。按問題群組重抽樣的結果也支持其命中率優勢（[第 5.4 節表 2](https://arxiv.org/html/2609.20754v1#S5.T2)、[附錄 C.3 表 5](https://arxiv.org/html/2609.20754v1#A3.T5)）。
 - **主要限制**：Apache Jira 測試只有 30 組重複通報和 570 筆干擾案例。論文沒有衡量最終診斷是否正確、修復是否成功，或工程師省下多少時間。
 
 我最看重的是 RAFT 會指出**舊案例在哪一步和目前的調查相似**。不過，把整段歷史交給 Agent 也可能讓它沿用錯誤的摘要或過時的解法。團隊仍需處理隱私問題，並檢查原始紀錄是否完整。
@@ -157,7 +157,7 @@ Graph `G=(V,E)` 位於第二層。實驗以 root-cause text 加 resolution text�
 
 比較方法包括 vanilla RAG、HippoRAG2、Fast-GraphRAG 與 RAFT。所有方法共用 `text-embedding-3-large`、`gpt-5.2` 作 indexing，以及 `gpt-5.4` 作 evaluation；沒有 metadata filtering，且 context budget 是 6,000 tokens。RAFT、vanilla RAG 與 HippoRAG2 最多回傳 5 個 distinct cases；Fast-GraphRAG 依其 entity／relation／chunk budget 配置（[Section 5.2](https://arxiv.org/html/2609.20754v1#S5.SS2)）。這些控制使比較主要聚焦在 retrieval mechanism，但也代表合成 cases 平均 2,767 tokens，遠短於作者所說 production cases 可能達到的數萬 tokens。
 
-作者分三次查詢。進度 0% 時只提供初始症狀，30% 和 60% 時分別提供前 30% 和前 60% 的對話。每次查詢都評估三項指標。
+第一次查詢（進度 0%）只提供初始症狀。調查進度達 30% 和 60% 時，查詢會包含截至當下的對話。作者每次都評估三項檢索指標。
 
 - **Case Hit**：找回的案例中，是否至少有一個與目前問題的根因、解法都相同？
 - **Root Cause Coverage**：把標準答案對根因的解釋拆成一項項敘述，再由語言模型判斷檢索結果能支持其中多少項。

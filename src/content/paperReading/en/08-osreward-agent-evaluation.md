@@ -66,7 +66,7 @@ When an agent says “task completed,” what exactly are we trusting? Its compl
 
 - **Problem.** A judge that sees only screenshots and text may accept an agent’s claim that a task is complete without checking the result.
 - **Method.** The authors compare model judgments with human labels and count missed failures and rejected successes separately.
-- **Key evidence.** In Table 1 and Figures 5–7, some judges scored close to 90% accuracy on the full OSReward set but around 70% on the Hard subset. They often counted unfinished tasks as successes.
+- **Key evidence.** In Table 1, Claude-Opus-4-8 scored 89.7% accuracy on the full set and 69.7% on OSReward-Hard. The most common error was counting an unfinished task as a success.
 - **Limitation.** OS-Shepherd costs less to run and improves on some metrics. Its training labels may preserve biases shared by the models that supplied them.
 
 > **Huahua's engineering note**
@@ -98,11 +98,11 @@ OSReward does not merely rescore rollouts from an existing benchmark. It rebuild
 
 Here is how the team selected the final records.
 
-1. Annotators wrote about 1,500 instructions for real environments. About 800 passed peer review.
-2. One to three agents execute each instruction, with Claude, Gemini, Kimi, and Qwen backbones. An automatic pre-filter removes environment failures, persistent anti-bot blocks, and frozen runs.
-3. The remaining 1,128 trajectories receive three independent labels. 75% are unanimous, pairwise agreement is 83.3%, and Krippendorff's $\alpha=0.797$.
-4. The 282 disputed cases go to joint meta-review by two senior reviewers. Another 109 trajectories are discarded for residual quality problems instead of being forced into a label.
-5. The final set contains 1,019 gold trajectories: 440 successes and 579 failures. A separate Hard-set review examines 373 candidates, retains 284, and corrects 18 mistaken success/fail labels along the way.
+1. Annotators wrote about 1,500 instructions for real environments. Reviewers retained about 800 for OSReward (Appendix B.2).
+2. One to three agents executed each instruction, with Claude, Gemini, Kimi, and Qwen backbones. An automatic pre-filter removed environment failures, persistent anti-bot blocks, and frozen runs.
+3. Three annotators independently assessed the remaining 1,128 trajectories. They agreed on 75% of runs. Pairwise agreement was 83.3%, with Krippendorff’s $\alpha=0.797$.
+4. Two senior reviewers jointly checked the 282 disputed cases. The team also discarded 109 runs with unresolved quality problems.
+5. The final set contained 1,019 gold trajectories: 440 successes and 579 failures. A separate Hard-set review examined 373 candidates, retained 284, and corrected 18 mistaken success/fail labels along the way.
 
 This funnel matters because the paper does not assume human labels are perfect. It treats disagreement as a signal to resolve and, eventually, as raw material for the challenge set. OSReward-Hard is therefore not an arbitrary “difficult” sample; it consists largely of cases that divided trained humans and then survived additional review.
 
@@ -123,7 +123,7 @@ The metrics must be read separately:
 - **Fail recall (fRec)**: the share of true failures caught; low values indicate excessive leniency.
 - **Balanced accuracy**: $(\mathrm{sRec}+\mathrm{fRec})/2$, preventing the 43/57 full-set mix or 30/70 Hard-set mix from hiding directional bias.
 
-Failures make up roughly 70% of OSReward-Hard, so a judge that always predicts failure would score about 70% accuracy. Compare success and failure recall separately to see which mistakes it makes.
+Roughly 70% of the 284 runs in the OSReward-Hard benchmark ended in failure. A judge that always predicts failure would score about 70% accuracy while missing every success. Compare success and failure recall separately to see which mistakes it makes.
 
 ### A worked example: the agent says a file was saved
 
@@ -143,13 +143,13 @@ In **Figure 3** and §3.3, every trajectory that survives preprocessing receives
 
 **Figure 4** summarizes 1,019 trajectories across four platforms, with a roughly 43%/57% success/failure split and runs as long as 100 steps. Reasoning-and-planning errors appear in 86% of failed trajectories. Failed runs are also substantially longer, making the task sequence-level evidence integration rather than simple screenshot classification.
 
-OSReward-Hard contains 284 difficult runs from the full set, with roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
+The OSReward-Hard subset contains 284 difficult runs drawn from the full benchmark, with roughly 30% success and 70% failure. Most were cases on which human annotators had initially disagreed: some failed runs read like confident completions, while some successful runs use unusual paths.
 
 ### Table 1: Nearly 90% on the full set, about 70% on the hard set
 
 The full-set numbers in **Table 1** initially look reassuring: Claude-Opus-4-8 reaches 89.7%, while GPT-5.5 and Claude-Opus-4-6 each reach 89.5%. On OSReward-Hard, however, they fall to 69.7%, 67.3%, and 67.3%. The authors therefore use the hard set as the primary diagnostic instead of relying on the easier aggregate.
 
-Table 1 separates success recall from failure recall. Qwen3-VL-8B, for example, has 99.8% success recall but only 59.9% failure recall on the full set; on the hard set, failure recall falls to 8.2%. If such a judge supplies reinforcement-learning rewards, it does not merely miss occasional failures—it systematically rewards false success.
+In Table 1, Qwen3-VL-8B identified 99.8% of successful runs but only 59.9% of failed runs on the full OSReward benchmark. On OSReward-Hard, it caught only 8.2% of failures. Using these verdicts for reinforcement learning could reward an agent for unfinished work.
 
 This is OSReward's central finding: judges share a **leniency bias**. When the textual trajectory confidently narrates completion, the judge tends to follow the story without adequately verifying the screen or final environment state.
 
@@ -203,7 +203,7 @@ Cost makes the trade-off sharper. In **Figure 1, §5.4, and Appendix Table 14**,
 
 ### Table 2: Grading quality is harder than judging success
 
-OSReward-Multi covers 440 successful runs. The authors evaluated efficiency on all 440 but excluded one run over a safety concern, leaving 439 for instruction alignment. In **Table 2**, GPT-5.5 led on macro-recall at 63.5%, followed by Claude-Opus-4-8 at 60.8%. Both scored higher on AUC, suggesting they can rank two runs more reliably than they can assign a grade.
+OSReward-Multi evaluates the quality of work on tasks the agent completed successfully. The authors evaluated efficiency on all 440 successful runs but excluded one run over a safety concern, leaving 439 for instruction alignment. The Multi column in **Table 2** gives equal weight to macro-recall on these two axes. GPT-5.5 led at 63.5%, followed by Claude-Opus-4-8 at 60.8%. Both scored higher on AUC, suggesting they can rank two runs more reliably than they can assign a grade.
 
 Binary success, alignment, and efficiency should therefore not be collapsed into one vague score. A production harness should record at least whether the task completed, whether actions matched the user's intent, whether the path was efficient, and whether side effects remained acceptable.
 
@@ -227,7 +227,7 @@ The authors perform a contamination check: no training trajectory comes from ben
 
 ### Table 4: What does OS-Shepherd improve?
 
-The authors assemble roughly 100K reasoning-annotated judgments, apply SFT to 96.6K agreement-filtered samples, and then use GRPO to target false success. In **Table 4**, OS-Shepherd-9B improves from its base model's 76.7% to 86.1% on the full set and from 39.4% to 60.2% on the hard set. Hard-set failure recall rises from 14.1% to 57.6%. The 35B reaches 62.7% on the hard set, 2.5 percentage points above the 9B.
+The authors collected roughly 100K judgments with explanations and used 96.6K samples that passed the agreement filter for supervised fine-tuning. They then applied GRPO to reduce false successes. **Table 4** compares the base Qwen3.5-9B with the trained OS-Shepherd-9B. Accuracy rose from 76.7% to 86.1% on the full set and from 39.4% to 60.2% on OSReward-Hard. Hard-set failure recall rises from 14.1% to 57.6%. The 35B reaches 62.7% on the hard set, 2.5 percentage points above the 9B.
 
 This supports targeted de-biasing over parameter scaling, but it does not make the learned judge equivalent to ground truth. Even after correcting false success, hard-set accuracy remains too low to serve as an unquestioned production gate.
 

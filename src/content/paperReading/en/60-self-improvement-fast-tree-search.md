@@ -150,7 +150,7 @@ The intuition is clear: rank a candidate with a small number of judge calls, the
 
 ![Original SIFT Figure 3: Polyglot tree-search progress](/paperReading/60-sift-fast-tree-search/paper/qwen_qwen_tree_search_progress.png)
 
-*Figure 3 (Section 4). Over 30 search steps, the Qwen3-Coder-30B configuration improved both its Polyglot-50 score and the average score of archived candidates. The best descendant scored 31.1% on Polyglot-225. Only some intermediate candidates completed that full evaluation. [Original figure](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [Section 4](https://arxiv.org/html/2609.19526v1#S4.F3). The chart is licensed under CC BY 4.0.*
+*Figure 3 (Section 4). Over 30 search steps, Qwen3-Coder-30B’s accuracy on Polyglot-50 rose from 16% to 38%. The average accuracy of archived candidates also improved. The authors reserved all 225 tasks for the final evaluation, where the best candidate scored 31.1%. [Original figure](https://arxiv.org/html/2609.19526v1/figures/qwen_qwen_tree_search_progress.png) · [Section 4](https://arxiv.org/html/2609.19526v1#S4.F3). The chart is licensed under CC BY 4.0.*
 
 ## Experiment 1: read Polyglot results together with cost
 

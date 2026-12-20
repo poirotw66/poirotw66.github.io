@@ -40,8 +40,8 @@ series:
 
 - **Problem:** A user and a document may describe the same issue in different words. Query expansion (QE) helps match them, but generating terms with a large language model (LLM) on every request is slow and expensive. Offline key expansion (KE) adds terms in advance without knowing whether they help answer real questions. Continually fine-tuning the retriever can hurt performance on older tasks.
 - **Core insight:** Evolving Retrieval Memory (ERM) first checks the retrieval results or the answer. If either passes, ERM tests each added term against each retrieved document. It updates only the keys whose similarity to the original query improves, keeping vector norms within a limit. Later users can search the updated index without waiting for the LLM.
-- **Key evidence.** Across 13 domains, mean nDCG@1 rose from 26.3 to 38.5 for BM25 (+46%) and by 11–15% for dense retrievers (Table 1). Mean answer scores rose by 2–6% (Table 2). Each query took 227–277 ms with ERM and 7.6–15.1 seconds with HyDE (Figure 3).
-- **Main limitation:** Theoretical equivalence and cost amortization rely on Zipf-like recurring intent distributions and additive similarity structures. If a correctness gate produces false positives, erroneous associations become permanently encoded into vector keys. Offline benchmark evaluations do not establish long-term index stability under frequent document changes, adversarial prompt injection, or user deletion mandates. The authors have not publicly released runnable code, prompts, or checkpoints.
+- **Key evidence.** Across 13 domains, mean nDCG@1 rose from 26.3 to 38.5 for BM25 (+46%) and by 11–15% for dense retrievers (Table 1). Across seven StackExchange domains, mean answer scores from Claude 3.5 Sonnet rose by 2–6% (Table 2). With GTE-Base, each query took 227–277 ms with ERM and 7.6–15.1 seconds with HyDE (Figure 3).
+- **Limitations.** Similar queries must recur often enough to offset index updates. The theoretical analysis also assumes additive similarity. A false positive can leave a misleading association in the index. Offline tests do not show how long these associations persist when documents change, prompts are malicious, or users request deletion. The paper does not supply runnable code, prompts, or checkpoints.
 
 Suppose people keep asking why their security keys fail. Each time, a model adds “hardware certificate reset” to the query before the search engine can find the right manual. Could the index remember that connection? Hu et al. tested this idea across 13 datasets. The practical questions are which terms to keep and how to trace and undo a bad update. This review covers the arXiv 2602.05152 v1 preprint posted on 2026-02-05.
 
@@ -202,14 +202,14 @@ However, two critical patterns qualify these figures:
 
 ### Downstream Generation Evaluation (Table 2)
 
-[Table 2](https://arxiv.org/html/2602.05152v1#S5.T2) compares mean answer quality before and after ERM across seven StackExchange domains. Percentages show relative changes:
+[Table 2](https://arxiv.org/html/2602.05152v1#S5.T2) compares mean answer scores across seven StackExchange domains. Each row shows the same retriever before and after ERM. Percentages are relative to that retriever’s original score.
 
 - BM25 average answer score improves from 72.6 to 76.6 (+6%)
 - BGE-Large improves from 74.5 to 77.6 (+4%)
 - GTE-Base improves from 77.4 to 79.0 (+2%)
 - Cohere improves from 79.3 to 80.5 (+2%)
 
-While aggregate gains are positive, regressions appear in specific domains (such as GTE-Base on Earth Science and Cohere on Robotics). Furthermore, using Claude-3.5-sonnet as both answer generator and evaluator introduces potential model-family bias, which cannot substitute for independent blind human evaluation.
+Scores fell slightly in some domains, including Earth Science for GTE-Base and Robotics for Cohere. Claude 3.5 Sonnet both generated and graded the answers, so it may favor its own output. Independent human reviewers might score the answers differently.
 
 ### Serving Latency, Adaptation Budgets, and Transfer (Figures 3, 4, 6)
 
@@ -218,9 +218,9 @@ While aggregate gains are positive, regressions appear in specific domains (such
 *On AoPS, retrieval took 151 ms at baseline, 227 ms with ERM, and 15.1 seconds with HyDE. See the [original Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) and [AoPS panel](https://arxiv.org/html/2602.05152v1/bar_aops.png). arXiv source identifies a perpetual non-exclusive license; reproduced under [arXiv reuse terms](https://info.arxiv.org/help/license/index.html) with attribution.*
 
 - **Query time.** [Figure 3](https://arxiv.org/html/2602.05152v1#S5.F3) compares GTE-Base on AoPS, Psychology, and TheoremQA. Baseline retrieval took 151 ms on all three datasets. ERM took 227, 277, and 261 ms respectively, while HyDE took 15.1, 7.6, and 7.9 seconds. These measurements exclude the time ERM spends generating and verifying expansions offline.
-- **Adaptation Budget Scaling (Figure 4):** [Figure 4](https://arxiv.org/html/2602.05152v1#S5.F4) demonstrates that increasing adaptation data from 30% to 80% yields monotonic improvements in nDCG@10 on AoPS, Psychology, TheoremQA-T, and SciDocs. This confirms offline benefits from accumulated data, but key resets between splits mean the test does not measure stability over months of live production traffic.
+- **How much data goes into an update?** [Figure 4](https://arxiv.org/html/2602.05152v1#S5.F4) uses GTE-Base with title indexing and HyDE expansion. As the fraction of queries used for updates rose from 30% to 80%, held-out scores rose steadily on AoPS, Psychology, TheoremQA-T, and SciDocs. The caption says nDCG@10, but the SciDocs axis reads nDCG@1. The authors reset keys for each split, so these results cannot establish stability over months of continuous updates.
 - **Expansion Strategy Complementarity (Appendix B.9 / Figure 6):** [Figure 6](https://arxiv.org/html/2602.05152v1#A2.F6) shows ERM complements diverse QE techniques on LeetCode (Facet+BM25 gains +12%, HyDE+BGE-Large gains +58%). Yet Table 5 logs negative deltas (Biology −0.7%, Pony −0.4%), reaffirming that blind expansion on aligned queries degrades precision.
-- **Anti-Forgetting Diagnostic (Section 5.2):** On five BRIGHT datasets with zero gold-document overlap, retrieval variance on non-target documents stayed within ±3% of baseline. This confirms updates do not immediately disrupt unrelated vectors, though it leaves unaddressed adversarial saturation attacks against popular documents.
+- **Do updates affect unrelated queries?** In Section 5.2, the authors selected five BRIGHT StackExchange datasets where queries shared no gold documents. BM25 gained 6–47% with ERM, while dense retrievers stayed within ±3% of baseline. This comparison cannot rule out changes in retrieval for individual documents.
 
 ## Evidence map
 
@@ -229,11 +229,11 @@ To assist engineering evaluations, the paper's claims and experimental results a
 ### 1. Direct paper evidence
 
 - **Index updates (Figures 1–2, Sections 4.1–4.3).** ERM checks expansions for correctness, keeps the parts that improve retrieval, and limits how much each key can change. The retriever needs no further training.
-- **Retrieval Performance (Table 1):** Validates nDCG@1 gains across 13 domains, with BM25 gaining 46% and dense models gaining 11–15% on average, alongside documented regressions in Biology, Robotics, and Sustainable Living.
-- **Downstream Generation Quality (Table 2):** Establishes average QA score gains of 2–6% across 7 StackExchange domains under Claude-3.5-sonnet evaluation.
-- **Query time (Figure 3).** Baseline retrieval took 151 ms per query, ERM took 227–277 ms, and HyDE took 7.6–15.1 seconds. The timing excludes offline index updates.
-- **Adaptation Budget Scaling (Figure 4):** Demonstrates monotonic nDCG@10 increases as historical adaptation data scales from 0.3 to 0.8.
-- **Cross-Domain Isolation (Section 5.2):** Verifies that non-target document retrieval performance remains within ±3% across disjoint subsets.
+- **Retrieval (Table 1).** Across 13 domains, mean nDCG@1 rose by 46% for BM25 and 11–15% for dense retrievers. BGE-Large lost ground on Biology, Robotics, and Sustainable Living.
+- **Answer quality (Table 2).** Across seven StackExchange domains, Claude 3.5 Sonnet generated and graded the answers. Mean scores rose by 2–6% relative to each retriever’s baseline.
+- **Query time (Figure 3).** With GTE-Base, baseline retrieval took 151 ms per query, ERM took 227–277 ms, and HyDE took 7.6–15.1 seconds. The timing excludes offline index updates.
+- **Update data (Figure 4).** With keys reset for each split, held-out scores rose on all four datasets as the fraction of queries used for updates rose from 30% to 80%.
+- **Queries with no shared gold documents (Section 5.2).** Dense retrievers stayed within ±3% of baseline across five StackExchange datasets.
 
 ### 2. Author causal claims
 

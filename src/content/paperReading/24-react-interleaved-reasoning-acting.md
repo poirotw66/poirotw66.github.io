@@ -49,7 +49,7 @@ series:
 
 - **問題**：LLM 的推理（Chain-of-Thought）與行動（WebGPT、SayCan）被當成兩條分開的線。CoT 不接觸環境；Act-only 能查外部，卻沒有高層計畫與例外處理。
 - **核心洞見**：模型每一步都可以先用文字整理計畫（Thought），也可以實際採取行動（Action）。只有與環境互動，才會收到新的觀察結果（Observation）。
-- **關鍵證據**：ALFWorld best-of-6 ReAct 71% vs Act 45%、BUTLER best-of-8 37%；WebShop SR 40.0 vs IL+RL 28.7。HotpotQA 人工分析中，CoT 失敗案例有 56% 是幻覺，ReAct 為 0%（Table 2）。
+- **關鍵證據**：在 ALFWorld，ReAct 和 Act 各測六次，最佳成功率分別為 71% 和 45%。BUTLER 八次中最好的一次為 37%。在 WebShop，ReAct 成功率為 40.0%，IL+RL 為 28.7%。研究者也在 HotpotQA 各抽查 50 筆錯答，將其中 56% 的 CoT 錯答歸因於幻覺，ReAct 則為 0%（表 2–4）。
 - **主要限制**：在 HotpotQA 上，PaLM-540B 單用 ReAct 的完全匹配率為 27.4，低於 CoT 的 29.4。較高的 35.1 和 64.6 來自兩種方法的切換。論文只用了少量示範，維基百科介面也只有搜尋、頁內查找和提交答案三個動作。
 
 **我認為 ReAct 最值得借用的地方，是可以逐步核對模型的計畫、實際動作和工具回傳的結果。** 論文只用了 1 至 6 筆人工示範，問答任務的工具也只有三種動作。真要部署，還得另外處理權限和錯誤復原。
@@ -77,7 +77,7 @@ series:
 | 層次 | 核心主張與邊界 |
 | --- | --- |
 | **論文直接證據** | 第 2 節把可選動作擴充為 $\hat{\mathcal{A}}=\mathcal{A}\cup\mathcal{L}$。表 1 比較 PaLM-540B 在不同提示下的表現。表 2 分析 200 筆人工標註的 HotpotQA 作答紀錄，說明模型為何答對或答錯。表 3、4 分別列出 ALFWorld 和 WebShop 的結果。圖 3 比較 8B 和 62B 模型微調後的表現。 |
-| **作者因果解讀** | 交錯 reasoning 與 acting 能同時提升 groundedness、可解釋性與部分決策任務成功率；abstract 的 +34%／+10% 來自 ALFWorld 與 WebShop 的指定比較。 |
+| **作者的解釋** | 交替推理和行動，讓模型有機會依據查到的資訊修正判斷，也讓讀者更容易追蹤模型如何做決定。摘要的 +34% 和 +10% 分別指 ALFWorld 和 WebShop 的成功率差距。 |
 | **論文未證明** | few-shot ReAct 不是可部署 Agent runtime；Wikipedia 三動作不是企業 tool 介面；PaLM-540B 的完整實驗一般讀者無法重跑；HotpotQA 純 ReAct 並未勝過 CoT。 |
 | **Bloss0m 工程化整理** | 把 ReAct 當成 auditable thought–action–observation 契約來實作；不要把 Wikipedia 的 search／lookup／finish 接到有副作用的工具。 |
 
@@ -219,15 +219,15 @@ Prompt 規模也很小：HotpotQA 6 條、FEVER 3 條人工軌跡；ALFWorld 每
 
 ### Table 3：ALFWorld 的 34 個百分點是怎麼算的？
 
-ALFWorld 問的是：在長視野、稀疏 reward 的家務遊戲裡，稀疏 thought 能不能勝過 Act-only 與模仿學習。控制條件是同一組人工軌跡去掉 thought 就是 Act；BUTLER 則是另一個方法，用約 $10^5$ 條 expert trajectory、best-of-8。ReAct／Act 是 best-of-6。
+研究者用 134 個模型沒見過的家務遊戲測試 ALFWorld。每類任務先標註三段示範，再從中選兩段、調換順序，組成六種提示。ReAct 的示範偶爾會寫出推理過程，Act 則用相同示範，刪掉推理文字。兩者都用貪婪解碼。另一個對照組 BUTLER 用模仿學習，每類任務以約 $10^5$ 段專家示範訓練，測試時採用束搜尋。
 
 表 3 的 All 欄列出 ALFWorld 成功率。Act 六次最佳為 45%，ReAct 平均為 57%、六次最佳為 71%，ReAct-IM 六次最佳為 53%，BUTLER 八次最佳為 37%。摘要所說的 +34% 指的是 71% 減去 37%，相差 34 個百分點。即使是 ReAct 表現最差的一次（48%），也高於 Act 和 BUTLER 各自的最佳結果。六次對照試驗中，ReAct 相對 Act 的提升幅度為 33% 到 90%，平均 62%。
 
 在這款文字遊戲裡，讓模型偶爾寫下推理，比只輸出動作更有效。不過，ReAct 和 BUTLER 各自取最佳結果的試驗次數不同，這 34 個百分點不能直接解讀為相同試驗次數下的方法差距。遊戲模擬的是 ALFRED 家務任務，實驗也沒有用到實體機器人。
 
-### Table 4：WebShop 的 +10% 是四捨五入的 SR 差
+### 表 4：WebShop 成功率提高了多少？
 
-WebShop 問 noisy 真實商品頁上，one-shot ReAct 能不能勝過用 1,012 條人類軌跡訓練的 IL，以及再加 10,587 條 instruction 的 IL+RL。
+研究者用 500 條測試指令比較只看一個示範的 ReAct、用 1,012 段人工示範訓練的模仿學習模型（IL），以及再用 10,587 條指令做強化學習的模型（IL+RL）。Score 是商品符合需求的平均比例。只有選中的商品滿足所有要求，該次任務才算成功，計入成功率（SR）。
 
 | Method | Score | SR |
 | --- | ---: | ---: |
@@ -237,7 +237,7 @@ WebShop 問 noisy 真實商品頁上，one-shot ReAct 能不能勝過用 1,012 �
 | IL+RL | 62.4 | 28.7 |
 | Human | 82.1 | 59.6 |
 
-ReAct 的 SR 40.0 對 IL+RL 28.7，差距 11.3 個百分點，abstract 寫成 +10%。Score 的差距較小（66.6 vs 62.4）。作者觀察 ReAct 比較會用 thought 對齊 noisy observation 與選項。人類仍明顯更高，且會做更多商品探索與 query reformulation；prompting 還沒追上。
+在 WebShop 購物任務上，ReAct 的成功率為 40.0%，比 Act 的 30.1% 高 9.9 個百分點，比 IL 的 29.1% 高 10.9 個百分點，比 IL+RL 的 28.7% 高 11.3 個百分點。摘要用「+10%」概括這項進步，沒有指明比較的是哪一列。作者觀察到，寫下推理有助於從雜亂的商品頁找出符合要求的選項。人類專家會查看更多商品、改寫搜尋詞，成功率仍較高。
 
 這**不能**讀成「ReAct 已達到可上線購物 agent」。研究基準也不能真的完成購買。
 
@@ -259,7 +259,7 @@ Figure 3 的定性結果：prompting 時 8B／62B 的 ReAct 在四個方法裡�
 
 另外幾條是讀表時必須留下的邊界：
 
-1. **Abstract 的 +34%／+10% 不是 Table 1。** 它們來自 ALFWorld 71 vs 37、WebShop SR 40.0 vs 28.7，而且 ALFWorld 的 trial budget 不對齊。
+1. **摘要的 +34% 和 +10% 要對照表 3、4。** ALFWorld 比較的是兩種方法各自的最佳成績，試驗次數不同。WebShop 的差距則取決於選哪個方法當基準。
 2. **HotpotQA 純 ReAct 沒贏 CoT。** 若產品任務比較像多跳 QA、工具又很弱，先假設「加上 thought 分數一定比較高」會與 Table 1 衝突。
 3. **維基百科介面功能有限。** 沒有權限、版本、citation graph，也沒有現代 retriever。live Wikipedia 還會讓 2023 年的軌跡與今日頁面不一致。
 4. **PaLM-540B 不是一般可重現 runtime。** 論文 Reproducibility Statement 已寫 PaLM 當時未公開。公開 repo 是 GPT-3 prompting notebook，README 的 500-example 表（HotpotQA 29.4、FEVER 62.2）與 Table 1 的 ReAct 27.4／60.9 並未對齊，不能互相替代。

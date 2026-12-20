@@ -45,7 +45,7 @@ Pair this with the [three-pass approach](/en/blog/08-efficient-paper-reading-thr
 
 - **Problem:** Decoding K tokens from a large autoregressive Transformer takes K **serial** forward passes; each step is often limited by **memory bandwidth** rather than raw arithmetic throughput, leaving spare parallel capacity idle (Section 1).
 - **Core insight:** **Speculative Decoding** lets a small model M_q autoregressively draft gamma tokens, then runs the target model M_p **in parallel** on the prefix through each draft position to obtain distributions p_1 through p_{gamma+1}. **Speculative sampling** (accept/reject testing plus a residual-distribution correction) decides how many drafts to accept: after the first rejection it samples a correction from a residual distribution; if all pass, it samples an extra token from the next target distribution. The control point is **lossless parallel verification** versus **step-by-step target-only decoding**; the output distribution is **identical** to M_p alone (Algorithm 1, Appendix A.1).
-- **Key evidence:** T5-XXL **11B** as M_p and off-the-shelf T5-small **77M** as M_q versus the T5X baseline, **batch=1**, **single TPU-v4** (Table 2): WMT EnDe **3.4X** (temp=0, gamma=7, alpha=0.75) and **2.6X** (temp=1, alpha=0.62); CNN/DM **3.1X** and **2.3X**. The abstract and Section 4 also report a **2X-3X** band relative to T5X.
+- **Key evidence:** The authors paired T5-XXL (11B) with T5-small (77M) as the draft model. They measured speed against standard T5X decoding on one TPU-v4 with a batch size of 1 (Table 2). At temperatures 0 and 1, WMT English–German translation ran **3.4× and 2.6×** as fast, respectively. The corresponding CNN/DM summarization speedups were **3.1× and 2.3×**. The abstract summarizes the results as roughly **2–3×**.
 - **Main limitation:** You need a **task-aligned draft model** and **hardware that can evaluate the draft positions concurrently**; total **arithmetic operations can rise** (Sections 3.4 and 6). The authors measured speed on Google’s T5X. Other frameworks and hardware require their own tests.
 
 **Speculative decoding preserves the target distribution, but it can still slow generation down.** Drafting takes time. If the target often rejects the first proposed token, that cost can outweigh the savings.
@@ -163,7 +163,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 
 ### Table 2: T5-XXL wall-clock (Section 4.1)
 
-**Question:** versus the **T5X baseline**, can off-the-shelf small T5 models as M_q deliver **2X-3X** speedup while preserving the output distribution? **Controls:** M_p=T5-XXL **11B**; tasks WMT EnDe and CNN/DM summarization; **batch=1**; **single TPU-v4**; existing checkpoints; argmax (temp=0) and standard sampling (temp=1). **Observation:** T5-small (77M) wins overall: EnDe **3.4X** (gamma=7, alpha=0.75) and **2.6X** (gamma=7, alpha=0.62); CNN/DM **3.1X** (gamma=5, alpha=0.65) and **2.3X** (gamma=5, alpha=0.53). T5-large shows higher alpha but larger c, so speedup falls to **1.4X-2.2X** across the two tasks and temperatures. **Boundary:** **Google-internal T5X implementation**; not default open-source vLLM; LaMDA 137B reports alpha only (Table 3), not Table 2 wall-clock.
+The authors tested existing T5 checkpoints on one TPU-v4 with a batch size of 1. They held the target model fixed at T5-XXL (11B) and timed each run against standard T5X decoding. T5-small (77M) was the fastest draft model on both tasks in Table 2. With seven draft tokens per round on English–German translation, acceptance rates were 0.75 and 0.62 at temperatures 0 and 1, with speedups of **3.4× and 2.6×**, respectively. With five draft tokens on CNN/DM summarization, the corresponding rates were 0.65 and 0.53, with speedups of **3.1× and 2.3×**. T5-large achieved higher acceptance rates but took longer to draft, yielding **1.4–2.2×** speedups across the four settings. Table 3 gives acceptance rates for LaMDA (137B) without corresponding timings.
 
 ![Speculative Decoding Table 2: measured T5-XXL 11B speedups (excerpt).](/paperReading/41-speculative-decoding/paper/table-2-t5-xxl-speedups.webp)
 
@@ -190,7 +190,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 - **Draft model size.** A larger draft model tends to raise both the acceptance rate $\alpha$ and the relative cost $c$ (Tables 2–4). T5-small delivered the largest speedup with T5-XXL in Table 2.
 - **gamma** (Figure 3, Section 3.5): optimize numerically from alpha and c; higher alpha permits larger gamma.
 - **Sampling temperature** (Table 2): **temp=0 (argmax)** beats temp=1 on both alpha and speedup because sharper distributions agree more often.
-- **Negligible-cost drafts** (Section 3.6): an EnDe bigram M_q still has alpha about **0.2**, worth about **1.25X** at gamma=3, low but **nonzero**.
+- **Low-cost drafts.** A bigram model predicted the next token from the preceding one with an acceptance rate of 0.20 on English–German translation at temperature 0. With three draft tokens per round and negligible drafting cost, the predicted speedup is about 1.25× (Section 4.2, Table 3).
 
 ## Limitations and threats to validity
 
@@ -210,7 +210,7 @@ Section 3.3 discusses cheap drafting, but c must be measured for the model and i
 - You can accept an **approximate distribution** (distillation, quantization) and care more about **memory footprint**.
 - You lack a suitable draft model or the expected acceptance rate is too low to offset drafting time.
 - GPUs are **already saturated** and cannot host parallel M_p paths.
-- You need a guaranteed p99 latency. Table 2’s **3.4×** speedup was measured on WMT English–German translation with T5X on one TPU-v4. Other serving environments require their own measurements.
+- You need a guaranteed p99 latency. Table 2’s **3.4×** speedup measures elapsed time for WMT English–German translation with T5X on one TPU-v4. It does not tell you how long the slowest requests will take in production.
 - You confuse **Medusa or EAGLE learned drafts** with this paper's **speculative-sampling lossless contract**.
 
 > **Huahua's judgment**

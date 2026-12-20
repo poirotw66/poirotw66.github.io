@@ -194,7 +194,14 @@ Figure 3 將四個 AgentDojo domain 的 compromised-model result pooled：exfilt
 
 論文與專案 README 都記載了 99 個委派鏈情境，深度從 2 層到 8 層，涵蓋 20 類攻擊。所有情境都得到預期結果。參考實作約有 2,500 行原始碼和 3,000 行測試程式。README 列出 215 項測試，敘述覆蓋率為 90%。
 
-作者在閒置主機上量測完整六項授權檢查的延遲，中位數為 0.05 毫秒，第 99 百分位數為 0.24 毫秒，重測時最高達 0.35 毫秒。這只涵蓋授權檢查，不含模型推理、網路往返或代理執行其他工作的時間。
+附錄表 15 在閒置主機上量測單次授權放行的延遲。每次都檢查六個條件，先暖機 500 次，再計時 20,000 次。作者獨立重複五輪，以下列出各輪百分位數的中位數。
+
+| 核准條件 | 第 50 百分位 | 第 99 百分位 |
+| --- | ---: | ---: |
+| 未達核准門檻 | 0.049 毫秒 | 0.240 毫秒 |
+| 需要核准並驗證一次性憑證 | 0.057 毫秒 | 0.236 毫秒 |
+
+五輪中最高的第 99 百分位數為 0.345 毫秒，出現在驗證憑證的情況。這些數值只涵蓋單一程序內的授權工作，不含模型推理、網路往返或代理執行其他工作的時間。
 
 這些 checks 支持「有一個可執行的 APC semantics 對照物」，也支持 theorem 不是只有 prose；但它們不等於對 distributed deployment、concurrent admission、persistent policy store 或 real production tool graph 的驗證。論文未用 machine-checked proof 完成兩個 theorem，Conclusion 將此列為 future work。
 

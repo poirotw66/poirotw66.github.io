@@ -103,7 +103,7 @@ Bloss0m recommends sampling real documents, fixing queries and relevance labels,
 
 The authors use paired query bootstrap intervals and Holm correction for families of confirmatory tests. Section 5.1 also clusters uncertainty by corruption condition to account for shared calibration values. Removing the blur family leaves a negative but weaker correlation of −0.423. The trend therefore extends beyond blur, although it cannot predict the exact loss for each corruption.
 
-Table 3 reports lower retention on financial pages at defocus level four for all ten systems. H5 uses the annual reports’ answer-location labels: 157 table queries, 132 text queries and only 20 chart queries. The chart sample does not support an equally strong conclusion. Section 6 notes that calibration primarily covers Latin scripts, so Chinese documents warrant fresh checks of calibration and text-size effects.
+Table 3 compares the two harder financial subsets (D1 and D2) with the ten ViDoRe V1 subsets. At defocus level four, all ten systems retained less retrieval quality on the harder pages, a mean difference of 0.457 (H4). H5 looks only at the D1 annual reports. The original labels locate 157 answers in tables, 132 in text and just 20 in charts. At defocus level three, retention was 0.704 for table questions and 0.866 for text questions (Figure 7c). The chart sample is too small for an equally strong conclusion. Section 6 notes that calibration primarily covers Latin scripts, so Chinese documents warrant fresh checks of calibration and text-size effects.
 
 ## Resources and reproduction
 

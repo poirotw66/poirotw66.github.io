@@ -178,7 +178,7 @@ comprising write precision ($\mathrm{wp}$), recall accuracy ($\mathrm{ra}$), upd
 - **Base models:** Evaluates 7 mainstream foundation models: GLM-5.1, Kimi K2.6, DeepSeek-V4-Pro, MiniMax-M2.7, GPT-5.4, Claude Sonnet 4.6, and Claude Opus 4.6.
 - **Agent frameworks:** Fixes MiniMax-M2.7 as the standard backbone across nanobot, ZeroClaw, Agent-Zero, Hermes, and the authors' diagnosis-extended Hermes+.
 - **Grader calibration:** Uses MiniMax-M2.7 (temperature 0, max 8,192 tokens) as the automated judge. Human validation on 48 blinded samples (12 per capability) shows 83.3% exact agreement between human raters, with judge scores matching human averages within $\pm 0.25$ in 68.8% of cases and within $\pm 0.5$ in 91.7% of cases ([Appendix B.4](https://arxiv.org/html/2608.04003v1#A2.SS4)).
-- **Compute and latency overhead:** Table 12 reports that Base Hermes with MiniMax-M2.7 consumes an average of 12,615 tokens and 70.5 seconds per episode; Hermes+ consumes 31,859 tokens and 77.4 seconds. Hermes+ used about 2.5 times as many tokens and took about 10% longer ([Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)).
+- **Cost per episode.** Table 12 counts input and output tokens. With MiniMax-M2.7, Base Hermes averaged 12,615 tokens and 70.5 seconds per episode. Hermes+ averaged 31,859 tokens and 77.4 seconds. Hermes+ used about 2.5 times as many tokens and took about 10% longer ([Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)).
 
 ## How to read the evidence
 

@@ -119,11 +119,11 @@ DocMemo 在 MMLongBench-Doc、LongDocURL、PaperTab 的準確率分別為 71.3�
 
 ### Figure 3：漏掉的頁面後來找到了嗎？
 
-第 4.4 節圖 3 追蹤 DocMemo 每一輪找到了哪些證據頁。從第一輪到第三輪，相關頁面的召回率從 28.32% 升至 69.56%，找齊全部必要頁面的題目比例則從 12.90% 升至 58.05%。這兩項指標都只衡量找到了多少證據。即使找到所有證據，模型仍可能答錯或引錯資料。
+第 4.4 節圖 3(a) 把每一輪找到的頁面累計起來，再和資料集標記的證據頁比對。到第一輪結束時，DocMemo 找到了 28.32% 的證據頁，到第三輪已找到 69.56%。若改以題目為單位，找齊全部證據頁的題目比例從 12.90% 升至 58.05%。即使找齊證據，模型仍可能答錯或引錯資料。
 
 ![DocMemo Figure 3：逐輪找到的證據頁與相對效率。](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 
-*圖 3（論文第 4.4 節）左側顯示每一輪的證據頁召回率與找齊所有證據的題目比例，右側比較相對效率。[原始 figure](https://arxiv.org/html/2608.07067v1#S4.F3)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x4.png)。DocMemo source 標示 CC BY 4.0；本文保留 attribution 並依 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) 使用。*
+*圖 3（論文第 4.4 節）左側顯示截至各輪的累計證據頁召回率與找齊所有證據的題目比例，右側比較相對效率。[原始 figure](https://arxiv.org/html/2608.07067v1#S4.F3)；圖片取自 [arXiv HTML figure endpoint](https://arxiv.org/html/2608.07067v1/x4.png)。DocMemo source 標示 CC BY 4.0；本文保留 attribution 並依 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/) 使用。*
 
 ### Table 4：移除哪些元件會影響答題表現？
 

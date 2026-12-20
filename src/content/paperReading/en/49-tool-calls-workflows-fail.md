@@ -5,7 +5,7 @@ pubDate: 2026-09-16
 updatedDate: 2026-09-16
 tldr:
   - "The paper separates runtime observations from effects that actually happen in the outside world, then catalogs eight recurring anomalies under retry, speculation, concurrency, and partial failure."
-  - "A1–A8 are not eight API error codes. They are a workflow-level external-effect anomaly vocabulary; the paper then groups their consequences into four safety guarantee profiles. Duplicated, missing, orphaned, residue, premature, contaminated, conflicting, and phantom effects require different outcome, compensation, dependency, coordination, or visibility capabilities."
+  - "The eight anomalies include duplicate charges, missing actions, and effects that survive a rollback. The authors group the safeguards a workflow needs into four profiles."
   - "A census of the official MCP registry snapshot from 2026-07-27 contains 98,291 tools in the anonymously reachable remote subset. Although 74.0% serialize at least one standard annotation, the four advisory hints do not express an idempotency key, status query, prepare/commit, or compensation contract."
   - "The central engineering result is a boundary argument: without an authoritative one-outcome primitive, a black-box call cannot generally guarantee both unknown-safe and compensation-safe behavior. Tool-call success is not workflow commit."
 audience:
@@ -44,8 +44,8 @@ series:
 
 - **Problem:** An agent books a table, charges a card, and sends a confirmation. If a call times out, did the charge go through? A retry might charge the customer twice. When requests overlap or the system crashes, the latest response alone cannot tell the agent what happened.
 - **Core insight:** Track what happened outside the system separately from what the runtime observed. A tool can change the world before its response arrives. Even a successful response tells you little about the effects that remain after a later commit, abort, or attempt to undo the change.
-- **Key evidence:** Table 2 in Section 3 maps eight anomalies to the boundary capabilities they require. Section 5 audits the 2026-07-27 MCP registry snapshot: 98,291 tools were observed, 74.0% serialized at least one standard annotation, and 61.7% carried all four, yet Table 4 finds no sufficient transactional capability for A2–A8.
-- **Main limitation:** This is an effect-history vocabulary, a conjectural coverage analysis, and a runtime-contract argument. It is not a prevalence study showing that all production agents exhibit these eight anomalies. The coverage labels for ACRFence, RAC, Atomix, Cordon, CoAgent, and Shepherd are stated or partial comparisons, not formal proofs.
+- **Key evidence:** Table 2 lists the capabilities required to handle eight anomalies. Using the MCP registry snapshot from 2026-07-27, the authors collected descriptions of 98,291 tools from remote services that answered anonymous queries. Of those tools, 74.0% provided at least one standard annotation and 61.7% provided all four. Table 4 shows why these fields cannot express the transaction guarantees needed for A2–A8.
+- **Main limitation:** The authors did not measure how often the eight anomalies occur. Their comparisons of ACRFence, RAC, Atomix, Cordon, CoAgent, and Shepherd rely on the capabilities each system describes. Those comparisons remain conjectural.
 
 **When a tool cannot confirm what happened, preserve the unknown state.** Before retrying, check how the tool identifies the original request, reports its outcome, handles cancellations, and coordinates changes that other people or services can already see.
 
@@ -210,7 +210,7 @@ If payment, fulfillment, and notification belong to different tools, an orchestr
 
 ## The MCP annotation census: intent hints are not transaction capabilities
 
-Section 5 uses an official MCP registry snapshot from 2026-07-27. The registry contained 59,625 entries and 18,688 distinct servers. Researchers queried 9,234 remote targets anonymously: 4,838 returned at least one tool, 4,318 failed to connect, 74 timed out, and 4 returned no tools. The final census contained 98,291 tools. This describes an anonymously reachable remote subset, not every registry server, and it does not establish that authors intended or correctly implemented every field.
+Section 5 uses the official MCP registry snapshot from 2026-07-27. Its 59,625 entries represented 18,688 distinct servers. Of 9,234 remote services the researchers queried anonymously, 4,838 listed at least one tool, 4,318 failed to connect, 74 timed out, and four returned empty lists. The researchers collected descriptions of 98,291 tools without invoking any of them. The results cover only accessible listings and cannot establish whether the tools behaved as described.
 
 Across the 98,291 tools:
 

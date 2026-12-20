@@ -88,7 +88,7 @@ AlexNet replaces this with end-to-end representation learning:
 *Figure 2, the network architecture in Section 3.5: it makes the split, local connections, and layer-by-layer spatial reduction concrete. See the [original Figure 2 source](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=4). This figure comes from the NeurIPS 2012 proceedings; copyright remains with the authors/publisher, and this article preserves the source for scholarly commentary without claiming a CC BY license.*
 
 1. ReLU Non-saturating Activation (Section 3.1):
-   Defined as $f(x) = \max(0, x)$. In Figure 1, the authors compare a four-layer convolutional network on CIFAR-10 equipped with ReLUs against an identical network equipped with $\tanh$ neurons. The ReLU network reached a 25% training error threshold six times faster than the $\tanh$ equivalent.
+   ReLU is defined by $f(x) = \max(0, x)$, with a derivative of 1 for positive inputs. Figure 1 compares two otherwise identical four-layer convolutional networks on CIFAR-10. To reach 25% training error, the network with ReLU needed about one sixth as many iterations as the network with $\tanh$. This comparison cannot predict final accuracy on ImageNet.
 2. Multi-GPU Parallelization Scheme (Section 3.2):
    Driven by the 3GB VRAM ceiling of NVIDIA GTX 580 GPUs, the network partitions its kernels equally across two cards. GPUs communicate directly via peer-to-peer DMA over the PCIe bus. Layer 2 reads only from Layer 1 on the same GPU; Layer 3 connects to all Layer 2 feature maps across both GPUs; Layers 4 and 5 connect only within the same GPU; FC layers connect across all units on both GPUs. The authors report that this two-GPU split reduced top-1 error by 1.7% and top-5 error by 1.2% compared with a smaller single-GPU network. The two networks had different numbers of kernels, so this comparison cannot isolate the effect of the hardware.
 3. Local Response Normalization (LRN, Section 3.3):
@@ -127,7 +127,7 @@ AlexNet replaces this with end-to-end representation learning:
 *Figure 4, Section 6 of the paper (qualitative evaluations): eight ImageNet test images with the top-5 predicted labels from the model, illustrating predictions under varied object poses, occlusions, and multi-object scenes. See the [original Figure 4 source](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf#page=7). Image copyright belongs to the original authors and NeurIPS; reproduced under fair scholarly commentary without CC BY claim.*
 
 4. Diagnostic and informal ablation analysis:
-   - Figure 1 provides optimization diagnostic evidence on CIFAR-10, demonstrating a 6x speedup to 25% training error for ReLU over tanh, but does not measure final ImageNet generalization.
+   - Figure 1 measures the iterations needed to reach 25% training error on CIFAR-10. It does not measure final ImageNet accuracy.
    - The depth ablation claim: In Section 7, the authors report that removing any one of the middle layers degraded top-1 performance by roughly 2%. While revealing design sensitivity, this informal observation lacked controlled depth-versus-parameter factorial sweeps and cannot be cited as causal proof that depth alone guarantees accuracy.
    - Lack of statistical intervals: Neither Table 1 nor Table 2 reports random seed variation, confidence intervals, or per-image inference latency.
 
@@ -144,7 +144,7 @@ AlexNet replaces this with end-to-end representation learning:
 - **Direct paper evidence:**
   - Table 1 demonstrates that AlexNet achieved 37.5% top-1 and 17.0% top-5 error on the ILSVRC-2010 test set, strictly outperforming SIFT+FV (45.7% / 25.7%) under an identical evaluation protocol.
   - Table 2 establishes that AlexNet's 7-CNN ensemble achieved 15.3% top-5 error on the ILSVRC-2012 blind test set, beating the non-deep-learning runner-up (26.2%).
-  - Figure 1 documents that a four-layer CNN with ReLU reached 25% training error six times faster than with tanh on CIFAR-10.
+  - In Figure 1, a four-layer CNN on CIFAR-10 needed about one sixth as many iterations to reach 25% training error with ReLU as with tanh.
   - Sections 3.2–3.4 report author-measured local ablations: LRN yielded ~1.2% top-5 error reduction, overlapping pooling yielded ~0.3% top-5 reduction, and the two-GPU scheme yielded ~1.2% top-5 reduction.
 - **How the authors explain the results:**
   - The authors assert that depth is essential, citing an approximate 2% drop in performance when they removed a middle layer (Section 7).

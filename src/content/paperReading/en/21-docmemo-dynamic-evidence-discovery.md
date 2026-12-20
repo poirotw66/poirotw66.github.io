@@ -121,7 +121,7 @@ DocMemo reports accuracy of 71.3 on MMLongBench-Doc, 81.1 on LongDocURL, and 80.
 
 ### Figure 3: did the system recover missed pages?
 
-Figure 3 in Section 4.4 tracks the evidence pages DocMemo found in each round. From the first round to the third, evidence recall rose from 28.32% to 69.56%. The share of questions for which DocMemo found every required page rose from 12.90% to 58.05%. Even with all the evidence in hand, the model can still answer incorrectly or cite the wrong source.
+Figure 3(a) in Section 4.4 compares all pages retrieved up to each round with the annotated evidence pages. DocMemo had found 28.32% of the evidence pages by the end of round one and 69.56% by the end of round three. Measured by question, the share with every required page retrieved rose from 12.90% to 58.05%. Finding all the evidence still leaves room for errors in answers or citations.
 
 ![DocMemo Figure 3: iterative evidence discovery and relative efficiency.](/paperReading/21-docmemo-dynamic-evidence-discovery/figure-3-evidence-recall-efficiency.png)
 

@@ -157,16 +157,16 @@ Implementation details (Section 3): unless noted otherwise, `GPT-4 Turbo` = `gpt
 
 The authors used the same MSC personas for both systems. Baseline models saw summaries of five past sessions. MemGPT could search the full history one page at a time and load relevant passages into its main context. A language model judged correctness. Because responses tended to be longer than the reference answers, the authors also measured how much of each reference the response covered using ROUGE-L recall.
 
-**Table 2 compares summary-only baselines with MemGPT on DMR questions after five MSC sessions.**
+**For each MSC conversation in Table 2, the deep memory retrieval (DMR) test adds a sixth session with a single question about the first five sessions.**
 
 | Model | Accuracy ↑ | ROUGE-L (R) ↑ |
 | --- | ---: | ---: |
 | GPT-3.5 Turbo | 38.7% | 0.394 |
-| + MemGPT | 66.9% | 0.629 |
+| GPT-3.5 Turbo + MemGPT | 66.9% | 0.629 |
 | GPT-4 | 32.1% | 0.296 |
-| + MemGPT | 92.5% | 0.814 |
+| GPT-4 + MemGPT | 92.5% | 0.814 |
 | GPT-4 Turbo | 35.3% | 0.359 |
-| + MemGPT | **93.4%** | **0.827** |
+| GPT-4 Turbo + MemGPT | **93.4%** | **0.827** |
 
 **Explanation:** The lift comes from “full history is searchable + the model chooses what to load,” not from a longer single prompt. Fixed-context baselines still fail precise back-reference even with summaries.
 

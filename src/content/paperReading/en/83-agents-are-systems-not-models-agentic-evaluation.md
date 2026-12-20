@@ -74,8 +74,8 @@ The study varies five axes:
 | Information | From no extra guidance, to specialist identity, interface instructions, and a full task protocol | Does the agent not know a tool exists, not know how to load it, or lack the steps to use it? |
 | Reasoning | No visible reasoning, reasoning discarded between steps, or reasoning retained across steps (ReAct) | Does keeping an intermediate plan in context improve later actions? |
 | Verification | No check instruction, a request to check, reporting an expected score and evidence, or a binding “do not submit until convincing” instruction | Can prompting alone change what verification actually happens? |
-| Budget | 5, 10, or 20 minutes of wall-clock time | Will extra time enable useful reasoning or just more unproductive tool calls? |
-| Model | Three Qwen3.5 backbone sizes | Does scaling the model matter more than providing task information or changing execution? |
+| Budget | 5, 10, or 20 minutes per run, including file reads and specialist fine-tuning | How many extra steps fit in the additional time, and do they help solve the task? |
+| Model | Three FP8-quantized Qwen3.5 models (35B-A3B, 122B-A10B and 397B-A17B) | Does a larger model help more than fuller instructions? |
 
 Information and Verification are cumulative ladders. For example, *interface* includes the information level that names the specialist and adds how to load and call it; *protocol* adds a full recipe for that particular task. Reasoning is not simply “more thinking is better”: *act-only* shows no reasoning, *think-act* generates reasoning at each step but does not retain it, and *ReAct* keeps it in context. These levels let us ask more precise questions: did the agent improve because it learned the tool’s name, its invocation method, or the full procedure including data preparation?
 

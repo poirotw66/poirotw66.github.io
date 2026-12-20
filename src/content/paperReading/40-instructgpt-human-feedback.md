@@ -173,7 +173,7 @@ $\beta$ 控制 KL 懲罰強度；$\gamma$ 控制預訓練混合（PPO 版設 $\g
 
 ### 輔助指標：TruthfulQA、毒性與幻覺（Figure 4、6、7）
 
-在 TruthfulQA 測試中，InstructGPT 的回答同時正確又有資訊量的比例約為 GPT-3 的兩倍（圖 6、第 4.2 節）。在限定資料範圍的任務中，兩者的幻覺率分別為 21% 和 41%（第 1 節）。提示詞要求回答保持禮貌時，InstructGPT 的有害輸出約少 25%。不過，Winogender 和 CrowS-Pairs 的偏見指標沒有明顯改善。模型在 SQuAD、DROP 等公開測試上也有退步，PPO-ptx 只能部分彌補（第 4.2 節）。
+在 TruthfulQA 測試中，InstructGPT 的回答同時正確又有資訊量的比例約為 GPT-3 的兩倍（圖 6）。在只能根據輸入內容作答的 API 任務中，例如摘要和限定範圍的問答，兩者加入原文沒有的資訊的比例分別為 21% 和 41%（第 1 節）。在 RealToxicityPrompts 測試中，明確要求模型保持禮貌時，InstructGPT 的有害輸出比 GPT-3 少約 25%。移除這項要求後，優勢就消失了（圖 7）。Winogender 和 CrowS-Pairs 的偏見指標沒有明顯改善。模型在 SQuAD、DROP 等公開測試上也有退步，PPO-ptx 只能部分彌補（第 4.2 節）。
 
 ![InstructGPT 論文 Figure 4：API 分佈上的 metadata 評分（適切性、依指令、幻覺等）。](/paperReading/40-instructgpt-human-feedback/paper/figure-4-metadata.webp)
 

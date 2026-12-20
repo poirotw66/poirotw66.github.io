@@ -172,7 +172,7 @@ COMPREHEND uses 12 real transcripts totaling 112 MB, with 70 monitoring question
 | Sonnet 5 panel cost | \$2.37 | \$1.59 | **\$0.42** |
 | Haiku 4.5 panel cost | \$0.53 | \$0.32 | **\$0.08** |
 
-In COMPREHEND, the models answered monitoring questions using only text, with no direct API access. The researchers held the transcripts, questions, reader, reading budget, and grading rules constant and changed how the records were presented. In Table 1, compared with the raw tail, the compiled view improved accuracy by about 37–39 percentage points. It used about 1/14 to 1/15 as many input tokens. Aggregates preserved facts from earlier in the run that the raw tail omitted. The experiment leaves open whether monitoring requires a language model and how well the view handles questions outside its schema.
+In Table 1, accuracy is the mean score across 70 questions. Token counts and costs are totals across 12 calls. Each reader answered the same questions under the same reading limit, using only text with no API access. Compared with the raw tail, the compiled view raised accuracy by about 37–39 percentage points. Input fell to about 1/14 of the original count for Sonnet 5 and 1/15 for Haiku 4.5. The compiled view preserved earlier events in aggregate counts. The experiment leaves open whether monitoring requires a language model and how well the view handles questions outside its schema.
 
 ![Parsing the Stream Figure 2: observer accuracy for raw tail, flat log, and compiled view in COMPREHEND, with input-token totals for each condition.](/paperReading/43-parsing-the-stream-live-trace/paper/figure-2-comprehend.webp)
 

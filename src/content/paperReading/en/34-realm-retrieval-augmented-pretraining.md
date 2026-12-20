@@ -188,7 +188,7 @@ The table **supports** “retrieval-augmented pre-training lifts Exact Match on 
 
 ### Table 2: what drives the result is retriever pre-training, salient spans, and a fresh enough MIPS index
 
-On the NQ development set, the ablations ask what happens if you swap the retriever or encoder, change the masking scheme, or slow index refresh—reporting both Exact Match and zero-shot Recall@5.
+Table 2 tests different retrievers, encoders, masking schemes, and index refresh intervals on the NQ development set. All rows use Wikipedia for pretraining except the first, which uses CC-News. Exact Match measures the share of questions answered exactly. Zero-shot Recall@5 measures how often at least one of the first five documents retrieved before fine-tuning contains the answer.
 
 | Ablation | Exact Match | Zero-shot Recall@5 |
 | --- | ---: | ---: |
@@ -201,7 +201,7 @@ On the NQ development set, the ablations ask what happens if you swap the retrie
 | random span masks | 35.3 | 26.1 |
 | 30× stale MIPS | 28.7 | 15.1 |
 
-On NQ development data, ORQA scores 31.3 Exact Match. Replacing only the retriever or encoder with REALM’s raises that to 37.4 or 35.3, respectively. Replacing both yields 38.2. Masking salient spans also beats masking random tokens or spans. The authors suggest that this makes it easier to learn when retrieval helps. Extending the MIPS refresh interval by 30× drops Exact Match to 28.7, below ORQA. Pretraining on CC-News yields a zero-shot Recall@5 of 52.0.
+On the development split of the NQ dataset, ORQA scores 31.3 Exact Match. Replacing only the retriever or encoder with REALM’s raises that to 37.4 or 35.3, respectively. Replacing both yields 38.2. Masking salient spans also beats masking random tokens or spans. The authors suggest that this makes it easier to learn when retrieval helps. Extending the MIPS refresh interval by 30× drops Exact Match to 28.7, below ORQA. Pretraining on CC-News yields a zero-shot Recall@5 of 52.0.
 
 This **supports** “joint pre-training improves the retriever, and the index must stay fresh enough.” It does **not** support claiming the same REALM recipe while ignoring refresh cost.
 

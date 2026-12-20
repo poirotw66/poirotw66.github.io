@@ -259,9 +259,9 @@ To maintain clear boundaries between empirical findings and downstream engineeri
 
 | Layer | Scope and Core Claims | Supporting Anchors and Boundaries |
 | --- | --- | --- |
-| **Direct paper evidence** | With the same downstream training, Qwen3-4B and Qwen3-8B improved on BFCL, $\tau^2$-Bench, and MCP-Universe. The authors compared the two data sources separately only on Qwen3-4B. | Tables 3–6, Figures 4–5, Appendices A–D. |
-| **Author causal claims** | Tool knowledge constitutes a foundational prior best instilled during mid-training; dual branches separately address grounding and execution. | Paper Sections 1–2 motivation and framing. |
-| **Unsupported claims** | Generalization across non-Qwen architectures, autonomous emergence of deep search, and production ROI compared to runtime fixes. | MCP web search at 0.00%, lack of cross-seed distributions. |
+| **Direct paper evidence** | With downstream training held fixed, adding MidTool-Mix improved some Qwen3-4B and Qwen3-8B scores on BFCL, $\tau^2$-Bench, and MCP-Universe. The authors compared the two data sources separately only on Qwen3-4B. | Tables 3–6, Figures 4–5, Appendices A–D. |
+| **Authors’ interpretation** | Models can start learning tool use during mid-training. Examples based on existing text help them decide when to use a tool, while synthetic action sequences show how to call it. | Sections 1 and 2 explain the motivation. |
+| **Open questions** | Would this work beyond Qwen? Can the model plan a multi-step search? Would the benefits in production justify the training costs? | The web-search pass rate was 0.00%. The authors report no confidence intervals across random seeds. |
 | **Bloss0m engineering synthesis** | Mandatory decoupling of execution success from final-answer grounding; adoption via an incremental four-stage evaluation ladder. | Independent systems and data engineering framework. |
 
 ### Direct paper evidence

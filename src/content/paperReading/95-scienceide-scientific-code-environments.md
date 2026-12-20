@@ -152,13 +152,13 @@ $$r_{\mathrm{repair}}=\max\left(0,\frac{r-f}{1-f}\right), \quad 0\le f<1.$$
 
 ## Figure 13：失敗也要看時間、部分進度和重複穩定性
 
-只看成功率，分不出一套系統是耗盡預算、很快就交出和原來一樣的結果，還是已經拿到部分分數。在 ScienceIDE-Hard 的測試中，Qwen 有 37.3% 的受測紀錄耗盡預算，失敗時平均花了 48.5 分鐘。Haiku 沒有因超時而中止，但有 74.9% 的嘗試得分不高於原始版本，失敗時平均只花 7.7 分鐘。MiniMax 有 31.6% 的嘗試耗盡預算，失敗時平均花 34.1 分鐘。圖 13 也比較前三次執行的結果有多穩定。這些數字能描述任務怎麼結束，無法解釋失敗的原因。
+只看成功率，分不出一套系統是耗盡預算、很快就交出和原來一樣的結果，還是已經拿到部分分數。ScienceIDE-Hard 每題限時一小時。任務執行超時算失敗，基礎設施故障則不列入分母。Qwen 有 37.3% 的受測紀錄耗盡預算，失敗時平均花了 48.5 分鐘。Haiku 沒有因超時而中止，但有 74.9% 的嘗試得分不高於原始版本，失敗時平均只花 7.7 分鐘。MiniMax 有 31.6% 的嘗試耗盡預算，失敗時平均花 34.1 分鐘。針對重複受測的模型，圖 13 還用每題前三次有效紀錄檢查結果是否穩定。這些數字能描述任務怎麼結束，無法解釋失敗的原因。
 
 ![三種不同的失敗行為：長時間耗盡預算、短時間低於基線，以及兩者並存。](/paperReading/95-scienceide-scientific-code-environments/figure-13-failure-outcomes.svg)
 
-*Figure 13（Bloss0m 依作者報告數值重新繪製）：失敗持續時間與 budget exhaustion 是兩種面向；Haiku 的 at-or-below-baseline 比率又是另一種面向。原數據見 [ScienceIDE v1 Appendix 10.1, Figure 13](https://arxiv.org/html/2609.19134v1)。本篇為依作者數值製作的原創重繪，沒有複製原圖；原圖未另行取得再利用授權；arXiv v1 未明示授予這項授權。*
+*Bloss0m 依[網頁版附錄 10.1 圖 13](https://arxiv.org/html/2609.19134v1)（[PDF 附錄 S4.1 圖 S1](https://arxiv.org/pdf/2609.19134v1#page=33)）的數值重繪。耗盡預算的比例、失敗時平均耗時、得分未超過原始版本的比例，分別描述三件事。原論文第一版未明列原圖的再利用授權。本站依數據自行繪圖，未複製原圖。*
 
-重複測量也顯示整體比例會遮蔽任務級波動：有完整 repeat coverage 的模型中，28.0% 的 model–task pair 在前三個有效嘗試裡同時出現成功與失敗。Gemini 在 85 題中有 33 題變更結果，Astra 是 8 題、Kimi 是 29 題。因此，如果系統要部署在科學流程裡，平均成功率之外還需要看「哪類題不穩、同一題重跑是否反覆翻轉、失敗時完成了哪些 check」；這是從本篇診斷證據導出的工程判讀，不是論文已驗證的部署規則。
+在 ScienceIDE-Hard 測試中，重複做同一題，結果有多穩定？在每題都至少有三次有效紀錄的模型中，把一個模型和一道題算成一組，有 28.0% 的組合在前三次嘗試中既成功過，也失敗過。85 題裡，Gemini 有 33 題出現這種情況，Astra 有 8 題，Kimi 有 29 題。評估是否適合放進實際科學工作流程時，除了平均成功率，還可以回頭查看哪些題目最常出現不同結果、失敗前又完成了哪些檢查。這是本文提出的評估建議。
 
 ## Figure 15：解錯目標與漏交產物，會產生不同的失敗回饋
 
@@ -176,11 +176,11 @@ T002 則呈現另一類：Agent 找到正確化學程式修補，但漏掉四組
 
 ### 從已驗證軌跡做監督式微調
 
-SFT 以 GPT-5.6-sol 產生的互動示範作為 teacher trajectories，再用數值等價 verifier 選取。訓練集包含 564 題的 4,567 個 segments，驗證集包含 81 題的 544 個 segments，任務 ID 不跨 train/validation。Qwen3.5-4B、Qwen3.5-9B 與 Qwen2.5-72B-Instruct 各自訓練三個 epoch，LoRA 套用到所有線性層；監督的是新產生的 assistant actions 與 tool calls，歷史指令、觀測及重複／失敗動作會遮罩。這避免把 observation 文本當作模型要預測的答案，但 related task variants 沒有被獨立稽核成完全無重疊的組別（Sections 3.3、Appendix 11.1）。
+研究者用 GPT-5.6-sol 產生操作示範，經過數值等價檢查再用於監督式微調（SFT）。訓練集有 564 道題的 4,567 個片段，驗證集有 81 道題的 544 個片段，兩邊的任務編號沒有重複。Qwen3.5-4B、Qwen3.5-9B 和 Qwen2.5-72B-Instruct 各訓練三輪，所有線性層都套用 LoRA。模型要學的是下一步動作和工具呼叫。先前的指令、觀察結果，以及標記為重複或失敗的動作，都不計入訓練損失。雖然兩組任務編號不同，仍未經獨立查核確認相近的題目變體也完全分開（第 3.3 節、網頁版附錄 11.1）。
 
 在 held-out ScienceIDE tasks 的 localized repair 評估中，每個初始與 SFT checkpoint 接受相同 prompt，模型只輸出一次結構化 patch，再用固定 runner 編譯並執行原本的數值 checks；reward 保留部分得分。Figure 10(a) 中，4B 在 PLUTO-Particles-Dust 從 0.0000 升到 0.3333；9B 在 PLUTO-RMHD/ResRMHD 從 0.0000 到 0.2857、LAPS 從 0.3125 到 0.5000、MITgcm-Biogeo 從 0.0625 到 0.1250。它們支持「特定訓練資料可提升同一批科學程式庫中未見 task ID 的修補 reward」，不代表對新的程式庫或工作流程有同等提升。
 
-作者也測試多種公開程式、推理與知識 benchmark。結果中有正有負，不能將各指標加總成一個 general intelligence 分數。例如 9B 在 BBH Word Sorting 的 125 題確認集上從 27.2% 到 63.2%，但 HumanEvalFix Python 36 題由 86.11% 降到 77.78%，其 paired-bootstrap 95% 區間包含零；CodeXGLUE defect detection 的 4B 確認集 2,604 題則從 45.93% 到 52.92%。這些跨基準數值保留各 benchmark 的 metric，screening 與 confirmation 也分開；確認區間未調整 multiple comparisons。它們構成正向轉移的有限證據，不能說所有 benchmark 都受益或科學訓練普遍改善推理（Figure 10、Table 3；Appendix 11.1）。
+用科學程式碼做監督式微調，對其他任務有幫助嗎？作者先用公開測試集篩選，再換一批沒用過的題目確認結果。與微調前相比，9B 模型在 125 道 BBH 單字排序題上的成績從 27.2% 升到 63.2%。在 HumanEvalFix 的 36 道 Python 修正題上，成績卻從 86.11% 降至 77.78%。這項差值經配對重抽樣估計的 95% 信賴區間包含零，還不能斷定微調真的讓表現變差。另在 CodeXGLUE 的 2,604 個程式缺陷偵測案例中，4B 模型的成績從 45.93% 升至 52.92%。各項測試的評分方式不同，信賴區間也沒有針對多重比較做校正。這些證據只支持部分任務受益（圖 10、網頁版附錄 11.1 表 3、[PDF 表 S3](https://arxiv.org/pdf/2609.19134v1#page=38)）。
 
 ### 直接用驗證器的分數做強化學習
 

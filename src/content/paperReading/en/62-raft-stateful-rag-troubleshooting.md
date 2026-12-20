@@ -51,8 +51,8 @@ Two tickets can both say “login failed” even after the engineers investigati
 
 - **Problem:** Traditional RAG splits support histories into chunks. It can retrieve a symptom or a log entry while losing the sequence of tests and fixes that explains how engineers resolved the case.
 - **Core insight:** Index each step that changed what the engineers knew about a case. As new evidence arrives in the current investigation, update the query to find earlier cases at a similar stage.
-- **Key evidence:** The authors generated 826 synthetic cases from Microsoft Learn documentation for Windows Server. At 0%, 30%, and 60% progress, RAFT’s Case Hit scores were 0.842, 0.871, and 0.888. It outperformed vanilla RAG, HippoRAG2, and Fast-GraphRAG on all three metrics at each stage. Bootstrap estimates clustered by issue group supported the Case Hit advantage over vanilla RAG ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2) and [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
-- **Main limitation:** the Apache Jira set contains 30 audited duplicate groups and 570 distractors, so it is directional transfer evidence. The paper evaluates a retrieval layer, not final diagnosis, resolution success, engineer productivity, or a production incident workflow.
+- **Key evidence:** The authors generated 826 synthetic cases from Microsoft Learn documentation for Windows Server. Each run held out one case per root cause group and indexed the rest. Over five runs, RAFT’s mean Case Hit at 0%, 30%, and 60% progress was 0.842, 0.871, and 0.888, versus 0.673, 0.719, and 0.769 for vanilla RAG. RAFT had the highest estimates for all three metrics at each stage. Bootstrapping by issue group supported its Case Hit advantage ([Section 5.4, Table 2](https://arxiv.org/html/2609.20754v1#S5.T2) and [Appendix C.3, Table 5](https://arxiv.org/html/2609.20754v1#A3.T5)).
+- **Main limitation:** The Apache Jira test included only 30 verified groups of duplicate reports and 570 distractors. The paper measured retrieval quality. It left open whether engineers diagnosed problems more accurately, fixed them more often, or saved time.
 
 **The most useful thing RAFT tells an agent is where two investigations line up.** The rest of the case can explain why a fix worked. It can also expose sensitive information or pass along a mistaken diagnosis, an obsolete remedy, or an incomplete account.
 
@@ -99,7 +99,7 @@ The following example follows the style of the synthetic case in Appendix A but 
 4. **Output: parent trajectory plus anchor.** Semantic similarity and BM25 are fused with reciprocal rank fusion across all entries. A greedy procedure selects up to n distinct parent cases within the context budget. Each selected case returns its structured representation and the highest-scoring anchor entry, so the agent can see why it was retrieved.
 5. **What can go wrong?** If extraction records a broad SACL as the confirmed fix, later searches may retrieve a misleading case. Even a perfectly preserved history can recommend a fix that no longer works.
 
-The important lesson is not the final SACL setting. The query changes as the investigation changes. A 0% query and a 60% query are not the same static lookup; they should correspond to different states inside historical cases.
+The query should change as the investigation progresses. When a ticket arrives, the engineer needs cases with similar symptoms. Sixty percent of the way through, a more useful question is what other engineers checked next when they reached the same stage.
 
 ## Technical mechanism: two levels of representation, not one universal knowledge graph
 
@@ -159,7 +159,7 @@ The authors first organize Microsoft Learn Windows Server troubleshooting docume
 
 The comparison includes vanilla RAG, HippoRAG2, Fast-GraphRAG, and RAFT. All methods share `text-embedding-3-large`, `gpt-5.2` for indexing, and `gpt-5.4` for evaluation. No metadata filtering is applied. The context budget is 6,000 tokens; RAFT, vanilla RAG, and HippoRAG2 are also limited to five distinct cases, while Fast-GraphRAG uses its entity/relation/chunk budget ([Section 5.2](https://arxiv.org/html/2609.20754v1#S5.SS2)). These controls isolate retrieval mechanism, but the synthetic cases average 2,767 tokens—much shorter than the tens of thousands of tokens the authors say real support cases can reach.
 
-Queries are prefixes of each test case at 0%, 30%, and 60% of turns. The three metrics answer different questions:
+The first query (0%) contains only the initial symptom. At 30% and 60% progress, each query includes the conversation up to that point. The authors measure three aspects of retrieval.
 
 - **Case Hit:** does at least one retrieved case share the query’s root cause and resolution?
 - **Root Cause Coverage:** does the retrieved context entail the atomic claims in the gold root-cause explanation, according to an LLM judge?

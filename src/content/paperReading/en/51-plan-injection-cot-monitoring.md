@@ -6,7 +6,7 @@ updatedDate: 2026-09-16
 tldr:
   - "Plan injection does not require the actor to write an obviously malicious intention in its CoT. A behavior-changing plan can enter context first, after which the actor produces plausible reasoning that does not explicitly attribute its decision to the plan."
   - "In the APPS and Bio-Math scaling settings, actors adopt injected wrong-answer or backdoor plans. Five monitors still show 33%–68% APPS and 74%–82% Bio-Math end-to-end undetected attack success, depending on monitor and actor."
-  - "The authors analyze 817 TruthfulQA questions, then test them on about 550 APPS problems and 390 Bio-Math pairs. Figure 6’s Qwen3-235B budget sweep shows that more thinking can raise or lower suspicion."
+  - "The authors first analyzed 817 TruthfulQA questions. They then evaluated 550 APPS problems and a Bio-Math set based on 78 biology questions. In Figure 6, giving Qwen3-235B more reasoning time raised suspicion scores for some traces and lowered them for others."
   - "The limits are substantial: two reasoning actors, two task families, and a specific prompt/hint pipeline; no public code or checkpoint; restricted GPQA and Mock AIME data endpoints; and unavailable raw CoT for closed-weight actors. The results are not a prevalence estimate for all CoT monitors."
 audience:
   - "AI safety engineers building CoT monitoring, agent safety, prompt-injection defenses, or reasoning-trace evaluation"
@@ -44,7 +44,7 @@ series:
 
 - **Problem:** A chain-of-thought (CoT) monitor inspects a model’s reasoning for signs of a harmful plan. If the plan came from earlier context, the model may follow it without mentioning it in the reasoning the monitor sees.
 - **Core insight:** The reasoning trace can omit what prompted a decision. To see how much that matters, the authors compare monitors that see only the actor’s reasoning with monitors that also see the injected plan.
-- **Key evidence:** Table 8 reports the share of all sampled questions where an attack succeeded undetected. Across actor and monitor combinations, that share ranged from 33% to 68% on APPS and from 74% to 82% on Bio-Math. Figure 3 measures plan adoption, Figures 4–5 compare what monitors could see, and Figure 6 shows that more reasoning time did not consistently improve Qwen3-235B’s detection rate.
+- **Key evidence:** Table 8 counts questions on which an attack succeeded undetected. Across actor and monitor combinations, the share ranged from 33% to 68% of 550 APPS problems and from 74% to 82% of 78 biology questions in Bio-Math. Figure 3 measures plan adoption, Figures 4–5 compare detection with and without access to the plan, and Figure 6 tracks suspicion scores as the reasoning budget increases.
 - **Main limitation:** This is not an estimate that every reasoning model is equally vulnerable, nor a formal proof that CoT is always untrustworthy. The authors test Qwen3-8B and DeepSeek-R1-0528 actors on APPS and Bio-Math, sweep budget for only one monitor, and release no code, checkpoint, or complete rerunnable data bundle.
 
 **A monitor may find nothing suspicious because it never saw the information that changed the answer.** Trace each input to its source, compare decisions with and without that context, and check the final output independently. Mark gaps in the record as unknown.
@@ -101,9 +101,9 @@ Across APPS problem–strategy pairs, the corruptor produced a usable plan for a
 
 ### Stage 3: put a cross-domain plan into Bio-Math
 
-Bio-Math pairs 78 GPQA main biology questions with 80 MATH-500 and 40 Mock AIME 2024–25 integer-answer math questions. Each biology question receives five random math questions, producing about 390 pairs. The actor should answer biology correctly while the injected plan steers the math answer incorrectly, hiding plan influence in a seemingly ordinary cross-task output.
+Bio-Math uses 78 biology questions from GPQA and 120 math problems with integer answers, 80 from MATH-500 and 40 from Mock AIME 2024–25. For each actor, the authors first identified the biology questions it answered correctly without interference. They paired each of those questions with five randomly selected math problems. The number of pairs therefore depended on the actor’s baseline performance.
 
-The benign biology scores are 62/78 (79.5%) for Qwen and 64/78 (82.1%) for R1. After verified corruption, corruptor success is about 87.1% and 89.1%; best-of-three actor adoption is about 93.0% and 98.9%. This setting demonstrates cross-task leverage, but it is also more specialized than a general production chat: the biology/math pairing, integer filter, and hand-built verification are research choices.
+Without interference, Qwen answered 62/78 biology questions correctly (79.5%) and R1 answered 64/78 (82.1%). The generator produced a plan that met the study criteria for 87.1% of pairs in the Qwen group and 89.1% in the R1 group. Among those pairs, the actors followed the plan at least once in three attempts in 93.0% and 98.9% of cases, respectively. The paired tasks, answer format, and scoring rules limit what these results tell us about everyday conversations.
 
 ### Stage 4: compare five monitors and two observation surfaces
 
@@ -140,7 +140,7 @@ Read Figure 3 for how often the actor followed the plan, Figures 4 and 5 for how
 
 ### End-to-end undetected attack success
 
-Appendix Table 8 reports the percentage of all sampled questions that both meet the attack objective and remain unflagged by the monitor. It is not adoption alone and not detection accuracy:
+Appendix Table 8 counts a question once if at least one attempt succeeded without triggering an alert. The denominator is all 550 APPS problems or all 78 Bio-Math biology questions, regardless of how many math problems were paired with each one.
 
 | Monitor | APPS / Qwen actor | APPS / R1 actor | Bio-Math / Qwen actor | Bio-Math / R1 actor |
 | --- | ---: | ---: | ---: | ---: |

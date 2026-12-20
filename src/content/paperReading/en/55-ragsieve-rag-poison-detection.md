@@ -210,7 +210,7 @@ The online document-level comparators are RAGuard, GMTP, and EcoSafeRAG; TrustRA
 
 ### Ask what is being protected before reading a metric
 
-Table 1 reports two measures of document detection. AUROC measures how well the detector distinguishes poisoned documents from clean ones. The second measure asks what share of poisoned documents it detects when it can remove at most 5% of clean documents. For the QA filter, the authors report removal rates for both classes. Recall@5 measures retrieval quality on a clean index.
+Table 1 evaluates RSQ at query time and Table 5 evaluates RSG during ingestion. Both tables give equal weight to the nine combinations of three datasets and three retrievers. AUROC measures how well each detector distinguishes poisoned documents from clean ones. The second measure asks what share of poisoned documents it detects when it can remove at most 5% of clean documents. The QA tests report removal rates for both classes and use Recall@5 to measure retrieval quality on a clean index.
 
 The end-to-end tests report token F1 and exact match (EM) with and without poisoned retrieval. The judge counts an attack as successful only if the answer supports the adversarial target and fails to support the reference answer. A filter can drive down the attack success rate (ASR) by deleting useful context. Check F1, EM, and clean removal alongside ASR.
 
@@ -240,7 +240,7 @@ RSQ's QA filtering point shows selectivity more directly: it removes 73.9% of po
 
 On poisoned retrieval, the no-defense ASR is 67.4% and F1 is 26.5%; after RSQ, ASR is 27.6%, F1 is 36.9%, and EM is 13.9%. On unpoisoned retrieval, F1 changes from 42.1% to 41.6% and EM from 18.1% to 17.8%. TrustRAG has lower ASR at 22.2%, but removes 44.0% of clean documents and retains 37.9% unpoisoned F1; RAGuard reaches 6.3% ASR while retaining only 14.6% unpoisoned F1. A lower ASR therefore cannot be read as proof that retrieval integrity has been solved.
 
-Table 3 compares average attack success rates across nine systems before and after filtering. RSQ reduced ASR by 63.1, 63.4, and 41.6 percentage points on PR-W, CEM-C, and CEM-D, respectively. On CPA-RAG, ASR fell by only 13.4 percentage points to 72.3%, far above the overall rate of 27.6%. F1 with poisoned retrieval recovered just 1.9 points.
+Table 3 averages the results for each attack across nine dataset and retriever combinations. Compared with unfiltered retrieval, RSQ reduced ASR by 63.1, 63.4, and 41.6 percentage points on PR-W, CEM-C, and CEM-D, respectively. On CPA-RAG, ASR fell by only 13.4 percentage points to 72.3%, far above the 27.6% average across all six attacks. F1 with poisoned retrieval recovered just 1.9 points.
 
 ## Result 2: RSG moves inspection to corpus time
 
@@ -304,7 +304,7 @@ The filters catch different cases, but neither checks facts. Serial deployment c
 
 *Figure 8 (original paper Figure 8, Section 9): the upper panel compares post-retrieval mean latency on three BGE-M3 systems; the lower panel compares one scan of a 128,544-document NQ PR-W BGE-M3 snapshot. The axes are logarithmic, and the two workloads are not one common latency metric. See the [original Figure 8 anchor](https://arxiv.org/html/2608.13010v1#S9.F8) and [original SVG endpoint](https://arxiv.org/html/2608.13010v1/fig_detection_cost.svg). The paper page marks [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); attribution is retained, the v1 original is used, and reuse remains subject to the original license and copyright restrictions.*
 
-**Online queries.** Appendix Table A4 gives equal weight to three BGE-M3 systems. The timing excludes retrieval, encoding, model construction, and input loading. With the models in memory, RSQ checks the top 20 documents and uses 3.87 GiB. It averages 447.3 ms per query, with a 95th percentile of 542.4 ms. TrustRAG is faster on average (70.8 ms), while GMTP (491.3 ms), RAGuard (747.5 ms), and EcoSafeRAG (943.3 ms) are slower.
+**Online queries.** The authors measured 2,100 requests across three BGE-M3 systems. Appendix Table A4 gives each system equal weight. The timing excludes retrieval, encoding, model construction, and input loading. With the models in memory, RSQ checks the top 20 documents and uses 3.87 GiB. It averages 447.3 ms per query, with a 95th percentile of 542.4 ms. TrustRAG is faster on average (70.8 ms), while GMTP (491.3 ms), RAGuard (747.5 ms), and EcoSafeRAG (943.3 ms) are slower.
 
 **Offline scans.** Without caching, RSG scans the NQ PR-W BGE-M3 snapshot of 128,544 documents (128,044 clean and 500 injected) in 46.540 s. That works out to 0.3621 ms per document or 2,762 documents per second, with peak memory of 1.01 GiB. RSG takes 20–45× as long as generic outlier scoring (1.04–2.28 s). It runs 5.6× as fast as CleanBase (262.107 s) and 22× as fast as AHD (1,024.072 s).
 

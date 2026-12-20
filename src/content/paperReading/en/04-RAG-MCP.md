@@ -182,7 +182,7 @@ To separate established facts from interpretations, Bloss0m organizes the paper'
 
 - **Direct paper evidence:**
   - Section 3.2 and Figure 2 show how the system retrieves a candidate, validates the choice, and invokes the tool.
-  - In the stress test in Section 4.1 (Figure 3), the candidate pool grew from 1 to 11,100 tools. Retrieval precision dropped sharply beyond roughly 100 tools.
+  - In Section 4.1, the candidate pool grew from 1 to 11,100 tools. The authors report that failures predominated beyond roughly position 100 in Figure 3.
   - On MCPBench web search (Section 4.2, Table 1), RAG-MCP selected the correct tool in 43.13% of trials and used 1,084 prompt tokens on average. Showing all tool schemas yielded 13.62% accuracy.
 - **Author causal claims:**
   - Decoupling tool discovery into an external vector index mitigates prompt bloat and allows dynamic registration of new tools without model retraining.

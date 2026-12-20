@@ -43,7 +43,7 @@ series:
 
 - **Research problem:** When an agent-skill registry expands rapidly, which signals can still support governance decisions across downloads, stars, versions, comments, declared capabilities, and executable privileges? The authors study OpenClaw and ClawHub through growth, association portability, reviewability, and scanner agreement.
 - **Core insight:** A skill does not live only in its text. The same SKILL.md or package can expose a different privilege surface under a different host, tool visibility, execution context, and policy. Registry metadata therefore cannot collapse popularity, reviewability, static evidence, and runtime behavior into one trust score.
-- **Key evidence:** RQ1 reconstructs stock growth from 33,399 to 65,175 over 91.11 days; the top 10% receive 46.93% of downloads and the Gini coefficient is 0.528. RQ3 finds at least one privilege signal in 85.06% of evaluable skills. RQ4 shows only 446 items flagged by all three scanners; on the small adjudicated reference set, the LLM scanner has 61.06% sensitivity versus 21.67% for the static scanner.
+- **Key evidence:** Over 91.11 days, the number of listed skills rose from 33,399 to 65,175. The top 10% accounted for 46.93% of downloads, with a Gini coefficient of 0.528. Of 64,324 evaluable items, 85.06% showed at least one privilege signal. All three scanners returned results for 61,990 items but flagged only 446 in common. Weighted estimates from the manual review put sensitivity at 61.06% for the LLM scanner and 21.67% for the static scanner.
 - **Main limitation:** This is not an insecurity prevalence estimate for every registry, nor a general scanner benchmark. It is one ecosystem, a set of snapshots, partially reconstructed history, withdrawn data, missing fields, and no perfect ground truth.
 
 **Download counts help people discover skills. Deciding which skills may run requires a separate review.** Use scanner warnings to prioritize that review, then check the files and the permissions available on the intended host.
@@ -171,7 +171,7 @@ The paper’s failure modes are operationally useful:
 - **Static/runtime gap:** shell, network, and destructive evidence are possible capabilities, not observed effects.
 - **Review criteria:** Human reviewers can make mistakes, and their flags cover more than malicious behavior. Precision and sensitivity depend on how the authors sampled and labeled skills.
 - **Review cost:** manually reviewing 65,175 items is unrealistic, but “automatically scanned” does not mean the review queue is solved. Flags, unknowns, and high-impact exposure need different priorities.
-- **Transfer failure:** the authors explicitly warn against copying rates to another registry. The measurement protocol, field semantics, and audit trail are more transferable than 85.06%, 61.06%, or 0.528.
+- **Applying the findings elsewhere:** Other registries can reuse the measurement method, field definitions, and audit trail. Each needs its own estimates of the share of skills with privilege signals (85.06% here), weighted LLM scanner sensitivity (61.06%), and the Gini coefficient for downloads (0.528).
 
 ## Artifact status and reproducibility
 

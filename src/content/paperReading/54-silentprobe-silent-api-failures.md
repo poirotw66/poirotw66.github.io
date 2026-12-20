@@ -194,7 +194,7 @@ Exposure 不等於 harm。研究者把 model call 的真實 response 送回模�
 
 *圖 8（原論文 Section 4.4，What does the user get told?）：讀者要注意 control loops 的 query 落在已知 vocabulary 且有真實 rows，trap loops 才能用來辨識 silent zero 的 downstream harm；trap 組有 41% assert absence，control 組是 0%。[原始 Figure 8 anchor](https://arxiv.org/html/2609.00035#S4.F8) · [原始 figure source](https://github.com/Jasper0122/silentprobe/blob/master/paper/fig_downstream.pdf)。授權／版權：arXiv HTML 頁面標示 CC BY 4.0；本文保留原始比較圖與 control 定義，未把 hedging 當成 recovery。*
 
-發生靜默失敗後，模型有 12% 的機會察覺異狀，但沒有一次成功修復。有 41% 的回答錯誤地告訴使用者「沒有符合的資料」，其中毫無保留就下結論的占全部回答的 28%。另有 12% 的回答憑模型記憶編出數字。即使多數回答用了保留語氣，使用者仍然不知道篩選條件是否生效。
+192 次完整測試中，有 94 次查詢原本應有資料，API 卻回傳零筆結果。圖 8 以這 94 次為分母。代理在 12% 的測試中察覺異常，卻沒有一次修復成功。41% 的回答誤稱沒有符合條件的資料，其中有 26 次毫無保留地這樣斷言，占全部 94 次的 28%。另有 12% 的回答憑模型記憶編出數字。即使用了保留語氣，使用者仍無從判斷篩選條件是否生效。
 
 一條 retry trace 也說明為什麼自動修復不一定有效：模型嘗試 `information_security`、`security`、`cybersecurity`，每次都得到 0；它只能在自己已知的 synonym neighbourhood 裡搜尋，無法從 response 反推出 vendor 的 accepted token `it`。因此「再問一次」若沒有新的 vocabulary evidence，可能只是反覆重播同一個未知。
 

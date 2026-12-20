@@ -178,7 +178,7 @@ $$
 - **基礎模型：** 涵蓋 7 款主流大模型：GLM-5.1、Kimi K2.6、DeepSeek-V4-Pro、MiniMax-M2.7、GPT-5.4、Claude Sonnet 4.6 與 Claude Opus 4.6。
 - **Agent 框架：** 固定以 MiniMax-M2.7 作為基線模型，橫向對比 nanobot、ZeroClaw、Agent-Zero、Hermes，以及作者提出整合五大執行環節修補的 Hermes+。
 - **評審器校準：** 主要評審器採用 MiniMax-M2.7（temperature 0，最大輸出 8,192 tokens）。作者透過 48 個盲測樣本（四項能力各 12 個）與人類專家比對：人類之間完全一致率為 83.3%，評審器與人類均值差距在 $\pm 0.25$ 以內達 68.8%、在 $\pm 0.5$ 以內達 91.7%（[Appendix B.4](https://arxiv.org/html/2608.04003v1#A2.SS4)）。
-- **每次執行的成本**。表 12 中，兩個版本都使用 MiniMax-M2.7。Base Hermes 平均用掉 12,615 個 token，耗時 70.5 秒。Hermes+ 平均用掉 31,859 個 token，耗時 77.4 秒。用量約為原來的 2.5 倍，時間增加約 10%（[Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)）。
+- **每次執行的成本**。表 12 比較兩個版本搭配 MiniMax-M2.7 的表現。每次執行的用量包含輸入和輸出。Base Hermes 平均用掉 12,615 個 token，耗時 70.5 秒。Hermes+ 平均用掉 31,859 個 token，耗時 77.4 秒。用量約為原來的 2.5 倍，時間增加約 10%（[Appendix D.6](https://arxiv.org/html/2608.04003v1#A4.SS6)）。
 
 ## 如何解讀實驗結果 / How to read the evidence
 

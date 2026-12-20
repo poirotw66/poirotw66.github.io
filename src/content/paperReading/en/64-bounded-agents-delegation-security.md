@@ -206,7 +206,14 @@ Figure 3 pools the compromised-model result across four AgentDojo domains: exfil
 
 The paper and repository describe 99 delegation chains spanning 2–8 levels and 20 attack categories. All 99 produced the expected outcome. The reference implementation has roughly 2,500 lines of source code and 3,000 lines of tests. The README reports 215 tests and 90% statement coverage.
 
-On an idle host, checking all six authorization conditions took 0.05 ms at the median and 0.24 ms at the 99th percentile. Across repeated runs, the highest 99th percentile was 0.35 ms. These timings exclude model inference, network round trips, and the rest of the agent’s work.
+Appendix Table 15 measures a single authorization decision on an idle host. Every timed request passed all six checks. Each of five independent runs used 500 warmup calls followed by 20,000 timed calls. The table below gives the median of each percentile across those runs.
+
+| Approval condition | 50th percentile | 99th percentile |
+| --- | ---: | ---: |
+| Below the approval threshold | 0.049 ms | 0.240 ms |
+| Approval required and single-use token verified | 0.057 ms | 0.236 ms |
+
+The highest 99th percentile in any run was 0.345 ms, observed with token verification. These timings cover in-process authorization only. They exclude model inference, network round trips, and the rest of the agent’s work.
 
 These checks support the existence of an executable APC semantics and make the formal claims more inspectable than prose alone. They do not validate arbitrary distributed deployment, concurrent admission, a persistent policy store, or a production tool graph. The paper does not present machine-checked proofs of the two theorems; the conclusion lists that as future work.
 

@@ -179,7 +179,7 @@ Figure 7: ResNet layer response standard deviations are smaller than plain nets,
 
 ### Tables 7–8: detection transfer (secondary, not the headline)
 
-On the COCO validation set, replacing VGG-16 with ResNet-101 as the Faster R-CNN backbone raises mAP@[.5,.95] from **21.2%** to **27.2%**, a gain of 6.0 percentage points or about 28% relative (Section 4.3). These numbers measure object detection separately from the ImageNet classification experiments.
+On the validation split of the COCO dataset, replacing VGG-16 with ResNet-101 as the Faster R-CNN backbone raises mAP@[.5,.95] from **21.2%** to **27.2%**, a difference of 6.0 percentage points, or about 28% relative to VGG-16 (Section 4.3, Table 8). These numbers measure object detection separately from the ImageNet classification experiments.
 
 **Bloss0m judgment:** Use Tables 2–4 to assess the effect of depth on classification. Tables 7–8 address a separate question about how well the features transfer to detection.
 

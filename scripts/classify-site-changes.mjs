@@ -6,6 +6,32 @@ import { fileURLToPath } from 'node:url';
 const CONTENT_MARKDOWN = /^src\/content\/(?:blog|paperReading|projects)\/(?:en\/)?[^/]+\.md$/;
 const HOMEPAGE = /^(?:public\/(?:css\/home\.css|js\/home-[^/]+\.js)|scripts\/home-[^/]+\.mjs|src\/components\/Home[^/]*\.astro|src\/components\/pages\/HomePageContent\.astro|src\/data\/home(?:Brand|Roadmap)\.ts|src\/pages\/(?:en\/)?index\.astro)$/;
 const DOCUMENTATION = /^(?:docs\/|ops\/editorial\/|(?:README|AGENTS)\.md$|LICENSE(?:\.md)?$)/;
+const ARTICLE = /^src\/content\/(blog|paperReading|projects)\/(en\/)?([a-z0-9-]+)\.mdx?$/i;
+const ARTICLE_ASSET = /^public\/(blog|paperReading|paper-reading|projects)\/([a-z0-9-]+)\/[^\r\n]+\.(?:avif|gif|jpe?g|png|svg|webp|pdf|mp4|webm)$/i;
+
+// Null selects the full suite. An empty array skips the Lighthouse step.
+function articleRoutes(changes, knownArticles) {
+  const routes = new Set();
+  const removed = new Set();
+  for (const { status, file } of changes) {
+    if (DOCUMENTATION.test(file)) continue;
+    const article = file.match(ARTICLE);
+    const asset = file.match(ARTICLE_ASSET);
+    if ((!article && !asset) || !/^[AMD]$/.test(status)) return null;
+
+    const collection = (article ?? asset)[1].replace('paperReading', 'paper-reading');
+    const slug = (article?.[3] ?? asset[2]).toLowerCase();
+    if (asset && !knownArticles.has(`${collection}/${slug}`)) return null;
+    for (const locale of article ? [article[2] ? '/en' : ''] : ['', '/en']) {
+      const archive = `${locale}/${collection}/`;
+      const route = `${archive}${slug}/`;
+      routes.add(archive);
+      if (article && status === 'D') removed.add(route);
+      else routes.add(route);
+    }
+  }
+  return [...routes].filter((route) => !removed.has(route)).sort();
+}
 
 function proseEnvelope(body) {
   // Raw HTML can contain scripts, attributes or multiline embeds. Do not guess.
@@ -47,13 +73,13 @@ export function isPureProseEdit(before, after) {
 }
 
 /** Classify explicit changed files independently of Git and the working tree. */
-export function classifyChangedFiles(changes) {
+export function classifyChangedFiles(changes, knownArticles = new Set()) {
   let performance = false;
   let homepage = false;
   const proseOnly = [];
   for (const { status, file, before, after } of changes) {
     if (!/^[ACDMRT]$/.test(status) || typeof file !== 'string' || !file) {
-      return { performance: true, homepage: true, proseOnly: [], fallback: true };
+      return { performance: true, homepage: true, proseOnly: [], fallback: true, lighthouseRoutes: null };
     }
     if (HOMEPAGE.test(file)) homepage = true;
     if (DOCUMENTATION.test(file)) continue;
@@ -63,7 +89,7 @@ export function classifyChangedFiles(changes) {
     }
     performance = true;
   }
-  return { performance, homepage, proseOnly, fallback: false };
+  return { performance, homepage, proseOnly, fallback: false, lighthouseRoutes: articleRoutes(changes, knownArticles) };
 }
 
 /** Missing refs, failed Git commands and unknown paths retain conservative coverage. */
@@ -80,14 +106,23 @@ export function classifySiteChanges({ cwd = process.cwd(), base, head } = {}) {
       changes.push({ status, file, ...(status === 'M' && CONTENT_MARKDOWN.test(file)
         ? { before: git('show', `${base}:${file}`), after: git('show', `${head}:${file}`) } : {}) });
     }
-    return classifyChangedFiles(changes);
+    const knownArticles = new Set();
+    if (changes.some(({ file }) => ARTICLE_ASSET.test(file))) {
+      for (const ref of [base, head]) {
+        for (const file of git('ls-tree', '-rz', '--name-only', ref, '--', 'src/content').split('\0')) {
+          const match = file.match(ARTICLE);
+          if (match) knownArticles.add(`${match[1].replace('paperReading', 'paper-reading')}/${match[3].toLowerCase()}`);
+        }
+      }
+    }
+    return classifyChangedFiles(changes, knownArticles);
   } catch {
-    return { performance: true, homepage: true, proseOnly: [], fallback: true };
+    return { performance: true, homepage: true, proseOnly: [], fallback: true, lighthouseRoutes: null };
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = classifySiteChanges({ base: process.env.BASE_SHA, head: process.env.HEAD_SHA });
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `performance=${result.performance}\nhomepage=${result.homepage}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `performance=${result.performance}\nhomepage=${result.homepage}\nlighthouse_routes=${JSON.stringify(result.lighthouseRoutes)}\n`);
   console.log(`Site change coverage: ${JSON.stringify(result)}`);
 }

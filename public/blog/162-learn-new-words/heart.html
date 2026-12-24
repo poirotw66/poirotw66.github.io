@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Optimistic UI</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #30241e; background: #f9f2e8; }
+  body { max-width: 46rem; margin: 0 auto; padding: .75rem; line-height: 1.4; }
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: 1rem; }
+  section { border: 1px solid #d8c6b6; border-radius: .7rem; padding: .6rem; background: #fffaf3; }
+  h2 { margin: 0 0 .7rem; font-size: 1rem; min-height: 3em; }
+  button, select { font: inherit; min-height: 2.75rem; border: 1px solid #8b5b43; border-radius: .4rem; background: #fffaf3; color: inherit; padding: .2rem .6rem; }
+  button { cursor: pointer; }
+  button[aria-disabled="true"] { cursor: wait; }
+  .heart { min-width: 3.2rem; color: #963c2d; font-size: 1.5rem; }
+  .status { min-height: 3.3em; margin-bottom: 0; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; color: #edf3ff; background: #111b2c; }
+    section, button, select { background: #1b2940; border-color: #738cae; }
+    .heart { color: #ff988a; }
+  }
+</style>
+<main>
+  <div class="controls">
+    <label><span id="outcome-label"></span>
+      <select id="outcome">
+        <option value="success"></option>
+        <option value="failure"></option>
+      </select>
+    </label>
+    <button id="reset" type="button"></button>
+  </div>
+  <div class="comparison">
+    <section id="confirmed">
+      <h2></h2>
+      <button class="heart" type="button" aria-pressed="false">♡</button>
+      <p class="status" role="status"></p>
+    </section>
+    <section id="optimistic">
+      <h2></h2>
+      <button class="heart" type="button" aria-pressed="false">♡</button>
+      <p class="status" role="status"></p>
+    </section>
+  </div>
+</main>
+<script>
+  const english = new URLSearchParams(location.search).get('lang') === 'en';
+  document.documentElement.lang = english ? 'en' : 'zh-TW';
+
+  const copy = english ? {
+    outcome: 'Response',
+    success: 'Success',
+    failure: 'Failure',
+    reset: 'Reset',
+    confirmed: 'Wait for confirmation',
+    optimistic: 'Update optimistically',
+    like: 'Like',
+    ready: 'Ready',
+    waiting: 'Waiting for confirmation…',
+    pending: 'Updated locally. Waiting for confirmation…',
+    saved: 'Confirmed by the server.',
+    failed: 'Request failed. The previous state is unchanged.',
+    rolledBack: 'Request failed. Restored the previous state.',
+  } : {
+    outcome: '模擬回應',
+    success: '成功',
+    failure: '失敗',
+    reset: '重設',
+    confirmed: '等伺服器確認',
+    optimistic: '樂觀更新',
+    like: '按讚',
+    ready: '可以開始',
+    waiting: '正在等待確認…',
+    pending: '畫面已先更新，正在等待確認…',
+    saved: '伺服器已確認。',
+    failed: '請求失敗，維持原本的狀態。',
+    rolledBack: '請求失敗，已回復先前的狀態。',
+  };
+
+  const outcome = document.querySelector('#outcome');
+  const reset = document.querySelector('#reset');
+  document.querySelector('#outcome-label').textContent = copy.outcome;
+  outcome.options[0].textContent = copy.success;
+  outcome.options[1].textContent = copy.failure;
+  reset.textContent = copy.reset;
+
+  for (const mode of ['confirmed', 'optimistic']) {
+    const panel = document.getElementById(mode);
+    const heart = panel.querySelector('button');
+    const status = panel.querySelector('.status');
+    const optimistic = mode === 'optimistic';
+    let liked = false;
+    let pendingTimer;
+
+    panel.querySelector('h2').textContent = copy[mode];
+    heart.setAttribute('aria-label', copy.like);
+
+    function renderHeart(value) {
+      heart.textContent = value ? '♥' : '♡';
+      heart.setAttribute('aria-pressed', String(value));
+    }
+
+    heart.addEventListener('click', () => {
+      if (pendingTimer !== undefined) return;
+
+      const target = !liked;
+      const succeeds = outcome.value === 'success';
+      heart.setAttribute('aria-disabled', 'true');
+      if (optimistic) renderHeart(target);
+      status.textContent = optimistic ? copy.pending : copy.waiting;
+
+      pendingTimer = setTimeout(() => {
+        if (succeeds) liked = target;
+        renderHeart(liked);
+        status.textContent = succeeds ? copy.saved : optimistic ? copy.rolledBack : copy.failed;
+        heart.removeAttribute('aria-disabled');
+        pendingTimer = undefined;
+      }, 900);
+    });
+
+    reset.addEventListener('click', () => {
+      clearTimeout(pendingTimer);
+      pendingTimer = undefined;
+      liked = false;
+      renderHeart(liked);
+      heart.removeAttribute('aria-disabled');
+      status.textContent = copy.ready;
+    });
+
+    status.textContent = copy.ready;
+  }
+</script>
+</html>

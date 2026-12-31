@@ -20,6 +20,8 @@ tags: ["Paper Reading", "RAG", "Agentic RAG", "Evaluation", "Enterprise AI"]
 topics:
   - retrieval-rag
   - agent-evaluation-observability
+image: "/paperReading/108-agentic-rag-multi-run-evaluation/title_image.webp"
+imageAlt: "Original concept cover: one question releases ten run traces that fork at the first retrieval step, most reaching the same document while a few drift away, symbolizing the rerun variability that multi-run evaluation reveals; not a figure from the paper."
 field: "Information Retrieval"
 difficulty: "intermediate"
 paperType: "empirical"

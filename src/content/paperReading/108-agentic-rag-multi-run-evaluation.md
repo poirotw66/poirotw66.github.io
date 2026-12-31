@@ -20,6 +20,8 @@ tags: ["Paper Reading", "RAG", "Agentic RAG", "Evaluation", "Enterprise AI"]
 topics:
   - retrieval-rag
   - agent-evaluation-observability
+image: "/paperReading/108-agentic-rag-multi-run-evaluation/title_image.webp"
+imageAlt: "原創概念封面：同一個問題放出十條執行軌跡，在第一輪檢索就分岔，多數抵達同一份文件，少數偏離，象徵多次評測揭露的重跑差異；不是論文結果圖。"
 field: "Information Retrieval"
 difficulty: "intermediate"
 paperType: "empirical"

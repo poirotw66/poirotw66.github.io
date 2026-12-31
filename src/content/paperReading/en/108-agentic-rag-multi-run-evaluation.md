@@ -41,6 +41,17 @@ paper:
 
 <!-- paper-reading-no-body-figures: arXiv v1 (CC BY 4.0) contains no figures; its evidence is reported in six tables and one algorithm, which this reading summarizes in text and Markdown tables. -->
 
+Watch the explainer video below for a quick overview of the study (about 3 min 25 s, narrated in Mandarin with a Gemini synthetic voice and burned-in Traditional Chinese subtitles):
+
+<div
+  data-youtube-facade
+  data-mode="video"
+  data-video-id="l6c66c36fkg"
+  data-title="Agentic RAG multi-run evaluation explainer video (Mandarin with Traditional Chinese subtitles)"
+  data-poster="/paperReading/108-agentic-rag-multi-run-evaluation/title_image.webp"
+  data-play-label="Play video (3:25 · Mandarin)"
+></div>
+
 ## Run the same question again: will it find the same page?
 
 Suppose your RAG system scores a 61.5% retrieval hit rate on a fixed question set. That number could come from two very different systems. In one, most questions hit reliably every time and a few always miss. In the other, many questions succeed some of the time, and this run happened to land at about six in ten. Run once, both report exactly the same score.

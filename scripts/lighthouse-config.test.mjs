@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -46,4 +51,27 @@ test('search and error pages stay exempt from indexing assertions', () => {
 
 test('unknown named budgets fail instead of silently disabling assertions', () => {
   assert.throws(() => routeBudget('.*', 'missing'), /Unknown mobile budget/);
+});
+
+test('scoped CI keeps three samples and applies the right budget to each affected route', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lighthouse-routes-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const routes = ['/blog/', '/blog/164-example/', '/en/paper-reading/', '/en/paper-reading/123-example/'];
+  for (const route of routes) {
+    const directory = path.join(cwd, 'dist', route);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, 'index.html'), '');
+  }
+  const configPath = fileURLToPath(new URL('../lighthouserc.pr.cjs', import.meta.url));
+  const loadConfig = (selected) => JSON.parse(execFileSync(process.execPath,
+    ['-p', 'JSON.stringify(require(process.argv[1]))', configPath],
+    { cwd, env: { ...process.env, LIGHTHOUSE_ROUTES: JSON.stringify(selected) }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+
+  const config = loadConfig(routes);
+  assert.equal(config.ci.collect.numberOfRuns, 3);
+  assert.deepEqual(config.ci.collect.url, routes.map((route) => 'http://localhost' + route));
+  assert.deepEqual(config.ci.collect.url.map((url) => assertionsFor(config, url)['total-byte-weight'][1].maxNumericValue),
+    [850, 400, 850, 500].map((size) => size * 1024));
+  assert.equal(loadConfig(null).ci.collect.url.length, 18);
+  assert.throws(() => loadConfig(['/blog/missing/']), /Missing or invalid Lighthouse route/);
 });

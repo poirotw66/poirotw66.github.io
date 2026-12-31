@@ -173,12 +173,15 @@ jobs:
         run: |
           npm run test:home-roadmap:render
 
-      - name: Lighthouse PR smoke budgets
-        if: steps.changes.outputs.performance == 'true'
+      - name: Lighthouse smoke budgets
+        id: lighthouse
+        if: steps.changes.outputs.lighthouse_routes != '[]'
+        env:
+          LIGHTHOUSE_ROUTES: ${{ steps.changes.outputs.lighthouse_routes }}
         run: npm run test:performance:pr
 
       - name: Report Lighthouse audit failures
-        if: failure() && steps.changes.outputs.performance == 'true'
+        if: failure() && steps.lighthouse.outcome == 'failure'
         run: |
           node --input-type=module <<'JS'
           import { readdirSync, readFileSync, existsSync } from 'node:fs';

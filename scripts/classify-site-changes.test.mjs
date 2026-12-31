@@ -62,15 +62,15 @@ test('metadata, rendering syntax, protected blocks and large prose growth retain
   }
 });
 
-test('prose and documentation skip only Lighthouse while homepage and unknown paths retain checks', () => {
+test('prose preserves other gate decisions while Lighthouse targets the article and archive', () => {
   const result = classifyChangedFiles([
     { status: 'M', file: contentPath, before: article, after: article.replace('small', 'clearer') },
     { status: 'A', file: 'docs/review.md' },
     { status: 'M', file: 'ops/editorial/paper-radar/ledger.json' },
   ]);
-  assert.deepEqual(result, { performance: false, homepage: false, proseOnly: [contentPath], fallback: false });
+  assert.deepEqual(result, { performance: false, homepage: false, proseOnly: [contentPath], fallback: false, lighthouseRoutes: ['/paper-reading/', '/paper-reading/example/'] });
   for (const file of ['src/pages/en/index.astro', 'public/css/home.css', 'src/data/homeRoadmap.ts']) {
-    assert.deepEqual(classifyChangedFiles([{ status: 'M', file }]), { performance: true, homepage: true, proseOnly: [], fallback: false });
+    assert.deepEqual(classifyChangedFiles([{ status: 'M', file }]), { performance: true, homepage: true, proseOnly: [], fallback: false, lighthouseRoutes: null });
   }
   for (const file of ['public/cover.webp', 'src/styles/article.css', 'src/utils/render.ts', 'new-config.ini', 'scripts/generate-body-images.mjs']) {
     assert.equal(classifyChangedFiles([{ status: 'M', file }]).performance, true, file);
@@ -97,10 +97,39 @@ test('workflow CLI emits GitHub output using committed Unicode paths without rea
     cwd: repo.cwd,
     env: { ...process.env, BASE_SHA: repo.base, HEAD_SHA: head, GITHUB_OUTPUT: output },
   });
-  assert.equal(fs.readFileSync(output, 'utf8'), 'performance=false\nhomepage=false\n');
+  assert.equal(fs.readFileSync(output, 'utf8'), 'performance=false\nhomepage=false\nlighthouse_routes=null\n');
   for (const base of [undefined, '0'.repeat(40), 'f'.repeat(40), 'HEAD']) {
-    assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base, head }), { performance: true, homepage: true, proseOnly: [], fallback: true });
+    assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base, head }), { performance: true, homepage: true, proseOnly: [], fallback: true, lighthouseRoutes: null });
   }
   assert.equal(classifySiteChanges({ cwd: path.join(repo.cwd, 'missing'), base: repo.base, head }).fallback, true);
-  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: head, head }), { performance: false, homepage: false, proseOnly: [], fallback: false });
+  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: head, head }), { performance: false, homepage: false, proseOnly: [], fallback: false, lighthouseRoutes: [] });
+});
+
+test('bilingual article and cover additions audit only the pair and its archive entrances', (t) => {
+  const repo = repository(t);
+  const files = [
+    'src/content/blog/164-example.md',
+    'src/content/blog/en/164-example.md',
+    'public/blog/164-example/title_image.webp',
+  ];
+  files.forEach((file) => repo.write(file, article));
+  const head = repo.commit();
+  const expected = ['/blog/', '/blog/164-example/', '/en/blog/', '/en/blog/164-example/'];
+  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: repo.base, head }).lighthouseRoutes, expected);
+
+  repo.write(files[2], 'New cover');
+  const replacement = repo.commit();
+  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: head, head: replacement }).lighthouseRoutes, expected);
+
+  files.forEach((file) => fs.unlinkSync(path.join(repo.cwd, file)));
+  const removed = repo.commit();
+  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: replacement, head: removed }).lighthouseRoutes, ['/blog/', '/en/blog/']);
+});
+
+test('an asset pipeline or shared layout change retains the full suite with article changes', () => {
+  const articleChange = { status: 'A', file: 'src/content/blog/new.md' };
+  for (const file of ['src/layouts/Layout.astro', 'scripts/generate-responsive-covers.mjs', 'public/css/article.css']) {
+    assert.equal(classifyChangedFiles([articleChange, { status: 'M', file }]).lighthouseRoutes, null);
+  }
+  assert.deepEqual(classifyChangedFiles([{ status: 'M', file: 'docs/notes.md' }]).lighthouseRoutes, []);
 });

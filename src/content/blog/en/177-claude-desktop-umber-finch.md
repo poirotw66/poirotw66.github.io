@@ -2,7 +2,7 @@
 title: "Claude Desktop's Device Check: What Could It See, and What Was Sent?"
 displayTitle: "What Did Claude Desktop Check?"
 mobileLead: "Anthropic acknowledged a fraud-prevention test on some personal-plan accounts and disclosed the categories it says it collected. Reverse-engineered capabilities do not, by themselves, show what each account actually uploaded."
-description: "What Claude Desktop could inspect, what Anthropic says it collected, and what remains unknown."
+description: "Claude Desktop's device checks, and what remains unknown."
 pubDate: 2026-12-31
 updatedDate: 2026-12-31
 tldr:

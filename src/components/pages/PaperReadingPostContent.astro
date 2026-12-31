@@ -292,6 +292,7 @@ const topics = entry.data.topics.flatMap((topicId) => {
         )}
       </ArticlePageLayout>
       {hasMermaid && <script type="module" src="/js/mermaid.js"></script>}
+      {body.includes('data-youtube-facade') && <script is:inline src="/js/youtube-facade.js" defer></script>}
     </section>
 
     <FollowWriting lang={lang} publication="paperReading" compact />

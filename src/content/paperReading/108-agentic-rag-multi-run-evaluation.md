@@ -41,6 +41,17 @@ paper:
 
 <!-- paper-reading-no-body-figures: arXiv v1 (CC BY 4.0) contains no figures; its evidence is reported in six tables and one algorithm, which this reading summarizes in text and Markdown tables. -->
 
+先看導讀影片（約 3 分鐘 25 秒，中文 Gemini 合成語音旁白，附內嵌繁體中文字幕），快速掌握這篇論文的實驗與結論：
+
+<div
+  data-youtube-facade
+  data-mode="video"
+  data-video-id="l6c66c36fkg"
+  data-title="Agentic RAG 多次評測導讀影片（中文旁白、內嵌繁體中文字幕）"
+  data-poster="/paperReading/108-agentic-rag-multi-run-evaluation/title_image.webp"
+  data-play-label="播放導讀影片（3:25）"
+></div>
+
 ## 同一題重跑一次，還會找到同一頁嗎？
 
 假設你的 RAG 系統在一組固定題庫上拿到 61.5% 的檢索命中率。這個數字可以來自兩種很不一樣的系統：一種是大部分題目每次都穩穩命中、少數題目每次都失手；另一種是很多題目時好時壞，今天剛好有六成命中。只跑一次，兩者交出的分數一模一樣。

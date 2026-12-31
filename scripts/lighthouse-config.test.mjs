@@ -63,9 +63,9 @@ test('scoped CI keeps three samples and applies the right budget to each affecte
     fs.writeFileSync(path.join(directory, 'index.html'), '');
   }
   const configPath = fileURLToPath(new URL('../lighthouserc.pr.cjs', import.meta.url));
-  const loadConfig = (selected) => JSON.parse(execFileSync(process.execPath,
+  const loadConfig = (selected, shard) => JSON.parse(execFileSync(process.execPath,
     ['-p', 'JSON.stringify(require(process.argv[1]))', configPath],
-    { cwd, env: { ...process.env, LIGHTHOUSE_ROUTES: JSON.stringify(selected) }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+    { cwd, env: { ...process.env, LIGHTHOUSE_ROUTES: JSON.stringify(selected), ...(shard ? { LIGHTHOUSE_SHARD: shard } : {}) }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
 
   const config = loadConfig(routes);
   assert.equal(config.ci.collect.numberOfRuns, 3);
@@ -74,4 +74,26 @@ test('scoped CI keeps three samples and applies the right budget to each affecte
     [850, 400, 850, 500].map((size) => size * 1024));
   assert.equal(loadConfig(null).ci.collect.url.length, 18);
   assert.throws(() => loadConfig(['/blog/missing/']), /Missing or invalid Lighthouse route/);
+});
+
+test('parallel Lighthouse shards cover every route exactly once with its own budget and three samples', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lighthouse-shards-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const configPath = fileURLToPath(new URL('../lighthouserc.pr.cjs', import.meta.url));
+  const load = (shard) => JSON.parse(execFileSync(process.execPath,
+    ['-p', 'JSON.stringify(require(process.argv[1]))', configPath],
+    { cwd, env: { ...process.env, LIGHTHOUSE_ROUTES: 'null', LIGHTHOUSE_SHARD: shard }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+  const seen = [];
+  for (const shard of ['1/4', '2/4', '3/4', '4/4']) {
+    const config = load(shard);
+    assert.equal(config.ci.collect.numberOfRuns, 3);
+    for (const url of config.ci.collect.url) {
+      const full = assertionsFor(pr, url);
+      assert.deepEqual(assertionsFor(config, url), full, url);
+    }
+    assert.equal(config.ci.assert.assertMatrix.length, config.ci.collect.url.length);
+    seen.push(...config.ci.collect.url);
+  }
+  assert.deepEqual(seen.sort(), [...pr.ci.collect.url].sort());
+  for (const shard of ['0/4', '5/4', 'x', '1/0']) assert.throws(() => load(shard), /Invalid LIGHTHOUSE_SHARD/, shard);
 });

@@ -43,6 +43,127 @@ jobs:
       - name: Frontier Watch inbox tests
         run: python -B skills/bloss0m-frontier-watch/scripts/test-candidate-inbox.py
 
+  lighthouse-plan:
+    name: Plan Lighthouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      routes: ${{ steps.changes.outputs.lighthouse_routes }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Classify changed paths
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ inputs.base-sha }}
+          HEAD_SHA: ${{ inputs.head-sha }}
+        run: node scripts/classify-site-changes.mjs
+
+      - name: Reuse a merged pull request's Lighthouse result
+        # A push that merges a pull request whose PR Check already passed on its
+        # final head does not repeat Lighthouse. Direct pushes, and merges whose
+        # PR Check did not pass, still run it. The weekly Full Lighthouse Audit
+        # (performance-audit.yml) covers drift between merge and audit.
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ inputs.head-sha }}
+          SHARDS: ${{ steps.changes.outputs.lighthouse_shards }}
+        run: |
+          shards="$SHARDS"
+          if [ "$EVENT_NAME" = push ] && [ "$shards" != '[]' ]; then
+            pr_head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
+              --jq "map(select(.merged_at != null and .merge_commit_sha == \"$HEAD_SHA\")) | first | .head.sha // empty" || true)
+            if [ -n "$pr_head" ]; then
+              passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pr-check.yml/runs?event=pull_request&status=success&head_sha=$pr_head&per_page=1" --jq '.total_count' || echo 0)
+              if [ "${passed:-0}" -gt 0 ]; then
+                shards='[]'
+                echo "Lighthouse skipped: the merged pull request head $pr_head already passed PR Check." | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "Merged pull request head $pr_head has no successful PR Check; running Lighthouse."
+              fi
+            fi
+          fi
+          echo "Lighthouse shards: $shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  lighthouse:
+    name: Lighthouse ${{ matrix.shard }}
+    needs: lighthouse-plan
+    if: needs.lighthouse-plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Report every failing route, not just the first shard's.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.lighthouse-plan.outputs.shards) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore image derivative cache
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: .cache/image-derivatives
+          key: ${{ runner.os }}-${{ runner.arch }}-image-derivatives-v1-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-image-derivatives-v1-
+
+      - name: Build
+        # Same command and gates as the site job, so the audited output matches
+        # the deployed artifact.
+        run: npm run build:site
+
+      - name: Lighthouse smoke budgets
+        id: lighthouse
+        env:
+          LIGHTHOUSE_ROUTES: ${{ needs.lighthouse-plan.outputs.routes }}
+          LIGHTHOUSE_SHARD: ${{ matrix.shard }}
+        run: npm run test:performance:pr
+
+      - name: Report Lighthouse audit failures
+        if: failure() && steps.lighthouse.outcome == 'failure'
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, readFileSync, existsSync } from 'node:fs';
+          if (existsSync('.lighthouseci')) for (const file of readdirSync('.lighthouseci').filter(file => /^lhr-.*\.json$/.test(file))) {
+            const report = JSON.parse(readFileSync(`.lighthouseci/${file}`, 'utf8'));
+            for (const category of Object.values(report.categories ?? {})) for (const ref of category.auditRefs ?? []) {
+              const audit = report.audits?.[ref.id];
+              if (audit?.score !== null && audit?.score < 1) console.log(JSON.stringify({ url: report.finalUrl, category: category.id, audit: ref.id, score: audit.score, details: audit.details }));
+            }
+          }
+          JS
+
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -63,6 +184,8 @@ jobs:
         run: npm ci
 
       - name: Classify changed paths
+        # The Lighthouse plan job runs the same deterministic classifier so
+        # neither job waits for the other.
         id: changes
         shell: bash
         env:
@@ -172,27 +295,6 @@ jobs:
         if: steps.changes.outputs.homepage == 'true'
         run: |
           npm run test:home-roadmap:render
-
-      - name: Lighthouse smoke budgets
-        id: lighthouse
-        if: steps.changes.outputs.lighthouse_routes != '[]'
-        env:
-          LIGHTHOUSE_ROUTES: ${{ steps.changes.outputs.lighthouse_routes }}
-        run: npm run test:performance:pr
-
-      - name: Report Lighthouse audit failures
-        if: failure() && steps.lighthouse.outcome == 'failure'
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, readFileSync, existsSync } from 'node:fs';
-          if (existsSync('.lighthouseci')) for (const file of readdirSync('.lighthouseci').filter(file => /^lhr-.*\.json$/.test(file))) {
-            const report = JSON.parse(readFileSync(`.lighthouseci/${file}`, 'utf8'));
-            for (const category of Object.values(report.categories ?? {})) for (const ref of category.auditRefs ?? []) {
-              const audit = report.audits?.[ref.id];
-              if (audit?.score !== null && audit?.score < 1) console.log(JSON.stringify({ url: report.finalUrl, category: category.id, audit: ref.id, score: audit.score, details: audit.details }));
-            }
-          }
-          JS
 
       - name: Verify blog PDFs are real files (not LFS pointers)
         run: |

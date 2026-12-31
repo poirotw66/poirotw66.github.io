@@ -6,6 +6,9 @@ on:
 
 permissions:
   contents: read
+  # Read-only: lets Site Validation see whether a merged PR already passed PR Check.
+  pull-requests: read
+  actions: read
 
 concurrency:
   group: pr-check-${{ github.event.pull_request.number }}

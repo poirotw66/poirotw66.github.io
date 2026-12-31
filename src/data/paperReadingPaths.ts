@@ -68,6 +68,7 @@ export const PAPER_READING_PATHS: PaperReadingPath[] = [
       '100-librarian-agents-anticipatory-workspaces',
       '103-retrievalrouter-adaptive-document-retrieval',
       '101-degradis-visual-retrieval-robustness',
+      '108-agentic-rag-multi-run-evaluation',
     ],
   },
   {

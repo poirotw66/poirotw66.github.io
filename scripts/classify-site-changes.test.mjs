@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classifyChangedFiles, classifySiteChanges, isPureProseEdit } from './classify-site-changes.mjs';
+import { classifyChangedFiles, classifySiteChanges, isPureProseEdit, lighthouseShards } from './classify-site-changes.mjs';
 
 const header = '---\ntitle: Demo\nupdatedDate: 2026-10-20\n---\n';
 const article = `${header}## Mechanism\n\nA small explanation.\n\n[Source](https://example.org/paper)\n`;
@@ -97,7 +97,7 @@ test('workflow CLI emits GitHub output using committed Unicode paths without rea
     cwd: repo.cwd,
     env: { ...process.env, BASE_SHA: repo.base, HEAD_SHA: head, GITHUB_OUTPUT: output },
   });
-  assert.equal(fs.readFileSync(output, 'utf8'), 'performance=false\nhomepage=false\nlighthouse_routes=null\n');
+  assert.equal(fs.readFileSync(output, 'utf8'), 'performance=false\nhomepage=false\nlighthouse_routes=null\nlighthouse_shards=["1/4","2/4","3/4","4/4"]\n');
   for (const base of [undefined, '0'.repeat(40), 'f'.repeat(40), 'HEAD']) {
     assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base, head }), { performance: true, homepage: true, proseOnly: [], fallback: true, lighthouseRoutes: null });
   }
@@ -132,4 +132,31 @@ test('an asset pipeline or shared layout change retains the full suite with arti
     assert.equal(classifyChangedFiles([articleChange, { status: 'M', file }]).lighthouseRoutes, null);
   }
   assert.deepEqual(classifyChangedFiles([{ status: 'M', file: 'docs/notes.md' }]).lighthouseRoutes, []);
+});
+
+test('reading-path slug additions audit the paper archives and the listed papers only', (t) => {
+  const pathsFile = 'src/data/paperReadingPaths.ts';
+  const paths = "export const PATHS = [\n  {\n    id: 'retrieval-systems',\n    slugs: [\n      '101-degradis',\n    ],\n  },\n];\n";
+  const paper = 'src/content/paperReading/108-agentic-rag.md';
+  const repo = repository(t, { [pathsFile]: paths, [contentPath]: article });
+  repo.write(paper, article);
+  repo.write(paper.replace('paperReading/', 'paperReading/en/'), article);
+  repo.write(pathsFile, paths.replace("'101-degradis',\n", "'101-degradis',\n      '108-agentic-rag',\n"));
+  const head = repo.commit();
+  const expected = ['/en/paper-reading/', '/en/paper-reading/108-agentic-rag/', '/paper-reading/', '/paper-reading/108-agentic-rag/'];
+  assert.deepEqual(classifySiteChanges({ cwd: repo.cwd, base: repo.base, head }).lighthouseRoutes, expected);
+
+  for (const edited of [paths.replace("id: 'retrieval-systems'", "id: 'agent-systems'"), paths.replace('slugs: [', 'slugs: [\n      // note')]) {
+    assert.equal(classifyChangedFiles([{ status: 'M', file: pathsFile, before: paths, after: edited }]).lighthouseRoutes, null, edited);
+  }
+  assert.equal(classifyChangedFiles([{ status: 'M', file: pathsFile }]).lighthouseRoutes, null);
+  assert.equal(classifyChangedFiles([{ status: 'A', file: pathsFile, after: paths }]).lighthouseRoutes, null);
+});
+
+test('Lighthouse shards spread a few routes per parallel job and skip when nothing changed', () => {
+  assert.deepEqual(lighthouseShards(null), ['1/4', '2/4', '3/4', '4/4']);
+  assert.deepEqual(lighthouseShards([]), []);
+  assert.deepEqual(lighthouseShards(['/blog/', '/blog/a/']), ['1/1']);
+  assert.deepEqual(lighthouseShards(['/a/', '/b/', '/c/', '/d/']), ['1/2', '2/2']);
+  assert.equal(lighthouseShards(Array.from({ length: 40 }, (_, i) => `/blog/${i}/`)).length, 4);
 });
